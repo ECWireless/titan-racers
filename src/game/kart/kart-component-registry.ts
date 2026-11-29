@@ -1129,6 +1129,60 @@ export const APPROVED_KART_COMPONENTS = deepFreeze(
         width: 0.05,
       },
     },
+    {
+      assembly: {
+        maximumInstances: 4,
+        mirrorable: true,
+        rotationAxes: ["x", "y", "z"],
+      },
+      category: "wheel-tire",
+      construction: [cylinder(polymer, 0.058, 0.04, "x")],
+      id: "wheel-tire.small-soft",
+      label: "Small wheel and soft tire",
+      mass: 0.085,
+      massCenter: { x: 0, y: 0, z: 0 },
+      ports: [
+        {
+          direction: "bidirectional",
+          id: "hub-mount",
+          interface: "suspension-hub",
+          multiple: false,
+        },
+        {
+          direction: "input",
+          id: "drive-input",
+          interface: "wheel-drive",
+          multiple: false,
+        },
+        {
+          direction: "input",
+          id: "steering-input",
+          interface: "steering-link",
+          multiple: false,
+        },
+        {
+          direction: "input",
+          id: "service-brake-input",
+          interface: "service-brake",
+          multiple: false,
+        },
+        {
+          direction: "input",
+          id: "handbrake-input",
+          interface: "wheel-handbrake",
+          multiple: false,
+        },
+      ],
+      summary: "The small wheel on a soft tire compound.",
+      tradeoff:
+        "More grip on pavement with twice the rolling drag and no more grip on grass.",
+      version: 1,
+      wheelTire: {
+        radius: 0.058,
+        tireCompound: { id: "tire-compound.soft-rubber", version: 1 },
+        width: 0.04,
+      },
+    },
     // Version 2 of the sealed parts: each declares where it mounts. The
     // motor, servo, and transmissions also take their CAD models' shape and
     // centre of mass, and the published weight of the real part each

@@ -58,8 +58,9 @@ weather or lighting changes do not become physics environment changes.
 ## Catalog And Surface Resolution
 
 `kart-material-registry.ts` owns immutable tire compounds, surface materials,
-and tire/surface interactions. Standard rubber currently pairs with standard
-course, short grass, and lawn grass. Course v3 colliders carry the versioned surface identity;
+and tire/surface interactions. Standard and soft rubber each pair with standard
+course, short grass, and lawn grass. A new compound changes no existing kart
+revision's outcomes, so it starts no new ruleset. Course v3 colliders carry the versioned surface identity;
 visual finish and Ammo friction/restitution remain separate.
 
 `CourseSurfaceResolver` uses authored box/cylinder collision bounds and transforms
@@ -70,7 +71,7 @@ asphalt, infield turf, infield lawn) without moving colliders or issuing extra
 sweeps. Elevated ramps and
 bridges retain their own interaction. The controller uses the resolved pair for
 all tire forces and rolling resistance; its shared steering-request policy keeps
-the standard-course reference.
+the kart's own tires on the standard course as its reference, on every surface.
 
 Both grass interactions with standard rubber use peak/sliding grip 0.85/0.65
 and peak/sliding slip angles 8°/24°. `surface.short-grass@1` (dry, closely
@@ -102,6 +103,7 @@ telemetry still accepts, because open tabs keep reporting their build's
 version until reloaded. Telemetry pins the client build's identity when a run
 starts; duplicate starts and later milestones cannot change it. Existing rows
 and legacy starts remain null (unversioned), retaining their deployment
-attribution. There is no historical solver replay. Future ghosts and
-leaderboards must partition by physics identity alongside immutable course/kart
-revisions; neither system is implemented yet.
+attribution. There is no historical solver replay. A leaderboard is
+kept per course, the course revision that started it, and physics identity. A
+result records the kart revision that set it, and its ghost is drawn as that
+revision, so a new kart revision joins the same board.

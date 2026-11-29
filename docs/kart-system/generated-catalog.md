@@ -1476,6 +1476,125 @@ A larger wheel with more clearance and rotational inertia.
 }
 ```
 
+### Small wheel and soft tire — `wheel-tire.small-soft@1`
+
+The small wheel on a soft tire compound.
+
+```json
+{
+  "assembly": {
+    "maximumInstances": 4,
+    "mirrorable": true,
+    "rotationAxes": [
+      "x",
+      "y",
+      "z"
+    ]
+  },
+  "category": "wheel-tire",
+  "construction": [
+    {
+      "axis": "x",
+      "height": 0.04,
+      "material": {
+        "id": "material.engineering-polymer",
+        "version": 1
+      },
+      "radius": 0.058,
+      "shape": "cylinder",
+      "transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotationDegrees": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      }
+    }
+  ],
+  "id": "wheel-tire.small-soft",
+  "label": "Small wheel and soft tire",
+  "mass": 0.085,
+  "massCenter": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+  },
+  "ports": [
+    {
+      "direction": "bidirectional",
+      "id": "hub-mount",
+      "interface": "suspension-hub",
+      "multiple": false,
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "direction": "input",
+      "id": "drive-input",
+      "interface": "wheel-drive",
+      "multiple": false,
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "direction": "input",
+      "id": "steering-input",
+      "interface": "steering-link",
+      "multiple": false,
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "direction": "input",
+      "id": "service-brake-input",
+      "interface": "service-brake",
+      "multiple": false,
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "direction": "input",
+      "id": "handbrake-input",
+      "interface": "wheel-handbrake",
+      "multiple": false,
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    }
+  ],
+  "summary": "The small wheel on a soft tire compound.",
+  "tradeoff": "More grip on pavement with twice the rolling drag and no more grip on grass.",
+  "version": 1,
+  "wheelTire": {
+    "radius": 0.058,
+    "tireCompound": {
+      "id": "tire-compound.soft-rubber",
+      "version": 1
+    },
+    "width": 0.04
+  }
+}
+```
+
 ### Standard battery — `battery.lipo-standard@2`
 
 A sealed two-cell battery sized for the initial kart roster.
@@ -3026,6 +3145,19 @@ The common sealed tire construction used by the initial wheel options.
 }
 ```
 
+### Soft rubber — `tire-compound.soft-rubber@1`
+
+A softer sealed tire that grips pavement harder and rolls with twice the drag.
+
+```json
+{
+  "id": "tire-compound.soft-rubber",
+  "label": "Soft rubber",
+  "summary": "A softer sealed tire that grips pavement harder and rolls with twice the drag.",
+  "version": 1
+}
+```
+
 ## Surface Materials
 
 ### Standard course surface — `surface.standard-course@1`
@@ -3116,6 +3248,54 @@ Dry, longer uncut lawn grass over firm soil.
     },
     "tireCompound": {
       "id": "tire-compound.standard-rubber",
+      "version": 1
+    }
+  },
+  {
+    "derivationVersion": 1,
+    "peakGripCoefficient": 1.85,
+    "peakSlipAngleDegrees": 5,
+    "rollingResistanceCoefficient": 0.05,
+    "slidingGripCoefficient": 1.28,
+    "slidingSlipAngleDegrees": 18,
+    "surfaceMaterial": {
+      "id": "surface.standard-course",
+      "version": 1
+    },
+    "tireCompound": {
+      "id": "tire-compound.soft-rubber",
+      "version": 1
+    }
+  },
+  {
+    "derivationVersion": 1,
+    "peakGripCoefficient": 0.85,
+    "peakSlipAngleDegrees": 8,
+    "rollingResistanceCoefficient": 0.12,
+    "slidingGripCoefficient": 0.65,
+    "slidingSlipAngleDegrees": 24,
+    "surfaceMaterial": {
+      "id": "surface.short-grass",
+      "version": 1
+    },
+    "tireCompound": {
+      "id": "tire-compound.soft-rubber",
+      "version": 1
+    }
+  },
+  {
+    "derivationVersion": 1,
+    "peakGripCoefficient": 0.85,
+    "peakSlipAngleDegrees": 8,
+    "rollingResistanceCoefficient": 0.28,
+    "slidingGripCoefficient": 0.65,
+    "slidingSlipAngleDegrees": 24,
+    "surfaceMaterial": {
+      "id": "surface.lawn-grass",
+      "version": 1
+    },
+    "tireCompound": {
+      "id": "tire-compound.soft-rubber",
       "version": 1
     }
   }

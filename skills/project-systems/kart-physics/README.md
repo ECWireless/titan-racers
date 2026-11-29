@@ -51,7 +51,8 @@ systems.
 - `src/game/physics/rotating-habitat.ts`: the habitat's gravity, Coriolis,
   local up, and level-frame rotation.
   `src/game/kart/tire-surface-interaction.ts`: the registered tire/surface
-  interaction lookup. `course-surface-resolver.ts` resolves authored collider
+  interaction lookup, by the kart's tire compound (its snapshot's
+  `registryReferences.tireCompound`) and the surface under each wheel. `course-surface-resolver.ts` resolves authored collider
   materials independently at each wheel hit (including coplanar layers).
 - `src/game/kart/kart-development-values.ts`: flat adapter with ownership
   metadata. Runtime builds its owner-specific profiles from the resolved
@@ -147,7 +148,14 @@ systems.
 
 ## Known Limits
 
-- Only one tire compound exists, so runtime doesn't read it per kart.
+- A kart has one tire compound for all four wheels. The Handling Kart's soft
+  rubber is its edge: at full lock on pavement it corners about 27% harder
+  at 3 m/s than the same kart on standard rubber and 17% harder at 7.5 m/s,
+  measured in the game, and it pulls away a little harder. Its 8 m/s top
+  speed caps the gain in bends wider than about 6 m in radius.
+- The steering request follows the kart's pavement tires on every surface, so
+  a kart on soft rubber turns in a little harder on grass at low speed though
+  its grip there is the same.
 - No automatic stuck-timer recovery; inverted karts on support need a manual
   request.
 - No player air control, anti-roll bar, yaw stabilization, or airborne pitch

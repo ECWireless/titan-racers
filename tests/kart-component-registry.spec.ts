@@ -19,6 +19,7 @@ import {
   getApprovedConstructionMaterial,
   getApprovedSurfaceMaterial,
   getApprovedTireCompound,
+  getApprovedTireSurfaceInteraction,
 } from "../src/game/kart/kart-material-registry";
 import { deriveKartSnapshot } from "../src/game/kart/kart-derivation";
 import {
@@ -65,7 +66,7 @@ test("provides at least one component option in every required category", () => 
     );
   }
 
-  expect(APPROVED_KART_COMPONENTS).toHaveLength(23);
+  expect(APPROVED_KART_COMPONENTS).toHaveLength(24);
 });
 
 test("limits additional component options to accepted physical tradeoffs", () => {
@@ -84,7 +85,7 @@ test("limits additional component options to accepted physical tradeoffs", () =>
     steering: 1,
     suspension: 2,
     transmission: 3,
-    "wheel-tire": 2,
+    "wheel-tire": 3,
   });
 });
 
@@ -237,9 +238,36 @@ test("gives every approved part version a presentation visual", () => {
 
 test("ships versioned construction, tire, and environment material registries", () => {
   expect(APPROVED_CONSTRUCTION_MATERIALS).toHaveLength(4);
-  expect(APPROVED_TIRE_COMPOUNDS).toHaveLength(1);
+  expect(APPROVED_TIRE_COMPOUNDS).toHaveLength(2);
   expect(APPROVED_SURFACE_MATERIALS).toHaveLength(3);
-  expect(APPROVED_TIRE_SURFACE_INTERACTIONS).toHaveLength(3);
+  // Every compound meets every surface.
+  expect(APPROVED_TIRE_SURFACE_INTERACTIONS).toHaveLength(6);
+  for (const tireCompound of APPROVED_TIRE_COMPOUNDS) {
+    for (const surfaceMaterial of APPROVED_SURFACE_MATERIALS) {
+      expect(
+        getApprovedTireSurfaceInteraction({
+          derivationVersion: 1,
+          surfaceMaterial,
+          tireCompound,
+        }),
+        `${tireCompound.id} on ${surfaceMaterial.id}`,
+      ).toBeDefined();
+    }
+  }
+  // Soil gives way before rubber: on grass every compound behaves alike.
+  for (const surfaceMaterial of APPROVED_SURFACE_MATERIALS.filter(({ id }) =>
+    id.endsWith("-grass"),
+  )) {
+    const [standard, soft] = APPROVED_TIRE_COMPOUNDS.map((tireCompound) => ({
+      ...getApprovedTireSurfaceInteraction({
+        derivationVersion: 1,
+        surfaceMaterial,
+        tireCompound,
+      }),
+      tireCompound: null,
+    }));
+    expect(soft, surfaceMaterial.id).toEqual(standard);
+  }
 
   for (const material of APPROVED_CONSTRUCTION_MATERIALS) {
     expect(material.density).toBeGreaterThan(0);

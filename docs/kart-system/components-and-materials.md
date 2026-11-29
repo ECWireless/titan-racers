@@ -18,7 +18,8 @@ The initial catalog contains:
 - one combined braking system with service-brake and rear-handbrake behavior;
 - three transmissions with distinct reduction tradeoffs;
 - two suspension units with distinct compliance/travel tradeoffs; and
-- two wheel/tire assemblies with distinct radius, mass, and inertia tradeoffs.
+- three wheel/tire assemblies with distinct radius, mass, inertia, and tire
+  compound tradeoffs.
 
 Chassis, bodywork, and structural construction remain authored primitives and
 materials rather than sealed functional-component categories. Every required
@@ -66,6 +67,7 @@ for byte in tests; it is not an independently editable numerical source.
 | `suspension.compliant-long@3` — Compliant long-travel suspension | Version 2 rated for a 30° installation, in the same way as `suspension.firm-short@2`. |
 | `wheel-tire.small-standard@1` — Small wheel and tire | Improves ground-force leverage and keeps rotating construction compact. |
 | `wheel-tire.large-standard@1` — Large wheel and tire | Raises theoretical speed while adding radius, mass, and inertia. |
+| `wheel-tire.small-soft@1` — Small wheel and soft tire | The small wheel on soft rubber: more grip on pavement for twice the rolling drag, and no more grip on grass. |
 
 Every required category therefore has at least one component option. Choice is
 concentrated where the current derivation and solver represent a meaningful
@@ -84,14 +86,23 @@ Exact densities and contact coefficients live in the
 | `material.engineering-polymer@1` — Engineering polymer | Low-mass flexible brackets and electronics trays. |
 | `material.polycarbonate-shell@1` — Polycarbonate shell | Thin impact-resistant bodywork. |
 | `tire-compound.standard-rubber@1` — Standard rubber | Shared sealed tire construction for the initial wheel options. |
+| `tire-compound.soft-rubber@1` — Soft rubber | A softer sealed tire: 30% more grip on pavement, peak and sliding alike, and twice the rolling drag (about 1.4% of the Handling Kart's top speed). |
 | `surface.standard-course@1` — Standard course surface | Baseline dry Demo v1 contact surface. |
 | `surface.short-grass@1` — Short grass | Dry, closely mown grass over firm soil. |
 | `surface.lawn-grass@1` — Lawn grass | Dry, longer uncut lawn grass over firm soil. |
 
 The approved interactions are
 `tire-compound.standard-rubber@1 × surface.standard-course@1 / derivation 1`,
-`tire-compound.standard-rubber@1 × surface.short-grass@1 / derivation 1`, and
-`tire-compound.standard-rubber@1 × surface.lawn-grass@1 / derivation 1`.
+`tire-compound.standard-rubber@1 × surface.short-grass@1 / derivation 1`,
+`tire-compound.standard-rubber@1 × surface.lawn-grass@1 / derivation 1`,
+`tire-compound.soft-rubber@1 × surface.standard-course@1 / derivation 1`,
+`tire-compound.soft-rubber@1 × surface.short-grass@1 / derivation 1`, and
+`tire-compound.soft-rubber@1 × surface.lawn-grass@1 / derivation 1`.
+On grass the soil gives way before the rubber, so both compounds share one set
+of values there. A kart on soft rubber still turns in a little harder on grass
+below about 5 m/s, because the steering request follows the kart's pavement
+tires on every surface. A kart's wheels share one compound, which its resolved
+snapshot names and the race reads for every surface.
 Material compatibility and shell thickness are validated from construction;
 contact values are resolved evidence, not editable kart statistics.
 

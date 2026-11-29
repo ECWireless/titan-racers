@@ -94,6 +94,7 @@ export type OfficialKartAssemblyConfig = {
   };
   wheelDefinitionId:
     | "wheel-tire.large-standard"
+    | "wheel-tire.small-soft"
     | "wheel-tire.small-standard";
   wheelbase: number;
 };

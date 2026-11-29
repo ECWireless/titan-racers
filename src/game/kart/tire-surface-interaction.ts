@@ -5,15 +5,31 @@ export type SurfaceMaterialReference = Readonly<{
   version: number;
 }>;
 
-// All currently approved tires use standard rubber. This is contact evidence,
-// never a modification to a kart revision's resolved physical snapshot.
+export type TireCompoundReference = Readonly<{
+  id: string;
+  version: number;
+}>;
+
+export const STANDARD_TIRE_COMPOUND: TireCompoundReference = Object.freeze({
+  id: "tire-compound.standard-rubber",
+  version: 1,
+});
+
+export const STANDARD_COURSE_SURFACE: SurfaceMaterialReference = Object.freeze({
+  id: "surface.standard-course",
+  version: 1,
+});
+
+// A kart's wheels share one tire compound, named by its resolved snapshot.
+// This is contact evidence, never a modification to that snapshot.
 export function resolveTireSurfaceInteraction(
   surfaceMaterial: SurfaceMaterialReference,
+  tireCompound: TireCompoundReference = STANDARD_TIRE_COMPOUND,
 ) {
   const interaction = getApprovedTireSurfaceInteraction({
     derivationVersion: 1,
     surfaceMaterial,
-    tireCompound: { id: "tire-compound.standard-rubber", version: 1 },
+    tireCompound,
   });
   if (!interaction)
     throw new Error("The tire and surface interaction is unavailable.");
@@ -30,8 +46,8 @@ export type TireSurfaceInteractionProfile = {
 
 const defaultInteraction = getApprovedTireSurfaceInteraction({
   derivationVersion: 1,
-  surfaceMaterial: { id: "surface.standard-course", version: 1 },
-  tireCompound: { id: "tire-compound.standard-rubber", version: 1 },
+  surfaceMaterial: STANDARD_COURSE_SURFACE,
+  tireCompound: STANDARD_TIRE_COMPOUND,
 });
 
 if (!defaultInteraction) {

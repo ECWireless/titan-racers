@@ -96,6 +96,7 @@ export const KART_PART_VISUALS: Readonly<Record<string, KartPartVisual>> = {
   "suspension.firm-short@1": coilover,
   "suspension.firm-short@2": coilover,
   "wheel-tire.large-standard@1": wheel,
+  "wheel-tire.small-soft@1": wheel,
   "wheel-tire.small-standard@1": wheel,
   // Parts drawn from their committed CAD meshes (`cad/parts/`). A mesh's
   // moving pieces (the servo's horn) are drawn and posed by the assembly

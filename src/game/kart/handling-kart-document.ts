@@ -35,7 +35,7 @@ export const HANDLING_KART_CONFIG = {
   motionRatio: 0.8,
   name: "Handling Kart",
   practicalDescriptor:
-    "Short gearing, wide track, and compliant suspension favor agile cornering.",
+    "Soft tires, a wide track, and short gearing favor quick cornering.",
   suspensionComponentPosition: "shock-midpoint",
   suspensionDefinitionId: "suspension.compliant-long",
   suspensionDefinitionVersion: 3,
@@ -47,7 +47,8 @@ export const HANDLING_KART_CONFIG = {
     accentColor: "#7ee081",
     primaryColor: "#176b5b",
   },
-  wheelDefinitionId: "wheel-tire.small-standard",
+  // Soft tires are this kart's edge: it corners harder than the others.
+  wheelDefinitionId: "wheel-tire.small-soft",
   wheelbase: 0.28,
 } as const satisfies OfficialKartAssemblyConfig;
 

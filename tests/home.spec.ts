@@ -52,6 +52,7 @@ const SPEED_KART_DOCUMENT = createSpeedKartDocument();
 const SPEED_KART_SNAPSHOT = deriveKartSnapshot(SPEED_KART_DOCUMENT);
 const BALANCED_KART_DEVELOPMENT_VALUES = createKartDevelopmentValues(
   BALANCED_KART_SNAPSHOT.physicalProfile,
+  BALANCED_KART_SNAPSHOT.registryReferences.tireCompound,
 );
 const BALANCED_KART_CONTACT_PLANE_Y =
   BALANCED_KART_SNAPSHOT.geometry.wheelStations.reduce(
@@ -3206,6 +3207,83 @@ test.describe("home screen", () => {
       Math.ceil(0.1 / DEFAULT_FIXED_STEP_SECONDS),
     );
     expect(maximumAngularSpeed, evidence).toBeLessThan(5);
+  });
+
+  test("corners the Handling Kart harder on its soft tires", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await useBundledHandlingKart(page);
+    await page.goto("/?sandbox-course");
+    await startSoloRace(page);
+
+    const canvas = page.getByTestId("solo-time-trial-canvas");
+    await advanceRaceToRacing(canvas);
+    await canvas.click();
+    const start = await getKartDebugState(canvas);
+    // Half a second of full lock from 3 m/s on the start's pavement.
+    const corner = async () => {
+      await setKartDebugPose(canvas, {
+        linearVelocity: {
+          x: start.forward.x * 3,
+          y: 0,
+          z: start.forward.z * 3,
+        },
+        position: { x: start.x, y: start.y, z: start.z },
+        rotation: { x: 0, y: start.rotationY, z: 0 },
+      });
+      await page.keyboard.down("ArrowLeft");
+      try {
+        const samples = await stepSimulationWithKartSamples(
+          canvas,
+          Math.ceil(0.5 / DEFAULT_FIXED_STEP_SECONDS),
+        );
+        const settled = samples.slice(Math.floor(samples.length / 2));
+        expect(
+          settled.every(({ wheelSurfaceMaterials }) =>
+            Object.values(wheelSurfaceMaterials).every(
+              (material) => material?.id === "surface.standard-course",
+            ),
+          ),
+        ).toBe(true);
+        expect(Math.min(...settled.map(({ supportCount }) => supportCount)))
+          .toBe(4);
+        return (
+          settled.reduce(
+            (sum, { linearVelocity, yawRate }) =>
+              sum +
+              Math.abs(yawRate) * Math.hypot(linearVelocity.x, linearVelocity.z),
+            0,
+          ) / settled.length
+        );
+      } finally {
+        await page.keyboard.up("ArrowLeft");
+      }
+    };
+
+    const soft = await corner();
+    // The same kart on standard rubber's pavement values.
+    await canvas.evaluate((element) =>
+      element.dispatchEvent(
+        new CustomEvent("setKartDevelopmentValues", {
+          detail: {
+            values: {
+              peakGripCoefficient: 1.42,
+              rollingResistanceCoefficient: 0.025,
+              slidingGripCoefficient: 0.98,
+            },
+          },
+        }),
+      ),
+    );
+    const standard = await corner();
+
+    expect(
+      HANDLING_KART_SNAPSHOT.registryReferences.tireCompound.id,
+    ).toBe("tire-compound.soft-rubber");
+    expect(soft / standard, JSON.stringify({ soft, standard })).toBeGreaterThan(
+      1.15,
+    );
   });
 
   test("steers the front wheels while turning the solo kart", async ({

@@ -1,3 +1,4 @@
+import { getApprovedKartComponent } from "@/game/kart/kart-component-registry";
 import {
   officialKartRosterSchema,
   type OfficialKartRoster,
@@ -24,10 +25,14 @@ export async function loadOfficialKartRoster() {
   return officialKartRosterSchema.parse(await response.json());
 }
 
+/**
+ * The roster's karts this build can race. A page loaded before a part
+ * shipped drops a kart that uses it, until the page reloads.
+ */
 export function playableOfficialKarts(
   roster: OfficialKartRoster,
 ): PlayableOfficialKart[] {
-  return roster.karts.map((entry) =>
+  const karts = roster.karts.map((entry): PlayableOfficialKart =>
     "runtime" in entry
       ? {
           assemblerCredit: entry.assemblerCredit,
@@ -45,5 +50,10 @@ export function playableOfficialKarts(
           revision: null,
           thumbnailSource: null,
         },
+  );
+  return karts.filter(({ document }) =>
+    document.componentInstances.every(({ definition }) =>
+      getApprovedKartComponent(definition),
+    ),
   );
 }
