@@ -1582,7 +1582,7 @@ The small wheel on a soft tire compound.
     }
   ],
   "summary": "The small wheel on a soft tire compound.",
-  "tradeoff": "More grip on pavement with twice the rolling drag and no more grip on grass.",
+  "tradeoff": "More grip on pavement with twice the rolling drag there, and no gain or cost on grass.",
   "version": 1,
   "wheelTire": {
     "radius": 0.058,
@@ -3147,13 +3147,13 @@ The common sealed tire construction used by the initial wheel options.
 
 ### Soft rubber — `tire-compound.soft-rubber@1`
 
-A softer sealed tire that grips pavement harder and rolls with twice the drag.
+A softer sealed tire that grips pavement harder and rolls on it with twice the drag.
 
 ```json
 {
   "id": "tire-compound.soft-rubber",
   "label": "Soft rubber",
-  "summary": "A softer sealed tire that grips pavement harder and rolls with twice the drag.",
+  "summary": "A softer sealed tire that grips pavement harder and rolls on it with twice the drag.",
   "version": 1
 }
 ```

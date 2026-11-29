@@ -67,7 +67,7 @@ for byte in tests; it is not an independently editable numerical source.
 | `suspension.compliant-long@3` — Compliant long-travel suspension | Version 2 rated for a 30° installation, in the same way as `suspension.firm-short@2`. |
 | `wheel-tire.small-standard@1` — Small wheel and tire | Improves ground-force leverage and keeps rotating construction compact. |
 | `wheel-tire.large-standard@1` — Large wheel and tire | Raises theoretical speed while adding radius, mass, and inertia. |
-| `wheel-tire.small-soft@1` — Small wheel and soft tire | The small wheel on soft rubber: more grip on pavement for twice the rolling drag, and no more grip on grass. |
+| `wheel-tire.small-soft@1` — Small wheel and soft tire | The small wheel on soft rubber: more grip on pavement for twice the rolling drag there, and no gain or cost on grass. |
 
 Every required category therefore has at least one component option. Choice is
 concentrated where the current derivation and solver represent a meaningful
@@ -86,7 +86,7 @@ Exact densities and contact coefficients live in the
 | `material.engineering-polymer@1` — Engineering polymer | Low-mass flexible brackets and electronics trays. |
 | `material.polycarbonate-shell@1` — Polycarbonate shell | Thin impact-resistant bodywork. |
 | `tire-compound.standard-rubber@1` — Standard rubber | Shared sealed tire construction for the initial wheel options. |
-| `tire-compound.soft-rubber@1` — Soft rubber | A softer sealed tire: 30% more grip on pavement, peak and sliding alike, and twice the rolling drag (about 1.4% of the Handling Kart's top speed). |
+| `tire-compound.soft-rubber@1` — Soft rubber | A softer sealed tire: 30% more grip on pavement, peak and sliding alike, and twice the rolling drag there, which costs the Handling Kart about 1.4% of its top speed. |
 | `surface.standard-course@1` — Standard course surface | Baseline dry Demo v1 contact surface. |
 | `surface.short-grass@1` — Short grass | Dry, closely mown grass over firm soil. |
 | `surface.lawn-grass@1` — Lawn grass | Dry, longer uncut lawn grass over firm soil. |

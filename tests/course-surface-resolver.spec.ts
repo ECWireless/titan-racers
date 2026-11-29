@@ -11,7 +11,10 @@ import {
   getLoadDerivedCorneringStiffness,
   getTireGripCoefficient,
 } from "../src/game/kart/kart-tire-model";
-import { resolveTireSurfaceInteraction } from "../src/game/kart/tire-surface-interaction";
+import {
+  resolveTireSurfaceInteraction,
+  STANDARD_TIRE_COMPOUND,
+} from "../src/game/kart/tire-surface-interaction";
 
 const objects = ROUGH_COURSE_DOCUMENT.objects.filter(
   (object) => object.availability === "standard",
@@ -142,14 +145,14 @@ test("resolves coplanar collider angular offsets independently of the reported b
 });
 
 test("grass changes the tire curve and rolling force without changing standard values", () => {
-  const grass = resolveTireSurfaceInteraction({
-    id: "surface.short-grass",
-    version: 1,
-  });
-  const road = resolveTireSurfaceInteraction({
-    id: "surface.standard-course",
-    version: 1,
-  });
+  const grass = resolveTireSurfaceInteraction(
+    { id: "surface.short-grass", version: 1 },
+    STANDARD_TIRE_COMPOUND,
+  );
+  const road = resolveTireSurfaceInteraction(
+    { id: "surface.standard-course", version: 1 },
+    STANDARD_TIRE_COMPOUND,
+  );
   expect(road).toMatchObject({
     peakGripCoefficient: 1.42,
     peakSlipAngleDegrees: 5,
@@ -184,10 +187,10 @@ test("grass changes the tire curve and rolling force without changing standard v
     );
   }
   // Lawn shares turf's grip curve and only resists rolling more.
-  const lawn = resolveTireSurfaceInteraction({
-    id: "surface.lawn-grass",
-    version: 1,
-  });
+  const lawn = resolveTireSurfaceInteraction(
+    { id: "surface.lawn-grass", version: 1 },
+    STANDARD_TIRE_COMPOUND,
+  );
   expect({ ...lawn, rollingResistanceCoefficient: 0, surfaceMaterial: null }).toEqual(
     { ...grass, rollingResistanceCoefficient: 0, surfaceMaterial: null },
   );

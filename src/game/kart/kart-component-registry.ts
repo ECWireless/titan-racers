@@ -1175,7 +1175,7 @@ export const APPROVED_KART_COMPONENTS = deepFreeze(
       ],
       summary: "The small wheel on a soft tire compound.",
       tradeoff:
-        "More grip on pavement with twice the rolling drag and no more grip on grass.",
+        "More grip on pavement with twice the rolling drag there, and no gain or cost on grass.",
       version: 1,
       wheelTire: {
         radius: 0.058,

@@ -20,7 +20,7 @@ const PINNED_REGISTRY_FINGERPRINTS: Record<string, string> = {
   "surface.lawn-grass@1": "f15fcd72967c366553b1a9e6e26e5b6dfb65c1781c54d330a88921e686e32a12",
   "interaction:tire-compound.standard-rubber@1+surface.lawn-grass@1/derivation-1": "19dad874e950204c041038bd0e5267d5ecf0106153612c6bc2e2a671109488b3",
   "tire-compound.soft-rubber@1":
-    "d10fc0529c9ecb74d014812cf6bec9061d46b9110024227456bae24877df4dfd",
+    "2a24cd18d681dba6c0725e504c39e1ae00412931ba5d33cfe8c2546a74f0741f",
   "interaction:tire-compound.soft-rubber@1+surface.standard-course@1/derivation-1":
     "32d119764b3a17414dbdc51a7bfe28accc77a70a99dc759d7d616ba33382b6ea",
   "interaction:tire-compound.soft-rubber@1+surface.short-grass@1/derivation-1":
@@ -28,7 +28,7 @@ const PINNED_REGISTRY_FINGERPRINTS: Record<string, string> = {
   "interaction:tire-compound.soft-rubber@1+surface.lawn-grass@1/derivation-1":
     "bf14aa98c14a4a48abf450dd18a78c8221aa9c2570af17b28603f59d3a5139b6",
   "wheel-tire.small-soft@1":
-    "f99fe5bd0ec1b6cd3cded5d532ab89db28b513d3239a880c83fed810cea14e9d",
+    "5342d39504f195995b56b164203a8a8799a38dce9f60ebd190ba82f7af297cff",
   "battery.lipo-standard@1":
     "1c8675000da381b97c235d19db0e854b47c96c3f69699aad9151d9412d6821d1",
   "battery.lipo-standard@2":

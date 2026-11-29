@@ -100,7 +100,7 @@ export const APPROVED_TIRE_COMPOUNDS = deepFreeze(
     {
       id: "tire-compound.soft-rubber",
       label: "Soft rubber",
-      summary: "A softer sealed tire that grips pavement harder and rolls with twice the drag.",
+      summary: "A softer sealed tire that grips pavement harder and rolls on it with twice the drag.",
       version: 1,
     },
   ]),
@@ -162,8 +162,8 @@ export const APPROVED_TIRE_SURFACE_INTERACTIONS = deepFreeze(
       tireCompound: { id: "tire-compound.standard-rubber", version: 1 },
     },
     // Soft rubber: 30% more grip on pavement, peak and sliding alike, for
-    // twice the rolling drag. On grass the soil gives way first, so it
-    // matches standard rubber there.
+    // twice the rolling drag there. On grass the soil gives way first, so it
+    // matches standard rubber in every value.
     {
       derivationVersion: 1,
       peakGripCoefficient: 1.85,

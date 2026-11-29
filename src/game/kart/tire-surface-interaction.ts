@@ -24,7 +24,7 @@ export const STANDARD_COURSE_SURFACE: SurfaceMaterialReference = Object.freeze({
 // This is contact evidence, never a modification to that snapshot.
 export function resolveTireSurfaceInteraction(
   surfaceMaterial: SurfaceMaterialReference,
-  tireCompound: TireCompoundReference = STANDARD_TIRE_COMPOUND,
+  tireCompound: TireCompoundReference,
 ) {
   const interaction = getApprovedTireSurfaceInteraction({
     derivationVersion: 1,

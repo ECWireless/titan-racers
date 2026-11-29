@@ -258,15 +258,19 @@ test("ships versioned construction, tire, and environment material registries", 
   for (const surfaceMaterial of APPROVED_SURFACE_MATERIALS.filter(({ id }) =>
     id.endsWith("-grass"),
   )) {
-    const [standard, soft] = APPROVED_TIRE_COMPOUNDS.map((tireCompound) => ({
-      ...getApprovedTireSurfaceInteraction({
-        derivationVersion: 1,
-        surfaceMaterial,
-        tireCompound,
+    const [standard, ...others] = APPROVED_TIRE_COMPOUNDS.map(
+      (tireCompound) => ({
+        ...getApprovedTireSurfaceInteraction({
+          derivationVersion: 1,
+          surfaceMaterial,
+          tireCompound,
+        }),
+        tireCompound: null,
       }),
-      tireCompound: null,
-    }));
-    expect(soft, surfaceMaterial.id).toEqual(standard);
+    );
+    for (const other of others) {
+      expect(other, surfaceMaterial.id).toEqual(standard);
+    }
   }
 
   for (const material of APPROVED_CONSTRUCTION_MATERIALS) {
