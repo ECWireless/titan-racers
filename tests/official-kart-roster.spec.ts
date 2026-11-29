@@ -8,9 +8,11 @@ import {
   createHandlingKartDocument,
   HANDLING_KART_ID,
 } from "../src/game/kart/handling-kart-document";
+import { playableOfficialKarts } from "../src/components/official-karts";
 import { validateKartAssembly } from "../src/game/kart/kart-assembly-validation";
 import { deriveKartSnapshot } from "../src/game/kart/kart-derivation";
 import {
+  createBundledOfficialKartRoster,
   createOfficialKartDocument,
   createOfficialKartRosterDocuments,
   OFFICIAL_KART_IDS,
@@ -30,7 +32,7 @@ const expectedSpecialization = {
   [HANDLING_KART_ID]: {
     suspension: "suspension.compliant-long",
     transmission: "transmission.short-8to1",
-    wheel: "wheel-tire.small-standard",
+    wheel: "wheel-tire.small-soft",
   },
   [SPEED_KART_ID]: {
     suspension: "suspension.firm-short",
@@ -79,6 +81,42 @@ test("ships three fresh deterministic official kart assemblies", () => {
     expect(document).not.toHaveProperty("physicalProfile");
     expect(document).not.toHaveProperty("playerStats");
   });
+});
+
+test("drops a kart made of a part this build does not know", () => {
+  const roster = createBundledOfficialKartRoster();
+  expect(playableOfficialKarts(roster)).toHaveLength(3);
+
+  // What a page loaded before a part shipped is sent once a kart uses it.
+  const later = structuredClone(roster) as typeof roster;
+  const handling = later.karts.find(
+    (entry) => "document" in entry && entry.kartId === HANDLING_KART_ID,
+  );
+  if (!handling || !("document" in handling)) throw new Error("No kart.");
+  handling.document.componentInstances
+    .filter(({ id }) => id.startsWith("wheel-"))
+    .forEach(({ definition }) => {
+      (definition as { id: string }).id = "wheel-tire.not-yet-shipped";
+    });
+
+  expect(
+    playableOfficialKarts(later).map(({ document }) => document.kartId),
+  ).toEqual([BALANCED_KART_ID, SPEED_KART_ID]);
+});
+
+test("fits soft tires to the Handling Kart alone", () => {
+  for (const document of createOfficialKartRosterDocuments()) {
+    expect(
+      deriveKartSnapshot(document).registryReferences.tireCompound,
+      document.kartId,
+    ).toEqual({
+      id:
+        document.kartId === HANDLING_KART_ID
+          ? "tire-compound.soft-rubber"
+          : "tire-compound.standard-rubber",
+      version: 1,
+    });
+  }
 });
 
 test("constructs each specialization from approved component revisions", () => {

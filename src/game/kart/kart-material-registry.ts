@@ -97,6 +97,12 @@ export const APPROVED_TIRE_COMPOUNDS = deepFreeze(
       summary: "The common sealed tire construction used by the initial wheel options.",
       version: 1,
     },
+    {
+      id: "tire-compound.soft-rubber",
+      label: "Soft rubber",
+      summary: "A softer sealed tire that grips pavement harder and rolls on it with twice the drag.",
+      version: 1,
+    },
   ]),
 );
 
@@ -154,6 +160,39 @@ export const APPROVED_TIRE_SURFACE_INTERACTIONS = deepFreeze(
       slidingSlipAngleDegrees: 24,
       surfaceMaterial: { id: "surface.lawn-grass", version: 1 },
       tireCompound: { id: "tire-compound.standard-rubber", version: 1 },
+    },
+    // Soft rubber: 30% more grip on pavement, peak and sliding alike, for
+    // twice the rolling drag there. On grass the soil gives way first, so it
+    // matches standard rubber in every value.
+    {
+      derivationVersion: 1,
+      peakGripCoefficient: 1.85,
+      peakSlipAngleDegrees: 5,
+      rollingResistanceCoefficient: 0.05,
+      slidingGripCoefficient: 1.28,
+      slidingSlipAngleDegrees: 18,
+      surfaceMaterial: { id: "surface.standard-course", version: 1 },
+      tireCompound: { id: "tire-compound.soft-rubber", version: 1 },
+    },
+    {
+      derivationVersion: 1,
+      peakGripCoefficient: 0.85,
+      peakSlipAngleDegrees: 8,
+      rollingResistanceCoefficient: 0.12,
+      slidingGripCoefficient: 0.65,
+      slidingSlipAngleDegrees: 24,
+      surfaceMaterial: { id: "surface.short-grass", version: 1 },
+      tireCompound: { id: "tire-compound.soft-rubber", version: 1 },
+    },
+    {
+      derivationVersion: 1,
+      peakGripCoefficient: 0.85,
+      peakSlipAngleDegrees: 8,
+      rollingResistanceCoefficient: 0.28,
+      slidingGripCoefficient: 0.65,
+      slidingSlipAngleDegrees: 24,
+      surfaceMaterial: { id: "surface.lawn-grass", version: 1 },
+      tireCompound: { id: "tire-compound.soft-rubber", version: 1 },
     },
   ]),
 );

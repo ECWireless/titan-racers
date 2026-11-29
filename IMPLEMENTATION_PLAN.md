@@ -368,6 +368,22 @@ First, small PRs before the course:
 - [x] PR 8.4: Touch steering dead zone. A touch-joystick push within 8° of
       straight up or down steers zero, easing back to normal steering by
       20°, so a thumb drifting off straight drives straight.
+- [ ] PR 8.5.1: Soft tires for the Handling Kart, landing before the
+      course's blockout because its bends are sized from them. A new soft
+      rubber compound grips pavement 30% harder (1.85 against 1.42), rolls
+      on it with twice the drag, costing about 1.4% of top speed, and
+      matches standard rubber on grass. A new small wheel-and-tire part
+      carries it, the Handling Kart's design uses that part, and a race
+      reads each kart's own compound. In the game the Handling Kart corners
+      27% harder at 3 m/s and 17% harder at 7.5 m/s, and pulls away a
+      little harder; the Balanced and Speed karts are unchanged. Scores and
+      ghosts already record the kart revision that set them, so boards and
+      ghosts carry on, with no new physics version. From this build on, a
+      page loaded before a part shipped drops any kart that uses it until
+      it reloads. Rollout: at a quiet time a day or more after deploying,
+      load the official design in the admin kart builder, save, and publish
+      the Handling Kart. A page open since before the deploy cannot start a
+      race in the new kart until it reloads.
 
 Then the course:
 

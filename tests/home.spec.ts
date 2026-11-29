@@ -13,6 +13,7 @@ import {
 } from "../src/game/course/course-water";
 import { deriveKartCcdConfiguration } from "../src/game/collision/kart-collision-model";
 import { createKartDevelopmentValues } from "../src/game/kart/kart-development-values";
+import { DEFAULT_TIRE_SURFACE_INTERACTION } from "../src/game/kart/tire-surface-interaction";
 import { createBalancedKartDocument } from "../src/game/kart/balanced-kart-document";
 import { createHandlingKartDocument } from "../src/game/kart/handling-kart-document";
 import { createSpeedKartDocument } from "../src/game/kart/speed-kart-document";
@@ -52,6 +53,7 @@ const SPEED_KART_DOCUMENT = createSpeedKartDocument();
 const SPEED_KART_SNAPSHOT = deriveKartSnapshot(SPEED_KART_DOCUMENT);
 const BALANCED_KART_DEVELOPMENT_VALUES = createKartDevelopmentValues(
   BALANCED_KART_SNAPSHOT.physicalProfile,
+  BALANCED_KART_SNAPSHOT.registryReferences.tireCompound,
 );
 const BALANCED_KART_CONTACT_PLANE_Y =
   BALANCED_KART_SNAPSHOT.geometry.wheelStations.reduce(
@@ -1814,9 +1816,9 @@ test.describe("home screen", () => {
     const runUpX = toeX + 4;
 
     // Measured from the hairpin with the throttle held: the Handling Kart
-    // reaches the kicker at its 8.2 m/s top speed, the Speed Kart at 13.
+    // reaches the kicker at its 8.1 m/s top speed, the Speed Kart at 13.
     for (const [kart, speed, minimumRise] of [
-      ["Handling Kart", 8.2, 0.1],
+      ["Handling Kart", 8.1, 0.1],
       ["Speed Kart", 13, 0.25],
     ] as const) {
       await page.goto("/");
@@ -3206,6 +3208,88 @@ test.describe("home screen", () => {
       Math.ceil(0.1 / DEFAULT_FIXED_STEP_SECONDS),
     );
     expect(maximumAngularSpeed, evidence).toBeLessThan(5);
+  });
+
+  test("corners the Handling Kart harder on its soft tires", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await useBundledHandlingKart(page);
+    await page.goto("/?sandbox-course");
+    await startSoloRace(page);
+
+    const canvas = page.getByTestId("solo-time-trial-canvas");
+    await advanceRaceToRacing(canvas);
+    await canvas.click();
+    const start = await getKartDebugState(canvas);
+    // Half a second of full lock from 3 m/s on the start's pavement.
+    const corner = async () => {
+      await setKartDebugPose(canvas, {
+        linearVelocity: {
+          x: start.forward.x * 3,
+          y: 0,
+          z: start.forward.z * 3,
+        },
+        position: { x: start.x, y: start.y, z: start.z },
+        rotation: { x: 0, y: start.rotationY, z: 0 },
+      });
+      await page.keyboard.down("ArrowLeft");
+      try {
+        const samples = await stepSimulationWithKartSamples(
+          canvas,
+          Math.ceil(0.5 / DEFAULT_FIXED_STEP_SECONDS),
+        );
+        const settled = samples.slice(Math.floor(samples.length / 2));
+        expect(
+          settled.every(({ wheelSurfaceMaterials }) =>
+            Object.values(wheelSurfaceMaterials).every(
+              (material) => material?.id === "surface.standard-course",
+            ),
+          ),
+        ).toBe(true);
+        expect(Math.min(...settled.map(({ supportCount }) => supportCount)))
+          .toBe(4);
+        return (
+          settled.reduce(
+            (sum, { linearVelocity, yawRate }) =>
+              sum +
+              Math.abs(yawRate) * Math.hypot(linearVelocity.x, linearVelocity.z),
+            0,
+          ) / settled.length
+        );
+      } finally {
+        await page.keyboard.up("ArrowLeft");
+      }
+    };
+
+    const soft = await corner();
+    // The same kart on standard rubber's pavement values.
+    await canvas.evaluate((element, standardRubber) =>
+      element.dispatchEvent(
+        new CustomEvent("setKartDevelopmentValues", {
+          detail: {
+            values: {
+              peakGripCoefficient: standardRubber.peakGripCoefficient,
+              rollingResistanceCoefficient:
+                standardRubber.rollingResistanceCoefficient,
+              slidingGripCoefficient: standardRubber.slidingGripCoefficient,
+            },
+          },
+        }),
+      ),
+      { ...DEFAULT_TIRE_SURFACE_INTERACTION },
+    );
+    const standard = await corner();
+
+    expect(
+      HANDLING_KART_SNAPSHOT.registryReferences.tireCompound.id,
+    ).toBe("tire-compound.soft-rubber");
+    // Both runs turned: a still kart would make the ratio meaningless.
+    expect(standard, JSON.stringify({ soft, standard })).toBeGreaterThan(3);
+    expect(soft / standard, JSON.stringify({ soft, standard })).toBeGreaterThan(
+      1.15,
+    );
+    expect(soft / standard).toBeLessThan(1.6);
   });
 
   test("steers the front wheels while turning the solo kart", async ({

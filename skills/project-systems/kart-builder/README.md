@@ -179,6 +179,14 @@ revision-bound previews live in [`kart-thumbnails`](../kart-thumbnails/README.md
 
 ## Known Limits
 
+A page does not learn of parts that ship after it loaded. Once a kart using
+a new part is published, such a page drops that kart from its roster until
+it reloads: the player cannot pick it, and in a room an opponent racing it
+is unseen, though its touches still push the player. A page from before PR
+8.5.1 offers the
+kart and then fails to start the race, with a Reload button. So publish a
+kart that uses a new part at a quiet time, well after the deploy.
+
 Official vs. community status is not server-owned and request hardening is
 incomplete. Community kart publishing must fix both.
 

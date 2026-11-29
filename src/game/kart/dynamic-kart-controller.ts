@@ -57,6 +57,7 @@ import type { KartInertiaTensor } from "./kart-principal-axes";
 import {
   resolveTireSurfaceInteraction,
   type SurfaceMaterialReference,
+  type TireCompoundReference,
   type TireSurfaceInteractionProfile,
 } from "./tire-surface-interaction";
 import {
@@ -90,6 +91,9 @@ type DynamicKartControllerOptions = {
   onFallReset: () => void;
   physicalProfile: KartPhysicalProfile;
   steeringGeometry: KartSteeringGeometry;
+  /** The kart's tires, for surfaces other than pavement. */
+  tireCompound: TireCompoundReference;
+  /** The kart's tires on pavement. */
   tireSurfaceInteraction: TireSurfaceInteractionProfile;
   surfaceResolver: CourseSurfaceResolver;
   wheels: readonly DynamicWheel[];
@@ -501,7 +505,7 @@ export class DynamicKartController implements KartController {
       // only explicitly authored other surfaces replace the contact interaction.
       const interaction =
         material && material.id !== "surface.standard-course"
-          ? resolveTireSurfaceInteraction(material)
+          ? resolveTireSurfaceInteraction(material, this.options.tireCompound)
           : this.tireSurfaceInteraction;
       const relativePoint = stableContactPoint.sub(bodyPosition);
       const angularPointVelocity = new pc.Vec3().cross(

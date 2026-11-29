@@ -8,6 +8,9 @@ import {
 } from "../physics/world-environment";
 import {
   DEFAULT_TIRE_SURFACE_INTERACTION,
+  resolveTireSurfaceInteraction,
+  STANDARD_COURSE_SURFACE,
+  type TireCompoundReference,
   type TireSurfaceInteractionProfile,
 } from "./tire-surface-interaction";
 
@@ -81,11 +84,22 @@ export const DEFAULT_KART_DEVELOPMENT_VALUES: KartDevelopmentValues = {
   suspensionSpringRate: DEFAULT_KART_PHYSICAL_PROFILE.suspension.springRate,
 };
 
+/** A kart's values: its physical profile, and its tires on pavement. */
 export function createKartDevelopmentValues(
   profile: KartPhysicalProfile,
+  tireCompound: TireCompoundReference,
 ): KartDevelopmentValues {
+  const pavement = resolveTireSurfaceInteraction(
+    STANDARD_COURSE_SURFACE,
+    tireCompound,
+  );
   return {
     ...DEFAULT_KART_DEVELOPMENT_VALUES,
+    peakGripCoefficient: pavement.peakGripCoefficient,
+    peakSlipAngleDegrees: pavement.peakSlipAngleDegrees,
+    rollingResistanceCoefficient: pavement.rollingResistanceCoefficient,
+    slidingGripCoefficient: pavement.slidingGripCoefficient,
+    slidingSlipAngleDegrees: pavement.slidingSlipAngleDegrees,
     aerodynamicDragArea: profile.aerodynamics.dragArea,
     maxForwardSpeed: profile.drivetrain.noLoadSpeed,
     maximumBrakingForce: profile.brakes.maximumServiceBrakeForce,

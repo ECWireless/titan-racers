@@ -10,6 +10,7 @@ import {
   resolveKartDevelopmentValues,
 } from "../src/game/kart/kart-development-values";
 import { DEFAULT_KART_PHYSICAL_PROFILE } from "../src/game/kart/kart-physical-profile";
+import { STANDARD_TIRE_COMPOUND } from "../src/game/kart/tire-surface-interaction";
 
 test.describe("kart development values", () => {
   test("keeps every diagnostic default inside its development bounds", () => {
@@ -94,7 +95,7 @@ test.describe("kart development values", () => {
           KART_DEVELOPMENT_VALUE_BOUNDS.maximumDriveForce.maximum + 15,
       },
     };
-    const baseline = createKartDevelopmentValues(profile);
+    const baseline = createKartDevelopmentValues(profile, STANDARD_TIRE_COMPOUND);
 
     expect(applyKartDevelopmentOverrides(baseline, {})).toEqual(baseline);
     expect(
@@ -103,13 +104,47 @@ test.describe("kart development values", () => {
     ).toEqual(profile);
   });
 
-  test("clamps only the development values a session overrides", () => {
-    const baseline = createKartDevelopmentValues({
-      ...DEFAULT_KART_PHYSICAL_PROFILE,
-      aerodynamics: {
-        dragArea: KART_DEVELOPMENT_VALUE_BOUNDS.aerodynamicDragArea.maximum * 2,
-      },
+  test("takes a kart's grip on pavement from its tire compound", () => {
+    const standard = createKartDevelopmentValues(
+      DEFAULT_KART_PHYSICAL_PROFILE,
+      STANDARD_TIRE_COMPOUND,
+    );
+    const soft = createKartDevelopmentValues(DEFAULT_KART_PHYSICAL_PROFILE, {
+      id: "tire-compound.soft-rubber",
+      version: 1,
     });
+
+    expect(standard).toEqual(DEFAULT_KART_DEVELOPMENT_VALUES);
+    expect(soft).toEqual({
+      ...standard,
+      peakGripCoefficient: 1.85,
+      rollingResistanceCoefficient: 0.05,
+      slidingGripCoefficient: 1.28,
+    });
+    // Sliding keeps its share of the peak, so the tire lets go the same way.
+    expect(soft.slidingGripCoefficient / soft.peakGripCoefficient).toBeCloseTo(
+      standard.slidingGripCoefficient / standard.peakGripCoefficient,
+      2,
+    );
+    expect(() =>
+      createKartDevelopmentValues(DEFAULT_KART_PHYSICAL_PROFILE, {
+        id: "tire-compound.unknown",
+        version: 1,
+      }),
+    ).toThrow("unavailable");
+  });
+
+  test("clamps only the development values a session overrides", () => {
+    const baseline = createKartDevelopmentValues(
+      {
+        ...DEFAULT_KART_PHYSICAL_PROFILE,
+        aerodynamics: {
+          dragArea:
+            KART_DEVELOPMENT_VALUE_BOUNDS.aerodynamicDragArea.maximum * 2,
+        },
+      },
+      STANDARD_TIRE_COMPOUND,
+    );
     const values = applyKartDevelopmentOverrides(baseline, {
       maxForwardSpeed: 500,
       maximumDriveForce: Number.NaN,
