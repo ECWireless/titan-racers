@@ -19,8 +19,8 @@ accepted; the app, README, and durable docs take over from there.
   follow-ups, #30–#57 with the PR 4.5.2 closeout, #59–#63, #64–#70 with
   the Phase 6 closeout, the Phase 6 addendum #71–#76, and #77–#80 with
   Phase 7's integration review).
-- **Now:** Phase 8's second official course: debrief its site, route, and
-  layout.
+- **Now:** Phase 8's second official course, Longeron Crossing: PR 8.5.2,
+  the Handling Kart's top speed.
 - **Next:** Phase 9, starting with PR 9.1, Steam Deck.
 
 ## Guiding Decisions
@@ -205,8 +205,8 @@ Decisions from completed phases that later phases rely on:
   upload assets.
 - **Island Three is the enclosure for every course,** and courses name their
   enclosure and placement. Physics is true-scale rotating-habitat gravity and
-  Coriolis under versioned physics; low-gravity racing belongs to Phase 8's
-  or Phase 10's course.
+  Coriolis under versioned physics; low-gravity racing belongs to Phase 10's
+  course.
 - **Race sound is one-way from physics.** Sound is generated with Web Audio,
   and CC0 recordings are used where synthesis does not read. A kart's voices
   are the motor, tire roll, and scrub (16 nodes each) and a body scrape (5),
@@ -368,7 +368,7 @@ First, small PRs before the course:
 - [x] PR 8.4: Touch steering dead zone. A touch-joystick push within 8° of
       straight up or down steers zero, easing back to normal steering by
       20°, so a thumb drifting off straight drives straight.
-- [ ] PR 8.5.1: Soft tires for the Handling Kart, landing before the
+- [x] PR 8.5.1: Soft tires for the Handling Kart, landing before the
       course's blockout because its bends are sized from them. A new soft
       rubber compound grips pavement 30% harder (1.85 against 1.42), rolls
       on it with twice the drag, costing about 1.4% of top speed, and
@@ -385,25 +385,115 @@ First, small PRs before the course:
       the Handling Kart. A page open since before the deploy cannot start a
       race in the new kart until it reloads.
 
-Then the course:
+Then the course, **Longeron Crossing**, debriefed 2026-11-27 to 2026-11-29
+and laid out again beat by beat, 2026-12-01 to 2026-12-03:
 
-- [ ] Debrief its site in Island Three, its route, and its layout at kart
+- [x] Debrief its site in Island Three, its route, and its layout at kart
       scale before building.
-- [ ] Decide whether this course or Phase 10's shows lower gravity. One of
-      them must. Gravity falls with distance from the axis: the end-cap
-      terraces top out at 0.7 R (about 0.7 g), so clearly low gravity means
-      a course near the hub. Either needs the placement rules in
-      `docs/island-three.md`, which keep courses clear of the caps and the
-      axis, to change.
-- [ ] Remove rough-course and Falls View Park assumptions from shared race
-      systems while keeping official-course selection and recovery working,
-      and let a room's host pick either official course. A course board's
-      Race and Copy link ghost buttons must name its course; today they
-      assume Falls View Park.
-- [ ] Measure a four-kart room race on the iPhone (`?perf=1`) with Phase 7's
-      CAD parts, linkages, and cables, which no room race has measured yet:
-      an opponent may draw more than twice when its parts use several
-      finishes.
+  - **Scale first.** The karts are 1:10: 38–46 cm wide, 40–52 cm long,
+    16–19 cm tall, and cover 8–17 m a second. The course is a full-size
+    village seen from 30 cm up. Its streets are wide and open, so a kart
+    has room to choose a line and to pass, and a kart drives under what
+    people walk round: benches, swing seats, a rope bridge.
+  - **Places are built for people first.** Every place is laid out as the
+    villagers would build and use it, and the race is found through it.
+    Nothing is built across a path, and no path is laid to suit a kart.
+  - **Site.** A new village on Falls View Park's own valley floor, 1.3 km
+    anti-sunward of the park and 1.1 km up the valley's side from its
+    centre line (axial 12,200 m, azimuth 135.8°), on level ground at 1 g.
+    Each course shows in the distance from the other. It races just past
+    noon (mirror angle 53°, the first whole degree at which its mirror's
+    band reaches the site), so it has sun shadows where the park has
+    floodlights.
+  - **The valleys.** Each valley has its own character and its own
+    radio-control skill
+    ([Island Three](docs/island-three.md#the-three-valleys)). All three
+    demo courses stand in the first, the Old Valley, whose skill is karts.
+  - **Style.** The Old Valley builds in "Block, Tar, Timber": pale stucco
+    over block, black tar-tile roofs, and timber only where it is shared
+    (the market hall, doors, furniture). It keeps its spares and shows its
+    repairs. The style guide lands with PR 8.7's kit.
+  - **The races are underground,** as at the park: the youth's own kit is
+    chalk, phones on apple crates, and borrowed doors, boards, carpet, and
+    pallets. Nothing looks official.
+  - **The lap,** about 290 m, anticlockwise from a chalk line on Market
+    Lane. It is six beats, each its own place and its own one thing to ask
+    of the driver. Each was agreed as a to-scale layout and concept
+    paintings, then built in the blockout and driven, before the next.
+    1. **Market Lane, the slalom.** A sprint between two rows of stalls,
+       then the lane kinks 30° and stalls set end-on from alternate sides
+       make a weave.
+    2. **The back lane, blind corners.** 3 m wide between yard walls, then
+       through the playground under its swings and rope bridge. A raised
+       garden bed keeps the play area off the footpath, which is the long
+       way round.
+    3. **The market hall, the Long Table.** Up a ramp, along the top of
+       the hall's long table, and off its end.
+    4. **The square, the carousel.** One long bend round the lime, with
+       apple crates set outside it.
+    5. **The roofs, the gap.** Up the builders' scaffold ramp (23 m, 6.5°)
+       onto the first workshop's flat roof, 2.6 m up, along its lane, and
+       off a kicker of propped doors over the 2 m ginnel onto the second
+       roof. The roofs have no kerbs or rails: every edge is an open drop.
+    6. **The way down, the drop.** Off the second roof's end, blind, onto
+       the timber store's lean-to roof and the boards leaned from its low
+       edge; across the timber yard and left out of its gate; up the cart
+       track through the orchard; and round the end house onto Market Lane.
+    Two laps.
+  - **The Handling Kart is behind on this lap.** The lap came out roomier
+    and faster than first planned, and soft tires alone do not make up for
+    the Handling Kart's top speed: by an estimate from the karts' own
+    numbers it is about 7 s a lap behind the other two (36 s against
+    28–29 s), ahead only in the square.
+    PR 8.5.2 raises its top speed.
+- [x] Lower gravity belongs to Phase 10's course, not this one.
+- [x] PR 8.5: Blockout. The lap as plain boxes, built by
+      `pnpm course:longeron-crossing` from the layout's coordinates into a
+      bundled seed, and open only in development builds
+      (`?longeron-crossing`). It proves the layout by driving: the feature
+      lead drove each beat as it was built and then the whole lap. The
+      four-kart room race on the iPhone that the plan had owed since
+      Phase 7 was dropped by the feature lead on 2026-12-03.
+- [ ] PR 8.5.2: The Handling Kart's top speed, raised by 30–40% so that it
+      is the kart to pick on Longeron Crossing. The amount is settled on
+      the course with a temporary switch to compare, and the square's
+      width is checked again afterwards.
+- [ ] PR 8.5.3: Things to knock off. Loose objects a kart can shove or
+      send flying, such as the square's apple crates and the crockery on
+      the Long Table, in place of the blockout's fixed ones.
+- [ ] PR 8.6: Course choice. One list of official courses replaces the
+      rough-course and Falls View Park assumptions in shared race systems,
+      with recovery still working on each.
+  - Solo: Time Trial, then the course, then the kart, then the race. The
+    ghost step goes; Ghost becomes a three-way setting (Course best, Your
+    best, Off) in home's menu and the pause menu.
+  - A course board's Race and Copy link buttons name their course. A
+    ghost link races that ghost on its course and skips the course step;
+    links from before this name no course and mean Falls View Park.
+  - A room opens on Falls View Park. Its host picks the course in the
+    lobby and may change it between races, which clears everyone's ready.
+  - Each course has its own leaderboard, and scores already count the top
+    20 of every course's board.
+- [ ] PR 8.7: The Old Valley's kit. Pitched tile roofs, the stucco, tar,
+      and timber finishes, the kit pieces, the village's place in the
+      valley's painted land, and its midday sun.
+- [ ] PR 8.8: Dressing. The village built from the kit, with the youth's
+      borrowed objects; each course painted into the other's distant
+      view; and Falls View Park's timing portal removed (its post, clamp,
+      and crossbeam go, its work light hangs from the ceiling, and the park
+      keeps its leaderboard), so both courses' races look unsanctioned.
+- [ ] PR 8.9: Publish and close. Thumbnail, publication, leaderboard, and
+      the phase's integration review.
+- [ ] PR 8.10: Automated course QA. On request ("run QA on a course for
+      an hour"), drive a course without a person, give a short report, and
+      fix what the feature lead picks from it. It covers three things:
+      performance; bugs, such as karts spinning on seemingly nothing on
+      Falls View Park's wooden ramp; and feel, the hard part, whose measure
+      the feature lead and the agent work out together as the QA improves.
+      It builds an automatic driver. Its first cases are the two Falls
+      View Park browser tests that fail locally (the storm drain and berm
+      climb, and the levee kicker) and the Speed Kart's nose-dive off
+      Longeron Crossing's kicker.
 
 **Done when:** the second course is published, races two laps solo and in a
 room, has its own leaderboard, and holds the phone budget.
@@ -509,7 +599,13 @@ comments, and leaderboard eligibility for community karts.
 **Goal:** a third official course, in a city, after Phase 8's town.
 
 - [ ] Debrief its site, route, and layout at kart scale before building.
-- [ ] Show lower gravity, unless Phase 8's course already does.
+- [ ] Show lower gravity: Phase 8's course races at 1 g. Gravity falls with
+      distance from the axis: the end-cap terraces top out at 0.7 R (about
+      0.7 g), so clearly low gravity means a course near the hub, and the
+      placement rules in `docs/island-three.md`, which keep courses clear
+      of the caps and the axis, must change.
+- [ ] Stand in the Old Valley, with Falls View Park and Longeron Crossing,
+      and build in its style, stacked to five storeys.
 
 **Done when:** the third course is published, races two laps solo and in a
 room, has its own leaderboard, and holds the phone budget.

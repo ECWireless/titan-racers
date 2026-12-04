@@ -21,7 +21,8 @@
     "db:bootstrap-admin": "tsx scripts/bootstrap-admin.ts",
     "db:anonymize-user": "tsx scripts/anonymize-user.ts",
     "db:reset-course-seed": "tsx scripts/reset-course-seed.ts",
-    "docs:generate-kart-catalog": "tsx scripts/generate-kart-catalog.ts"
+    "docs:generate-kart-catalog": "tsx scripts/generate-kart-catalog.ts",
+    "course:longeron-crossing": "tsx scripts/build-longeron-crossing.ts"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.16",

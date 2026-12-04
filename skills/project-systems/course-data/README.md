@@ -59,6 +59,18 @@ own editor commands or persistence UI.
   captures in `public/images/courses/`, mapped in
   `src/components/home-steps.tsx`.
   `BUNDLED_COURSE_DOCUMENTS` maps each official course to its seed.
+- `src/game/course/longeron-crossing.v13.json` seeds the village course,
+  `longeron-crossing`: for now a blockout, plain boxes at the agreed
+  layout's sizes, open only in development builds (`/?longeron-crossing`).
+  It is never edited by hand: `src/game/course/longeron-crossing-blockout.ts`
+  builds it from the layout's coordinates, one section per beat of the lap
+  (Market Lane, the back lane and playground, the market hall, the square,
+  the roofs, the way down), then the gates and their recovery poses, and
+  `pnpm course:longeron-crossing` (`scripts/build-longeron-crossing.ts`)
+  writes it in canonical form and validates it. Its frame is +x sunward,
+  toward the falls, and +z toward the valley's centre line; Market Lane's
+  centre line is z 0 and its chalk line is at x 88. Each group of objects
+  carries a comment saying who put it there and why.
 - `src/game/course/course-clearing.ts` builds the habitat floor of a course's
   clearing from the enclosure model: outside the course's footprint, out to
   the clearing's 220 m edge, strips across the curve at most 10 m wide (their
@@ -144,6 +156,8 @@ own editor commands or persistence UI.
 - `tests/course-water.spec.ts` owns water volumes and drowning;
   `tests/course-bicycle-geometry.spec.ts` owns the bicycles' build, poses,
   colliders, and their contact with the crest's rail and wall.
+- `tests/longeron-crossing.spec.ts` owns the village blockout: the seed is
+  what its layout builds, and recovery and the grid are on open pavement.
 - `tests/course-document.spec.ts` owns schema, seed, catalog, stable-ID,
   checkpoint-order, canonical round-trip, invalid-input, and retained-geometry
   assertions.
