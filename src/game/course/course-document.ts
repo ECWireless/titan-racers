@@ -12,6 +12,7 @@ import { getCourseDoorType } from "./course-door-types";
 import { getCoursePoster } from "./course-posters";
 import fallsViewParkDocumentJson from "./falls-view-park.v13.json";
 import type { OfficialCourseId } from "./course-ids";
+import longeronCrossingDocumentJson from "./longeron-crossing.v13.json";
 import roughCourseDocumentJson from "./rough-course.v13.json";
 
 export const courseIdSchema = z
@@ -1762,9 +1763,14 @@ export const FALLS_VIEW_PARK_DOCUMENT = parseCourseDocument(
   fallsViewParkDocumentJson,
 );
 
+export const LONGERON_CROSSING_DOCUMENT = parseCourseDocument(
+  longeronCrossingDocumentJson,
+);
+
 /** Validated source seeds, used when no publication is available. */
 export const BUNDLED_COURSE_DOCUMENTS: Record<OfficialCourseId, CourseDocument> =
   {
     "falls-view-park": FALLS_VIEW_PARK_DOCUMENT,
+    "longeron-crossing": LONGERON_CROSSING_DOCUMENT,
     "rough-course": ROUGH_COURSE_DOCUMENT,
   };

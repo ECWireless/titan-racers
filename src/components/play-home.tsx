@@ -17,6 +17,7 @@ import {
 } from "@/game/course/course-document";
 import {
   CURRENT_GUEST_COURSE_ID,
+  LONGERON_CROSSING_COURSE_ID,
   SANDBOX_COURSE_ID,
 } from "@/game/course/course-ids";
 import { withAxisRampTest } from "@/game/course/axis-ramp-test";
@@ -121,12 +122,17 @@ function axisRampStartHeight() {
   return Number.isNaN(height) ? 0 : height;
 }
 
+// Development builds open the sandbox with `?sandbox-course` and the village
+// blockout with `?longeron-crossing`; players race the guest course.
 function soloCourseId() {
-  return process.env.NODE_ENV !== "production" &&
-    (new URLSearchParams(window.location.search).has("sandbox-course") ||
-      axisRampStartHeight() !== null)
-    ? SANDBOX_COURSE_ID
-    : CURRENT_GUEST_COURSE_ID;
+  if (process.env.NODE_ENV !== "production") {
+    const params = new URLSearchParams(window.location.search);
+    if (params.has("sandbox-course") || axisRampStartHeight() !== null) {
+      return SANDBOX_COURSE_ID;
+    }
+    if (params.has("longeron-crossing")) return LONGERON_CROSSING_COURSE_ID;
+  }
+  return CURRENT_GUEST_COURSE_ID;
 }
 
 // Only published revisions can count on the board, so these wait out a
