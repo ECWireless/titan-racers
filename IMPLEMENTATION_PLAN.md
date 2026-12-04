@@ -19,8 +19,8 @@ accepted; the app, README, and durable docs take over from there.
   follow-ups, #30–#57 with the PR 4.5.2 closeout, #59–#63, #64–#70 with
   the Phase 6 closeout, the Phase 6 addendum #71–#76, and #77–#80 with
   Phase 7's integration review).
-- **Now:** Phase 8's second official course, Longeron Crossing: PR 8.5, its
-  blockout.
+- **Now:** Phase 8's second official course, Longeron Crossing: PR 8.5.2,
+  the Handling Kart's top speed.
 - **Next:** Phase 9, starting with PR 9.1, Steam Deck.
 
 ## Guiding Decisions
@@ -402,8 +402,9 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
     anti-sunward of the park and 1.1 km up the valley's side from its
     centre line (axial 12,200 m, azimuth 135.8°), on level ground at 1 g.
     Each course shows in the distance from the other. It races just past
-    noon (mirror angle 53°, the earliest its mirror's band reaches the
-    site), so it has sun shadows where the park has floodlights.
+    noon (mirror angle 53°, the first whole degree at which its mirror's
+    band reaches the site), so it has sun shadows where the park has
+    floodlights.
   - **The valleys.** Each valley has its own character and its own
     radio-control skill
     ([Island Three](docs/island-three.md#the-three-valleys)). All three
@@ -446,7 +447,7 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
     28–29 s), ahead only in the square.
     PR 8.5.2 raises its top speed.
 - [x] Lower gravity belongs to Phase 10's course, not this one.
-- [ ] PR 8.5: Blockout. The lap as plain boxes, built by
+- [x] PR 8.5: Blockout. The lap as plain boxes, built by
       `pnpm course:longeron-crossing` from the layout's coordinates into a
       bundled seed, and open only in development builds
       (`?longeron-crossing`). It proves the layout by driving: the feature
