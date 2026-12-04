@@ -403,14 +403,14 @@
         "z": -1
       },
       "halfExtents": {
-        "x": 4,
+        "x": 7,
         "y": 1.5,
         "z": 0.4
       },
       "id": "checkpoint-end-house",
       "order": 12,
       "position": {
-        "x": 100,
+        "x": 103,
         "y": 1.5,
         "z": 9
       },
@@ -13802,7 +13802,7 @@
         "friction": 0.7,
         "halfExtents": {
           "x": 0.12,
-          "y": 0.03,
+          "y": 0.05,
           "z": 1.5
         },
         "offset": {
@@ -13831,7 +13831,7 @@
       "transform": {
         "position": {
           "x": 27.7,
-          "y": 0.48,
+          "y": 0.5,
           "z": 35.6
         },
         "rotation": {
@@ -13844,7 +13844,7 @@
         "material": "timber",
         "scale": {
           "x": 0.24,
-          "y": 0.06,
+          "y": 0.1,
           "z": 3
         },
         "shape": "box"
@@ -24846,7 +24846,7 @@
         "friction": 0.7,
         "halfExtents": {
           "x": 1.45,
-          "y": 0.03,
+          "y": 0.05,
           "z": 0.2
         },
         "offset": {
@@ -24875,7 +24875,7 @@
       "transform": {
         "position": {
           "x": 95.25,
-          "y": 0.73,
+          "y": 0.75,
           "z": 49.9
         },
         "rotation": {
@@ -24888,7 +24888,7 @@
         "material": "timber",
         "scale": {
           "x": 2.9,
-          "y": 0.06,
+          "y": 0.1,
           "z": 0.4
         },
         "shape": "box"

@@ -30,8 +30,16 @@ test("recovers and starts on open pavement", () => {
     transform.position.y + ("scale" in visual ? visual.scale.y / 2 : 0);
   const bottom = ({ transform, visual }: CourseObject) =>
     transform.position.y - ("scale" in visual ? visual.scale.y / 2 : 0);
-  /** How far a point is outside a box's footprint, measured in the box's own frame. */
+  const cylinders = document.objects.filter(
+    ({ collision }: CourseObject) => collision && collision.shape === "cylinder",
+  );
+  // A tree's trunk gets its collider when the race is built: here it is 0.5 m round the tree's place.
+  const trees = document.objects.filter((object: CourseObject) => "park" in object);
+  /** How far a point is outside a solid's footprint: a box's in its own frame, or a cylinder's. */
   const outside = ({ collision, transform }: CourseObject, point: { x: number; z: number }) => {
+    if (collision?.shape === "cylinder") {
+      return Math.hypot(point.x - transform.position.x, point.z - transform.position.z) - collision.radius;
+    }
     if (collision?.shape !== "box") return Infinity;
     const yaw = (transform.rotation.y * Math.PI) / 180;
     const dx = point.x - transform.position.x;
@@ -54,10 +62,11 @@ test("recovers and starts on open pavement", () => {
         )
         .map(top),
     );
-  /** Clear space round a point from every solid standing at a kart's height there. */
+  /** Clear space round a point from every upright solid standing at a kart's height there, and from every tree. */
   const clearance = (point: { x: number; y: number; z: number }) =>
     Math.min(
-      ...boxes
+      ...trees.map(({ transform }: CourseObject) => Math.hypot(point.x - transform.position.x, point.z - transform.position.z) - 0.5),
+      ...[...boxes, ...cylinders]
         .filter(
           (object) =>
             !(object.collision?.role === "drivable-surface" && top(object) <= point.y + 0.01) &&
@@ -75,7 +84,7 @@ test("recovers and starts on open pavement", () => {
   }
   for (let slot = 0; slot < 4; slot += 1) {
     const start = roomGridStart(document, slot);
-    expect(floorAt({ ...start, y: 0 }), `grid ${slot + 1}`).toBeCloseTo(0, 6);
-    expect(clearance({ ...start, y: 0 }), `grid ${slot + 1}`).toBeGreaterThan(0.3);
+    expect(floorAt(start), `grid ${slot + 1}`).toBeCloseTo(start.y, 6);
+    expect(clearance(start), `grid ${slot + 1}`).toBeGreaterThan(0.3);
   }
 });

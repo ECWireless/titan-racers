@@ -771,8 +771,8 @@ export function buildLongeronCrossingBlockout() {
   placed(
     "playground-seesaw",
     "timber",
-    { x: SEESAW.x, y: SEESAW.pivot + 0.03, z: SEESAW.z },
-    { x: 0.24, y: 0.06, z: SEESAW.length },
+    { x: SEESAW.x, y: SEESAW.pivot + THIN / 2, z: SEESAW.z },
+    { x: 0.24, y: THIN, z: SEESAW.length },
     { x: SEESAW.tilt, y: 0, z: 0 },
     { label: "Seesaw" },
   );
@@ -1294,7 +1294,7 @@ export function buildLongeronCrossingBlockout() {
   ([[94, 94.2], [96.3, 96.5]] as const).forEach((x, horse) => {
     box(`yard-saw-horse-${horse + 1}`, "timber", x, [0, 0.7], [49.3, 50.5], { label: "Saw horse" });
   });
-  box("yard-saw-board", "timber", [93.8, 96.7], [0.7, 0.76], [49.7, 50.1], { label: "Board across the saw horses" });
+  box("yard-saw-board", "timber", [93.8, 96.7], [0.7, 0.7 + THIN], [49.7, 50.1], { label: "Board across the saw horses" });
   // The handcart, left against the north wall by the gate's side of the yard.
   box("yard-handcart", "steel", [84.2, 85.9], [0, 0.5], [40.45, 41], { label: "Handcart" });
   box("yard-handcart-handle", "steel", [83.4, 84.2], [0.45, 0.5], [40.69, 40.76], { label: "Handcart handle", role: null });
@@ -1519,12 +1519,13 @@ export function buildLongeronCrossingBlockout() {
       rotation: vector(0, KART_YAW.north, 0),
     },
     {
-      // On the cart track beside the end house.
+      // Beside the end house, from its wall as far east as the orchard
+      // gate before it reaches, so a kart among the trees still counts.
       forward: { x: 0, y: 0, z: -1 },
-      halfExtents: vector(4, 1.5, 0.4),
+      halfExtents: vector(7, 1.5, 0.4),
       id: "checkpoint-end-house",
       order: 12,
-      position: vector(TRACK.x, 1.5, 9),
+      position: vector(TRACK.x + 3, 1.5, 9),
       recovery: {
         position: vector(TRACK.x, 0, 11),
         rotation: vector(0, KART_YAW.north, 0),
