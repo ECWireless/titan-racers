@@ -42,6 +42,25 @@ The sources do not specify these, so Titan Racers chooses them:
 - **Sunlight is not scaled for distance from the Sun.** The light level comes
   from the registry, not from where the habitat orbits.
 
+### The Three Valleys
+
+Titan Racers' own, and kept lean. Standing in Island Three comes from skill
+with radio-controlled machines, because robots gather resources and scout
+outside the habitat. The young prove themselves for the surface crews by
+building and driving, and each valley's youth keep to one kind of machine:
+
+| Valley | Name | Its skill | In the demo |
+| --- | --- | --- | --- |
+| First, at azimuth 120° | The Old Valley, the first settled | Karts | All three official courses |
+| Second | The Water Valley | Submersibles | Named only |
+| Third | Not yet named | Planes | Named only |
+
+The habitat sets every valley's bones (the floor, the windows, the frames),
+a valley sets its own character and building style, and each town adds one
+landmark and one trade. The Old Valley's style is in
+[the implementation plan](../IMPLEMENTATION_PLAN.md#phase-8-second-official-course)
+until its kit is built.
+
 ### Rendering
 
 The race draws the enclosure around the course as a distant layer
