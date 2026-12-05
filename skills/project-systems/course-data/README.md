@@ -63,9 +63,8 @@ own editor commands or persistence UI.
   `longeron-crossing`: for now a blockout, plain boxes at the agreed
   layout's sizes, open only in development builds (`/?longeron-crossing`).
   It is never edited by hand: `src/game/course/longeron-crossing-blockout.ts`
-  builds it from the layout's coordinates, one section per beat of the lap
-  (Market Lane, the back lane and playground, the market hall, the square,
-  the roofs, the way down), then the gates and their recovery poses, and
+  builds it from the layout's coordinates, section by section in lap
+  order, then the gates and their recovery poses, and
   `pnpm course:longeron-crossing` (`scripts/build-longeron-crossing.ts`)
   writes it in canonical form and validates it. Its frame is +x sunward,
   toward the falls, and +z toward the valley's centre line; Market Lane's
