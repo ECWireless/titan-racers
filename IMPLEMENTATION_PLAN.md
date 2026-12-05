@@ -416,8 +416,8 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
   - **The races are underground,** as at the park: the youth's own kit is
     chalk, phones on apple crates, and borrowed doors, boards, carpet, and
     pallets. Nothing looks official.
-  - **The lap,** about 290 m, anticlockwise from a chalk line on Market
-    Lane. It is six beats, each its own place and its own one thing to ask
+  - **The lap,** about 390 m, anticlockwise from a chalk line on Market
+    Lane. It is eight beats, each its own place and its own one thing to ask
     of the driver. Each was agreed as a to-scale layout and concept
     paintings, then built in the blockout and driven, before the next.
     1. **Market Lane, the slalom.** A sprint between two rows of stalls,
@@ -437,14 +437,26 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
        roof. The roofs have no kerbs or rails: every edge is an open drop.
     6. **The way down, the drop.** Off the second roof's end, blind, onto
        the timber store's lean-to roof and the boards leaned from its low
-       edge; across the timber yard and left out of its gate; up the cart
-       track through the orchard; and round the end house onto Market Lane.
+       edge, and along the paved path across a small green.
+    7. **The house, the straight shot.** Up a makeshift ramp (an old door
+       and odd planks) and in at the open front window of a cottage 19 m
+       deep: across the living room in the air, under the kitchen table,
+       down the back hall, through the sunroom, and out of the back doors.
+       The kart is lined up on the green, because there is no steering in
+       the air.
+    8. **The back yards, the hard stop.** The lap's only hard braking: out
+       of the back doors onto a lawn, left round the apple tree, then north
+       through four neighbors' yards. No gate joins one yard to the next,
+       because none would: the kart goes under a post-and-rail fence, under
+       apple trees trained along wires, through a slot the youth cut in the
+       foot of a hedge, and over a picket fence on their ramp. It leaves by
+       the end yard's own gate and runs home along Market Lane.
     Two laps.
   - **The Handling Kart is behind on this lap.** The lap came out roomier
     and faster than first planned, and soft tires alone do not make up for
     the Handling Kart's top speed: by an estimate from the karts' own
     numbers it is about 7 s a lap behind the other two (36 s against
-    28–29 s), ahead only in the square.
+    28–29 s, on the 290 m lap of PR 8.5), ahead only in the square.
     PR 8.5.2 closes the gap with a taller gearbox.
 - [x] Lower gravity belongs to Phase 10's course, not this one.
 - [x] PR 8.5: Blockout. The lap as plain boxes, built by
@@ -479,15 +491,37 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
     and publish the Handling Kart, at a quiet time. Production still had
     the kart on standard tires and the 8:1 on 2026-12-05, so this one
     publish carries PR 8.5.1's change too.
-- [ ] PR 8.5.3: A longer lap. On a phone the feature lead finishes the two
-      laps in about 1 m 15 s, which is about what most players will do in
-      their first few tries; the aim is about 1 m 40 s. That takes about
-      100 m more lap, from 290 m to about 390 m: two new beats at the east
-      end, in place of the cart track through the orchard, each agreed and
-      built beat by beat as the first six were. Beats 1 to 5 stay as built.
+- [x] PR 8.5.3: A longer lap. On the 290 m lap the feature lead finished
+      the two laps on a phone in about 1 m 15 s; the aim is about
+      1 m 40 s. The lap grows from
+      290 m to about 390 m with two new beats, the house and the back
+      yards, in place of the timber yard and the cart track through the
+      orchard. Each was agreed as a layout and paintings, built, and driven
+      by the feature lead, who also had four things moved that were too
+      easy to hit: the back lane's sorting crates, the climbing frame, the
+      kitchen table's legs, and the posts of the first yard's fence.
+  - **Test drives,** scripted in a temporary browser test that is not kept
+    in the repository: all three karts go through the house flat out
+    without touching anything, and at 6 m/s pass every yard fence and land
+    upright off the ramp. The Speed and Handling karts do the same flat
+    out. After the four moves, the Balanced and Speed karts were driven
+    through the yards again, from a crawl to flat out, and passed clean;
+    the house was not driven again after its table was lengthened.
+  - **Left as they are:** the chase camera passes through the kitchen table
+    top and through the hedge above the slot; the house's rooms have no
+    light of their own; a flat-out Speed Kart lands 0.7 m inside the end
+    yard's fence. PR 8.7's detail work and PR 8.10's course checks take
+    these up.
+  - **The lap times above** (28–29 s) were estimated on the 290 m lap and
+    are not redone here. The two-lap time on a phone is still to be
+    measured against the 1 m 40 s aim.
 - [ ] PR 8.5.4: Things to knock off. Loose objects a kart can shove or
       send flying, such as the square's apple crates and the crockery on
-      the Long Table, in place of the blockout's fixed ones.
+      the Long Table, in place of the blockout's fixed ones. The house and
+      yards add shoes and boots, chairs, a toy box, a coffee table, clay
+      pots, cushions, a watering can, a toy wagon, and a ball; the upturned
+      flowerpots round the first yard's bend are pass-through until then,
+      because fixed ones stopped a kart dead.
 - [ ] PR 8.6: Course choice. One list of official courses replaces the
       rough-course and Falls View Park assumptions in shared race systems,
       with recovery still working on each.
