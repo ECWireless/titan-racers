@@ -1815,8 +1815,10 @@ test.describe("home screen", () => {
     const lipX = toeX - 0.8;
     const runUpX = toeX + 4;
 
-    // Measured from the hairpin with the throttle held: the Handling Kart
-    // reaches the kicker at its 8.1 m/s top speed, the Speed Kart at 13.
+    // Measured from the hairpin with the throttle held: the Speed Kart
+    // reaches the kicker at 13 m/s. The Handling Kart's 8.1 m/s was its top
+    // speed on the 8:1 gearbox; on the 5:1 it arrives faster, not yet
+    // measured.
     for (const [kart, speed, minimumRise] of [
       ["Handling Kart", 8.1, 0.1],
       ["Speed Kart", 13, 0.25],

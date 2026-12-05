@@ -187,6 +187,11 @@ is unseen, though its touches still push the player. A page from before PR
 kart and then fails to start the race, with a Reload button. So publish a
 kart that uses a new part at a quiet time, well after the deploy.
 
+A page looks up a room opponent's kart by its ID alone, in the roster it
+loaded. Two players who joined either side of a republish each race their
+own revision, and each page draws, sounds, and collides the other's kart
+as its own copy of that kart. Republish at a quiet time for this too.
+
 Official vs. community status is not server-owned and request hardening is
 incomplete. Community kart publishing must fix both.
 

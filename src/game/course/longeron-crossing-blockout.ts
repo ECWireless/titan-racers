@@ -6,7 +6,7 @@
  *
  * Frame, in metres: +x sunward, toward the falls ("east" below); +z across
  * the valley toward its centre line ("south"); y up. Karts are 1:10, 38–46 cm
- * wide and 8–17 m/s flat out, so the lap is sized by seconds of driving,
+ * wide and 12–17 m/s flat out, so the lap is sized by seconds of driving,
  * not by the kart's body. Every place is laid out for the people who use
  * it, and the race is found through it.
  *
@@ -981,7 +981,8 @@ export function buildLongeronCrossingBlockout() {
   const SEAT = 2.4;
   /**
    * How far out the crates stand. At 5.25 m, and at 6 m, the Handling Kart
-   * flat out on full lock still met them; this leaves it room.
+   * on full lock at 8 m/s still met them; this leaves it room up to about
+   * 10 m/s, and above that it runs wide.
    */
   const ARC = 6.85;
   const CRATE = { height: 0.3, thick: 0.36 };

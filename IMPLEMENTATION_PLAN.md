@@ -19,8 +19,8 @@ accepted; the app, README, and durable docs take over from there.
   follow-ups, #30–#57 with the PR 4.5.2 closeout, #59–#63, #64–#70 with
   the Phase 6 closeout, the Phase 6 addendum #71–#76, and #77–#80 with
   Phase 7's integration review).
-- **Now:** Phase 8's second official course, Longeron Crossing: PR 8.5.2,
-  the Handling Kart's top speed.
+- **Now:** Phase 8's second official course, Longeron Crossing: PR 8.5.3,
+  a longer lap.
 - **Next:** Phase 9, starting with PR 9.1, Steam Deck.
 
 ## Guiding Decisions
@@ -445,7 +445,7 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
     the Handling Kart's top speed: by an estimate from the karts' own
     numbers it is about 7 s a lap behind the other two (36 s against
     28–29 s), ahead only in the square.
-    PR 8.5.2 raises its top speed.
+    PR 8.5.2 closes the gap with a taller gearbox.
 - [x] Lower gravity belongs to Phase 10's course, not this one.
 - [x] PR 8.5: Blockout. The lap as plain boxes, built by
       `pnpm course:longeron-crossing` from the layout's coordinates into a
@@ -454,11 +454,38 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
       lead drove each beat as it was built and then the whole lap. The
       four-kart room race on the iPhone that the plan had owed since
       Phase 7 was dropped by the feature lead on 2026-12-03.
-- [ ] PR 8.5.2: The Handling Kart's top speed, raised by 30–40% so that it
-      is the kart to pick on Longeron Crossing. The amount is settled on
-      the course with a temporary switch to compare, and the square's
-      width is checked again afterwards.
-- [ ] PR 8.5.3: Things to knock off. Loose objects a kart can shove or
+- [x] PR 8.5.2: The Handling Kart's top speed. The kart takes the Balanced
+      Kart's 5:1 gearbox in place of its Short 8:1. It is an existing part,
+      so no new part ships, and assemblers still swap whole parts and never
+      change one. Top speed rises from about 8.1 to 12.2 m/s (the Balanced
+      Kart's is 12.6), and its stats read acceleration 42, handling 81,
+      speed 41, stability 73 (were 77, 81, 10, 74). By the lap estimate it
+      laps Longeron Crossing in about 28 s, level with the other two
+      (28–29 s); the feature lead compared it with the old gearbox on the
+      course on 2026-12-04 and kept it.
+  - **The square** needs no widening. The kart lifts to about 10 m/s for
+    it; the Balanced Kart cannot hold the bend flat out either.
+  - **The roof gap** is no longer a flat-out jump for it. It reaches the
+    kicker at 10–11 m/s, against 8 before, and one of three flat-out test
+    runs landed nose-down and fell from the roof.
+  - **Falls View Park** is not measured: no automatic driver laps it yet.
+    The kart should now run with the Balanced Kart there. It reaches the
+    levee kicker at about 11–12 m/s, by estimate, where the browser test
+    still sends it at 8.1; PR 8.10's kicker case checks the landing.
+  - **The roster.** The Handling and Balanced karts now share a drivetrain,
+    and the Short 8:1 gearbox stays in the catalog with no official kart
+    using it.
+  - **Rollout:** load the official design in the admin kart builder, save,
+    and publish the Handling Kart, at a quiet time. Production still had
+    the kart on standard tires and the 8:1 on 2026-12-05, so this one
+    publish carries PR 8.5.1's change too.
+- [ ] PR 8.5.3: A longer lap. On a phone the feature lead finishes the two
+      laps in about 1 m 15 s, which is about what most players will do in
+      their first few tries; the aim is about 1 m 40 s. That takes about
+      100 m more lap, from 290 m to about 390 m: two new beats at the east
+      end, in place of the cart track through the orchard, each agreed and
+      built beat by beat as the first six were. Beats 1 to 5 stay as built.
+- [ ] PR 8.5.4: Things to knock off. Loose objects a kart can shove or
       send flying, such as the square's apple crates and the crockery on
       the Long Table, in place of the blockout's fixed ones.
 - [ ] PR 8.6: Course choice. One list of official courses replaces the
