@@ -54,8 +54,9 @@ sound, light, or reset.
 - `door.worn-steel@1` is a 40 kg leaf whose latch gives at 5.5 N·s, with
   2 N·m of hinge friction. A Balanced-mass kart hitting it square and low
   breaks the latch at about 4.5 m/s 0.75 m from the hinge, 6 m/s at the
-  middle, and 10 m/s 0.3 m from the hinge, at any substep count. A push at
-  the Speed kart's 34 N, or a 12 m/s hit 0.1 m from the hinge, never does.
+  middle, and 10 m/s 0.3 m from the hinge, at any substep count. A 34 N
+  push, harder than any official kart's, or a 12 m/s hit 0.1 m from the
+  hinge, never does.
   The tunnel is 4.5 m wide: a Balanced kart driven across it from a
   standstill at the far wall reaches about 7 m/s, so a deliberate run
   opens the door, and a glancing touch in the racing line does not. Little

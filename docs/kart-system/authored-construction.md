@@ -39,7 +39,11 @@ offset rather than copied from a visual transform.
 
 These predictions guided authoring of the three official karts. Their actual
 values come from derivation; see the generated catalog and the official kart
-documents.
+documents. The Handling Kart has since taken the Balanced Kart's 5:1 gearbox
+in place of the 8:1 (PR 8.5.2). The two now share peak drive force and
+no-load speed; the heavier Handling Kart accelerates a little less (11.97
+against 12.58 m/s²) and tops out a little lower (12.2 against 12.6 m/s). The
+table stays as the record of what was predicted.
 
 The first catalog uses one battery and one motor. Additional component choices
 exist only where the current solver represents their physical tradeoff.

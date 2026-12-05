@@ -151,8 +151,12 @@ systems.
 - A kart has one tire compound for all four wheels. The Handling Kart's soft
   rubber is its edge: at full lock on pavement it corners about 27% harder
   at 3 m/s than the same kart on standard rubber and 17% harder at 7.5 m/s,
-  measured in the game, and it pulls away a little harder. Its 8 m/s top
-  speed caps the gain in bends wider than about 6 m in radius.
+  measured in the game on the 8:1 gearbox it had then. On the 5:1 its
+  motor, not its grip, limits the launch, so the soft rubber no longer
+  helps it pull away. On that gearbox, which it shares with the Balanced
+  Kart, it tops out at about 12.2 m/s, 0.4 m/s under that kart, and at
+  full lock it holds about 10 m/s round a bend of 5.3 m radius (Longeron
+  Crossing's square); any faster and it runs wide.
 - The steering request follows the kart's pavement tires on every surface, so
   a kart on soft rubber turns in a little harder on grass at low speed though
   its grip there is the same.

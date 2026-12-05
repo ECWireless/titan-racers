@@ -31,7 +31,7 @@ const expectedSpecialization = {
   },
   [HANDLING_KART_ID]: {
     suspension: "suspension.compliant-long",
-    transmission: "transmission.short-8to1",
+    transmission: "transmission.balanced-5to1",
     wheel: "wheel-tire.small-soft",
   },
   [SPEED_KART_ID]: {
@@ -173,7 +173,7 @@ test("derives the intended official kart tradeoffs without stat overrides", () =
     speed: speed.playerStats,
   }).toEqual({
     balanced: { acceleration: 45, handling: 60, speed: 41, stability: 56 },
-    handling: { acceleration: 77, handling: 81, speed: 10, stability: 74 },
+    handling: { acceleration: 42, handling: 81, speed: 41, stability: 73 },
     speed: { acceleration: 11, handling: 54, speed: 88, stability: 44 },
   });
   expect({
@@ -216,13 +216,19 @@ test("derives the intended official kart tradeoffs without stat overrides", () =
     }
   }
 
-  expect(acceleration(handling)).toBeGreaterThan(acceleration(balanced));
-  expect(acceleration(balanced)).toBeGreaterThan(acceleration(speed));
-  expect(speed.physicalProfile.drivetrain.noLoadSpeed).toBeGreaterThan(
+  // Handling and Balanced share a gearbox, motor, battery, and wheel
+  // radius, so they push alike and run out of revs at the same speed;
+  // the heavier Handling Kart gives up a little acceleration for it.
+  expect(handling.physicalProfile.drivetrain.maximumDriveForce).toBe(
+    balanced.physicalProfile.drivetrain.maximumDriveForce,
+  );
+  expect(handling.physicalProfile.drivetrain.noLoadSpeed).toBe(
     balanced.physicalProfile.drivetrain.noLoadSpeed,
   );
-  expect(balanced.physicalProfile.drivetrain.noLoadSpeed).toBeGreaterThan(
-    handling.physicalProfile.drivetrain.noLoadSpeed,
+  expect(acceleration(balanced)).toBeGreaterThan(acceleration(handling));
+  expect(acceleration(handling)).toBeGreaterThan(acceleration(speed));
+  expect(speed.physicalProfile.drivetrain.noLoadSpeed).toBeGreaterThan(
+    balanced.physicalProfile.drivetrain.noLoadSpeed,
   );
   expect(handling.playerStats.handling).toBeGreaterThan(
     balanced.playerStats.handling,

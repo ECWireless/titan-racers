@@ -86,7 +86,7 @@ Exact densities and contact coefficients live in the
 | `material.engineering-polymer@1` — Engineering polymer | Low-mass flexible brackets and electronics trays. |
 | `material.polycarbonate-shell@1` — Polycarbonate shell | Thin impact-resistant bodywork. |
 | `tire-compound.standard-rubber@1` — Standard rubber | Shared sealed tire construction for the initial wheel options. |
-| `tire-compound.soft-rubber@1` — Soft rubber | A softer sealed tire: 30% more grip on pavement, peak and sliding alike, and twice the rolling drag there, which costs the Handling Kart about 1.4% of its top speed. |
+| `tire-compound.soft-rubber@1` — Soft rubber | A softer sealed tire: 30% more grip on pavement, peak and sliding alike, and twice the rolling drag there, which costs the Handling Kart about 2% of its top speed. |
 | `surface.standard-course@1` — Standard course surface | Baseline dry Demo v1 contact surface. |
 | `surface.short-grass@1` — Short grass | Dry, closely mown grass over firm soil. |
 | `surface.lawn-grass@1` — Lawn grass | Dry, longer uncut lawn grass over firm soil. |

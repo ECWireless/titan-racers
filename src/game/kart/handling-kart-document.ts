@@ -27,22 +27,23 @@ export const HANDLING_KART_CONFIG = {
     shockTowerThickness: 0.004,
     topDeck: { bottomY: 0.114, size: { x: 0.04, y: 0.002 } },
     // Raises the dogbones' inner ends so they stay in their slots at full
-    // bump.
-    transmissionRiser: 0.006,
+    // bump. The 5:1's outputs sit 2 mm lower than the 8:1's did, so this
+    // keeps them at the height they were.
+    transmissionRiser: 0.008,
   },
   frontShockLead: 0.01,
   kartId: HANDLING_KART_ID,
   motionRatio: 0.8,
   name: "Handling Kart",
   practicalDescriptor:
-    "Soft tires, a wide track, and short gearing favor quick cornering.",
+    "Soft tires, a wide track, and a short wheelbase favor quick cornering.",
   suspensionComponentPosition: "shock-midpoint",
   suspensionDefinitionId: "suspension.compliant-long",
   suspensionDefinitionVersion: 3,
   // The same wheel sag as before, with the shock at a 30° installation.
   suspensionRestCompression: 0.006 * Math.cos(RATED_SHOCK_INSTALLATION_RADIANS),
   trackWidth: 0.42,
-  transmissionDefinitionId: "transmission.short-8to1",
+  transmissionDefinitionId: "transmission.balanced-5to1",
   visualIdentity: {
     accentColor: "#7ee081",
     primaryColor: "#176b5b",
