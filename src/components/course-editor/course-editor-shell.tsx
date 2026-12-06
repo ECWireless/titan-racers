@@ -24,7 +24,7 @@ import {
   type CoursePublicationSummary,
   persistedCoursePublicationSchema,
 } from "@/game/course/course-publication";
-import { LEADERBOARD_COURSE_IDS } from "@/game/course/course-ids";
+import { isRaceCourseId } from "@/game/course/course-ids";
 import {
   COURSE_OBJECT_PRESETS,
   COURSE_EDITOR_CHECKPOINT_LIMIT,
@@ -710,9 +710,7 @@ export function CourseEditorShell({
    */
   function requestPublish() {
     if (
-      (LEADERBOARD_COURSE_IDS as readonly string[]).includes(
-        currentRevision.courseId,
-      ) &&
+      isRaceCourseId(currentRevision.courseId) &&
       currentRevision.publication
     ) {
       recoveryFocusRef.current =

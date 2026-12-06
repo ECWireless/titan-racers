@@ -16,10 +16,15 @@ import {
   type CourseDocument,
 } from "@/game/course/course-document";
 import {
-  CURRENT_GUEST_COURSE_ID,
-  LONGERON_CROSSING_COURSE_ID,
+  DEFAULT_RACE_COURSE_ID,
+  isRaceCourseId,
+  type RaceCourseId,
   SANDBOX_COURSE_ID,
 } from "@/game/course/course-ids";
+import {
+  type OfferedCourse,
+  offeredCoursesSchema,
+} from "@/game/course/offered-courses";
 import { withAxisRampTest } from "@/game/course/axis-ramp-test";
 import { prewarmCourseScene } from "@/game/course/course-prewarm";
 import { loadCourseSurfaceImages } from "@/game/course/course-surface-textures";
@@ -39,19 +44,16 @@ import { fetchRaceGhost, fetchRacerGhost } from "@/game/ghost/board-ghost";
 import {
   type BoardGhost,
   type DeviceGhost,
-  type GhostChoice,
+  type GhostSetting,
   type RacerGhostSource,
-  readGhostChoice,
-  readGhostSwitch,
-  subscribeGhostChoice,
-  subscribeGhostSwitch,
-  writeGhostChoice,
-  writeGhostSwitch,
+  readGhostSetting,
+  subscribeGhostSetting,
 } from "@/game/ghost/device-ghost";
 import { loadAmmoPhysics } from "@/game/runtime/playcanvas-application";
 import { loadTreeImages } from "@/game/enclosure/tree-images";
 import type { CourseEnclosure } from "@/game/enclosure/island-three";
 import { endRaceAudio, unlockRaceAudio } from "@/game/audio/race-audio";
+import { playUiSound } from "@/game/audio/ui-sounds";
 import { RACE_LAP_COUNT } from "@/game/race/race-course";
 import { formatRaceTime } from "@/game/race/race-presentation";
 import { createRoomCode } from "@/game/room/room-protocol";
@@ -64,7 +66,6 @@ import {
 import type { CourseLoadTimings } from "./frame-budget-overlay";
 import { keepKartThumbnail } from "./kart-thumbnail";
 import {
-  HomeChoice,
   HomeCourseCard,
   HomeKartCard,
   HomeBackdrop,
@@ -91,6 +92,7 @@ import {
 import { SoloTimeTrialCanvas } from "./solo-time-trial-canvas";
 import {
   StoredFirstPersonToggle,
+  StoredGhostSetting,
   StoredSoundToggle,
   VolumeControl,
 } from "./setting-switch";
@@ -114,26 +116,48 @@ type RaceCourse = { document: CourseDocument; revision: number | null };
 // Non-production test hooks: `?sandbox-course` races the physics sandbox;
 // `?axisRamp` adds the ramp to the habitat axis and records no telemetry, and
 // `?axisRamp=<height>` starts the kart that many metres up it.
-function axisRampStartHeight() {
+function axisRampStartHeight(search = window.location.search) {
   if (process.env.NODE_ENV === "production") return null;
-  const value = new URLSearchParams(window.location.search).get("axisRamp");
+  const value = new URLSearchParams(search).get("axisRamp");
   if (value === null) return null;
   const height = Number(value);
   return Number.isNaN(height) ? 0 : height;
 }
 
-// Development builds open the sandbox with `?sandbox-course` and the village
-// blockout with `?longeron-crossing`; players race the guest course.
-function soloCourseId() {
-  if (process.env.NODE_ENV !== "production") {
-    const params = new URLSearchParams(window.location.search);
-    if (params.has("sandbox-course") || axisRampStartHeight() !== null) {
-      return SANDBOX_COURSE_ID;
-    }
-    if (params.has("longeron-crossing")) return LONGERON_CROSSING_COURSE_ID;
-  }
-  return CURRENT_GUEST_COURSE_ID;
+// Development builds race the sandbox with `?sandbox-course` (and the ramp
+// test), in place of the course chosen.
+function sandboxCourseForced(search = window.location.search) {
+  return (
+    process.env.NODE_ENV !== "production" &&
+    (new URLSearchParams(search).has("sandbox-course") ||
+      axisRampStartHeight(search) !== null)
+  );
 }
+
+function raceCourseId(chosen: RaceCourseId) {
+  return sandboxCourseForced() ? SANDBOX_COURSE_ID : chosen;
+}
+
+const COURSES_LOAD_TIMEOUT_MS = 10_000;
+
+/** The courses offered for a time trial, in the order shown. */
+async function loadOfferedCourses(): Promise<OfferedCourse[]> {
+  const response = await fetch("/api/courses", {
+    cache: "no-store",
+    signal: AbortSignal.timeout(COURSES_LOAD_TIMEOUT_MS),
+  });
+  if (!response.ok) throw new Error("Courses unavailable.");
+  return offeredCoursesSchema.parse(await response.json()).courses;
+}
+
+// Without the list (as in a database outage), the first course alone, so a
+// race can still start from its bundled seed.
+const FALLBACK_COURSES: OfferedCourse[] = [
+  {
+    courseId: DEFAULT_RACE_COURSE_ID,
+    name: BUNDLED_COURSE_DOCUMENTS[DEFAULT_RACE_COURSE_ID].name,
+  },
+];
 
 // Only published revisions can count on the board, so these wait out a
 // page busy loading the race; a server that is down still fails at once.
@@ -176,17 +200,20 @@ const subscribeToNothing = () => () => {};
 // made so far, so coming back to home (from the leaderboard, or a reload)
 // reopens the step it was on, and back still walks the steps before it.
 const HISTORY_STEP_KEY = "titanHomeStep";
+const HISTORY_COURSE_KEY = "titanHomeCourse";
 const HISTORY_KART_KEY = "titanHomeKart";
+// A ghost link's racer: the course step is skipped for their course.
 const HISTORY_COURSE_SKIPPED_KEY = "titanHomeCourseSkipped";
-// A race adds its own entry on the last step's, so back leaves the race.
+// A race adds its own entry on the kart step's, so back leaves the race.
 const HISTORY_RACING_KEY = "titanHomeRacing";
-const HOME_STEPS: readonly HomeStep[] = [
-  "start",
-  "kart",
-  "course",
-  "race",
-  "room",
-];
+const HOME_STEPS: readonly HomeStep[] = ["start", "course", "kart", "room"];
+
+/** The choices a step's history entry keeps. */
+type HomeChoices = {
+  courseId: RaceCourseId;
+  courseSkipped: boolean;
+  kartId: string | null;
+};
 
 function historyField(state: unknown, key: string): unknown {
   return state && typeof state === "object"
@@ -206,11 +233,12 @@ function historyStep(state: unknown): HomeStep | null {
  */
 function historyEntry(
   step: HomeStep,
-  { courseSkipped, kartId }: { courseSkipped: boolean; kartId: string | null },
+  { courseId, courseSkipped, kartId }: HomeChoices,
 ) {
   const current: unknown = window.history.state;
   const entry: Record<string, unknown> = {
     ...(current && typeof current === "object" ? current : {}),
+    [HISTORY_COURSE_KEY]: courseId,
     [HISTORY_COURSE_SKIPPED_KEY]: courseSkipped,
     [HISTORY_KART_KEY]: kartId,
     [HISTORY_STEP_KEY]: step,
@@ -234,7 +262,8 @@ export function PlayHome() {
   const resumeThumbnailRenderingRef = useRef<(() => void) | null>(null);
   const [mode, setMode] = useState<"home" | "solo">("home");
   const [step, setStep] = useState<HomeStep>("start");
-  // A ghost link's racer fixes the course to their board.
+  // Racing a ghost link's racer, on their course's board: the course step
+  // is skipped. A time trial races the Ghost setting instead.
   const [courseSkipped, setCourseSkipped] = useState(false);
   // Bumped when a step opens or a race exits, to focus its first choice;
   // the first screen opens focused too.
@@ -243,6 +272,10 @@ export function PlayHome() {
   // A race is starting or running, so back should leave it.
   const racingRef = useRef(false);
   const exitRaceRef = useRef<() => void>(() => undefined);
+  // Choosing a kart starts the race, through the latest render's start.
+  const startRaceRef = useRef<(kart: PlayableOfficialKart) => void>(
+    () => undefined,
+  );
   const [courseLoading, setCourseLoading] = useState<CourseLoading | null>(
     null,
   );
@@ -269,9 +302,18 @@ export function PlayHome() {
   const [rosterPending, setRosterPending] = useState(true);
   const [officialKarts, setOfficialKarts] = useState<PlayableOfficialKart[]>([]);
   const [selectedKartId, setSelectedKartId] = useState<string | null>(null);
+  const [coursesPending, setCoursesPending] = useState(true);
+  const [offeredCourses, setOfferedCourses] = useState<OfferedCourse[]>([]);
+  const [selectedCourseId, setSelectedCourseId] = useState<RaceCourseId>(
+    DEFAULT_RACE_COURSE_ID,
+  );
+  // A ghost link's racer is raced on the first course, their link's.
+  const chosenCourseId = courseSkipped
+    ? DEFAULT_RACE_COURSE_ID
+    : selectedCourseId;
   const [axisRampTest, setAxisRampTest] = useState(false);
   const [courseDocument, setCourseDocument] = useState<CourseDocument>(
-    BUNDLED_COURSE_DOCUMENTS[CURRENT_GUEST_COURSE_ID],
+    BUNDLED_COURSE_DOCUMENTS[DEFAULT_RACE_COURSE_ID],
   );
   const [courseRevision, setCourseRevision] = useState<number | null>(null);
   const [kartRevision, setKartRevision] = useState<number | null>(null);
@@ -299,30 +341,23 @@ export function PlayHome() {
   const [racerGhostFound, setRacerGhostFound] = useState<
     Awaited<ReturnType<typeof fetchRacerGhost>> | undefined
   >(undefined);
-  const [racerGhostChosen, setRacerGhostChosen] = useState(true);
   // Read from storage only in the browser; the server renders the default.
-  const ghostChoice = useSyncExternalStore<GhostChoice>(
-    subscribeGhostChoice,
-    readGhostChoice,
+  const ghostSetting = useSyncExternalStore<GhostSetting>(
+    subscribeGhostSetting,
+    readGhostSetting,
     () => "course_best",
   );
-  const ghostSwitch = useSyncExternalStore(
-    subscribeGhostSwitch,
-    readGhostSwitch,
-    () => true,
-  );
 
-  function showStep(
-    next: HomeStep,
-    choices: { courseSkipped?: boolean; kartId?: string | null } = {},
-  ) {
-    window.history.pushState(
-      historyEntry(next, {
-        courseSkipped: choices.courseSkipped ?? courseSkipped,
-        kartId: choices.kartId ?? selectedKartId,
-      }),
-      "",
-    );
+  function homeChoices(choices: Partial<HomeChoices> = {}): HomeChoices {
+    return {
+      courseId: choices.courseId ?? selectedCourseId,
+      courseSkipped: choices.courseSkipped ?? courseSkipped,
+      kartId: choices.kartId ?? selectedKartId,
+    };
+  }
+
+  function showStep(next: HomeStep, choices: Partial<HomeChoices> = {}) {
+    window.history.pushState(historyEntry(next, homeChoices(choices)), "");
     setStep(next);
     setFocusRequest((request) => request + 1);
   }
@@ -335,22 +370,17 @@ export function PlayHome() {
     }
     // This step has no entry of its own (a reload's leftovers): step back
     // without one.
-    setStep(
-      step === "race"
-        ? courseSkipped
-          ? "kart"
-          : "course"
-        : step === "course"
-          ? "kart"
-          : "start",
-    );
+    setStep(step === "kart" && !courseSkipped ? "course" : "start");
     setFocusRequest((request) => request + 1);
   }
 
   useControllerMenuNavigation({
     containerRef: homeMenuRef,
-    // A press while the karts load would land on Back, so only back works.
-    backOnly: step === "kart" && rosterPending,
+    // A press while the karts or courses load would land on Back, and one
+    // while a race prepares would choose again, so only back works.
+    backOnly:
+      (step === "kart" && (rosterPending || coursesPending || soloPending)) ||
+      (step === "course" && coursesPending),
     enabled: mode === "home" && courseLoading === null,
     keyboard: true,
     navigationMode: "spatial",
@@ -378,7 +408,7 @@ export function PlayHome() {
         window.history.back();
         return;
       }
-      // Back from a race leaves it, landing on the last step. The choices
+      // Back from a race leaves it, landing on the kart step. The choices
       // made since stand.
       if (racingRef.current) exitRaceRef.current();
       setStep(historyStep(event.state) ?? "start");
@@ -412,6 +442,8 @@ export function PlayHome() {
       entryReopened = true;
       const kartId = historyField(openingEntry, HISTORY_KART_KEY);
       if (typeof kartId === "string") setSelectedKartId(kartId);
+      const courseId = historyField(openingEntry, HISTORY_COURSE_KEY);
+      if (isRaceCourseId(courseId)) setSelectedCourseId(courseId);
       setCourseSkipped(
         historyField(openingEntry, HISTORY_COURSE_SKIPPED_KEY) === true,
       );
@@ -434,7 +466,11 @@ export function PlayHome() {
   useEffect(() => {
     if (leaderboardEntry && !historyStep(window.history.state)) {
       window.history.pushState(
-        historyEntry("kart", { courseSkipped: true, kartId: null }),
+        historyEntry("kart", {
+          courseId: DEFAULT_RACE_COURSE_ID,
+          courseSkipped: true,
+          kartId: null,
+        }),
         "",
       );
     }
@@ -445,9 +481,12 @@ export function PlayHome() {
     exitRaceRef.current = () => (raceExitRef.current ?? exitSolo)();
   });
 
-  // The karts arriving refocuses only their own step, and a ghost link's
-  // racer appearing or going refocuses only the first screen.
-  const kartsLoading = step === "kart" && rosterPending;
+  // The karts or courses arriving refocuses only their own step, and a
+  // ghost link's racer appearing or going refocuses only the first screen.
+  // The kart step waits for the courses too: a kart starts the race, and a
+  // course kept from an earlier visit may no longer be offered.
+  const kartsLoading = step === "kart" && (rosterPending || coursesPending);
+  const coursesLoading = step === "course" && coursesPending;
   const challengeShown =
     step === "start" &&
     racerGhost !== null &&
@@ -457,7 +496,7 @@ export function PlayHome() {
     stepRef.current
       ?.querySelector<HTMLElement>('[data-controller-default="true"]')
       ?.focus();
-  }, [challengeShown, focusRequest, kartsLoading, mode, step]);
+  }, [challengeShown, coursesLoading, focusRequest, kartsLoading, mode, step]);
 
   useEffect(() => {
     let active = true;
@@ -468,12 +507,25 @@ export function PlayHome() {
     loadAmmoPhysics().catch(() => {});
     void loadCourseSurfaceImages();
     if (drawsEnclosure()) void loadTreeImages();
-    // Build the course's lighting and planting ahead too; a race stops
-    // whatever is left, so it never competes with the race's own setup.
-    const stopPrewarm = prewarmCourseScene(
-      BUNDLED_COURSE_DOCUMENTS[soloCourseId()],
-    );
-    stopPrewarmRef.current = stopPrewarm;
+
+    void (async () => {
+      let courses: OfferedCourse[];
+      try {
+        courses = await loadOfferedCourses();
+      } catch {
+        courses = [];
+      }
+      if (!active) return;
+      const nextCourses = courses.length > 0 ? courses : FALLBACK_COURSES;
+      setOfferedCourses(nextCourses);
+      // A course chosen before (a reload) stands while it is still offered.
+      setSelectedCourseId((current) =>
+        nextCourses.some(({ courseId }) => courseId === current)
+          ? current
+          : nextCourses[0]!.courseId,
+      );
+      setCoursesPending(false);
+    })();
 
     void (async () => {
       let roster: OfficialKartRoster;
@@ -503,14 +555,24 @@ export function PlayHome() {
 
     return () => {
       active = false;
-      stopPrewarm();
     };
   }, []);
+
+  // Build the course's lighting and planting ahead too, the first course's
+  // until another is chosen; a race stops whatever is left, so it never
+  // competes with the race's own setup.
+  useEffect(() => {
+    const stopPrewarm = prewarmCourseScene(
+      BUNDLED_COURSE_DOCUMENTS[raceCourseId(chosenCourseId)],
+    );
+    stopPrewarmRef.current = stopPrewarm;
+    return stopPrewarm;
+  }, [chosenCourseId]);
 
   useEffect(() => {
     if (!racerGhost) return;
     let active = true;
-    const request = fetchRacerGhost(CURRENT_GUEST_COURSE_ID, racerGhost.username);
+    const request = fetchRacerGhost(DEFAULT_RACE_COURSE_ID, racerGhost.username);
     racerGhostRequestRef.current = request;
     void request.then((ghost) => {
       if (active) setRacerGhostFound(ghost);
@@ -634,29 +696,27 @@ export function PlayHome() {
     [],
   );
 
-  async function startSoloTimeTrial() {
-    const selectedKart = officialKarts.find(
-      ({ document }) => document.kartId === selectedKartId,
-    );
-    if (!selectedKart) return;
-
+  // Choosing a kart starts the race on the course chosen.
+  async function startSoloTimeTrial(selectedKart: PlayableOfficialKart) {
+    // Nothing is chosen twice while a race prepares, and no race starts
+    // before the courses on offer are known.
+    if (racingRef.current || coursesPending) return;
     // Still inside the click: the only moment iPhone Safari allows sound.
     unlockRaceAudio();
+    playUiSound("start");
     racingRef.current = true;
+    // The kart step's entry keeps the kart, for a reload after the race.
+    const choices = homeChoices({ kartId: selectedKart.document.kartId });
+    window.history.replaceState(historyEntry("kart", choices), "");
     window.history.pushState(
-      {
-        ...historyEntry("race", {
-          courseSkipped,
-          kartId: selectedKart.document.kartId,
-        }),
-        [HISTORY_RACING_KEY]: true,
-      },
+      { ...historyEntry("kart", choices), [HISTORY_RACING_KEY]: true },
       "",
     );
+    setSelectedKartId(selectedKart.document.kartId);
     setUtilityMenuOpen(false);
     setSoloPending(true);
     stopPrewarmRef.current?.();
-    const courseId = soloCourseId();
+    const courseId = raceCourseId(chosenCourseId);
     const nextCoursePromise = loadPublishedCourse(courseId).catch(
       (): RaceCourse => ({
         document: BUNDLED_COURSE_DOCUMENTS[courseId],
@@ -689,7 +749,7 @@ export function PlayHome() {
     // The ramp test changes the course, so it races no board's ghost. The
     // ghost loads once the revision is known, alongside the rest.
     const rampHeight = axisRampStartHeight();
-    const linkedRacer = racerGhostChosen ? racerGhost : null;
+    const linkedRacer = courseSkipped ? racerGhost : null;
     const linkedRequest = racerGhostRequestRef.current;
     const nextBoardGhostPromise =
       rampHeight === null
@@ -720,7 +780,13 @@ export function PlayHome() {
             if (linkedRacer && onBoard(linked)) {
               return { ghost: linked, kind: linkedRacer.source };
             }
-            return fetchRaceGhost(courseId, course.revision, readGhostChoice());
+            // Off races the course best hidden, for the pause menu to show.
+            const setting = readGhostSetting();
+            return fetchRaceGhost(
+              courseId,
+              course.revision,
+              setting === "off" ? "course_best" : setting,
+            );
           })
         : Promise.resolve(null);
     const [, nextCourse, , nextBoardGhost] = await Promise.all([
@@ -751,6 +817,10 @@ export function PlayHome() {
     setSoloPending(false);
     setMode("solo");
   }
+
+  useEffect(() => {
+    startRaceRef.current = (kart) => void startSoloTimeTrial(kart);
+  });
 
   function markCoverPainted() {
     const start = courseLoadingStartRef.current;
@@ -817,11 +887,6 @@ export function PlayHome() {
   }
 
   const covered = courseLoading !== null && !courseLoading.leaving;
-  // Offered while it loads or once found; a racer with no time is not.
-  const racerGhostOffered =
-    racerGhost !== null &&
-    typeof racerGhostFound !== "string" &&
-    racerGhostChosen;
   const racerGhostNote =
     racerGhost && typeof racerGhostFound === "string"
       ? `${
@@ -829,9 +894,9 @@ export function PlayHome() {
             ? `@${racerGhost.username} has no time on this course yet`
             : `@${racerGhost.username}'s ghost couldn't be loaded`
         }, so you'll race ${
-          !ghostSwitch
+          ghostSetting === "off"
             ? "without a ghost"
-            : ghostChoice === "own_best"
+            : ghostSetting === "own_best"
               ? "your best"
               : "the course best"
         }.`
@@ -878,19 +943,29 @@ export function PlayHome() {
     );
   }
 
+  // The courses on offer; outside production a test hook can swap the
+  // sandbox in, as the one course.
+  const sandboxForced = sandboxCourseForced(locationSearch);
+  const courseChoices: Array<{ courseId: string; name: string }> =
+    sandboxForced
+      ? [
+          {
+            courseId: SANDBOX_COURSE_ID,
+            name: BUNDLED_COURSE_DOCUMENTS[SANDBOX_COURSE_ID].name,
+          },
+        ]
+      : offeredCourses;
+  const chosenCourseName = sandboxForced
+    ? BUNDLED_COURSE_DOCUMENTS[SANDBOX_COURSE_ID].name
+    : (offeredCourses.find(({ courseId }) => courseId === chosenCourseId)
+        ?.name ?? BUNDLED_COURSE_DOCUMENTS[chosenCourseId].name);
   const selectedKart = officialKarts.find(
     ({ document }) => document.kartId === selectedKartId,
   );
-  // The course raced; outside production a test hook can swap the sandbox in.
-  const stepCourse =
-    BUNDLED_COURSE_DOCUMENTS[
-      step === "start" ? CURRENT_GUEST_COURSE_ID : soloCourseId()
-    ];
   const rail = (
     [
+      ["course", "Course", chosenCourseName],
       ["kart", "Kart", selectedKart?.document.name ?? null],
-      ["course", "Course", stepCourse.name],
-      ["race", "Ghost", null],
     ] as const
   ).map(([railStep, label, value]) => ({
     current: railStep === step,
@@ -901,16 +976,6 @@ export function PlayHome() {
         ? value
         : null,
   }));
-
-  function chooseGhost(choice: GhostChoice | "none") {
-    if (choice === "none") {
-      writeGhostSwitch(false);
-    } else {
-      writeGhostChoice(choice);
-      writeGhostSwitch(true);
-    }
-    setRacerGhostChosen(false);
-  }
 
   let stepContent: ReactNode;
   if (step === "start") {
@@ -933,10 +998,9 @@ export function PlayHome() {
         }}
         onTimeTrial={() => {
           setCourseSkipped(false);
-          showStep("kart", { courseSkipped: false });
+          showStep("course", { courseSkipped: false });
         }}
         onRaceChallenge={() => {
-          setRacerGhostChosen(true);
           setCourseSkipped(true);
           showStep("kart", { courseSkipped: true });
         }}
@@ -955,7 +1019,52 @@ export function PlayHome() {
         onJoin={(code) => window.location.assign(`/room/${code}?join=code`)}
       />
     );
-  } else if (step === "kart") {
+  } else if (step === "course") {
+    stepContent = (
+      <HomeStepFrame
+        onBack={goBack}
+        rail={rail}
+        title="Choose your course"
+        titleId="course-selection-title"
+      >
+        {coursesPending && !sandboxForced ? (
+          <p
+            className="border border-titan-ice/18 bg-titan-black p-5 font-mono text-sm text-titan-ice/70"
+            role="status"
+          >
+            Loading courses…
+          </p>
+        ) : (
+          <div
+            aria-label="Course selection"
+            className="grid gap-4 md:grid-cols-3"
+            role="group"
+          >
+            {courseChoices.map((course) => {
+              const chosen =
+                sandboxForced || course.courseId === selectedCourseId;
+              return (
+                <HomeCourseCard
+                  chosen={chosen}
+                  controllerDefault={chosen}
+                  course={course}
+                  key={course.courseId}
+                  laps={RACE_LAP_COUNT}
+                  onChoose={() => {
+                    const courseId = isRaceCourseId(course.courseId)
+                      ? course.courseId
+                      : selectedCourseId;
+                    setSelectedCourseId(courseId);
+                    showStep("kart", { courseId });
+                  }}
+                />
+              );
+            })}
+          </div>
+        )}
+      </HomeStepFrame>
+    );
+  } else {
     stepContent = (
       <HomeStepFrame
         onBack={goBack}
@@ -963,7 +1072,7 @@ export function PlayHome() {
         title="Choose your kart"
         titleId="kart-selection-title"
       >
-        {rosterPending ? (
+        {rosterPending || coursesPending ? (
           <p
             className="border border-titan-ice/18 bg-titan-black p-5 font-mono text-sm text-titan-ice/70"
             role="status"
@@ -979,6 +1088,7 @@ export function PlayHome() {
           </p>
         ) : (
           <div
+            aria-busy={soloPending || undefined}
             aria-label="Official kart selection"
             className="grid gap-4 md:grid-cols-3"
             role="group"
@@ -988,120 +1098,22 @@ export function PlayHome() {
                 chosen={kart.document.kartId === selectedKartId}
                 kart={kart}
                 key={kart.document.kartId}
-                onChoose={() => {
-                  setSelectedKartId(kart.document.kartId);
-                  showStep(courseSkipped ? "race" : "course", {
-                    kartId: kart.document.kartId,
-                  });
-                }}
+                preparing={soloPending}
+                onChoose={() => startRaceRef.current(kart)}
               />
             ))}
           </div>
         )}
-      </HomeStepFrame>
-    );
-  } else if (step === "course") {
-    stepContent = (
-      <HomeStepFrame
-        onBack={goBack}
-        rail={rail}
-        title="Choose your course"
-        titleId="course-selection-title"
-      >
-        <div
-          aria-label="Course selection"
-          className="grid gap-4 md:max-w-md"
-          role="group"
+        <p
+          className={
+            soloPending
+              ? "font-mono text-xs font-bold uppercase tracking-[0.14em] text-titan-hazard"
+              : "sr-only"
+          }
+          role="status"
         >
-          <HomeCourseCard
-            course={stepCourse}
-            laps={RACE_LAP_COUNT}
-            onChoose={() => showStep("race")}
-          />
-        </div>
-      </HomeStepFrame>
-    );
-  } else {
-    stepContent = (
-      <HomeStepFrame
-        onBack={goBack}
-        rail={rail}
-        title="Choose your race"
-        titleId="race-mode-title"
-      >
-        <div className="grid max-w-2xl gap-6">
-          <div className="grid gap-2">
-            <p
-              className="font-mono text-[0.62rem] font-bold uppercase tracking-[0.18em] text-titan-muted"
-              id="ghost-choice-label"
-            >
-              Ghost
-            </p>
-            <div
-              aria-labelledby="ghost-choice-label"
-              className="grid gap-2 sm:grid-cols-3"
-              role="group"
-            >
-              {racerGhost && typeof racerGhostFound !== "string" ? (
-                <HomeChoice
-                  chosen={racerGhostChosen}
-                  className="sm:col-span-3"
-                  onChoose={() => setRacerGhostChosen(true)}
-                >
-                  @{racerGhost.username}
-                  {racerGhostFound
-                    ? ` · ${formatRaceTime(racerGhostFound.timeMicroseconds, 3)}`
-                    : ""}
-                </HomeChoice>
-              ) : null}
-              {(
-                [
-                  ["course_best", "Course best"],
-                  ["own_best", "Your best"],
-                  ["none", "No ghost"],
-                ] as const
-              ).map(([choice, label]) => (
-                <HomeChoice
-                  chosen={
-                    !racerGhostOffered &&
-                    (choice === "none"
-                      ? !ghostSwitch
-                      : ghostSwitch && ghostChoice === choice)
-                  }
-                  key={choice}
-                  onChoose={() => chooseGhost(choice)}
-                >
-                  {label}
-                </HomeChoice>
-              ))}
-            </div>
-            <p
-              className={
-                racerGhostNote
-                  ? "text-xs leading-5 text-titan-ice/70"
-                  : "sr-only"
-              }
-              aria-live="polite"
-            >
-              {racerGhostNote}
-            </p>
-          </div>
-          <button
-            className="titan-button titan-button-primary min-h-16 text-base"
-            data-controller-default="true"
-            data-ui-sound="start"
-            disabled={soloPending || !selectedKart}
-            type="button"
-            data-first-click-only=""
-            onClick={(event) => {
-              // A double-click's second click is not a second start.
-              if (event.detail > 1) return;
-              void startSoloTimeTrial();
-            }}
-          >
-            {soloPending ? "Preparing race…" : "Start race"}
-          </button>
-        </div>
+          {soloPending ? "Preparing race…" : null}
+        </p>
       </HomeStepFrame>
     );
   }
@@ -1251,6 +1263,7 @@ export function PlayHome() {
                   <StoredSoundToggle icon={<SoundIcon />} />
                   <VolumeControl />
                   <StoredFirstPersonToggle />
+                  <StoredGhostSetting />
                 </div>
               </div>
             </div>

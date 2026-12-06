@@ -25,10 +25,10 @@ import {
 } from "./menu-icons";
 
 /**
- * The home flow's steps: a time trial's, in order (a race starts from the
- * last), and Multiplayer's own.
+ * The home flow's steps: a time trial's, in order (choosing a kart starts
+ * the race), and Multiplayer's own.
  */
-export type HomeStep = "start" | "kart" | "course" | "race" | "room";
+export type HomeStep = "start" | "course" | "kart" | "room";
 
 export type HomeKart = {
   assemblerCredit: string;
@@ -213,7 +213,7 @@ export function HomeStartStep({
         ) : null}
         <MenuItem
           controllerDefault={!challenge}
-          detail="Pick a kart, a course, and a ghost"
+          detail="Pick a course and a kart"
           icon={<RaceFlagIcon className={MENU_ICON} />}
           label="Time Trial"
           primary={!challenge}
@@ -444,19 +444,28 @@ function MenuItemContent({
   );
 }
 
-/** One official kart: picking it moves on to the course. */
+/** One official kart: picking it starts the race, or readies a room's. */
 export function HomeKartCard({
   chosen,
   kart,
   onChoose,
+  preparing,
 }: {
   chosen: boolean;
   kart: HomeKart;
   onChoose: () => void;
+  /**
+   * Where a kart starts the race: whether one is being prepared, so no
+   * kart can be chosen again. The start makes its own sound, since the
+   * card is already unavailable by the time a click's sound is picked.
+   */
+  preparing?: boolean;
 }) {
   return (
     <button
+      aria-disabled={preparing ? "true" : undefined}
       aria-pressed={chosen}
+      data-ui-sound={preparing === undefined ? undefined : "off"}
       className={`${OPTION} ${chosen ? OPTION_CHOSEN : OPTION_IDLE} content-start gap-4 p-4`}
       data-controller-default={chosen ? "true" : undefined}
       type="button"
@@ -513,7 +522,7 @@ export function HomeKartCard({
   );
 }
 
-/** One course: picking it moves on to the last step. */
+/** One course: picking it moves on to the kart. */
 export function HomeCourseCard({
   chosen,
   controllerDefault = true,
@@ -521,16 +530,18 @@ export function HomeCourseCard({
   laps,
   onChoose,
 }: {
-  /** In a room's choice of courses, whether it's the one chosen. */
+  /** Whether it's the one chosen; a lone card is shown as chosen. */
   chosen?: boolean;
   controllerDefault?: boolean;
-  course: CourseDocument;
+  course: Pick<CourseDocument, "courseId" | "name">;
   laps: number;
   /** Without it, the card only shows the course, as to a room's guests. */
   onChoose?: () => void;
 }) {
   const thumbnail = COURSE_THUMBNAILS[course.courseId];
-  const card = `${OPTION} ${OPTION_CHOSEN} content-start gap-4 p-4`;
+  const card = `${OPTION} ${
+    chosen === false ? OPTION_IDLE : OPTION_CHOSEN
+  } content-start gap-4 p-4`;
   const content = (
     <>
       <span className="relative block aspect-video w-full overflow-hidden border border-titan-ice/12 bg-titan-steel/20">
@@ -564,34 +575,6 @@ export function HomeCourseCard({
       {...firstClickOnly(onChoose)}
     >
       {content}
-    </button>
-  );
-}
-
-/** A choice on the last step, pressed while it is the one chosen. */
-export function HomeChoice({
-  children,
-  chosen,
-  className = "",
-  onChoose,
-}: {
-  children: ReactNode;
-  chosen: boolean;
-  className?: string;
-  onChoose: () => void;
-}) {
-  return (
-    <button
-      aria-pressed={chosen}
-      className={`${OPTION} ${chosen ? OPTION_CHOSEN : OPTION_IDLE} min-h-12 content-center px-4 py-3 ${
-        chosen ? "text-titan-hazard" : "text-titan-ice/80"
-      } ${className}`}
-      type="button"
-      {...firstClickOnly(onChoose)}
-    >
-      <span className="flex items-center gap-3 font-mono text-xs font-bold uppercase tracking-[0.14em]">
-        <span className="truncate">{children}</span>
-      </span>
     </button>
   );
 }

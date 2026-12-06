@@ -2,7 +2,7 @@ import { and, eq, gte } from "drizzle-orm";
 
 import { db } from "@/db/client";
 import { gameplayRuns } from "@/db/schema";
-import { CURRENT_GUEST_COURSE_ID } from "@/game/course/course-ids";
+import { DEFAULT_RACE_COURSE_ID } from "@/game/course/course-ids";
 import {
   aggregateGameplayDashboard,
   type GameplayDashboardRange,
@@ -34,8 +34,8 @@ export async function loadGameplayDashboard(
       startedAt: gameplayRuns.startedAt,
     })
     .from(gameplayRuns);
-  // Race times only compare within one course: the current solo course.
-  const onCourse = eq(gameplayRuns.courseId, CURRENT_GUEST_COURSE_ID);
+  // Race times only compare within one course: the first course offered.
+  const onCourse = eq(gameplayRuns.courseId, DEFAULT_RACE_COURSE_ID);
   const runs = await query.where(
     since ? and(onCourse, gte(gameplayRuns.startedAt, since)) : onCourse,
   );

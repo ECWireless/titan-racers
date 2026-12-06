@@ -178,7 +178,7 @@ export function forgetDeviceGhost(
   }
 }
 
-/** Which ghost a solo race takes: the course best unless they chose their own. */
+/** Which best a solo race takes: the course best unless they chose their own. */
 export type GhostChoice = "course_best" | "own_best";
 const GHOST_CHOICE_KEY = "titan-racers.ghost-choice.v1";
 
@@ -191,68 +191,51 @@ export type BoardGhost = {
   kind: GhostChoice | RacerGhostSource;
 };
 
-// Holds a choice for this session when storage refuses it.
+/**
+ * The player's Ghost setting for every course: a best to race, or Off. It is
+ * kept as two keys from before it was one setting (a choice, and a switch
+ * whose off wins), so players keep what they chose.
+ */
+export type GhostSetting = GhostChoice | "off";
+
+// Hold the setting for this session when storage refuses it.
 let sessionGhostChoice: GhostChoice | null = null;
-
-export function readGhostChoice(): GhostChoice {
-  if (sessionGhostChoice) return sessionGhostChoice;
-  try {
-    return window.localStorage.getItem(GHOST_CHOICE_KEY) === "own_best"
-      ? "own_best"
-      : "course_best";
-  } catch {
-    return "course_best";
-  }
-}
-
-const ghostChoiceListeners = new Set<() => void>();
-
-/** For `useSyncExternalStore`: hears choices made in this tab. */
-export function subscribeGhostChoice(listener: () => void) {
-  ghostChoiceListeners.add(listener);
-  return () => {
-    ghostChoiceListeners.delete(listener);
-  };
-}
-
-export function writeGhostChoice(choice: GhostChoice) {
-  sessionGhostChoice = choice;
-  try {
-    window.localStorage.setItem(GHOST_CHOICE_KEY, choice);
-  } catch {
-    // Storage is unavailable; the choice holds for this session.
-  }
-  ghostChoiceListeners.forEach((listener) => listener());
-}
-
-/** The player's Ghost switch; on unless they turned it off. */
-export function readGhostSwitch() {
-  if (sessionGhostSwitch !== null) return sessionGhostSwitch;
-  try {
-    return window.localStorage.getItem(GHOST_SWITCH_KEY) !== "off";
-  } catch {
-    return true;
-  }
-}
-
-// Holds the switch for this session when storage refuses it.
 let sessionGhostSwitch: boolean | null = null;
-const ghostSwitchListeners = new Set<() => void>();
+const ghostSettingListeners = new Set<() => void>();
 
-/** For `useSyncExternalStore`: hears the switch change in this tab. */
-export function subscribeGhostSwitch(listener: () => void) {
-  ghostSwitchListeners.add(listener);
+export function readGhostSetting(): GhostSetting {
+  let switchOn = sessionGhostSwitch;
+  let choice = sessionGhostChoice;
+  try {
+    switchOn ??= window.localStorage.getItem(GHOST_SWITCH_KEY) !== "off";
+    choice ??=
+      window.localStorage.getItem(GHOST_CHOICE_KEY) === "own_best"
+        ? "own_best"
+        : "course_best";
+  } catch {
+    switchOn ??= true;
+    choice ??= "course_best";
+  }
+  return switchOn ? choice : "off";
+}
+
+/** For `useSyncExternalStore`: hears the setting change in this tab. */
+export function subscribeGhostSetting(listener: () => void) {
+  ghostSettingListeners.add(listener);
   return () => {
-    ghostSwitchListeners.delete(listener);
+    ghostSettingListeners.delete(listener);
   };
 }
 
-export function writeGhostSwitch(on: boolean) {
-  sessionGhostSwitch = on;
+/** Off leaves the stored choice as it was. */
+export function writeGhostSetting(setting: GhostSetting) {
+  sessionGhostSwitch = setting !== "off";
+  if (setting !== "off") sessionGhostChoice = setting;
   try {
-    window.localStorage.setItem(GHOST_SWITCH_KEY, on ? "on" : "off");
+    window.localStorage.setItem(GHOST_SWITCH_KEY, setting === "off" ? "off" : "on");
+    if (setting !== "off") window.localStorage.setItem(GHOST_CHOICE_KEY, setting);
   } catch {
-    // The choice still holds for this session.
+    // Storage is unavailable; the setting holds for this session.
   }
-  ghostSwitchListeners.forEach((listener) => listener());
+  ghostSettingListeners.forEach((listener) => listener());
 }

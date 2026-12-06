@@ -5,7 +5,10 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-import { FALLS_VIEW_PARK_COURSE_ID } from "@/game/course/course-ids";
+import {
+  DEFAULT_RACE_COURSE_ID,
+  FALLS_VIEW_PARK_COURSE_ID,
+} from "@/game/course/course-ids";
 import {
   type HeldRunNote,
   type HeldRunWait,
@@ -74,9 +77,10 @@ async function loadScores(): Promise<ScoresState> {
   return scores ? { scores, status: "ready" } : { status: "unavailable" };
 }
 
-// Offered before the scores name the courses, and if they cannot be loaded.
+// Offered before the scores name the courses, and if they cannot be loaded:
+// the first course offered (Falls View Park).
 const KNOWN_COURSES = [
-  { courseId: FALLS_VIEW_PARK_COURSE_ID, courseName: "Falls View Park" },
+  { courseId: DEFAULT_RACE_COURSE_ID, courseName: "Falls View Park" },
 ];
 
 const time = (microseconds: number) => formatRaceTime(microseconds, 3);

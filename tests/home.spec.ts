@@ -1,10 +1,16 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
-import { chooseKartAndCourse, startSoloRace } from "./helpers/home-flow";
+import {
+  chooseCourse,
+  chooseKart,
+  chosenKart,
+  startSoloRace,
+} from "./helpers/home-flow";
 
 import {
   FALLS_VIEW_PARK_DOCUMENT,
   getCourseStartTransform,
+  LONGERON_CROSSING_DOCUMENT,
   ROUGH_COURSE_DOCUMENT,
 } from "../src/game/course/course-document";
 import {
@@ -786,6 +792,28 @@ test.describe("home screen", () => {
     await Promise.all([
       useBundledCourse(page),
       useBundledCourse(page, FALLS_VIEW_PARK_DOCUMENT),
+      // The courses offered as a development build offers them: Falls View
+      // Park published, and Longeron Crossing from its seed.
+      page.route("**/api/courses", (route) =>
+        route.fulfill({
+          json: {
+            courses: [
+              {
+                courseId: FALLS_VIEW_PARK_DOCUMENT.courseId,
+                name: FALLS_VIEW_PARK_DOCUMENT.name,
+              },
+              {
+                courseId: LONGERON_CROSSING_DOCUMENT.courseId,
+                name: LONGERON_CROSSING_DOCUMENT.name,
+              },
+            ],
+          },
+        }),
+      ),
+      page.route(
+        `**/api/courses/${LONGERON_CROSSING_DOCUMENT.courseId}/published`,
+        (route) => route.fulfill({ json: { error: "Not found." }, status: 404 }),
+      ),
       useBundledBalancedKart(page),
       // Races get no run ticket unless a test gives them one, and the
       // board has no ghosts.
@@ -798,7 +826,7 @@ test.describe("home screen", () => {
     ]);
   });
 
-  test("steps from the first screen through kart, course, and ghost, and back", async ({
+  test("steps from the first screen through course and kart, and back", async ({
     page,
   }) => {
     await page.goto("/");
@@ -837,54 +865,47 @@ test.describe("home screen", () => {
       page.getByRole("main").getByRole("link", { name: "Leaderboard" }),
     ).toHaveAttribute("href", "/leaderboard");
 
-    // A time trial leads through the kart and the course to the ghost.
+    // A time trial leads through the course to the kart, which starts it.
     await page.getByRole("button", { exact: true, name: "Time Trial" }).click();
+    const courseTitle = page.getByRole("heading", {
+      name: "Choose your course",
+    });
     const kartTitle = page.getByRole("heading", { name: "Choose your kart" });
-    await expect(kartTitle).toBeVisible();
-    await chooseKartAndCourse(page);
+    await expect(courseTitle).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Choose your race" }),
-    ).toBeVisible();
-    await expect(page.getByRole("button", { name: "Start race" })).toBeFocused();
+      page.getByRole("list", { name: "Race setup" }).getByRole("listitem"),
+    ).toHaveText([/Course/, /Kart/]);
+    await chooseCourse(page);
+    await expect(kartTitle).toBeVisible();
+    await expect(chosenKart(page)).toBeFocused();
     await expect(
       page.getByRole("list", { name: "Race setup" }),
-    ).toContainText("Balanced Kart");
-
-    await expect(
-      page.getByRole("group", { name: "Ghost" }),
-    ).toBeVisible();
+    ).toContainText("Falls View Park");
+    await expect(page.getByRole("button", { name: "Start race" })).toHaveCount(0);
 
     // Back, the browser's back, and Escape each go back a step.
     await page.getByRole("button", { name: "Back" }).click();
-    await expect(
-      page.getByRole("heading", { name: "Choose your course" }),
-    ).toBeVisible();
-    await page.goBack();
-    await expect(kartTitle).toBeVisible();
+    await expect(courseTitle).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(
       page.getByRole("button", { exact: true, name: "Time Trial" }),
     ).toBeFocused();
     await expect(page).toHaveURL(/\/$/);
+    await page.getByRole("button", { exact: true, name: "Time Trial" }).click();
+    await chooseCourse(page);
+    await page.goBack();
+    await expect(courseTitle).toBeVisible();
 
     // Escape closing the menu on a later step leaves the step as it is.
-    await page.getByRole("button", { exact: true, name: "Time Trial" }).click();
-    await expect(kartTitle).toBeVisible();
     await utilityMenu.click();
     await page.keyboard.press("Escape");
     await expect(utilityMenu).toBeFocused();
-    await expect(kartTitle).toBeVisible();
-
-    // Back from the leaderboard reopens the step, with its kart, and back
-    // still walks the steps before it.
-    await page
-      .getByRole("group", { name: "Official kart selection" })
-      .getByRole("button", { name: /Balanced Kart/ })
-      .click();
-    const courseTitle = page.getByRole("heading", {
-      name: "Choose your course",
-    });
     await expect(courseTitle).toBeVisible();
+
+    // Back from the leaderboard reopens the step, with its course, and
+    // back still walks the steps before it.
+    await chooseCourse(page, "Longeron Crossing");
+    await expect(kartTitle).toBeVisible();
     await utilityMenu.click();
     await page
       .locator("#home-utility-menu")
@@ -892,12 +913,12 @@ test.describe("home screen", () => {
       .click();
     await expect(page).toHaveURL(/\/leaderboard$/);
     await page.goBack();
-    await expect(courseTitle).toBeVisible();
+    await expect(kartTitle).toBeVisible();
     await expect(
       page.getByRole("list", { name: "Race setup" }),
-    ).toContainText("Balanced Kart");
+    ).toContainText("Longeron Crossing");
     await page.goBack();
-    await expect(kartTitle).toBeVisible();
+    await expect(courseTitle).toBeVisible();
     await page.goBack();
     await expect(
       page.getByRole("button", { exact: true, name: "Time Trial" }),
@@ -918,15 +939,161 @@ test.describe("home screen", () => {
     });
     await page.goto("/");
     await page.getByRole("button", { exact: true, name: "Time Trial" }).click();
+    await chooseCourse(page);
     await expect(kartTitle).toBeVisible();
     await expect(
       page.getByRole("group", { name: "Official kart selection" }),
     ).toHaveCount(0);
     await page.keyboard.press("Escape");
+    await expect(courseTitle).toBeVisible();
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
+  test("offers each course, and races the one chosen once a kart is picked", async ({
+    page,
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== "desktop",
+      "The course flow only needs to run once.",
+    );
+    await page.goto("/");
     await expect(
       page.getByRole("button", { exact: true, name: "Time Trial" }),
+    ).toContainText("Pick a course and a kart");
+    await page.getByRole("button", { exact: true, name: "Time Trial" }).click();
+    const courses = page
+      .getByRole("group", { name: "Course selection" })
+      .getByRole("button");
+    await expect(courses).toHaveText([/Falls View Park/, /Longeron Crossing/]);
+    await expect(courses.first()).toHaveAttribute("aria-pressed", "true");
+    await expect(courses.first()).toBeFocused();
+    await chooseCourse(page, "Longeron Crossing");
+    await expect(
+      page.getByRole("list", { name: "Race setup" }),
+    ).toContainText("Longeron Crossing");
+    await page.evaluate(() => {
+      (window as { __titanUiSounds?: string[] }).__titanUiSounds = [];
+    });
+    await chooseKart(page);
+    await expect(page.getByTestId("solo-time-trial-canvas")).toHaveAttribute(
+      "data-course-document-id",
+      LONGERON_CROSSING_DOCUMENT.courseId,
+      { timeout: 30_000 },
+    );
+    // The kart that starts the race sounds as a start, and only that.
+    expect(
+      await page.evaluate(
+        () => (window as { __titanUiSounds?: string[] }).__titanUiSounds,
+      ),
+    ).toEqual(["start"]);
+
+    // Leaving the race returns to the kart, the course still chosen.
+    await page.goBack();
+    await expect(chosenKart(page)).toBeFocused();
+    await page.goBack();
+    await expect(
+      courses.filter({ hasText: "Longeron Crossing" }),
+    ).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("offers the first course alone when the courses cannot be loaded", async ({
+    page,
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== "desktop",
+      "The course fallback only needs to run once.",
+    );
+    await page.route("**/api/courses", (route) => route.fulfill({ status: 503 }));
+    await page.goto("/");
+    await page.getByRole("button", { exact: true, name: "Time Trial" }).click();
+    await expect(
+      page.getByRole("group", { name: "Course selection" }).getByRole("button"),
+    ).toHaveText([/Falls View Park/]);
+  });
+
+  test("a reopened kart step waits for the courses on offer", async ({
+    page,
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== "desktop",
+      "The reopened step only needs to run once.",
+    );
+    await page.goto("/");
+    await page.getByRole("button", { exact: true, name: "Time Trial" }).click();
+    await chooseCourse(page, "Longeron Crossing");
+    const karts = page.getByRole("group", { name: "Official kart selection" });
+    await expect(karts).toBeVisible();
+
+    // Reloaded on the kart step, with Longeron Crossing no longer offered:
+    // no kart can start a race until the courses answer, and then the race
+    // is on a course that is offered.
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    await page.route("**/api/courses", async (route) => {
+      await held;
+      await route.fulfill({
+        json: {
+          courses: [
+            {
+              courseId: FALLS_VIEW_PARK_DOCUMENT.courseId,
+              name: FALLS_VIEW_PARK_DOCUMENT.name,
+            },
+          ],
+        },
+      });
+    });
+    await page.reload();
+    await expect(page.getByText("Loading official karts…")).toBeVisible();
+    await expect(karts).toHaveCount(0);
+    answer();
+    await expect(karts).toBeVisible();
+    await expect(page.getByText(LONGERON_CROSSING_DOCUMENT.name)).toHaveCount(0);
+    await expect(
+      page.getByText(FALLS_VIEW_PARK_DOCUMENT.name).first(),
     ).toBeVisible();
-    await page.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
+  test("keeps the Ghost setting from home's menu on this device", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const openGhost = async () => {
+      await page.getByRole("button", { name: "Open utility menu" }).click();
+      return page
+        .locator("#home-utility-menu")
+        .getByRole("radiogroup", { name: "Ghost" });
+    };
+    let ghost = await openGhost();
+    const checked = () =>
+      ghost.locator('[role="radio"][aria-checked="true"]');
+    await expect(ghost.getByRole("radio")).toHaveText([
+      "Course best",
+      "Your best",
+      "Off",
+    ]);
+    await expect(checked()).toHaveText("Course best");
+    // One Tab stop, on the choice; arrows move it along.
+    await expect(ghost.getByRole("radio", { name: "Your best" })).toHaveAttribute(
+      "tabindex",
+      "-1",
+    );
+    await ghost.getByRole("radio", { name: "Your best" }).click();
+    await expect(checked()).toHaveText("Your best");
+    await page.keyboard.press("ArrowRight");
+    await expect(checked()).toHaveText("Off");
+    await expect(ghost.getByRole("radio", { name: "Off" })).toBeFocused();
+    const box = await ghost.getByRole("radio", { name: "Off" }).boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+
+    // Each choice outlasts a reload.
+    for (const choice of ["Off", "Course best", "Your best"]) {
+      await ghost.getByRole("radio", { name: choice }).click();
+      await page.reload();
+      ghost = await openGhost();
+      await expect(checked()).toHaveText(choice);
+    }
   });
 
   test("Multiplayer creates a room or joins one by its code", async ({
@@ -1028,7 +1195,7 @@ test.describe("home screen", () => {
     await page.keyboard.press("Escape");
     await page.getByRole("button", { exact: true, name: "Time Trial" }).click();
     await expect(
-      page.getByRole("heading", { name: "Choose your kart" }),
+      page.getByRole("heading", { name: "Choose your course" }),
     ).toBeVisible();
     expect((await sounds()).length).toBe(quietFrom);
     expect(
@@ -1142,6 +1309,7 @@ test.describe("home screen", () => {
 
     await page.goto("/");
     await page.getByRole("button", { exact: true, name: "Time Trial" }).click();
+    await chooseCourse(page);
     const selection = page.getByRole("group", {
       name: "Official kart selection",
     });
@@ -1163,17 +1331,15 @@ test.describe("home screen", () => {
     ).toBeVisible();
     await expect(balanced).toHaveAttribute("aria-pressed", "true");
     await speed.click();
-    await page.getByRole("button", { name: "Back" }).click();
-    await expect(speed).toHaveAttribute("aria-pressed", "true");
-    await expect(speed).toBeFocused();
-
-    await chooseKartAndCourse(page);
-    await page.getByRole("button", { name: "Start race" }).click();
     await expect(page.getByTestId("solo-time-trial-canvas")).toHaveAttribute(
       "data-kart-document-name",
       "Speed Kart",
       { timeout: 30_000 },
     );
+    // Leaving the race returns to the kart step, the kart raced chosen.
+    await page.goBack();
+    await expect(speed).toHaveAttribute("aria-pressed", "true");
+    await expect(speed).toBeFocused();
   });
 
   test("selects and races a published kart with a controller", async ({
@@ -1201,27 +1367,27 @@ test.describe("home screen", () => {
 
     // Confirm takes Time Trial, which is focused first.
     await press(0);
+    // The chosen course's card is focused; confirm takes it.
+    await expect(
+      page
+        .getByRole("group", { name: "Course selection" })
+        .getByRole("button", { name: /Falls View Park/ }),
+    ).toBeFocused();
+    await press(0);
     const speed = page
       .getByRole("group", { name: "Official kart selection" })
       .getByRole("button")
       .filter({ hasText: "Speed Kart" });
     await expect(speed).toBeVisible();
-    await press(15);
-    await expect(speed).toBeFocused();
-    await press(0);
-    // The course's one card is focused; confirm takes it, then Start race.
-    await expect(
-      page.getByRole("group", { name: "Course selection" }).getByRole("button"),
-    ).toBeFocused();
-    await press(0);
-    await expect(page.getByRole("button", { name: "Start race" })).toBeFocused();
     // Back returns a step, and confirm comes forward again.
     await press(1);
     await expect(
       page.getByRole("heading", { name: "Choose your course" }),
     ).toBeVisible();
     await press(0);
-    await expect(page.getByRole("button", { name: "Start race" })).toBeFocused();
+    await press(15);
+    await expect(speed).toBeFocused();
+    // Confirming a kart starts the race.
     await press(0);
 
     // A first race's setup can hold the page for seconds under software
@@ -1275,10 +1441,10 @@ test.describe("home screen", () => {
     expect(Math.round(box?.width ?? 0)).toBe(viewport?.width);
     expect(Math.round(box?.height ?? 0)).toBe(viewport?.height);
 
-    // Back leaves the race for the mode, and back again reaches the course.
+    // Back leaves the race for the kart, and back again reaches the course.
     await page.goBack();
     await expect(canvas).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Start race" })).toBeFocused();
+    await expect(chosenKart(page)).toBeFocused();
     await page.goBack();
     await expect(
       page.getByRole("heading", { name: "Choose your course" }),
@@ -1312,6 +1478,7 @@ test.describe("home screen", () => {
 
     await page.goto("/");
     await page.getByRole("button", { exact: true, name: "Time Trial" }).click();
+    await chooseCourse(page);
     await expect(
       page.locator('[data-kart-thumbnail-source="persisted"]').first(),
     ).toBeVisible();
@@ -1319,8 +1486,7 @@ test.describe("home screen", () => {
       page.locator('[data-kart-thumbnail-source="rendering"]').first(),
     ).toBeVisible();
     await expect.poll(() => requestedRevision).toBe("2");
-    await chooseKartAndCourse(page);
-    await page.getByRole("button", { name: "Start race" }).click();
+    await chooseKart(page);
     await expect(page.getByTestId("solo-time-trial-canvas")).toBeVisible({
       timeout: 30_000,
     });
@@ -1336,7 +1502,7 @@ test.describe("home screen", () => {
       testInfo.project.name !== "desktop",
       "Client-navigation lifecycle coverage only needs one browser fixture.",
     );
-    // Long enough to outlast the steps to Start race.
+    // Long enough to outlast the steps to the race.
     await delayNextKartThumbnailEncoding(page, 2_000);
     // Bundled karts have no stored images, so every card renders locally.
     await page.route("**/api/karts/official", (route) =>
@@ -1344,19 +1510,22 @@ test.describe("home screen", () => {
     );
     await page.goto("/");
     await page.getByRole("button", { exact: true, name: "Time Trial" }).click();
+    await chooseCourse(page);
     await expect(
       page.locator('[data-kart-thumbnail-source="rendering"]').first(),
     ).toBeVisible();
     // Leaves while the race waits for the picture being drawn.
-    await chooseKartAndCourse(page);
-    await page.getByRole("button", { name: "Start race" }).click();
+    await chooseKart(page);
     await page.getByRole("button", { name: "Open utility menu" }).click();
     await page.getByRole("link", { name: "Profile" }).click();
     await expect(page).toHaveURL(/\/profile$/);
 
+    // Back reopens the kart step it left from.
     await page.goBack();
     await expect(page).toHaveURL("/");
-    await page.getByRole("button", { exact: true, name: "Time Trial" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Choose your kart" }),
+    ).toBeVisible();
     // Queued local renders drain one PlayCanvas application at a time.
     await expect(
       page.locator('[data-kart-thumbnail-source="generated"]').first(),
@@ -1559,7 +1728,7 @@ test.describe("home screen", () => {
     await setSimulationPaused(canvas, false);
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Exit", exact: true }).click();
-    await page.getByRole("button", { name: "Start race" }).click();
+    await chosenKart(page).click();
     canvas = page.getByTestId("solo-time-trial-canvas");
     // Falls View Park loads slowly under software WebGL.
     await expect(canvas).toHaveAttribute("data-scene-ready", "true", {
@@ -2113,7 +2282,7 @@ test.describe("home screen", () => {
 
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Exit", exact: true }).click();
-    await page.getByRole("button", { name: "Start race" }).click();
+    await chosenKart(page).click();
     canvas = page.getByTestId("solo-time-trial-canvas");
     state = await getCollisionDebugState(canvas);
     expect(state.sunDirection?.y).toBeCloseTo(Math.cos((52 * Math.PI) / 180));
@@ -2139,7 +2308,7 @@ test.describe("home screen", () => {
     await page.waitForTimeout(50);
     await setStandardTestGamepad(page, { buttons: { 0: 1 } });
     // Reload reopens the race's mode.
-    const startRace = page.getByRole("button", { name: "Start race" });
+    const startRace = chosenKart(page);
     await expect(startRace).toBeVisible();
     await setStandardTestGamepad(page);
     await expect(
@@ -2178,7 +2347,7 @@ test.describe("home screen", () => {
     await setStandardTestGamepad(page);
     await page.waitForTimeout(50);
     await setStandardTestGamepad(page, { buttons: { 0: 1 } });
-    await expect(page.getByRole("button", { name: "Start race" })).toBeVisible();
+    await expect(chosenKart(page)).toBeVisible();
     await setStandardTestGamepad(page);
 
     releaseRequest();
@@ -2209,11 +2378,11 @@ test.describe("home screen", () => {
     await setStandardTestGamepad(page);
     await page.waitForTimeout(50);
     await setStandardTestGamepad(page, { buttons: { 0: 1 } });
-    await expect(page.getByRole("button", { name: "Start race" })).toBeVisible();
+    await expect(chosenKart(page)).toBeVisible();
 
     // A reload reopens the step it was on.
     await page.reload();
-    const startRace = page.getByRole("button", { name: "Start race" });
+    const startRace = chosenKart(page);
     await expect(startRace).toBeVisible();
     await setStandardTestGamepad(page);
     await startRace.click();
@@ -2223,7 +2392,7 @@ test.describe("home screen", () => {
     ).toHaveCount(1);
     await page.waitForTimeout(50);
     await setStandardTestGamepad(page, { buttons: { 1: 1 } });
-    await expect(page.getByRole("button", { name: "Start race" })).toBeVisible();
+    await expect(chosenKart(page)).toBeVisible();
   });
 
   test("destroys the runtime when scene setup fails after initialization", async ({
@@ -2542,7 +2711,7 @@ test.describe("home screen", () => {
     );
   });
 
-  test("races the course best or your own, hidden on the kart and by its switch", async ({
+  test("races the course best or your own, hidden on the kart and by its setting", async ({
     page,
   }, testInfo) => {
     testInfo.setTimeout(360_000);
@@ -2640,20 +2809,29 @@ test.describe("home screen", () => {
       finishMicroseconds: 90_000_000,
     });
 
-    // Choosing your own best races this device's.
+    // Choosing your own best in the pause menu races this device's from
+    // the next restart; the course best runs until then.
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Exit", exact: true }).click();
-    const yourBest = page
-      .getByRole("group", { name: "Ghost" })
-      .getByRole("button", { name: "Your best" });
-    await yourBest.click();
-    await expect(yourBest).toHaveAttribute("aria-pressed", "true");
-    await page.getByRole("button", { name: "Start race" }).click();
-    canvas = page.getByTestId("solo-time-trial-canvas");
-    await expect(canvas).toHaveAttribute("data-scene-ready", "true", {
-      timeout: 120_000,
-    });
+    const pausedGhost = page
+      .getByRole("dialog", { name: "Paused" })
+      .getByRole("radiogroup", { name: "Ghost" });
+    await expect(
+      pausedGhost.getByRole("radio", { name: "Course best" }),
+    ).toHaveAttribute("aria-checked", "true");
+    const ownBestAsked = page.waitForResponse((response) =>
+      response.url().includes("best=mine"),
+    );
+    await pausedGhost.getByRole("radio", { name: "Your best" }).click();
+    await ownBestAsked;
+    await expect(pausedGhost).toContainText("Changes at the next restart.");
+    expect((await getGhostDebugState(canvas)).finishMicroseconds).toBe(
+      90_000_000,
+    );
+    await page.getByRole("button", { name: "Restart" }).click();
     await setSimulationPaused(canvas, true);
+    expect((await getGhostDebugState(canvas)).finishMicroseconds).toBe(
+      100_000_000,
+    );
     await stepSimulation(canvas, 3);
     // On the kart it would fight it for the same pixels.
     expect(await getGhostDebugState(canvas)).toMatchObject({
@@ -2672,39 +2850,33 @@ test.describe("home screen", () => {
     await stepSimulation(canvas, 1);
     expect((await getGhostDebugState(canvas)).visible).toBe(true);
 
-    // The switch hides it at once, though the race is paused.
+    // Off hides it at once, though the race is paused.
     await page.keyboard.press("Escape");
     await stepSimulation(canvas, 1);
-    const ghostSwitch = page
-      .getByRole("dialog", { name: "Paused" })
-      .getByRole("switch", { name: "Ghost" });
-    await expect(ghostSwitch).toHaveAttribute("aria-checked", "true");
-    await ghostSwitch.click();
-    await expect(ghostSwitch).toHaveAttribute("aria-checked", "false");
+    await expect(
+      pausedGhost.getByRole("radio", { name: "Your best" }),
+    ).toHaveAttribute("aria-checked", "true");
+    await pausedGhost.getByRole("radio", { name: "Off" }).click();
+    await expect(
+      pausedGhost.getByRole("radio", { name: "Off" }),
+    ).toHaveAttribute("aria-checked", "true");
     expect((await getGhostDebugState(canvas)).visible).toBe(false);
 
     // A ghost link offers and races that racer's best, shown even though
-    // the switch is off.
+    // the setting is Off. Their board fixes the course, so the kart starts
+    // the race.
     await page.goto("/?ghost=fast_friend");
     await page
       .getByRole("button", { exact: true, name: "Race @fast_friend's ghost" })
       .click();
-    // Their board fixes the course, so the kart leads straight to the mode.
+    await expect(
+      page.getByRole("heading", { name: "Choose your kart" }),
+    ).toBeVisible();
     await page
       .getByRole("group", { name: "Official kart selection" })
       .getByRole("button")
       .first()
       .click();
-    const friend = page
-      .getByRole("group", { name: "Ghost" })
-      .getByRole("button", { name: "@fast_friend · 1:20.000" });
-    await expect(friend).toHaveAttribute("aria-pressed", "true");
-    await expect(
-      page.getByRole("group", { name: "Ghost" }).getByRole("button", {
-        name: "Your best",
-      }),
-    ).toHaveAttribute("aria-pressed", "false");
-    await page.getByRole("button", { name: "Start race" }).click();
     canvas = page.getByTestId("solo-time-trial-canvas");
     await expect(canvas).toHaveAttribute("data-scene-ready", "true", {
       timeout: 120_000,
@@ -2712,15 +2884,30 @@ test.describe("home screen", () => {
     expect((await getGhostDebugState(canvas)).finishMicroseconds).toBe(
       80_000_000,
     );
+    // Clear of the kart, the racer's ghost shows though the setting is Off.
+    await setSimulationPaused(canvas, true);
+    await setKartDebugPose(canvas, {
+      position: {
+        x: grid.x - grid.forward.x,
+        y: grid.y + 0.05,
+        z: grid.z - grid.forward.z,
+      },
+      rotation: { x: 0, y: grid.rotationY, z: 0 },
+    });
+    await stepSimulation(canvas, 1);
+    expect((await getGhostDebugState(canvas)).visible).toBe(true);
+    // The pause menu shows the saved setting meanwhile, and Off, chosen
+    // again, hides the racer's ghost.
     await page.keyboard.press("Escape");
+    await stepSimulation(canvas, 1);
     await expect(
-      page
-        .getByRole("dialog", { name: "Paused" })
-        .getByRole("switch", { name: "Ghost" }),
+      pausedGhost.getByRole("radio", { name: "Off" }),
     ).toHaveAttribute("aria-checked", "true");
+    await pausedGhost.getByRole("radio", { name: "Off" }).click();
+    expect((await getGhostDebugState(canvas)).visible).toBe(false);
 
-    // A racer with no time there is not offered, and the switch left off
-    // reads as No ghost.
+    // A racer with no time there is not offered, and the note says the
+    // setting left Off races without a ghost.
     await page.goto("/?ghost=slow_friend");
     await expect(
       page.getByText(
@@ -2728,30 +2915,13 @@ test.describe("home screen", () => {
       ),
     ).toBeVisible();
     await expect(page.getByRole("button", { name: /^Race @/ })).toHaveCount(0);
-    await page.getByRole("button", { exact: true, name: "Time Trial" }).click();
-    await chooseKartAndCourse(page);
-    await expect(
-      page.getByRole("group", { name: "Ghost" }).getByRole("button", {
-        name: "No ghost",
-      }),
-    ).toHaveAttribute("aria-pressed", "true");
 
     // The course is published again after a ghost link opens: the race
     // races their best on the new board.
     await page.goto("/?ghost=fast_friend");
-    await page
-      .getByRole("button", { exact: true, name: "Race @fast_friend's ghost" })
-      .click();
-    await page
-      .getByRole("group", { name: "Official kart selection" })
-      .getByRole("button")
-      .first()
-      .click();
     await expect(
-      page.getByRole("group", { name: "Ghost" }).getByRole("button", {
-        name: "@fast_friend · 1:20.000",
-      }),
-    ).toBeVisible();
+      page.getByRole("button", { name: /Race @fast_friend's ghost/ }),
+    ).toContainText("Their best: 1:20.000");
     await page.route(
       `**/api/courses/${FALLS_VIEW_PARK_DOCUMENT.courseId}/published`,
       (route) =>
@@ -2777,12 +2947,19 @@ test.describe("home screen", () => {
         },
       });
     });
-    await page.getByRole("button", { name: "Start race" }).click();
+    await page
+      .getByRole("button", { exact: true, name: "Race @fast_friend's ghost" })
+      .click();
+    await page
+      .getByRole("group", { name: "Official kart selection" })
+      .getByRole("button")
+      .first()
+      .click();
     canvas = page.getByTestId("solo-time-trial-canvas");
     await expect(canvas).toHaveAttribute("data-scene-ready", "true", {
       timeout: 120_000,
     });
-    // (Falling back, with the switch off, would race no ghost.)
+    // (Falling back, with the setting Off, would race no ghost.)
     expect((await getGhostDebugState(canvas)).finishMicroseconds).toBe(
       80_000_000,
     );
@@ -2824,6 +3001,68 @@ test.describe("home screen", () => {
     expect((clusterBox?.x ?? 0) + (clusterBox?.width ?? 0)).toBeLessThanOrEqual(
       pauseBox?.x ?? 0,
     );
+  });
+
+  test("recovers a tumbled kart upright at Longeron Crossing's reset point", async ({
+    page,
+  }, testInfo) => {
+    testInfo.setTimeout(120_000);
+    test.skip(
+      testInfo.project.name !== "desktop",
+      "Race recovery integration only needs to run once.",
+    );
+
+    await page.goto("/");
+    await pauseSimulationWhenSceneReady(page);
+    await startSoloRace(page, undefined, "Longeron Crossing");
+    const canvas = page.getByTestId("solo-time-trial-canvas");
+    await expect(canvas).toHaveAttribute(
+      "data-course-document-id",
+      LONGERON_CROSSING_DOCUMENT.courseId,
+    );
+    await advanceRaceToRacing(canvas);
+
+    const firstCheckpoint = LONGERON_CROSSING_DOCUMENT.checkpoints[0];
+    await crossRaceTarget(canvas, firstCheckpoint);
+    // Upside down and tumbling, beside the course.
+    await setKartDebugPose(canvas, {
+      angularVelocity: { x: 3, y: 2, z: 1 },
+      linearVelocity: { x: 5, y: -2, z: 4 },
+      position: {
+        x: firstCheckpoint.recovery.position.x + 4,
+        y: firstCheckpoint.recovery.position.y + 3,
+        z: firstCheckpoint.recovery.position.z + 4,
+      },
+      rotation: { x: 170, y: 20, z: -10 },
+    });
+    await requestRaceRecovery(canvas);
+
+    expect(await getRaceDebugState(canvas)).toMatchObject({
+      activeRecovery: { id: firstCheckpoint.id },
+      state: "recovering",
+    });
+    const recovered = await getKartDebugState(canvas);
+    expect(recovered).toMatchObject({ angularSpeed: 0, speed: 0 });
+    // The kart's up, from its rotation: 1 when upright.
+    const upY = ({ rotation: { x, z } }: { rotation: { x: number; z: number } }) =>
+      1 - 2 * (x * x + z * z);
+    // Upright, facing the reset point's way, at the reset point.
+    expect(upY(recovered)).toBeGreaterThan(0.999);
+    const recoveryYaw = (firstCheckpoint.recovery.rotation.y * Math.PI) / 180;
+    expect(recovered.forward.x).toBeCloseTo(-Math.sin(recoveryYaw), 1);
+    expect(recovered.forward.z).toBeCloseTo(-Math.cos(recoveryYaw), 1);
+    const presentation = await getPresentationDebugState(canvas);
+    expect(presentation.visualPosition.x).toBeCloseTo(
+      firstCheckpoint.recovery.position.x,
+    );
+    expect(presentation.visualPosition.z).toBeCloseTo(
+      firstCheckpoint.recovery.position.z,
+    );
+
+    // The recovery ends with the kart still upright, racing again.
+    await stepSimulation(canvas, 120);
+    expect((await getRaceDebugState(canvas)).state).toBe("racing");
+    expect(upY(await getKartDebugState(canvas))).toBeGreaterThan(0.95);
   });
 
   test("recovers at the latest supported checkpoint and pauses stabilization", async ({
@@ -2956,8 +3195,8 @@ test.describe("home screen", () => {
     await page.setViewportSize({ height: 270, width: 480 });
     await page.goto("/?enclosure");
     await page.getByRole("button", { exact: true, name: "Time Trial" }).click();
-    await chooseKartAndCourse(page);
-    const solo = page.getByRole("button", { name: "Start race" });
+    await chooseCourse(page);
+    const solo = chosenKart(page);
     const cover = page.getByTestId("course-loading-screen");
 
     await solo.click();
@@ -2965,7 +3204,7 @@ test.describe("home screen", () => {
     // Next's dev indicator covers the corner Exit sits in, so use the keyboard.
     await cover.getByRole("button", { name: "Exit" }).press("Enter");
     await expect(cover).toHaveCount(0);
-    await expect(solo).toBeEnabled();
+    await expect(solo).not.toHaveAttribute("aria-disabled", "true");
 
     await pauseSimulationWhenSceneReady(page);
     await solo.click();
@@ -4916,6 +5155,9 @@ test.describe("home screen", () => {
   test("navigates guest menus end-to-end with a standard controller snapshot", async ({
     page,
   }, testInfo) => {
+    // Each held D-pad move waits out the menu's repeat delay, and the pause
+    // menu's Ghost choices add stops.
+    testInfo.setTimeout(60_000);
     test.skip(
       testInfo.project.name === "mobile",
       "Controller desktop fixture.",
@@ -4931,8 +5173,8 @@ test.describe("home screen", () => {
     await setStandardTestGamepad(page);
     await page.waitForTimeout(50);
 
-    // Confirm takes Time Trial, then each step opens on its choice: the kart,
-    // the course, and Start race.
+    // Confirm takes Time Trial, then each step opens on its choice: the
+    // course, then the kart, which starts the race.
     const confirm = async () => {
       await setStandardTestGamepad(page, { buttons: { 0: 1 } });
       await page.waitForTimeout(50);
@@ -4941,9 +5183,8 @@ test.describe("home screen", () => {
     };
     await confirm();
     for (const next of [
-      page.getByRole("group", { name: "Official kart selection" }).getByRole("button"),
       page.getByRole("group", { name: "Course selection" }).getByRole("button"),
-      page.getByRole("button", { name: "Start race" }),
+      page.getByRole("group", { name: "Official kart selection" }).getByRole("button"),
     ]) {
       await expect(next).toBeFocused();
       await confirm();
@@ -4966,6 +5207,17 @@ test.describe("home screen", () => {
     ).toHaveCount(1);
     await expect(resume).toHaveCSS("outline-style", "solid");
     await expect(resume).toHaveCSS("outline-width", "2px");
+    await setStandardTestGamepad(page);
+    await page.waitForTimeout(50);
+
+    // The Ghost setting's choices are menu items, chosen by confirm.
+    const yourBest = pauseDialog.getByRole("radio", { name: "Your best" });
+    await focusWithStandardTestGamepadButton(yourBest, 13);
+    await expect(yourBest).toBeFocused();
+    await setStandardTestGamepad(page);
+    await page.waitForTimeout(50);
+    await setStandardTestGamepad(page, { buttons: { 0: 1 } });
+    await expect(yourBest).toHaveAttribute("aria-checked", "true");
     await setStandardTestGamepad(page);
     await page.waitForTimeout(50);
 
@@ -5000,8 +5252,8 @@ test.describe("home screen", () => {
     await setStandardTestGamepad(page);
     await page.waitForTimeout(50);
     await setStandardTestGamepad(page, { buttons: { 0: 1 } });
-    // Exit returns to the mode, its Start race focused.
-    await expect(page.getByRole("button", { name: "Start race" })).toBeFocused();
+    // Exit returns to the kart step, the kart raced focused.
+    await expect(chosenKart(page)).toBeFocused();
   });
 
 });

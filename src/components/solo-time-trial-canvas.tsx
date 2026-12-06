@@ -25,7 +25,7 @@ import {
 } from "@/components/run-standing";
 import {
   FirstPersonToggle,
-  GhostToggle,
+  GhostSetting,
   SoundToggle,
   VolumeControl,
 } from "@/components/setting-switch";
@@ -262,11 +262,19 @@ import {
   type BoardGhost,
   type DeviceGhost,
   forgetDeviceGhost,
+  type GhostChoice,
   type GhostKart,
+  type GhostSetting as GhostSettingValue,
   keepDeviceGhostIfBest,
   readDeviceGhost,
-  readGhostSwitch,
+  readGhostSetting,
+  subscribeGhostSetting,
 } from "@/game/ghost/device-ghost";
+import {
+  boardGhostOrDeviceBest,
+  fetchRaceGhost,
+  type RaceGhost,
+} from "@/game/ghost/board-ghost";
 import {
   createGhostKartVisual,
   createGhostMaterial,
@@ -624,22 +632,21 @@ export function SoloTimeTrialCanvas({
       ghost: initialGhost,
       kind: initialGhostKind,
     },
-  ] = useState(() =>
-    boardGhost
-      ? { fromDevice: false, ...boardGhost }
-      : {
-          fromDevice: true,
-          ghost: ghosts
-            ? readDeviceGhost(courseDocument.courseId, courseRevision)
-            : null,
-          kind: "own_best" as const,
-        },
+  ] = useState(
+    (): RaceGhost =>
+      boardGhost || ghosts
+        ? boardGhostOrDeviceBest(
+            boardGhost,
+            courseDocument.courseId,
+            courseRevision,
+          )
+        : { fromDevice: true, ghost: null, kind: "own_best" },
   );
   // A racer's ghost picked from a link or the board shows even if the
-  // switch was off; the pause menu can still hide it.
+  // setting was Off; the pause menu can still hide it.
   const [ghostOn, setGhostOn] = useState(
     () =>
-      readGhostSwitch() ||
+      readGhostSetting() !== "off" ||
       boardGhost?.kind === "shared_link" ||
       boardGhost?.kind === "leaderboard_racer",
   );
@@ -647,6 +654,23 @@ export function SoloTimeTrialCanvas({
   useEffect(() => {
     ghostOnRef.current = ghostOn;
   }, [ghostOn]);
+  const ghostSetting = useSyncExternalStore<GhostSettingValue>(
+    subscribeGhostSetting,
+    readGhostSetting,
+    () => "course_best",
+  );
+  // The kind of ghost being raced, which the pause menu's setting compares.
+  const [runningGhostKind, setRunningGhostKind] =
+    useState<RaceGhost["kind"]>(initialGhostKind);
+  // The other best, chosen in the pause menu: fetched now (undefined until
+  // it answers), raced from the next Restart or Race again.
+  const nextGhostRef = useRef<{
+    boardGhost: BoardGhost | null | undefined;
+    choice: GhostChoice;
+  } | null>(null);
+  const [nextGhostChoice, setNextGhostChoice] = useState<GhostChoice | null>(
+    null,
+  );
   const kartRuntime = useMemo(() => {
     const snapshot = kartSnapshot ?? deriveKartSnapshot(kartDocument);
     const inertiaTensor: KartInertiaTensor =
@@ -1378,6 +1402,30 @@ export function SoloTimeTrialCanvas({
         lastGhostTimeMicroseconds = 0;
         return activeGhost !== null;
       };
+      // A race's ghost, falling back as a race start does: a device best
+      // this build cannot draw is forgotten, and a board ghost it cannot
+      // draw makes way for the device's.
+      const installRaceGhost = ({ fromDevice, ghost, kind }: RaceGhost) => {
+        activeGhostKind = kind;
+        if (!ghost) {
+          ghostVisual?.destroy();
+          ghostVisual = null;
+          ghostVisualKart = null;
+          ghostPlayback = null;
+          activeGhost = null;
+          lastGhostTimeMicroseconds = 0;
+          return;
+        }
+        if (installGhost(ghost)) return;
+        if (fromDevice) {
+          forgetDeviceGhost(ghost.courseId, ghost.courseRevision);
+          return;
+        }
+        const deviceGhost = readDeviceGhost(ghost.courseId, ghost.courseRevision);
+        if (deviceGhost && installGhost(deviceGhost)) {
+          activeGhostKind = "own_best";
+        }
+      };
       // Nearly on top of the kart (as on the grid), the ghost would fight
       // it for the same pixels and shimmer; touching or overlapping karts
       // cross instead, which reads fine. It fades out there and back in a
@@ -1721,18 +1769,14 @@ export function SoloTimeTrialCanvas({
         if (entity.light?.castShadows) applyShadowPolicy(entity.light);
       });
       runtime.addCleanup(applySceneLook(app, camera.camera!, habitatLight));
-      if (initialGhost && !installGhost(initialGhost)) {
-        if (initialGhostFromDevice) {
-          forgetDeviceGhost(initialGhost.courseId, initialGhost.courseRevision);
-        } else {
-          // A board ghost this build cannot draw: race the device's instead.
-          const deviceGhost = readDeviceGhost(
-            initialGhost.courseId,
-            initialGhost.courseRevision,
-          );
-          if (deviceGhost && installGhost(deviceGhost)) {
-            activeGhostKind = "own_best";
-          }
+      if (initialGhost) {
+        installRaceGhost({
+          fromDevice: initialGhostFromDevice,
+          ghost: initialGhost,
+          kind: initialGhostKind,
+        });
+        if (activeGhostKind !== initialGhostKind) {
+          setRunningGhostKind(activeGhostKind);
         }
       }
       const isUnderRoof = createCourseInteriorTest(COURSE_DOCUMENT);
@@ -2982,17 +3026,41 @@ export function SoloTimeTrialCanvas({
           }
           if (abandoned) gameplayTelemetry.exit();
 
-          if (pendingGhost) {
+          const nextGhost = nextGhostRef.current;
+          if (nextGhost && nextGhost.boardGhost !== undefined) {
+            // The best chosen in the pause menu, unless a run just finished
+            // faster than it, which is raced as a faster run always is.
+            nextGhostRef.current = null;
+            setNextGhostChoice(null);
+            const { courseId, courseRevision } = raceIdentityRef.current;
+            const chosen = boardGhostOrDeviceBest(
+              nextGhost.boardGhost,
+              courseId,
+              courseRevision,
+            );
+            installRaceGhost(
+              pendingGhost &&
+                pendingGhost.timeMicroseconds <
+                  (chosen.ghost?.timeMicroseconds ?? Infinity)
+                ? { fromDevice: true, ghost: pendingGhost, kind: "own_best" }
+                : chosen,
+            );
+            pendingGhost = null;
+            const on = readGhostSetting() !== "off";
+            ghostOnRef.current = on;
+            setGhostOn(on);
+          } else if (pendingGhost) {
             installGhost(pendingGhost);
             pendingGhost = null;
             // A beaten racer's ghost made way for your own best, which
-            // follows your Ghost switch again.
-            if (activeGhostKind !== "own_best" && !readGhostSwitch()) {
+            // follows your Ghost setting again.
+            if (activeGhostKind !== "own_best" && readGhostSetting() === "off") {
               ghostOnRef.current = false;
               setGhostOn(false);
             }
             activeGhostKind = "own_best";
           }
+          setRunningGhostKind(activeGhostKind);
           gameplayTelemetry.start(raceIdentityRef.current, {
             ghost: activeGhost && ghostOnRef.current ? activeGhostKind : "none",
             raceAgain: !abandoned,
@@ -5052,6 +5120,50 @@ export function SoloTimeTrialCanvas({
     setCopyNote(copyNoteFor(outcome));
   }
 
+  // The pause menu's Ghost setting. Off hides the ghost at once, as does
+  // showing the best being raced; the other best has to be fetched, so it
+  // is raced from the next restart, and the running ghost stays meanwhile.
+  function changeGhostSetting(setting: GhostSettingValue) {
+    const show = (on: boolean) => {
+      ghostOnRef.current = on;
+      setGhostOn(on);
+      if (!on) sceneApiRef.current?.hideGhost();
+    };
+    if (setting === "off") {
+      show(false);
+      return;
+    }
+    // A linked racer's ghost stays for this race; a best is only saved.
+    if (
+      runningGhostKind === "shared_link" ||
+      runningGhostKind === "leaderboard_racer"
+    ) {
+      show(true);
+      return;
+    }
+    if (setting === runningGhostKind) {
+      nextGhostRef.current = null;
+      setNextGhostChoice(null);
+      show(true);
+      return;
+    }
+    // Already on its way.
+    if (nextGhostRef.current?.choice === setting) return;
+    const next: NonNullable<typeof nextGhostRef.current> = {
+      boardGhost: undefined,
+      choice: setting,
+    };
+    nextGhostRef.current = next;
+    setNextGhostChoice(setting);
+    void fetchRaceGhost(
+      raceIdentityRef.current.courseId,
+      raceIdentityRef.current.courseRevision,
+      setting,
+    ).then((boardGhost) => {
+      next.boardGhost = boardGhost;
+    });
+  }
+
   function restartRace() {
     // Inside the gesture, which iPhone Safari needs to resume sound.
     unlockRaceAudio(soundOn);
@@ -5326,12 +5438,15 @@ export function SoloTimeTrialCanvas({
                     onChange={setFirstPersonOn}
                   />
                   {ghosts ? (
-                    <GhostToggle
-                      on={ghostOn}
-                      onChange={(on) => {
-                        setGhostOn(on);
-                        if (!on) sceneApiRef.current?.hideGhost();
-                      }}
+                    <GhostSetting
+                      note={
+                        nextGhostChoice !== null &&
+                        ghostSetting === nextGhostChoice
+                          ? "Changes at the next restart."
+                          : null
+                      }
+                      setting={ghostSetting}
+                      onChange={changeGhostSetting}
                     />
                   ) : null}
                   <button
