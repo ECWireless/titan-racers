@@ -20,7 +20,8 @@ accepted; the app, README, and durable docs take over from there.
   the Phase 6 closeout, the Phase 6 addendum #71–#76, and #77–#80 with
   Phase 7's integration review).
 - **Now:** Phase 8's second official course, Longeron Crossing; first,
-  PR 8.5.5, Falls View Park's door 4 without its latch.
+  PR 8.5.5, Falls View Park's door 4 without its latch, and its store
+  room's things come loose.
 - **Next:** Phase 9, starting with PR 9.1, Steam Deck.
 
 ## Guiding Decisions
@@ -538,7 +539,7 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
     kart has at that wheel, and the kart feels each push. Heavier things
     meet only the kart's body.
   - **Solo races only.** In a room the same things stand fixed. Rooms race
-    only Falls View Park, which has none, until PR 8.6. Each thing has a
+    only Falls View Park, which had none until PR 8.5.5, until PR 8.6. Each thing has a
     stable identity and a position that can be set from outside, for
     PR 8.6.1.
   - **The course format** moves to version 14: a loose type on an object,
@@ -561,11 +562,12 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
       on `main`: flat out it lands nose-down short of the window, and at
       6 m/s hands-off it drifts into the washroom's corner. PR 8.10's
       automatic driver takes these up.
-- [x] PR 8.5.5: Door 4 without its latch. A player who hit Falls View
-      Park's door 4 hoping for a way in saw almost nothing move: its latch
-      took nearly the whole of the hit that broke it, so they drove on.
-      Door 4 is now `door.worn-steel@2`, the same 40 kg steel leaf with no
-      latch, held shut by its hinge's friction alone.
+- [x] PR 8.5.5: Door 4 without its latch, and its store room's things
+      come loose. A player who hit Falls View Park's door 4 hoping for a
+      way in saw almost nothing move: its latch took nearly the whole of
+      the hit that broke it, so they drove on. Door 4 is now
+      `door.worn-steel@2`, the same 40 kg steel leaf with no latch, held
+      shut by its hinge's friction alone.
   - **A deliberate hit shows.** A Balanced kart hitting the middle swings
     it about 11° at 3 m/s, 38° at 6 m/s, and 68° at 10 m/s, as measured
     once in Node; the store room's light comes on as it opens past 1°, and
@@ -575,12 +577,26 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
   - **Rooms** keep the same record: the page whose kart first opens the
     door past 1° claims it. Other pages swing it at the speed it opened
     with, or, joining long after, set it open at rest. A slow push there
-    swings it only a few degrees. No room-server or protocol change. The run check, gates, and recordings are unchanged:
-    the room behind it leads nowhere.
+    swings it only a few degrees. No room-server or protocol change. The
+    run check, gates, and recordings are unchanged: the room behind it
+    leads nowhere.
+  - **The store room's floor comes loose** in solo races, at true weights:
+    the yard broom (1.1 kg, leaning on the wall, asleep until something
+    touches it), the galvanized watering can (1.3 kg), two empty steel
+    jerrycans (4 kg each), and two stacked apple crates (4.2 kg each, as
+    their drawn pine boards weigh). Only the broom is light enough for the
+    tires. What stands on the workbench or its shelves stays fixed, out of
+    a kart's reach. In rooms they stand fixed until PR 8.6.1, the broom
+    and watering can among them, which a kart passed through before; the
+    feature lead accepted that, as the room leads nowhere.
+  - **Not measured on a phone:** with loose things on Falls View Park, the
+    kart's four tire shapes now run in every solo race there. Longeron
+    Crossing's reading, with them, kept frame time and CPU work unchanged;
+    the feature lead chose not to measure again.
   - **Rollout:** deploy the app first, then publish a new Falls View Park
-    revision from the seed. A page still on the old app would reject a
-    course whose door is version 2. Version 1, with its latch, stays for
-    stored revisions.
+    revision from the seed, carrying the door and the store room's loose
+    things. A page still on the old app would reject a course whose door
+    is version 2. Version 1, with its latch, stays for stored revisions.
 - [ ] PR 8.6: Course choice. One list of official courses replaces the
       rough-course and Falls View Park assumptions in shared race systems,
       with recovery still working on each.

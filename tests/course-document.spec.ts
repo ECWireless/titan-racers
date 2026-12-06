@@ -44,8 +44,8 @@ function cloneSeed() {
 }
 
 // Falls View Park as a version-eleven course could hold it: its door 4
-// carrying nothing and not hung, and its store room dark (within 20 indoor
-// lamps).
+// carrying nothing and not hung, its store room dark (within 20 indoor
+// lamps), and nothing in it loose.
 function versionElevenFallsViewPark() {
   const document = structuredClone(FALLS_VIEW_PARK_DOCUMENT);
   // The store room's lamps and poster are version twelve's.
@@ -58,6 +58,7 @@ function versionElevenFallsViewPark() {
   for (const object of document.objects) {
     delete object.door;
     delete object.attachedTo;
+    delete object.loose;
   }
   return document;
 }
@@ -1786,7 +1787,13 @@ test("opens a storm drain through the north wall that every official kart fits",
 
 test("upgrades version twelve unchanged and serializes park markers only as version thirteen", () => {
   const legacy = structuredClone(FALLS_VIEW_PARK_DOCUMENT);
+  // Park markers are version thirteen's, and loose things fourteen's.
+  const loose = new Set(legacy.objects.flatMap((object) => (object.loose ? [object.id] : [])));
   legacy.objects = legacy.objects.filter((object) => !object.park);
+  for (const object of legacy.objects) {
+    delete object.loose;
+    if (object.attachedTo && loose.has(object.attachedTo)) delete object.attachedTo;
+  }
   const normalized = parseCourseDocument({ ...legacy, schemaVersion: 12 });
   expect(normalized).toEqual(legacy);
   expect(normalized.schemaVersion).toBe(14);

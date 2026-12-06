@@ -9,7 +9,8 @@ How Titan Racers builds course objects that change state during a race, by
 the [course interactables standard](../../game-concepts/course-interactables/README.md)
 on [Ammo constraints](../../tools/playcanvas-ammo/constraints/README.md).
 So far there are two kinds: the hung door (one door, Falls View Park's
-door 4) and loose things (53 on Longeron Crossing). Read it before adding
+door 4) and loose things (53 on Longeron Crossing, 6 in Falls View
+Park's store room). Read it before adding
 either, or changing how they are built, sound, light, or reset.
 
 ## Source Ownership
@@ -122,8 +123,9 @@ either, or changing how they are built, sound, light, or reset.
   A chair is one body of six parts. Solo races only: in a room the course
   keeps them static, as built.
 - A thing of 1.2 kg or less (`LOOSE_LIGHT_MASS`) is light, and the tires
-  meet it: 39 of the 53 (crockery, shoes, boots, ball, cushions, nursery
-  pots, watering can). The chairs, clay pots, toy box, and toy wagon meet
+  meet it: 39 of Longeron Crossing's 53 (crockery, shoes, boots, ball,
+  cushions, nursery pots, the plastic watering can) and the store room's
+  broom. The chairs, clay pots, toy box, and toy wagon meet
   only the kart's body. Wheel probes never hit loose things, so a kart
   never stands on a shoe. The groups and masks are the
   [collision system's](../collisions/README.md).
@@ -170,7 +172,10 @@ either, or changing how they are built, sound, light, or reset.
   top, floor, or wall at 17 m/s, the stop below the world, reset and
   `setPose` (a tipped chair, reset, answers a blow as an untipped one),
   which things the tires meet, a tire's shove at 6 and 17 m/s, the kart's
-  share of it, and a reset beside a cup.
+  share of it, and a reset beside a cup. Falls View Park's store room: its
+  six bodies rest where authored, the broom stays asleep beside woken
+  neighbors, a walking-pace shove slides it along the wall still leaning,
+  a push at its top lays it on the floor, and a reset stands it back up.
 - `tests/longeron-crossing.spec.ts`: the seed's 53 loose bodies.
 - `tests/course-doors.spec.ts`: both door types on the vendored Ammo build
   in Node: without a latch, the door stays shut at rest and swings wider to
@@ -193,6 +198,13 @@ either, or changing how they are built, sound, light, or reset.
   1°. A slow push opens it at a slow swing, so there the door may stop a
   few degrees open while the opener is drawn driving through it: each
   page's door rests where its own physics left it.
+- A thing that leans on a wall (the store room's broom) holds only while
+  asleep. Woken without being knocked over, it creeps along the wall, about
+  1 mm/s for up to half a minute before it sleeps again, as measured once
+  by hand ([why](../../tools/playcanvas-ammo/README.md#known-limitations)).
+- Door 4 meets only karts, so a loose thing shoved into it passes into the
+  leaf, and one shoved hard enough can leave the store room through the
+  doorway into the tunnel, where it stays until the race restarts.
 
 - A ghost drives through a closed door, and an opponent in a room is drawn
   through one until its opening is recorded.

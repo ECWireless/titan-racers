@@ -51,7 +51,8 @@ own editor commands or persistence UI.
   0.5 m deep; its storm drain is the narrowest standard culvert every
   official kart fits through; its crowd barriers are kits, each its kick
   plank; its north tunnel's door 4 hangs on its hinge before a store room
-  that leads nowhere, where The Lucky Lady's poster hangs
+  that leads nowhere, where The Lucky Lady's poster hangs and the things
+  on its floor come loose in a solo race
   ([course interactables](../course-interactables/README.md));
   and its levee kicker, centred on the crest in its first quarter,
   lands the slowest and fastest official karts back on the crest

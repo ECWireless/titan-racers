@@ -178,6 +178,11 @@ or application alive. `tests/playcanvas-runtime.spec.ts` and
   pinning and regression tests are required.
 - Mobile cost of wheel sweeps and collision complexity still needs
   representative-device measurement in the public demo polish phase.
+- A body leaning on friction alone (a broom against a wall) creeps once
+  awake. The default solver resists sliding at a resting contact along one
+  direction it re-picks each step, so a slow sideways slip is never fully
+  held, and the vendored build exposes no solver mode to change. A leaning
+  thing holds while asleep.
 
 ## Sources
 

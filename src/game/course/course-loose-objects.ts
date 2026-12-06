@@ -564,8 +564,9 @@ export function addCourseLooseObjects(
     source.members.forEach(({ id }) => {
       const entity = entities.get(id);
       if (!entity) return;
-      entity.removeComponent("rigidbody");
-      entity.removeComponent("collision");
+      // A part that never collides has no static body to strip.
+      if (entity.rigidbody) entity.removeComponent("rigidbody");
+      if (entity.collision) entity.removeComponent("collision");
       entity.tags.remove("obstacle");
       if (id === source.id) entity.name = `${id}-visual`;
       carry(root, entity);
