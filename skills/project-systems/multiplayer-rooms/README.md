@@ -169,8 +169,8 @@ what a finished room race stores.
   room keeps records in memory only, so a restart mid-race may record a
   touch in progress twice.
 - Doors (protocol 4): the token's course carries each door's closed
-  centre (at most four). A page sends `open` when its kart breaks a door's
-  latch; the room keeps the race's first claim per door from a racing kart
+  centre (at most four). A page sends `open` when its kart first opens a
+  door past 1°; the room keeps the race's first claim per door from a racing kart
   whose last accepted state was within 1.5 m, and the snapshot lists the
   race's openings. Other pages swing the door once the opener is drawn
   reaching it, or open it at rest when the opening is long past.

@@ -1,9 +1,12 @@
-/** A door's build: its leaf's mass, the hit its latch takes, and its hinge's friction. */
+/** A door's build: its leaf's mass, its latch if it has one, and its hinge's friction. */
 export type CourseDoorType = {
   /** The hinge's friction, N·m. */
   hingeFriction: number;
-  /** The impulse at which the latch gives, N·s (see course-doors.ts). */
-  latchImpulse: number;
+  /**
+   * The impulse at which the latch gives, N·s (see course-doors.ts), or null
+   * for a door with no latch, which only its hinge's friction holds shut.
+   */
+  latchImpulse: number | null;
   /** The leaf's mass, kg. */
   mass: number;
 };
@@ -22,6 +25,9 @@ const COURSE_DOOR_TYPES: Readonly<
   // standstill at its far wall reaches about 7 m/s.
   "door.worn-steel": {
     1: { hingeFriction: 2, latchImpulse: 5.5, mass: 40 },
+    // The same leaf on the same hinge, its latch long gone: it rests shut
+    // until any kart's hit swings it open.
+    2: { hingeFriction: 2, latchImpulse: null, mass: 40 },
   },
 };
 

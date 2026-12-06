@@ -15048,7 +15048,7 @@
         "stop": 90,
         "type": {
           "id": "door.worn-steel",
-          "version": 1
+          "version": 2
         }
       },
       "editable": true,

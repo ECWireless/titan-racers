@@ -283,7 +283,7 @@ collision, kit, or bevel. Version-ten documents upgrade unchanged.
 
 Version twelve adds `door`, which hangs an upright box colliding as a
 solid box, unturned on it, on a hinge (`course-doors.ts`): `type`, a versioned door type
-(`course-door-types.ts`) giving its mass, latch, and hinge friction;
+(`course-door-types.ts`) giving its mass, any latch, and hinge friction;
 `hinge`, its local −X (`left`) or +X (`right`) edge; `opens`, toward its
 local +Z (`front`) or −Z (`back`) face; `stop`, 10–170°; and an optional
 `lamp`, an indoor lamp that no other door names, dark until the door opens.

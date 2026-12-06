@@ -785,8 +785,15 @@ test("validates doors, the lamps they switch, and the parts they carry", () => {
   };
 
   expect(issuePaths(() => {})).toBeUndefined();
+  // The latched first version stays valid for the revisions that race it.
   expect(
-    issuePaths((document) => (document.objects[door]!.door!.type.version = 2)),
+    issuePaths((document) => (document.objects[door]!.door!.type.version = 1)),
+  ).toBeUndefined();
+  expect(
+    issuePaths((document) => (document.objects[door]!.door!.type.version = 3)),
+  ).toContainEqual(["objects", door, "door", "type"]);
+  expect(
+    issuePaths((document) => (document.objects[door]!.door!.type.id = "door.oak")),
   ).toContainEqual(["objects", door, "door", "type"]);
   expect(
     issuePaths((document) => (document.objects[door]!.collision = null)),

@@ -233,7 +233,7 @@ async function getCollisionDebugState(canvas: Locator) {
         courseDoors: Array<{
           id: string;
           lampLit: boolean;
-          latched: boolean;
+          opened: boolean;
           openAngle: number;
         }>;
         courseEntityCount: number;
@@ -1588,7 +1588,7 @@ test.describe("home screen", () => {
     await advanceRaceToRacing(canvas);
     await setSimulationPaused(canvas, true);
     expect((await getCollisionDebugState(canvas)).courseDoors).toEqual([
-      { id: "tunnel-door-4", lampLit: false, latched: true, openAngle: 0 },
+      { id: "tunnel-door-4", lampLit: false, opened: false, openAngle: 0 },
     ]);
 
     // Square on, 0.75 m from its hinge, at 10 m/s: across the north
@@ -1601,17 +1601,17 @@ test.describe("home screen", () => {
     });
     await stepSimulation(canvas, 120);
     const [door] = (await getCollisionDebugState(canvas)).courseDoors;
-    expect(door).toMatchObject({ lampLit: true, latched: false });
+    expect(door).toMatchObject({ lampLit: true, opened: true });
     expect(door.openAngle).toBeGreaterThan(0.2);
 
-    // The kart's own reset leaves it open; Restart shuts and latches it.
+    // The kart's own reset leaves it open; Restart shuts it.
     await canvas.evaluate((element) =>
       element.dispatchEvent(new CustomEvent("requestRaceRecovery")),
     );
     await stepSimulation(canvas, 120);
     expect((await getCollisionDebugState(canvas)).courseDoors[0]).toMatchObject({
       lampLit: true,
-      latched: false,
+      opened: true,
     });
     await page
       .locator(".race-pause-button")
@@ -1629,7 +1629,7 @@ test.describe("home screen", () => {
           );
       });
     expect((await getCollisionDebugState(canvas)).courseDoors).toEqual([
-      { id: "tunnel-door-4", lampLit: false, latched: true, openAngle: 0 },
+      { id: "tunnel-door-4", lampLit: false, opened: false, openAngle: 0 },
     ]);
   });
 

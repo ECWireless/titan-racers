@@ -6,7 +6,8 @@ import { type CourseDoorType, getCourseDoorType } from "./course-door-types";
 import { ammoTransform as transform, carry, multiply, rotate, type Vec3 } from "./course-pose";
 
 // Course doors (the course interactables standard): a dynamic leaf on an
-// Ammo hinge, held shut by a breakable point-to-point latch. See
+// Ammo hinge, held shut by its hinge's friction and, on a door that has one,
+// a breakable point-to-point latch. See
 // skills/tools/playcanvas-ammo/constraints for the engine's behaviour.
 
 /** The few Ammo calls a door makes, so tests can drive real Ammo in Node. */
@@ -91,8 +92,8 @@ type CourseDoorFrame = {
 const LIMIT = { bias: 0.3, relaxation: 1, softness: 0.9 } as const;
 // The latch holds this far in from the leaf's free edge.
 const LATCH_INSET = 0.05;
-// Past this angle, the latch has given.
-const UNLATCHED_ANGLE = (1 * Math.PI) / 180;
+// Past this angle, the door has opened (and any latch has given).
+const OPENED_ANGLE = (1 * Math.PI) / 180;
 // Within this of a stop, the leaf is on it.
 const STOP_ZONE = (0.5 * Math.PI) / 180;
 // The leaf's free edge meets a stop at least this fast to sound, m/s.
@@ -126,19 +127,21 @@ export function getCourseDoorFrame(
 
 export type CourseDoorEvent =
   /**
-   * The latch gave; `speed` is the free edge's, m/s. `remote` when another
-   * page's kart opened it (`open`).
+   * The door opened; `speed` is the free edge's, m/s, and `latch` whether a
+   * latch gave. `remote` when another page's kart opened it (`open`).
    */
-  | { kind: "unlatched"; speed: number; remote?: true }
+  | { kind: "opened"; speed: number; latch: boolean; remote?: true }
   /** The leaf met its open stop or its frame. */
   | { kind: "stopped"; speed: number };
 
-/** One door's hinge and latch on its Ammo body. */
+/** One door's hinge, and latch if it has one, on its Ammo body. */
 export class CourseDoorJoint {
   private readonly anchor: object[];
   private readonly closed: AmmoTransform;
   private readonly hinge: AmmoHinge;
   private latch: AmmoConstraint | null = null;
+  /** Moved past OPENED_ANGLE since its last reset, or opened by another page. */
+  private isOpen = false;
   private angle = 0;
   private atStop = true;
   private speed = 0;
@@ -203,8 +206,9 @@ export class CourseDoorJoint {
     this.addLatch();
   }
 
-  get latched() {
-    return this.latch !== null;
+  /** Whether it has opened since it was last shut. */
+  get opened() {
+    return this.isOpen;
   }
 
   /** The opening angle, radians: 0 closed. */
@@ -227,14 +231,17 @@ export class CourseDoorJoint {
     const speed = (Math.abs(this.angle - previous) / stepSeconds) * this.frame.width;
     let event: CourseDoorEvent | null = this.pending;
     this.pending = null;
-    if (this.latch && this.angle > UNLATCHED_ANGLE) {
+    if (!this.isOpen && this.angle > OPENED_ANGLE) {
+      this.isOpen = true;
       // A broken constraint can't be re-enabled here; it is replaced on reset.
       this.removeLatch();
-      event = { kind: "unlatched", speed };
+      event = { kind: "opened", speed, latch: this.hasLatch };
     }
+    // Only a latch keeps the leaf off its closed stop, so a door without one
+    // can meet its frame before it has ever opened.
     const onStop =
       this.angle > this.frame.stop - STOP_ZONE ||
-      (!this.latch && this.angle < STOP_ZONE);
+      ((this.isOpen || !this.hasLatch) && this.angle < STOP_ZONE);
     if (onStop && !this.atStop && this.speed >= STOP_SOUND_SPEED) {
       event ??= { kind: "stopped", speed: this.speed };
     }
@@ -244,12 +251,13 @@ export class CourseDoorJoint {
   }
 
   /**
-   * Opens the door as another page's kart did: its latch gone, and its leaf
+   * Opens the door as another page's kart did: any latch gone, and its leaf
    * swinging open with its free edge at `swing` m/s, or at rest on its stop
-   * (null). A latched door only; a swing reports its unlatching next step.
+   * (null). A shut door only; a swing reports its opening next step.
    */
   open(swing: number | null) {
-    if (!this.latch) return;
+    if (this.isOpen) return;
+    this.isOpen = true;
     this.removeLatch();
     const origin = this.closed.getOrigin();
     const turn = this.closed.getRotation();
@@ -295,14 +303,20 @@ export class CourseDoorJoint {
         spin.x * arm.y - spin.y * arm.x,
         (vector) => body.setLinearVelocity(vector),
       );
-      this.pending = { kind: "unlatched", speed: swing, remote: true };
+      this.pending = {
+        kind: "opened",
+        speed: swing,
+        latch: this.hasLatch,
+        remote: true,
+      };
     }
     body.activate(true);
   }
 
-  /** Closes and latches the door, at rest. */
+  /** Closes the door at rest, and latches it if it has a latch. */
   reset() {
     this.pending = null;
+    this.isOpen = false;
     this.removeLatch();
     const { body } = this;
     body.setWorldTransform(this.closed);
@@ -329,12 +343,18 @@ export class CourseDoorJoint {
     this.anchor.forEach((allocation) => this.ammo.destroy(allocation));
   }
 
+  private get hasLatch() {
+    return this.type.latchImpulse !== null;
+  }
+
   private addLatch() {
+    const impulse = this.type.latchImpulse;
+    if (impulse === null) return;
     const { x, y, z } = this.frame.latch;
     this.withVector(x, y, z, (pivot) => {
       this.latch = new this.ammo.btPoint2PointConstraint(this.body, pivot);
     });
-    this.latch!.setBreakingImpulseThreshold(this.type.latchImpulse);
+    this.latch!.setBreakingImpulseThreshold(impulse);
     this.world.addConstraint(this.latch!, true);
   }
 
@@ -359,18 +379,18 @@ type CourseDoorStep = CourseDoorEvent & { id: string; position: Vec3 };
 
 type CourseDoors = {
   /** Each door's state, for tests. */
-  describe(): Array<{ id: string; lampLit: boolean; latched: boolean; openAngle: number }>;
+  describe(): Array<{ id: string; lampLit: boolean; opened: boolean; openAngle: number }>;
   /** Doors, their parts, and their lamps: drawn apart from the static batch. */
   movingIds: ReadonlySet<string>;
   setSubstepSeconds(seconds: number): void;
   /** After each fixed step: what each door did. */
   step(stepSeconds: number): CourseDoorStep[];
   /**
-   * Opens a latched door as another page's kart did, swinging (free edge,
+   * Opens a shut door as another page's kart did, swinging (free edge,
    * m/s) or at rest on its stop (null), and lights its lamp.
    */
   open(id: string, swing: number | null): void;
-  /** Every door closed and latched, its lamp dark: a race's start. */
+  /** Every door closed at rest, any latch held, its lamp dark: a race's start. */
   reset(): void;
   destroy(): void;
 };
@@ -467,7 +487,7 @@ export function addCourseDoors(
       return hung.map(({ glow, id, joint }) => ({
         id,
         lampLit: glow.length > 0 && glow.every((entity) => entity.enabled),
-        latched: joint.latched,
+        opened: joint.opened,
         openAngle: joint.openAngle,
       }));
     },
@@ -479,14 +499,14 @@ export function addCourseDoors(
       return hung.flatMap(({ body, id, joint, light }) => {
         const event = joint.step(stepSeconds);
         if (!event) return [];
-        if (event.kind === "unlatched") light(true);
+        if (event.kind === "opened") light(true);
         const { x, y, z } = body.getPosition();
         return [{ ...event, id, position: { x, y, z } }];
       });
     },
     open(id, swing) {
       const door = hung.find((candidate) => candidate.id === id);
-      if (!door?.joint.latched) return;
+      if (!door || door.joint.opened) return;
       door.joint.open(swing);
       door.light(true);
     },
