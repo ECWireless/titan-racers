@@ -19,8 +19,8 @@ accepted; the app, README, and durable docs take over from there.
   follow-ups, #30–#57 with the PR 4.5.2 closeout, #59–#63, #64–#70 with
   the Phase 6 closeout, the Phase 6 addendum #71–#76, and #77–#80 with
   Phase 7's integration review).
-- **Now:** Phase 8's second official course, Longeron Crossing: PR 8.5.3,
-  a longer lap.
+- **Now:** Phase 8's second official course, Longeron Crossing: PR 8.5.4,
+  things to knock off.
 - **Next:** Phase 9, starting with PR 9.1, Steam Deck.
 
 ## Guiding Decisions
@@ -513,15 +513,54 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
     yard's fence. PR 8.7's detail work and PR 8.10's course checks take
     these up.
   - **The lap times above** (28–29 s) were estimated on the 290 m lap and
-    are not redone here. The two-lap time on a phone is still to be
-    measured against the 1 m 40 s aim.
-- [ ] PR 8.5.4: Things to knock off. Loose objects a kart can shove or
-      send flying, such as the square's apple crates and the crockery on
-      the Long Table, in place of the blockout's fixed ones. The house and
-      yards add shoes and boots, chairs, a toy box, a coffee table, clay
-      pots, cushions, a watering can, a toy wagon, and a ball; the upturned
-      flowerpots round the first yard's bend are pass-through until then,
-      because fixed ones stopped a kart dead.
+    are not redone here. The two-lap time on a phone was measured in
+    PR 8.5.4.
+- [x] PR 8.5.4: Things to knock off. 53 things on Longeron Crossing
+      come loose: a kart shoves the heavy ones and sends the light ones
+      flying. Each weighs what the real thing weighs; where something
+      should fly, the course has a light thing, never a lightened heavy
+      one.
+  - **What comes loose:** the 17 pieces of crockery on the Long Table
+    (cups, bowls, jugs, teapots, and stacks of two or three plates,
+    0.3–1.2 kg), 6 shoes and 3 boots, 4 chairs (4.5 kg, each one body),
+    the toy box (8 kg), 8 small empty clay pots (2.5–5 kg), 2 cushions,
+    9 plastic nursery pots in place of the upturned flowerpots, the
+    watering can, the toy wagon (4 kg; it slides, its wheels do not
+    turn), and a soccer ball. The crockery stands at the tables' outer
+    edges, with a 2 m lane clear down the middle.
+  - **What stays fixed:** the coffee table, the seven larger clay pots
+    (planted, 20–100 kg), and the square's apple crates. The crates are
+    full, and they are the bend's tuned wall.
+  - **Where they stay:** where they land, for both laps. They go back
+    only at race start, Restart, and Race again, never when a kart is
+    reset. Ghosts pass through and move nothing.
+  - **Tires:** a tire pushes things of 1.2 kg or less with the weight the
+    kart has at that wheel, and the kart feels each push. Heavier things
+    meet only the kart's body.
+  - **Solo races only.** In a room the same things stand fixed. Rooms race
+    only Falls View Park, which has none, until PR 8.6. Each thing has a
+    stable identity and a position that can be set from outside, for
+    PR 8.6.1.
+  - **The course format** moves to version 14: a loose type on an object,
+    from a versioned registry, a sphere shape, and parts joined to a loose
+    thing. The two other courses change only their version number.
+  - **On a phone** (one warm two-lap race on `main` and one on the branch,
+    in the same sitting): frame time and CPU work are unchanged, there are
+    six to seven more draws, and the first frame takes 410 ms against
+    284 ms, inside its budget ([phone budget](docs/visual-identity.md#phone-performance-budget)).
+  - **The two-lap time** on a phone with the Balanced Kart: 1 m 52.5 s on
+    `main` (laps of 64.4 s and 48.1 s) and 1 m 50.4 s on the branch, by
+    the feature lead, who made mistakes. A clean 48 s lap puts two laps at
+    about 1 m 36 s, so the lap stays as it is: most players should reach
+    about 1 m 40 s with practice.
+  - **Left as they are:**
+    - A toy wagon shoved about 6 m, to the foot of the yards' ramp, blocks
+      the line there until the race restarts.
+    - A kart body hitting the 28 cm jug at 8 m/s can spin the kart.
+    - Two Speed Kart failures in the scripted house drives were already
+      on `main`: flat out it lands nose-down short of the window, and at
+      6 m/s hands-off it drifts into the washroom's corner. PR 8.10's
+      automatic driver takes these up.
 - [ ] PR 8.6: Course choice. One list of official courses replaces the
       rough-course and Falls View Park assumptions in shared race systems,
       with recovery still working on each.
@@ -535,6 +574,18 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
     lobby and may change it between races, which clears everyone's ready.
   - Each course has its own leaderboard, and scores already count the top
     20 of every course's board.
+  - Until PR 8.6.1, a room on Longeron Crossing races its loose things
+    fixed, the crockery and nursery pots among them, which were
+    pass-through before PR 8.5.4. Land PR 8.6.1 before rooms race it.
+- [ ] PR 8.6.1: Loose things in rooms. Everyone in a room races in one
+      shared world of loose things, so the room sees a cup where it
+      landed. Whoever hits a thing owns it: that page works out where it
+      goes and sends its position, and the room passes it on. A thing
+      bounces off a rival's kart where its owner sees that kart, and
+      ownership passes to the page whose own kart it touches. Pages see
+      rivals about a tenth of a second late, so a fast thing can differ
+      briefly between pages before all agree where it rests. Its own
+      debrief settles the details.
 - [ ] PR 8.7: The Old Valley's kit. Pitched tile roofs, the stucco, tar,
       and timber finishes, the kit pieces, the village's place in the
       valley's painted land, and its midday sun.

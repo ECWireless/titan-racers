@@ -123,6 +123,11 @@ import {
 import { getHabitatLight } from "@/game/enclosure/habitat-light";
 import { getApprovedEnclosure, sceneLux } from "@/game/enclosure/island-three";
 import { addCourseDoors } from "@/game/course/course-doors";
+import { addCourseLooseObjects } from "@/game/course/course-loose-objects";
+import {
+  addKartWheelPushers,
+  type AmmoKartBody,
+} from "@/game/course/kart-wheel-pushers";
 import { addCourseLamps, courseLampLux } from "@/game/course/course-lamps";
 import {
   addCourseTrees,
@@ -1195,6 +1200,13 @@ export function SoloTimeTrialCanvas({
       // In a room, the doors open on this page, by its own kart or as the
       // room's records say another's did.
       const roomDoorsOpen = new Set<string>();
+      // Loose things move, so they and their parts stay out of the static
+      // batch. Only a solo race lets them go: in a room they stand fixed,
+      // as built. They take the course's gravity where they are.
+      const courseLoose = ROOM
+        ? null
+        : addCourseLooseObjects(app, COURSE_DOCUMENT, courseEntities, () => kartController.habitat);
+      if (courseLoose) runtime.addCleanup(() => courseLoose.destroy());
       const treeMaterials = createCourseTreeMaterials(
         app.graphicsDevice,
         courseSurfaceImages?.leaves ?? null,
@@ -1222,11 +1234,23 @@ export function SoloTimeTrialCanvas({
       courseEntities.forEach((entity, id) => {
         if (obstacleEntities.has(id as CourseTestObstacleId)) return;
         if (courseDoors?.movingIds.has(id)) return;
+        if (courseLoose?.movingIds.has(id)) return;
         entity.forEach((node) => {
           const visual = (node as pc.Entity).render ?? (node as pc.Entity).model;
           if (visual) visual.batchGroupId = courseBatch.id;
         });
       });
+      // Loose things draw in one moving batch per finish, as the kart does,
+      // rather than one draw each.
+      const looseBatch = courseLoose
+        ? app.batcher.addGroup("course-loose", true, Number.POSITIVE_INFINITY)
+        : null;
+      courseLoose?.roots.forEach((root) =>
+        root.forEach((node) => {
+          const visual = (node as pc.Entity).render ?? (node as pc.Entity).model;
+          if (visual) visual.batchGroupId = looseBatch!.id;
+        }),
+      );
       // The habitat floor around the course, in its clearing, and its
       // fence; the ground and posts batch with the course's finishes.
       const clearing = addCourseClearing(app, COURSE_DOCUMENT, {
@@ -2223,6 +2247,43 @@ export function SoloTimeTrialCanvas({
         wheels: dynamicWheels,
       });
       runtime.addCleanup(() => kartController.destroy());
+      // Where there are loose things, the tires are solids that shove the
+      // light ones; the wheels' raycasts sense only the ground.
+      const wheelPushers = courseLoose
+        ? addKartWheelPushers(
+            app,
+            {
+              body: kart.rigidbody!.body as unknown as AmmoKartBody,
+              inertia: KART_PRINCIPAL_INERTIA,
+              mass: KART_MASS,
+            },
+            dynamicWheels,
+          )
+        : null;
+      if (wheelPushers) runtime.addCleanup(() => wheelPushers.destroy());
+      const wheelHub = new pc.Vec3();
+      const wheelDrop = new pc.Vec3();
+      const wheelSteer = new pc.Quat();
+      const wheelTurn = new pc.Quat();
+      // Each tire at its hub, as this step's suspension and steering put
+      // it, in the kart body's frame.
+      function placeWheelPushers() {
+        if (!wheelPushers) return;
+        const telemetry = kartController.state.wheelTelemetry;
+        for (let index = 0; index < dynamicWheels.length; index += 1) {
+          const wheel = dynamicWheels[index]!;
+          const hubY =
+            telemetry[index]?.assemblyHubY ??
+            wheel.assemblyPosition.y - wheel.restSuspensionCompression;
+          wheelDrop
+            .copy(wheel.localSuspensionDirection)
+            .mulScalar(hubY - wheel.assemblyPosition.y);
+          wheelHub.copy(wheel.localPosition).sub(wheelDrop);
+          wheelSteer.setFromEulerAngles(0, telemetry[index]?.steerAngle ?? 0, 0);
+          wheelTurn.mul2(KART_ASSEMBLY_TO_PRINCIPAL_ROTATION, wheelSteer);
+          wheelPushers.setHub(index, wheelHub, wheelTurn);
+        }
+      }
       driftSmoke = new KartDriftSmoke(dynamicWheels, habitatLight.lightLevel);
       const activeDriftSmoke = driftSmoke;
       runtime.addCleanup(() => activeDriftSmoke.destroy());
@@ -2307,6 +2368,8 @@ export function SoloTimeTrialCanvas({
         { material: ImpactMaterial; order: number }
       >();
       COURSE_DOCUMENT.objects.forEach((object, order) => {
+        // Loose things have no sound of their own yet.
+        if (courseLoose?.movingIds.has(object.id)) return;
         // A park piece's colliders are its own (see course-park.ts).
         if (object.park) {
           solidImpactMaterials.set(
@@ -2403,6 +2466,15 @@ export function SoloTimeTrialCanvas({
         let groundHit: ImpactMaterial = "soft";
         for (const contact of collisionObserver.lastFrame?.contacts ??
           noContacts) {
+          // Loose things have no sound of their own yet, and a kart resting
+          // on a chair or a cushion is not on the ground.
+          if (
+            courseLoose?.movingIds.has(
+              getContactObjectId(contact.otherEntityName),
+            )
+          ) {
+            continue;
+          }
           const material = resolveImpactMaterial(
             contact.otherEntityName,
             solidImpactMaterials,
@@ -2940,6 +3012,8 @@ export function SoloTimeTrialCanvas({
           // them as they are.
           courseDoors?.reset();
           roomDoorsOpen.clear();
+          // Loose things too go back where they were authored.
+          courseLoose?.reset();
           resetKart();
           runtime.setPaused(false);
           setGamePaused(false);
@@ -3691,6 +3765,8 @@ export function SoloTimeTrialCanvas({
             : NEUTRAL_DRIVING_INPUT;
         kartController.update(latestDrivingInput, dt);
         stepKartContacts(dt);
+        courseLoose?.beforeStep();
+        placeWheelPushers();
       });
 
       // A room checks every state against the one before, as the run check
@@ -3777,6 +3853,8 @@ export function SoloTimeTrialCanvas({
 
       runtime.onPostFixedStep((dt) => {
         collisionObserver.endStep();
+        courseLoose?.afterStep();
+        wheelPushers?.afterStep();
         captureCollisionMetrics();
         captureCameraImpact();
         // In a room, another page's opening waits until its opener is seen

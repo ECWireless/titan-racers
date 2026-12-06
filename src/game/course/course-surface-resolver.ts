@@ -2,10 +2,10 @@ import type { Position3 } from "../contracts";
 import { rotateCourseDirection, type CourseObject } from "./course-document";
 
 type CourseSurface = {
-  // Arcs and elbows only ever collide as walls.
+  // Arcs and elbows only ever collide as walls, and spheres as solids.
   collision: Exclude<
     NonNullable<CourseObject["collision"]>,
-    { shape: "arc" } | { shape: "elbow" }
+    { shape: "arc" } | { shape: "elbow" } | { shape: "sphere" }
   >;
   center: Position3;
   right: Position3;

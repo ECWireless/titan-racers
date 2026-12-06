@@ -772,7 +772,7 @@ export function updateSelectionGeometry(
           ? { ...object.visual.scale, x: requestedScale.x }
           : object.sign !== undefined
             ? { ...requestedScale, z: object.visual.scale.z }
-            : object.kit === "elbow"
+            : object.kit === "elbow" || object.visual.shape === "sphere"
               ? scaleUniformly(object.visual.scale, requestedScale)
               : normalizeCylinderScale(object, requestedScale);
       const scaleRatio = mapVectorByAxis(nextScale, (axis, value) =>
@@ -809,16 +809,18 @@ export function updateSelectionGeometry(
                     (axis, value) => rescale(value, scaleRatio[axis]),
                   ),
                 }
-              : {
-                  height: rescale(
-                    object.collision.height,
-                    scaleRatio[axisName(object.collision.axis)],
-                  ),
-                  radius: rescale(
-                    object.collision.radius,
-                    scaleRatio[radialAxes(object.collision.axis)[0]],
-                  ),
-                }),
+              : object.collision.shape === "sphere"
+                ? { radius: rescale(object.collision.radius, scaleRatio.x) }
+                : {
+                    height: rescale(
+                      object.collision.height,
+                      scaleRatio[axisName(object.collision.axis)],
+                    ),
+                    radius: rescale(
+                      object.collision.radius,
+                      scaleRatio[radialAxes(object.collision.axis)[0]],
+                    ),
+                  }),
             offset: {
               ...object.collision.offset,
               position: mapVectorByAxis(

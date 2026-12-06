@@ -21,7 +21,10 @@ multiplayer kart contact policy, or general recovery-system expansion.
 ## Runtime Ownership
 
 - `src/game/physics/collision-groups.ts` defines the explicit kart, drivable
-  surface, solid obstacle, and wheel-support group/mask contract.
+  surface, solid obstacle, and wheel-support group/mask contract, plus the
+  door's mask (karts alone) and, from PR 8.5.4, loose things
+  (`looseObject`, and `looseLight` for those of 1.2 kg or less) and the
+  tires that meet the light ones (`kartWheel`).
 - `src/game/collision/kart-collision-model.ts` owns the default whole-body
   construction material, collision-envelope measurement, shared numerical
   angular damping, and geometry-to-CCD derivation policy.
@@ -40,7 +43,7 @@ multiplayer kart contact policy, or general recovery-system expansion.
 - `src/game/runtime/playcanvas-application.ts` provides distinct pre-physics
   and post-physics fixed-step callbacks so collision observation brackets the
   Ammo solve.
-- `src/game/course/rough-course.v13.json` defines the accepted sparse play
+- `src/game/course/rough-course.v14.json` defines the accepted sparse play
   course: two cylinder obstacles, a tall jump ramp beside the lap, low ramps
   on the lap (kicker, bridge, inspection table), and controlled straight, thin-wall,
   convex-corner, and concave-corner impact fixtures. The validated
@@ -168,8 +171,15 @@ fixed step, but `maximumImpulse` is the largest single-substep impulse;
 - Suspension arms, shocks, hubs, and decorative parts never collide.
 - Ramps support finite wheel volume, coherent launches, partial support,
   springy landings, and visible chassis clearance without false lip colliders.
-- Wheel support cannot hit obstacles, the kart, or helpers; the kart itself
-  continues to collide with both support surfaces and solid obstacles.
+- Wheel support cannot hit obstacles, the kart, helpers, or loose things;
+  the kart itself continues to collide with support surfaces, solid
+  obstacles, and loose things.
+- Loose things meet support surfaces, solid obstacles (not doors, whose
+  mask is karts alone), karts, and each other. A kart's tire shapes (`kartWheel`) meet only light loose things
+  (`looseLight`), never the ground or a solid, so the wheels' raycast
+  support is unchanged; the kart takes each tire's push back at its hub. On
+  a course without loose things there are no tire shapes, and the new bits
+  change no contact.
 - Contact vectors and results never escape PlayCanvas's pooled callback data.
 - CCD configuration survives body recreation, and the kart stays within 0.05 m
   of the thin-barrier safety fixture's near face at 20.4 m/s from any start
@@ -188,6 +198,8 @@ fixed step, but `maximumImpulse` is the largest single-substep impulse;
   geometry-derived CCD, shared-policy ownership, and substep selection.
 - `tests/playcanvas-runtime.spec.ts` verifies pre/update/post/render ordering,
   fixed-step callback lifecycle, and exact per-step substep application.
+- `tests/course-loose-objects.spec.ts` verifies loose things' and tire
+  shapes' contacts on the vendored Ammo build in Node.
 - `tests/home.spec.ts` keeps browser coverage for course collision setup and
   the thin-barrier case on both surfaces at five start offsets. Wall-impact
   response (straight, glancing, off-center, and corner escape) no longer has automated coverage after the
@@ -207,10 +219,13 @@ fixed step, but `maximumImpulse` is the largest single-substep impulse;
   contact in rooms (PR 6.6) runs outside Ammo, once a fixed step, sweeping
   the step's motion itself; see the
   [multiplayer rooms system](../multiplayer-rooms/README.md).
-- Course doors are the only other dynamic bodies: a hung leaf in the solid
-  obstacle group that only karts touch, so it swings past its frame and
-  walls ([course interactables](../course-interactables/README.md)).
-- Not implemented: damage and detachable parts, physical wheel bodies,
-  per-child kart materials, and per-surface material authoring.
+- Other dynamic bodies ([course interactables](../course-interactables/README.md)):
+  course doors, a hung leaf in the solid obstacle group that only karts
+  touch, so it swings past its frame and walls; and, in solo races, loose
+  things and the kart's four tire shapes, which are placed at the hubs
+  before each substep and meet only light loose things.
+- Not implemented: damage and detachable parts, physical wheels that
+  support the kart, per-child kart materials, and per-surface material
+  authoring.
 - Representative mobile performance acceptance is deferred to the public demo
   polish phase.

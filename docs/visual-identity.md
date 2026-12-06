@@ -591,3 +591,17 @@ and CPU work (3 ms, p95 4 ms) unchanged. The first frame took 437–447 ms
 kart's cables take about 5 ms to route on a desktop (about 30 ms for the
 first a page routes). No room race was measured: the cables join the
 kart's batches, so an opponent still draws as two.
+
+PR 8.5.4 was measured on the iPhone with one warm two-lap race on
+Longeron Crossing with the Balanced kart on a production build of `main`,
+then one on the branch, in one sitting, the first readings of that course.
+On the branch the kart knocked things about on purpose. The 53 loose
+things and the kart's four tire shapes add six to seven draws (an 87
+median and 103 at most, 46 forward and 52 in shadow, against 81 and 96, 42
+and 44) and leave frame time (17 ms median, p95 18 ms), CPU work (2 ms,
+p95 3 ms against 4 ms), and hitches (none) unchanged. The first frame took
+410 ms against 284 ms (269 against 184 ms building, 139 against 100 ms
+rendering), inside the 436 ms budget, and the race was ready after 784 ms
+against 467 ms. After this reading the review dropped a nearness check, so
+the tires are now placed before every physics substep even with nothing
+light near: about 50 Ammo calls a substep, not measured on the phone.
