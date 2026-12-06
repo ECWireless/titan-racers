@@ -7,6 +7,7 @@ import {
   LONGERON_CROSSING_DOCUMENT,
   serializeCourseDocument,
 } from "../src/game/course/course-document";
+import { getCourseLooseBodies } from "../src/game/course/course-loose-objects";
 import { buildLongeronCrossingBlockout } from "../src/game/course/longeron-crossing-blockout";
 import { roomGridStart } from "../src/game/room/room-course";
 
@@ -15,7 +16,7 @@ type CourseObject = (typeof document.objects)[number];
 
 test("is the seed its layout builds", () => {
   const seed = readFileSync(
-    path.resolve(__dirname, "../src/game/course/longeron-crossing.v13.json"),
+    path.resolve(__dirname, "../src/game/course/longeron-crossing.v14.json"),
     "utf8",
   );
   // A stale seed means the layout changed without `pnpm course:longeron-crossing`.
@@ -86,5 +87,20 @@ test("recovers and starts on open pavement", () => {
     const start = roomGridStart(document, slot);
     expect(floorAt(start), `grid ${slot + 1}`).toBeCloseTo(start.y, 6);
     expect(clearance(start), `grid ${slot + 1}`).toBeGreaterThan(0.3);
+  }
+});
+
+test("lets 53 things come loose, each one body however many parts it has", () => {
+  const bodies = getCourseLooseBodies(document);
+  expect(bodies).toHaveLength(53);
+  // The four chairs carry their backs and legs; nothing else has parts.
+  expect(bodies.filter(({ members }) => members.length > 1).map(({ id }) => id)).toEqual(
+    [1, 2, 3, 4].map((chair) => `house-chair-${chair}-seat`),
+  );
+  // The larger clay pots are planted, and stay where they stand.
+  const pots = document.objects.filter(({ id }) => /^yard-3-pot-\d+$/.test(id));
+  for (const pot of pots) {
+    const radius = pot.collision?.shape === "cylinder" ? pot.collision.radius : 0;
+    expect(Boolean(pot.loose), pot.id).toBe(radius <= 0.18);
   }
 });

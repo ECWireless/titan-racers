@@ -128,6 +128,13 @@ function toVec3(vector: { x: number; y: number; z: number }) {
   return new pc.Vec3(vector.x, vector.y, vector.z);
 }
 
+/**
+ * A fixed solid's rolling friction. This Bullet multiplies the two bodies'
+ * (calculateCombinedRollingFriction), so the course passes a round loose
+ * thing's own rolling resistance through; a kart and a door have none.
+ */
+export const COURSE_ROLLING_FRICTION = 1;
+
 export function selectCourseObjectsForBuild(
   document: CourseDocument,
   includeCollisionFixtures: boolean,
@@ -220,6 +227,7 @@ export function buildRoughCourse(
                   : finishes[projection.visual.material],
             generated ??
               (object.visual.shape !== "arc" &&
+              object.visual.shape !== "sphere" &&
               drawsCourseTopFaceOnly(object) &&
               topFaces
                 ? { castShadows: false, mesh: topFaces[object.visual.shape] }
@@ -362,6 +370,13 @@ function configureCourseEntity(
         linearOffset,
         type: "box",
       });
+    } else if (collision.shape === "sphere") {
+      entity.addComponent("collision", {
+        angularOffset,
+        linearOffset,
+        radius: collision.radius,
+        type: "sphere",
+      });
     } else {
       entity.addComponent("collision", {
         angularOffset,
@@ -378,6 +393,7 @@ function configureCourseEntity(
       group: physics.group,
       mask: physics.mask,
       restitution: physics.restitution,
+      rollingFriction: COURSE_ROLLING_FRICTION,
       type: pc.BODYTYPE_STATIC,
     });
   }
@@ -387,7 +403,7 @@ function configureCourseEntity(
 
 export function addCourseVisual(
   entity: pc.Entity,
-  shape: "arc" | "box" | "cylinder",
+  shape: "arc" | "box" | "cylinder" | "sphere",
   material: pc.StandardMaterial,
   generated?: CourseObjectMesh,
 ) {
@@ -464,6 +480,8 @@ function createCourseObjectMesh(
   }
   if (object.kit === "handwheel") return solid(createCourseHandwheelGeometry(visual.scale));
   if (object.kit === "elbow") return solid(createCourseElbowGeometry(visual.scale));
+  // A sphere is the engine's own (course-document.ts keeps it plain).
+  if (visual.shape === "sphere") return undefined;
   if (visual.material === "timber") {
     return solid(createCourseTimberGeometry(visual.shape, visual.scale, object.transform));
   }
@@ -667,6 +685,7 @@ export function addCourseClearing(
       group: physics.group,
       mask: physics.mask,
       restitution: physics.restitution,
+      rollingFriction: COURSE_ROLLING_FRICTION,
       type: pc.BODYTYPE_STATIC,
     });
     root.addChild(entity);

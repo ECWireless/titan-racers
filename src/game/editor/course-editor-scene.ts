@@ -715,6 +715,12 @@ export class CourseEditorScene {
           collision.halfExtents.y * 2,
           collision.halfExtents.z * 2,
         );
+      } else if (collision.shape === "sphere") {
+        shape.setLocalScale(
+          collision.radius * 2,
+          collision.radius * 2,
+          collision.radius * 2,
+        );
       } else {
         shape.setLocalScale(
           collision.radius * 2,

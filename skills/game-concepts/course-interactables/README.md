@@ -1,6 +1,7 @@
 # Course Interactables
 
-**Maturity:** Candidate (PR 6.9, 2026-11-08).
+**Maturity:** Candidate (PR 6.9, 2026-11-08; loose things, PR 8.5.4,
+2026-12-06).
 
 ## Purpose And Scope
 
@@ -70,6 +71,30 @@ damage to karts, or objects that move on their own (lifts, traffic).
 - **At rest, it costs nothing.** A resting object sleeps in physics. Budget
   its draws, lights, and sounds like any other course piece.
 
+### Loose Things
+
+A loose thing (a cup, a shoe, a chair) has no latch and no named states:
+where it lies is its state. The rules above hold, with these additions.
+
+- **True weights, chosen by what should happen.** Where something should
+  fly, place a light real thing (a cup, a plastic nursery pot), never a
+  lightened heavy one. A thing too heavy to move at 1:10 (a planted clay
+  pot, a full apple crate) stays fixed.
+- **It stays where it lands** for the whole race, both laps, and goes back
+  only when the race starts again.
+- **Everything a real kart would touch it with touches it.** The kart's
+  body pushes every loose thing. Its tires push the light ones, with the
+  weight the kart has at that wheel, and the kart feels each push. A tire
+  that only senses the ground lets a cup or a plate stack go through it.
+- **Each thing has a stable identity** and a position that can be set from
+  outside, so a room can share it.
+- **In a room, its position is shared.** Unlike a door's swing, a thing
+  left in the line can change standings, so every page must see it in the
+  same place. Until rooms share it, loose things stand fixed in rooms.
+- **Nothing is lost for good.** A thing knocked out of the world stops
+  where it fell, and costs and touches nothing until the race starts
+  again.
+
 ## Failure Modes
 
 - A trigger or scripted opening reads as arcade and ignores the hit.
@@ -84,6 +109,10 @@ damage to karts, or objects that move on their own (lifts, traffic).
 - Letting a later claim replace an earlier one makes an opening flap.
 - An object that opens a shortcut quietly changes what a leaderboard means.
 - Keeping state between races makes the next race a different course.
+- A lightened heavy thing flies like a cardboard prop and reads as arcade.
+- A tire that ignores loose things drives through a cup.
+- A loose thing that can wedge in a kart-only gap closes the course until
+  the race restarts.
 
 ## Validation
 
@@ -98,6 +127,12 @@ damage to karts, or objects that move on their own (lifts, traffic).
   its own pose.
 - The run check, gates, and recordings unchanged by an open or closed
   object.
+- Loose things: each rests and sleeps where authored; a kart-weight hit
+  sends a cup flying and only slides a chair; a flat-out hit never pushes
+  a small thing through a table or floor; a tire shoves a cup and a plate
+  stack and passes a heavy thing untouched; the kart never loses more than
+  what it shoves gains; scripted drives show nothing wedges in a kart-only
+  gap.
 
 ## Tool Mappings
 

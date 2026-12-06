@@ -3,12 +3,11 @@ import * as pc from "playcanvas";
 import { PHYSICS_GROUP, PHYSICS_MASK } from "../physics/collision-groups";
 import type { CourseDocument, CourseObject } from "./course-document";
 import { type CourseDoorType, getCourseDoorType } from "./course-door-types";
+import { ammoTransform as transform, carry, multiply, rotate, type Vec3 } from "./course-pose";
 
 // Course doors (the course interactables standard): a dynamic leaf on an
 // Ammo hinge, held shut by a breakable point-to-point latch. See
 // skills/tools/playcanvas-ammo/constraints for the engine's behaviour.
-
-type Vec3 = { x: number; y: number; z: number };
 
 /** The few Ammo calls a door makes, so tests can drive real Ammo in Node. */
 type AmmoVector3 = { x(): number; y(): number; z(): number };
@@ -356,51 +355,6 @@ export class CourseDoorJoint {
   }
 }
 
-type Quaternion = { w: number; x: number; y: number; z: number };
-
-function multiply(a: Quaternion, b: Quaternion): Quaternion {
-  return {
-    w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
-    x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
-    y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
-    z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
-  };
-}
-
-function rotate({ w, x, y, z }: Quaternion, v: Vec3): Vec3 {
-  // v + 2w(u × v) + 2u × (u × v), for u the quaternion's vector part.
-  const cx = y * v.z - z * v.y;
-  const cy = z * v.x - x * v.z;
-  const cz = x * v.y - y * v.x;
-  return {
-    x: v.x + 2 * (w * cx + y * cz - z * cy),
-    y: v.y + 2 * (w * cy + z * cx - x * cz),
-    z: v.z + 2 * (w * cz + x * cy - y * cx),
-  };
-}
-
-function transform(ammo: AmmoDoorApi, origin: Vec3, rotation: Quaternion) {
-  const result = new ammo.btTransform();
-  const vector = new ammo.btVector3(origin.x, origin.y, origin.z);
-  const quaternion = new ammo.btQuaternion(rotation.x, rotation.y, rotation.z, rotation.w);
-  result.setIdentity();
-  result.setOrigin(vector);
-  result.setRotation(quaternion);
-  ammo.destroy(vector);
-  ammo.destroy(quaternion);
-  return result;
-}
-
-// PlayCanvas's reparent keeps the local pose; a carried part keeps its world
-// pose, and its own scale under the unscaled body.
-function carry(body: pc.Entity, entity: pc.Entity) {
-  const position = entity.getPosition().clone();
-  const rotation = entity.getRotation().clone();
-  entity.reparent(body);
-  entity.setPosition(position);
-  entity.setRotation(rotation);
-}
-
 type CourseDoorStep = CourseDoorEvent & { id: string; position: Vec3 };
 
 type CourseDoors = {
@@ -481,7 +435,7 @@ export function addCourseDoors(
       group: PHYSICS_GROUP.solidObstacle,
       linearDamping: 0,
       // Only karts touch a door: it swings past its frame and walls.
-      mask: PHYSICS_MASK.solidObstacle,
+      mask: PHYSICS_MASK.door,
       mass: type.mass,
       restitution: collision.restitution,
       type: pc.BODYTYPE_DYNAMIC,

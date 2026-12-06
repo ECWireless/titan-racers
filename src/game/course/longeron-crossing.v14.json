@@ -18876,16 +18876,46 @@
     },
     {
       "availability": "standard",
-      "category": "marker",
-      "collision": null,
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.13,
+          "y": 0.02,
+          "z": 0.13
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "hall-crockery-1",
-      "label": "Left on the table: plates",
+      "label": "Left on the table: 2 plates",
+      "loose": {
+        "id": "loose.plates-2",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 1.55,
-          "y": 0.82,
-          "z": 33.05
+          "y": 0.78,
+          "z": 32.86
         },
         "rotation": {
           "x": 0,
@@ -18897,7 +18927,7 @@
         "material": "line",
         "scale": {
           "x": 0.26,
-          "y": 0.12,
+          "y": 0.04,
           "z": 0.26
         },
         "shape": "box"
@@ -18905,16 +18935,46 @@
     },
     {
       "availability": "standard",
-      "category": "marker",
-      "collision": null,
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.04,
+          "y": 0.045,
+          "z": 0.04
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "hall-crockery-2",
       "label": "Left on the table: cup",
+      "loose": {
+        "id": "loose.cup",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 1.28,
           "y": 0.805,
-          "z": 34.6
+          "z": 35.21
         },
         "rotation": {
           "x": 0,
@@ -18934,16 +18994,46 @@
     },
     {
       "availability": "standard",
-      "category": "marker",
-      "collision": null,
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.04,
+          "y": 0.045,
+          "z": 0.04
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "hall-crockery-3",
       "label": "Left on the table: cup",
+      "loose": {
+        "id": "loose.cup",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 1.18,
           "y": 0.805,
-          "z": 34.72
+          "z": 35.09
         },
         "rotation": {
           "x": 0,
@@ -18963,16 +19053,46 @@
     },
     {
       "availability": "standard",
-      "category": "marker",
-      "collision": null,
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.075,
+          "y": 0.14,
+          "z": 0.075
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "hall-crockery-4",
       "label": "Left on the table: jug",
+      "loose": {
+        "id": "loose.jug",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 0.55,
           "y": 0.9,
-          "z": 33.45
+          "z": 32.83
         },
         "rotation": {
           "x": 0,
@@ -18992,16 +19112,46 @@
     },
     {
       "availability": "standard",
-      "category": "marker",
-      "collision": null,
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.13,
+          "y": 0.05,
+          "z": 0.13
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "hall-crockery-5",
       "label": "Left on the table: bowl",
+      "loose": {
+        "id": "loose.bowl",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 0.08,
           "y": 0.81,
-          "z": 34.85
+          "z": 35.16
         },
         "rotation": {
           "x": 0,
@@ -19021,16 +19171,46 @@
     },
     {
       "availability": "standard",
-      "category": "marker",
-      "collision": null,
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.04,
+          "y": 0.045,
+          "z": 0.04
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "hall-crockery-6",
       "label": "Left on the table: cup",
+      "loose": {
+        "id": "loose.cup",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": -0.45,
           "y": 0.805,
-          "z": 32.9
+          "z": 32.8
         },
         "rotation": {
           "x": 0,
@@ -19050,16 +19230,46 @@
     },
     {
       "availability": "standard",
-      "category": "marker",
-      "collision": null,
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.09,
+          "y": 0.08,
+          "z": 0.09
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "hall-crockery-7",
       "label": "Left on the table: pot",
+      "loose": {
+        "id": "loose.teapot",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": -0.92,
           "y": 0.84,
-          "z": 34.55
+          "z": 35.16
         },
         "rotation": {
           "x": 0,
@@ -19079,16 +19289,46 @@
     },
     {
       "availability": "standard",
-      "category": "marker",
-      "collision": null,
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.04,
+          "y": 0.045,
+          "z": 0.04
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "hall-crockery-8",
       "label": "Left on the table: cup",
+      "loose": {
+        "id": "loose.cup",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": -1.08,
           "y": 0.805,
-          "z": 34.75
+          "z": 35.2
         },
         "rotation": {
           "x": 0,
@@ -19108,16 +19348,46 @@
     },
     {
       "availability": "standard",
-      "category": "marker",
-      "collision": null,
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.04,
+          "y": 0.045,
+          "z": 0.04
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "hall-crockery-9",
       "label": "Left on the table: cup",
+      "loose": {
+        "id": "loose.cup",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": -1.18,
           "y": 0.805,
-          "z": 34.5
+          "z": 35.08
         },
         "rotation": {
           "x": 0,
@@ -19137,16 +19407,46 @@
     },
     {
       "availability": "standard",
-      "category": "marker",
-      "collision": null,
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.13,
+          "y": 0.05,
+          "z": 0.13
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "hall-crockery-10",
       "label": "Left on the table: bowl",
+      "loose": {
+        "id": "loose.bowl",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": -1.72,
           "y": 0.81,
-          "z": 33.3
+          "z": 32.86
         },
         "rotation": {
           "x": 0,
@@ -19166,16 +19466,46 @@
     },
     {
       "availability": "standard",
-      "category": "marker",
-      "collision": null,
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.13,
+          "y": 0.03,
+          "z": 0.13
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "hall-crockery-11",
-      "label": "Left on the table: plates",
+      "label": "Left on the table: 3 plates",
+      "loose": {
+        "id": "loose.plates-3",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": -2.32,
-          "y": 0.82,
-          "z": 35
+          "y": 0.79,
+          "z": 35.16
         },
         "rotation": {
           "x": 0,
@@ -19187,7 +19517,7 @@
         "material": "line",
         "scale": {
           "x": 0.26,
-          "y": 0.12,
+          "y": 0.06,
           "z": 0.26
         },
         "shape": "box"
@@ -19195,16 +19525,46 @@
     },
     {
       "availability": "standard",
-      "category": "marker",
-      "collision": null,
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.075,
+          "y": 0.14,
+          "z": 0.075
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "hall-crockery-12",
       "label": "Left on the table: jug",
+      "loose": {
+        "id": "loose.jug",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": -2.72,
           "y": 0.9,
-          "z": 34.5
+          "z": 35.15
         },
         "rotation": {
           "x": 0,
@@ -19224,16 +19584,46 @@
     },
     {
       "availability": "standard",
-      "category": "marker",
-      "collision": null,
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.04,
+          "y": 0.045,
+          "z": 0.04
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "hall-crockery-13",
       "label": "Left on the table: cup",
+      "loose": {
+        "id": "loose.cup",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": -3.12,
           "y": 0.805,
-          "z": 33.5
+          "z": 32.92
         },
         "rotation": {
           "x": 0,
@@ -19253,16 +19643,46 @@
     },
     {
       "availability": "standard",
-      "category": "marker",
-      "collision": null,
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.04,
+          "y": 0.045,
+          "z": 0.04
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "hall-crockery-14",
       "label": "Left on the table: cup",
+      "loose": {
+        "id": "loose.cup",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": -3.22,
           "y": 0.805,
-          "z": 33.15
+          "z": 32.79
         },
         "rotation": {
           "x": 0,
@@ -19282,16 +19702,46 @@
     },
     {
       "availability": "standard",
-      "category": "marker",
-      "collision": null,
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.13,
+          "y": 0.05,
+          "z": 0.13
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "hall-crockery-15",
       "label": "Left on the table: bowl",
+      "loose": {
+        "id": "loose.bowl",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": -3.78,
           "y": 0.81,
-          "z": 32.95
+          "z": 32.85
         },
         "rotation": {
           "x": 0,
@@ -19311,16 +19761,46 @@
     },
     {
       "availability": "standard",
-      "category": "marker",
-      "collision": null,
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.09,
+          "y": 0.08,
+          "z": 0.09
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "hall-crockery-16",
       "label": "Left on the table: pot",
+      "loose": {
+        "id": "loose.teapot",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": -4.18,
           "y": 0.84,
-          "z": 34.8
+          "z": 35.15
         },
         "rotation": {
           "x": 0,
@@ -19340,16 +19820,46 @@
     },
     {
       "availability": "standard",
-      "category": "marker",
-      "collision": null,
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.13,
+          "y": 0.02,
+          "z": 0.13
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "hall-crockery-17",
-      "label": "Left on the table: plates",
+      "label": "Left on the table: 2 plates",
+      "loose": {
+        "id": "loose.plates-2",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": -4.58,
-          "y": 0.82,
-          "z": 33.4
+          "y": 0.78,
+          "z": 32.87
         },
         "rotation": {
           "x": 0,
@@ -19361,7 +19871,7 @@
         "material": "line",
         "scale": {
           "x": 0.26,
-          "y": 0.12,
+          "y": 0.04,
           "z": 0.26
         },
         "shape": "box"
@@ -32334,7 +32844,11 @@
       },
       "editable": true,
       "id": "house-toy-box",
-      "label": "Toy box (to come loose in PR 8.5.4)",
+      "label": "Toy box",
+      "loose": {
+        "id": "loose.toy-box",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 120.8,
@@ -32389,7 +32903,11 @@
       },
       "editable": true,
       "id": "house-shoe-1",
-      "label": "Shoe (to come loose in PR 8.5.4)",
+      "label": "Shoe",
+      "loose": {
+        "id": "loose.shoe",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 124.19,
@@ -32444,7 +32962,11 @@
       },
       "editable": true,
       "id": "house-shoe-2",
-      "label": "Shoe (to come loose in PR 8.5.4)",
+      "label": "Shoe",
+      "loose": {
+        "id": "loose.shoe",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 124.24,
@@ -32499,7 +33021,7 @@
       },
       "editable": true,
       "id": "house-coffee-table-top",
-      "label": "Coffee table (to come loose in PR 8.5.4)",
+      "label": "Coffee table",
       "overhead": true,
       "transform": {
         "position": {
@@ -32555,7 +33077,7 @@
       },
       "editable": true,
       "id": "house-coffee-table-leg-1",
-      "label": "Coffee table (to come loose in PR 8.5.4): leg",
+      "label": "Coffee table: leg",
       "transform": {
         "position": {
           "x": 122.1,
@@ -32610,7 +33132,7 @@
       },
       "editable": true,
       "id": "house-coffee-table-leg-2",
-      "label": "Coffee table (to come loose in PR 8.5.4): leg",
+      "label": "Coffee table: leg",
       "transform": {
         "position": {
           "x": 122.1,
@@ -32665,7 +33187,7 @@
       },
       "editable": true,
       "id": "house-coffee-table-leg-3",
-      "label": "Coffee table (to come loose in PR 8.5.4): leg",
+      "label": "Coffee table: leg",
       "transform": {
         "position": {
           "x": 123.1,
@@ -32720,7 +33242,7 @@
       },
       "editable": true,
       "id": "house-coffee-table-leg-4",
-      "label": "Coffee table (to come loose in PR 8.5.4): leg",
+      "label": "Coffee table: leg",
       "transform": {
         "position": {
           "x": 123.1,
@@ -33161,7 +33683,11 @@
       },
       "editable": true,
       "id": "house-chair-1-seat",
-      "label": "Chair (to come loose in PR 8.5.4)",
+      "label": "Chair",
+      "loose": {
+        "id": "loose.chair",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 128.4,
@@ -33185,6 +33711,7 @@
       }
     },
     {
+      "attachedTo": "house-chair-1-seat",
       "availability": "standard",
       "category": "obstacle",
       "collision": {
@@ -33216,7 +33743,7 @@
       },
       "editable": true,
       "id": "house-chair-1-back",
-      "label": "Chair (to come loose in PR 8.5.4)",
+      "label": "Chair",
       "transform": {
         "position": {
           "x": 128.4,
@@ -33240,6 +33767,7 @@
       }
     },
     {
+      "attachedTo": "house-chair-1-seat",
       "availability": "standard",
       "category": "obstacle",
       "collision": {
@@ -33271,7 +33799,7 @@
       },
       "editable": true,
       "id": "house-chair-1-leg-1",
-      "label": "Chair (to come loose in PR 8.5.4)",
+      "label": "Chair",
       "transform": {
         "position": {
           "x": 128.575,
@@ -33295,6 +33823,7 @@
       }
     },
     {
+      "attachedTo": "house-chair-1-seat",
       "availability": "standard",
       "category": "obstacle",
       "collision": {
@@ -33326,7 +33855,7 @@
       },
       "editable": true,
       "id": "house-chair-1-leg-2",
-      "label": "Chair (to come loose in PR 8.5.4)",
+      "label": "Chair",
       "transform": {
         "position": {
           "x": 128.575,
@@ -33350,6 +33879,7 @@
       }
     },
     {
+      "attachedTo": "house-chair-1-seat",
       "availability": "standard",
       "category": "obstacle",
       "collision": {
@@ -33381,7 +33911,7 @@
       },
       "editable": true,
       "id": "house-chair-1-leg-3",
-      "label": "Chair (to come loose in PR 8.5.4)",
+      "label": "Chair",
       "transform": {
         "position": {
           "x": 128.225,
@@ -33405,6 +33935,7 @@
       }
     },
     {
+      "attachedTo": "house-chair-1-seat",
       "availability": "standard",
       "category": "obstacle",
       "collision": {
@@ -33436,7 +33967,7 @@
       },
       "editable": true,
       "id": "house-chair-1-leg-4",
-      "label": "Chair (to come loose in PR 8.5.4)",
+      "label": "Chair",
       "transform": {
         "position": {
           "x": 128.225,
@@ -33491,7 +34022,11 @@
       },
       "editable": true,
       "id": "house-chair-2-seat",
-      "label": "Chair (to come loose in PR 8.5.4)",
+      "label": "Chair",
+      "loose": {
+        "id": "loose.chair",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 128.4,
@@ -33515,6 +34050,7 @@
       }
     },
     {
+      "attachedTo": "house-chair-2-seat",
       "availability": "standard",
       "category": "obstacle",
       "collision": {
@@ -33546,7 +34082,7 @@
       },
       "editable": true,
       "id": "house-chair-2-back",
-      "label": "Chair (to come loose in PR 8.5.4)",
+      "label": "Chair",
       "transform": {
         "position": {
           "x": 128.4,
@@ -33570,6 +34106,7 @@
       }
     },
     {
+      "attachedTo": "house-chair-2-seat",
       "availability": "standard",
       "category": "obstacle",
       "collision": {
@@ -33601,7 +34138,7 @@
       },
       "editable": true,
       "id": "house-chair-2-leg-1",
-      "label": "Chair (to come loose in PR 8.5.4)",
+      "label": "Chair",
       "transform": {
         "position": {
           "x": 128.225,
@@ -33625,6 +34162,7 @@
       }
     },
     {
+      "attachedTo": "house-chair-2-seat",
       "availability": "standard",
       "category": "obstacle",
       "collision": {
@@ -33656,7 +34194,7 @@
       },
       "editable": true,
       "id": "house-chair-2-leg-2",
-      "label": "Chair (to come loose in PR 8.5.4)",
+      "label": "Chair",
       "transform": {
         "position": {
           "x": 128.225,
@@ -33680,6 +34218,7 @@
       }
     },
     {
+      "attachedTo": "house-chair-2-seat",
       "availability": "standard",
       "category": "obstacle",
       "collision": {
@@ -33711,7 +34250,7 @@
       },
       "editable": true,
       "id": "house-chair-2-leg-3",
-      "label": "Chair (to come loose in PR 8.5.4)",
+      "label": "Chair",
       "transform": {
         "position": {
           "x": 128.575,
@@ -33735,6 +34274,7 @@
       }
     },
     {
+      "attachedTo": "house-chair-2-seat",
       "availability": "standard",
       "category": "obstacle",
       "collision": {
@@ -33766,7 +34306,7 @@
       },
       "editable": true,
       "id": "house-chair-2-leg-4",
-      "label": "Chair (to come loose in PR 8.5.4)",
+      "label": "Chair",
       "transform": {
         "position": {
           "x": 128.575,
@@ -33821,7 +34361,11 @@
       },
       "editable": true,
       "id": "house-chair-3-seat",
-      "label": "Chair (to come loose in PR 8.5.4)",
+      "label": "Chair",
+      "loose": {
+        "id": "loose.chair",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 126.5,
@@ -33845,6 +34389,7 @@
       }
     },
     {
+      "attachedTo": "house-chair-3-seat",
       "availability": "standard",
       "category": "obstacle",
       "collision": {
@@ -33876,7 +34421,7 @@
       },
       "editable": true,
       "id": "house-chair-3-back",
-      "label": "Chair (to come loose in PR 8.5.4)",
+      "label": "Chair",
       "transform": {
         "position": {
           "x": 126.5875,
@@ -33900,6 +34445,7 @@
       }
     },
     {
+      "attachedTo": "house-chair-3-seat",
       "availability": "standard",
       "category": "obstacle",
       "collision": {
@@ -33931,7 +34477,7 @@
       },
       "editable": true,
       "id": "house-chair-3-leg-1",
-      "label": "Chair (to come loose in PR 8.5.4)",
+      "label": "Chair",
       "transform": {
         "position": {
           "x": 126.564054,
@@ -33955,6 +34501,7 @@
       }
     },
     {
+      "attachedTo": "house-chair-3-seat",
       "availability": "standard",
       "category": "obstacle",
       "collision": {
@@ -33986,7 +34533,7 @@
       },
       "editable": true,
       "id": "house-chair-3-leg-2",
-      "label": "Chair (to come loose in PR 8.5.4)",
+      "label": "Chair",
       "transform": {
         "position": {
           "x": 126.739054,
@@ -34010,6 +34557,7 @@
       }
     },
     {
+      "attachedTo": "house-chair-3-seat",
       "availability": "standard",
       "category": "obstacle",
       "collision": {
@@ -34041,7 +34589,7 @@
       },
       "editable": true,
       "id": "house-chair-3-leg-3",
-      "label": "Chair (to come loose in PR 8.5.4)",
+      "label": "Chair",
       "transform": {
         "position": {
           "x": 126.260946,
@@ -34065,6 +34613,7 @@
       }
     },
     {
+      "attachedTo": "house-chair-3-seat",
       "availability": "standard",
       "category": "obstacle",
       "collision": {
@@ -34096,7 +34645,7 @@
       },
       "editable": true,
       "id": "house-chair-3-leg-4",
-      "label": "Chair (to come loose in PR 8.5.4)",
+      "label": "Chair",
       "transform": {
         "position": {
           "x": 126.435946,
@@ -34151,7 +34700,11 @@
       },
       "editable": true,
       "id": "house-chair-4-seat",
-      "label": "Chair (to come loose in PR 8.5.4)",
+      "label": "Chair",
+      "loose": {
+        "id": "loose.chair",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 126.9,
@@ -34175,6 +34728,7 @@
       }
     },
     {
+      "attachedTo": "house-chair-4-seat",
       "availability": "standard",
       "category": "obstacle",
       "collision": {
@@ -34206,7 +34760,7 @@
       },
       "editable": true,
       "id": "house-chair-4-back",
-      "label": "Chair (to come loose in PR 8.5.4)",
+      "label": "Chair",
       "transform": {
         "position": {
           "x": 126.973958,
@@ -34230,6 +34784,7 @@
       }
     },
     {
+      "attachedTo": "house-chair-4-seat",
       "availability": "standard",
       "category": "obstacle",
       "collision": {
@@ -34261,7 +34816,7 @@
       },
       "editable": true,
       "id": "house-chair-4-leg-1",
-      "label": "Chair (to come loose in PR 8.5.4)",
+      "label": "Chair",
       "transform": {
         "position": {
           "x": 126.667438,
@@ -34285,6 +34840,7 @@
       }
     },
     {
+      "attachedTo": "house-chair-4-seat",
       "availability": "standard",
       "category": "obstacle",
       "collision": {
@@ -34316,7 +34872,7 @@
       },
       "editable": true,
       "id": "house-chair-4-leg-2",
-      "label": "Chair (to come loose in PR 8.5.4)",
+      "label": "Chair",
       "transform": {
         "position": {
           "x": 126.815354,
@@ -34340,6 +34896,7 @@
       }
     },
     {
+      "attachedTo": "house-chair-4-seat",
       "availability": "standard",
       "category": "obstacle",
       "collision": {
@@ -34371,7 +34928,7 @@
       },
       "editable": true,
       "id": "house-chair-4-leg-3",
-      "label": "Chair (to come loose in PR 8.5.4)",
+      "label": "Chair",
       "transform": {
         "position": {
           "x": 126.984646,
@@ -34395,6 +34952,7 @@
       }
     },
     {
+      "attachedTo": "house-chair-4-seat",
       "availability": "standard",
       "category": "obstacle",
       "collision": {
@@ -34426,7 +34984,7 @@
       },
       "editable": true,
       "id": "house-chair-4-leg-4",
-      "label": "Chair (to come loose in PR 8.5.4)",
+      "label": "Chair",
       "transform": {
         "position": {
           "x": 127.132562,
@@ -34678,7 +35236,11 @@
       },
       "editable": true,
       "id": "house-hall-shoe-1",
-      "label": "Shoe (to come loose in PR 8.5.4)",
+      "label": "Shoe",
+      "loose": {
+        "id": "loose.shoe",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 132.2,
@@ -34733,7 +35295,11 @@
       },
       "editable": true,
       "id": "house-hall-boot-2",
-      "label": "Boot (to come loose in PR 8.5.4)",
+      "label": "Boot",
+      "loose": {
+        "id": "loose.boot",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 132.54,
@@ -34788,7 +35354,11 @@
       },
       "editable": true,
       "id": "house-hall-shoe-3",
-      "label": "Shoe (to come loose in PR 8.5.4)",
+      "label": "Shoe",
+      "loose": {
+        "id": "loose.shoe",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 132.95,
@@ -34843,7 +35413,11 @@
       },
       "editable": true,
       "id": "house-hall-boot-4",
-      "label": "Boot (to come loose in PR 8.5.4)",
+      "label": "Boot",
+      "loose": {
+        "id": "loose.boot",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 133.35,
@@ -34898,7 +35472,11 @@
       },
       "editable": true,
       "id": "house-hall-shoe-5",
-      "label": "Shoe (to come loose in PR 8.5.4)",
+      "label": "Shoe",
+      "loose": {
+        "id": "loose.shoe",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 133.7,
@@ -34953,7 +35531,11 @@
       },
       "editable": true,
       "id": "house-hall-boot-6",
-      "label": "Boot (to come loose in PR 8.5.4)",
+      "label": "Boot",
+      "loose": {
+        "id": "loose.boot",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 134.15,
@@ -35008,7 +35590,11 @@
       },
       "editable": true,
       "id": "house-hall-shoe-7",
-      "label": "Shoe (to come loose in PR 8.5.4)",
+      "label": "Shoe",
+      "loose": {
+        "id": "loose.shoe",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 134.5,
@@ -39937,7 +40523,7 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 0.25,
+          "x": 0.075,
           "y": 0.25,
           "z": 0.25
         },
@@ -39963,10 +40549,14 @@
       },
       "editable": true,
       "id": "yard-5-cushion-1",
-      "label": "Sofa cushion (to come loose in PR 8.5.4)",
+      "label": "Sofa cushion",
+      "loose": {
+        "id": "loose.cushion",
+        "version": 1
+      },
       "transform": {
         "position": {
-          "x": 151.65,
+          "x": 151.625,
           "y": 0.25,
           "z": 44.4
         },
@@ -39979,7 +40569,7 @@
       "visual": {
         "material": "steel",
         "scale": {
-          "x": 0.5,
+          "x": 0.15,
           "y": 0.5,
           "z": 0.5
         },
@@ -39992,7 +40582,7 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 0.25,
+          "x": 0.075,
           "y": 0.25,
           "z": 0.25
         },
@@ -40018,10 +40608,14 @@
       },
       "editable": true,
       "id": "yard-5-cushion-2",
-      "label": "Sofa cushion (to come loose in PR 8.5.4)",
+      "label": "Sofa cushion",
+      "loose": {
+        "id": "loose.cushion",
+        "version": 1
+      },
       "transform": {
         "position": {
-          "x": 151.65,
+          "x": 151.625,
           "y": 0.25,
           "z": 46.95
         },
@@ -40034,7 +40628,7 @@
       "visual": {
         "material": "steel",
         "scale": {
-          "x": 0.5,
+          "x": 0.15,
           "y": 0.5,
           "z": 0.5
         },
@@ -40043,11 +40637,41 @@
     },
     {
       "availability": "standard",
-      "category": "marker",
-      "collision": null,
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.13,
+          "y": 0.09,
+          "z": 0.13
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "yard-5-flowerpot-1",
-      "label": "Upturned flowerpot (to come loose in PR 8.5.4)",
+      "label": "Upturned flowerpot",
+      "loose": {
+        "id": "loose.nursery-pot",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 145.295318,
@@ -40072,11 +40696,41 @@
     },
     {
       "availability": "standard",
-      "category": "marker",
-      "collision": null,
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.13,
+          "y": 0.09,
+          "z": 0.13
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "yard-5-flowerpot-2",
-      "label": "Upturned flowerpot (to come loose in PR 8.5.4)",
+      "label": "Upturned flowerpot",
+      "loose": {
+        "id": "loose.nursery-pot",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 146.265492,
@@ -40101,11 +40755,41 @@
     },
     {
       "availability": "standard",
-      "category": "marker",
-      "collision": null,
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.13,
+          "y": 0.09,
+          "z": 0.13
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "yard-5-flowerpot-3",
-      "label": "Upturned flowerpot (to come loose in PR 8.5.4)",
+      "label": "Upturned flowerpot",
+      "loose": {
+        "id": "loose.nursery-pot",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 147.196017,
@@ -40130,11 +40814,41 @@
     },
     {
       "availability": "standard",
-      "category": "marker",
-      "collision": null,
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.13,
+          "y": 0.09,
+          "z": 0.13
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "yard-5-flowerpot-4",
-      "label": "Upturned flowerpot (to come loose in PR 8.5.4)",
+      "label": "Upturned flowerpot",
+      "loose": {
+        "id": "loose.nursery-pot",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 148.065995,
@@ -40159,11 +40873,41 @@
     },
     {
       "availability": "standard",
-      "category": "marker",
-      "collision": null,
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.13,
+          "y": 0.09,
+          "z": 0.13
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "yard-5-flowerpot-5",
-      "label": "Upturned flowerpot (to come loose in PR 8.5.4)",
+      "label": "Upturned flowerpot",
+      "loose": {
+        "id": "loose.nursery-pot",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 148.855889,
@@ -40188,11 +40932,41 @@
     },
     {
       "availability": "standard",
-      "category": "marker",
-      "collision": null,
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.13,
+          "y": 0.09,
+          "z": 0.13
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "yard-5-flowerpot-6",
-      "label": "Upturned flowerpot (to come loose in PR 8.5.4)",
+      "label": "Upturned flowerpot",
+      "loose": {
+        "id": "loose.nursery-pot",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 149.547958,
@@ -40217,11 +40991,41 @@
     },
     {
       "availability": "standard",
-      "category": "marker",
-      "collision": null,
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.13,
+          "y": 0.09,
+          "z": 0.13
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "yard-5-flowerpot-7",
-      "label": "Upturned flowerpot (to come loose in PR 8.5.4)",
+      "label": "Upturned flowerpot",
+      "loose": {
+        "id": "loose.nursery-pot",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 150.126662,
@@ -40246,11 +41050,41 @@
     },
     {
       "availability": "standard",
-      "category": "marker",
-      "collision": null,
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.13,
+          "y": 0.09,
+          "z": 0.13
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "yard-5-flowerpot-8",
-      "label": "Upturned flowerpot (to come loose in PR 8.5.4)",
+      "label": "Upturned flowerpot",
+      "loose": {
+        "id": "loose.nursery-pot",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 150.579003,
@@ -40275,11 +41109,41 @@
     },
     {
       "availability": "standard",
-      "category": "marker",
-      "collision": null,
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.13,
+          "y": 0.09,
+          "z": 0.13
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "yard-5-flowerpot-9",
-      "label": "Upturned flowerpot (to come loose in PR 8.5.4)",
+      "label": "Upturned flowerpot",
+      "loose": {
+        "id": "loose.nursery-pot",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 150.894822,
@@ -41613,7 +42477,11 @@
       },
       "editable": true,
       "id": "yard-4-watering-can",
-      "label": "Watering can (to come loose in PR 8.5.4)",
+      "label": "Watering can",
+      "loose": {
+        "id": "loose.watering-can",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 148.35,
@@ -42301,7 +43169,7 @@
       },
       "editable": true,
       "id": "yard-3-pot-1",
-      "label": "Clay pot (to come loose in PR 8.5.4)",
+      "label": "Clay pot, planted",
       "transform": {
         "position": {
           "x": 148.2,
@@ -42354,7 +43222,11 @@
       },
       "editable": true,
       "id": "yard-3-pot-2",
-      "label": "Clay pot (to come loose in PR 8.5.4)",
+      "label": "Clay pot, empty",
+      "loose": {
+        "id": "loose.clay-pot-medium",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 147.9,
@@ -42407,7 +43279,11 @@
       },
       "editable": true,
       "id": "yard-3-pot-3",
-      "label": "Clay pot (to come loose in PR 8.5.4)",
+      "label": "Clay pot, empty",
+      "loose": {
+        "id": "loose.clay-pot-wide",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 148.3,
@@ -42460,7 +43336,7 @@
       },
       "editable": true,
       "id": "yard-3-pot-4",
-      "label": "Clay pot (to come loose in PR 8.5.4)",
+      "label": "Clay pot, planted",
       "transform": {
         "position": {
           "x": 147.9,
@@ -42513,7 +43389,11 @@
       },
       "editable": true,
       "id": "yard-3-pot-5",
-      "label": "Clay pot (to come loose in PR 8.5.4)",
+      "label": "Clay pot, empty",
+      "loose": {
+        "id": "loose.clay-pot-small",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 148.3,
@@ -42566,7 +43446,7 @@
       },
       "editable": true,
       "id": "yard-3-pot-6",
-      "label": "Clay pot (to come loose in PR 8.5.4)",
+      "label": "Clay pot, planted",
       "transform": {
         "position": {
           "x": 148,
@@ -42619,7 +43499,11 @@
       },
       "editable": true,
       "id": "yard-3-pot-7",
-      "label": "Clay pot (to come loose in PR 8.5.4)",
+      "label": "Clay pot, empty",
+      "loose": {
+        "id": "loose.clay-pot-small",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 148.4,
@@ -42672,7 +43556,7 @@
       },
       "editable": true,
       "id": "yard-3-pot-8",
-      "label": "Clay pot (to come loose in PR 8.5.4)",
+      "label": "Clay pot, planted",
       "transform": {
         "position": {
           "x": 150.9,
@@ -42725,7 +43609,11 @@
       },
       "editable": true,
       "id": "yard-3-pot-9",
-      "label": "Clay pot (to come loose in PR 8.5.4)",
+      "label": "Clay pot, empty",
+      "loose": {
+        "id": "loose.clay-pot-small",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 151.3,
@@ -42778,7 +43666,11 @@
       },
       "editable": true,
       "id": "yard-3-pot-10",
-      "label": "Clay pot (to come loose in PR 8.5.4)",
+      "label": "Clay pot, empty",
+      "loose": {
+        "id": "loose.clay-pot-medium",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 150.85,
@@ -42831,7 +43723,7 @@
       },
       "editable": true,
       "id": "yard-3-pot-11",
-      "label": "Clay pot (to come loose in PR 8.5.4)",
+      "label": "Clay pot, planted",
       "transform": {
         "position": {
           "x": 151,
@@ -42884,7 +43776,11 @@
       },
       "editable": true,
       "id": "yard-3-pot-12",
-      "label": "Clay pot (to come loose in PR 8.5.4)",
+      "label": "Clay pot, empty",
+      "loose": {
+        "id": "loose.clay-pot-medium",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 151.4,
@@ -42937,7 +43833,11 @@
       },
       "editable": true,
       "id": "yard-3-pot-13",
-      "label": "Clay pot (to come loose in PR 8.5.4)",
+      "label": "Clay pot, empty",
+      "loose": {
+        "id": "loose.clay-pot-wide",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 150.9,
@@ -42990,7 +43890,7 @@
       },
       "editable": true,
       "id": "yard-3-pot-14",
-      "label": "Clay pot (to come loose in PR 8.5.4)",
+      "label": "Clay pot, planted",
       "transform": {
         "position": {
           "x": 145.8,
@@ -43043,7 +43943,7 @@
       },
       "editable": true,
       "id": "yard-3-pot-15",
-      "label": "Clay pot (to come loose in PR 8.5.4)",
+      "label": "Clay pot, planted",
       "transform": {
         "position": {
           "x": 145.7,
@@ -44449,7 +45349,11 @@
       },
       "editable": true,
       "id": "yard-2-toy-wagon",
-      "label": "Toy wagon (to come loose in PR 8.5.4)",
+      "label": "Toy wagon, its wheels off",
+      "loose": {
+        "id": "loose.toy-wagon",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 146.6,
@@ -44476,9 +45380,7 @@
       "availability": "standard",
       "category": "obstacle",
       "collision": {
-        "axis": 1,
         "friction": 0.7,
-        "height": 0.22,
         "offset": {
           "position": {
             "x": 0,
@@ -44494,7 +45396,7 @@
         "radius": 0.11,
         "restitution": 0,
         "role": "solid-obstacle",
-        "shape": "cylinder",
+        "shape": "sphere",
         "surfaceMaterial": {
           "id": "surface.standard-course",
           "version": 1
@@ -44502,7 +45404,11 @@
       },
       "editable": true,
       "id": "yard-2-ball",
-      "label": "Ball (to come loose in PR 8.5.4)",
+      "label": "Ball",
+      "loose": {
+        "id": "loose.ball",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 147.2,
@@ -44522,7 +45428,7 @@
           "y": 0.22,
           "z": 0.22
         },
-        "shape": "cylinder"
+        "shape": "sphere"
       }
     },
     {
@@ -46853,7 +47759,7 @@
       }
     }
   ],
-  "schemaVersion": 13,
+  "schemaVersion": 14,
   "start": {
     "gateHalfExtents": {
       "x": 4.2,

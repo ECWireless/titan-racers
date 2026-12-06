@@ -1,22 +1,33 @@
 # Course Interactables System
 
-**Maturity:** Candidate (PR 6.9, 2026-11-08).
+**Maturity:** Candidate (PR 6.9, 2026-11-08; loose things, PR 8.5.4,
+2026-12-06).
 
 ## Purpose And Scope
 
 How Titan Racers builds course objects that change state during a race, by
 the [course interactables standard](../../game-concepts/course-interactables/README.md)
 on [Ammo constraints](../../tools/playcanvas-ammo/constraints/README.md).
-So far that is one kind, the hung door, and one door, Falls View Park's
-door 4. Read it before adding a door, or changing how doors are built,
-sound, light, or reset.
+So far there are two kinds: the hung door (one door, Falls View Park's
+door 4) and loose things (53 on Longeron Crossing). Read it before adding
+either, or changing how they are built, sound, light, or reset.
 
 ## Source Ownership
 
 - `src/game/course/course-door-types.ts`: the versioned door types and
   their values.
-- `src/game/course/course-document.ts`: `door` and `attachedTo` (schema
-  version twelve; see [course data](../course-data/README.md)).
+- `src/game/course/course-document.ts`: `door`, `loose`, and `attachedTo`
+  (`door` from schema version twelve, `loose` from fourteen; see
+  [course data](../course-data/README.md)).
+- `src/game/course/course-loose-types.ts`: the versioned loose types, each
+  a real thing's mass, friction, and restitution.
+- `src/game/course/course-loose-objects.ts`: `getCourseLooseBodies` (each
+  loose thing and its attached parts as one compound body about its center
+  of volume), `CourseLooseWorld` (the bodies' gravity, stops, reset, and
+  poses), and `addCourseLooseObjects`, which frees a built course's loose
+  things.
+- `src/game/course/kart-wheel-pushers.ts`: the kart's tires as solids for
+  light loose things.
 - `src/game/course/course-doors.ts`: each door's frame from its document
   (`getCourseDoorFrame`), its hinge and latch (`CourseDoorJoint`), and
   `addCourseDoors`, which hangs a built course's doors.
@@ -31,8 +42,10 @@ sound, light, or reset.
   `room-rules.ts` keeps each door's first claim, `room-protocol.ts` carries
   the claim (`open`) and the race's openings, and `room-connection.ts`
   resends a claim with the states the room missed (protocol 4).
-- `src/game/course/falls-view-park.v13.json`: door 4, its parts, and the
+- `src/game/course/falls-view-park.v14.json`: door 4, its parts, and the
   store room.
+- `src/game/course/longeron-crossing-blockout.ts`: which of Longeron
+  Crossing's things are loose, and their types.
 - `src/game/course/course-posters.ts` and `posters/lucky-lady.ts`: the
   store room's print of The Lucky Lady.
 
@@ -100,8 +113,64 @@ sound, light, or reset.
 - The editor draws a door as its static box, closed; doors have no editor
   control.
 
+### Loose Things
+
+- `addCourseLooseObjects` takes each loose thing the builder made as a
+  static box (or sphere), strips its static body, and makes it and its
+  `attachedTo` parts one dynamic body named for it, with its type's mass.
+  A chair is one body of six parts. Solo races only: in a room the course
+  keeps them static, as built.
+- A thing of 1.2 kg or less (`LOOSE_LIGHT_MASS`) is light, and the tires
+  meet it: 39 of the 53 (crockery, shoes, boots, ball, cushions, nursery
+  pots, watering can). The chairs, clay pots, toy box, and toy wagon meet
+  only the kart's body. Wheel probes never hit loose things, so a kart
+  never stands on a shoe. The groups and masks are the
+  [collision system's](../collisions/README.md).
+- Each takes no world gravity. `beforeStep` gives each awake body the
+  habitat field's gravity and Coriolis push at its position, as the kart
+  feels them.
+- Every thing starts asleep where authored, resting exactly on its
+  surface, so nothing settles at race start. A touch wakes it, and it
+  sleeps again under 0.05 m/s and 0.2 rad/s. A thing with one convex
+  collider at its center (a cup, a ball) sweeps the largest sphere that
+  fits inside it (continuous collision, from 0.75 of that radius a step),
+  so the flat-out hits the specs try don't carry it through a table top,
+  floor, or wall. Things of several shapes (a chair) and the tires get
+  none.
+- A thing that falls 5 m below the course's lowest drivable center is
+  stopped and removed from the world (`afterStep`), so nothing touches it
+  and it costs nothing; `reset()` and `setPose` put it back.
+- Every placement sets the body's center-of-mass transform, so its
+  inertia turns with it. `reset()` puts every thing back where it was
+  authored, still and asleep:
+  at race start, Restart, and Race again (`restartRace`), never on a
+  kart's reset or recovery. `ids()` are the document ids, and
+  `getPose`/`setPose` read and set a thing's pose from outside, so a room
+  can share it.
+- Loose things are drawn through one moving batch group (`course-loose`),
+  like the kart's, outside the static batch. They have no impact sound.
+- **Tires** (`KartWheelPushers`): four dynamic cylinders at the tires'
+  true size, axis along the axle, without gravity, that meet only light
+  loose things. Before every Bullet substep (a
+  pre-tick callback, one per Ammo instance, since the vendored build cannot
+  free one) each is put at its hub, as the step's suspension and steering
+  set it, moving as the kart moves there. Its mass is the kart's
+  effective mass at that hub, the lighter of upward and rolling ahead, and
+  after the substep the kart takes the tire's mass times its change in
+  velocity at the hub, so the kart loses what it shoves gains, plus the
+  friction that thing meets. They hold no motion across a teleport: a reset
+  next to a cup leaves it be.
+
 ## Verification
 
+- `tests/course-loose-objects.spec.ts`: loose bodies and tires on the
+  vendored Ammo build in Node: one body per thing, rest and sleep where
+  authored, a cup flies and a chair slides, no small thing through a table
+  top, floor, or wall at 17 m/s, the stop below the world, reset and
+  `setPose` (a tipped chair, reset, answers a blow as an untipped one),
+  which things the tires meet, a tire's shove at 6 and 17 m/s, the kart's
+  share of it, and a reset beside a cup.
+- `tests/longeron-crossing.spec.ts`: the seed's 53 loose bodies.
 - `tests/course-doors.spec.ts`: door 4's hinge and latch on the vendored
   Ammo build in Node: a turned door hangs closed, the latch's strength at
   1–8 substeps, a push and a hit near the hinge, the stop, a reset, and
@@ -124,7 +193,14 @@ sound, light, or reset.
   reach the tunnel's floor just outside the wall. The tunnel's own lamp
   there hides it.
 - The chase camera has little room in the store room and pulls in close.
-- One kind of interactable; no damage, and no door that opens a route.
+- No damage, and no door that opens a route.
+- Loose things are solo only until rooms share them (PR 8.6.1); a room
+  races them fixed.
+- A toy wagon shoved about 6 m, to the foot of Longeron Crossing's yard
+  ramp, blocks the line there until the race restarts.
+- A tire meets a light thing as a smooth, unspinning cylinder; heavy
+  things meet only the kart's body, so a tire can pass through a chair's
+  leg.
 
 ## Related
 

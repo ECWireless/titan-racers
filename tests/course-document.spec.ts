@@ -18,6 +18,7 @@ import {
   type CourseObject,
   FALLS_VIEW_PARK_DOCUMENT,
   getCourseStartTransform,
+  LONGERON_CROSSING_DOCUMENT,
   isCoursePrimitiveObject,
   parseCourseDocument,
   rotateCourseDirection,
@@ -201,7 +202,7 @@ function findObject(id: string) {
 }
 
 test("parses the versioned rough course with stable IDs and ordered checkpoints", () => {
-  expect(ROUGH_COURSE_DOCUMENT.schemaVersion).toBe(13);
+  expect(ROUGH_COURSE_DOCUMENT.schemaVersion).toBe(14);
   expect(ROUGH_COURSE_DOCUMENT.units).toBe("meters");
   expect(ROUGH_COURSE_DOCUMENT.start.id).toBe("start-position");
   expect(ROUGH_COURSE_DOCUMENT.checkpoints).toHaveLength(3);
@@ -623,8 +624,8 @@ test("draws every drivable surface at its collision top", () => {
   expect(surfaces.length).toBeGreaterThan(0);
   for (const object of surfaces) {
     const collision = object.collision!;
-    // Elbows collide only as walls.
-    if (collision.shape === "elbow") continue;
+    // Elbows collide only as walls, and spheres only as solids.
+    if (collision.shape === "elbow" || collision.shape === "sphere") continue;
     const rotation = collision.offset.rotation;
     const collisionHalfHeight =
       collision.shape === "box"
@@ -852,7 +853,7 @@ test("validates posters: a known print on a thin board of its shape", () => {
 });
 
 test("serializes the seeds deterministically and round trips without changes", () => {
-  for (const seed of ["rough-course.v13.json", "falls-view-park.v13.json"]) {
+  for (const seed of ["rough-course.v14.json", "falls-view-park.v14.json"]) {
     const source = readFileSync(
       join(process.cwd(), "src/game/course", seed),
       "utf8",
@@ -864,7 +865,7 @@ test("serializes the seeds deterministically and round trips without changes", (
   }
   expect(serializeCourseDocument(ROUGH_COURSE_DOCUMENT)).toBe(
     readFileSync(
-      join(process.cwd(), "src/game/course/rough-course.v13.json"),
+      join(process.cwd(), "src/game/course/rough-course.v14.json"),
       "utf8",
     ),
   );
@@ -897,7 +898,7 @@ test("normalizes version-one course data without mutating the stored input", () 
   expect(withoutDerived(normalized)).toEqual(
     withoutDerived(ROUGH_COURSE_DOCUMENT),
   );
-  expect(normalized.schemaVersion).toBe(13);
+  expect(normalized.schemaVersion).toBe(14);
 });
 
 test("normalizes a valid one-checkpoint version-one course", () => {
@@ -1092,7 +1093,7 @@ test("normalizes v2 to standard surfaces without inferring physics from visuals"
   const input = createVersionTwoSeed();
   const stored = structuredClone(input);
   const normalized = parseCourseDocument(input);
-  expect(normalized.schemaVersion).toBe(13);
+  expect(normalized.schemaVersion).toBe(14);
   // Legacy karts keep spawning on the start gate.
   expect(normalized.start.spawnDistance).toBe(0);
   for (const object of normalized.objects) {
@@ -1781,7 +1782,7 @@ test("upgrades version twelve unchanged and serializes park markers only as vers
   legacy.objects = legacy.objects.filter((object) => !object.park);
   const normalized = parseCourseDocument({ ...legacy, schemaVersion: 12 });
   expect(normalized).toEqual(legacy);
-  expect(normalized.schemaVersion).toBe(13);
+  expect(normalized.schemaVersion).toBe(14);
   const bench = structuredClone(FALLS_VIEW_PARK_DOCUMENT.objects.find((object) => object.park === "bench")!);
   expect(() => parseCourseDocument({ ...legacy, schemaVersion: 12, objects: [...legacy.objects, bench] })).toThrow();
   expect(parseCourseDocument(JSON.parse(serializeCourseDocument(FALLS_VIEW_PARK_DOCUMENT)))).toEqual(FALLS_VIEW_PARK_DOCUMENT);
@@ -1807,4 +1808,94 @@ test("validates the park kit's fixed sizes and excludes conflicting object roles
   ]) expect(testObject({ visual }).success).toBe(false);
   expect(testObject({ park: "flower-bed" }).success).toBe(false);
   expect(testObject({ park: "flower-bed", visual: { ...bench.visual, scale: { x: 2.4, y: 0.7, z: 1.1 } } }).success).toBe(true);
+});
+
+test("validates loose things, spheres, and the parts a loose thing carries in v14", () => {
+  const index = (id: string) =>
+    LONGERON_CROSSING_DOCUMENT.objects.findIndex((object) => object.id === id);
+  const ball = index("yard-2-ball");
+  const seat = index("house-chair-1-seat");
+  const leg = index("house-chair-1-leg-1");
+  const issuePaths = (edit: (objects: CourseDocument["objects"]) => void) => {
+    const document = structuredClone(LONGERON_CROSSING_DOCUMENT);
+    edit(document.objects);
+    return courseDocumentSchema
+      .safeParse(document)
+      .error?.issues.map(({ path }) => path);
+  };
+  expect(issuePaths(() => {})).toBeUndefined();
+  // An unknown type or version.
+  expect(issuePaths((objects) => (objects[ball]!.loose!.version = 2))).toContainEqual([
+    "objects", ball, "loose",
+  ]);
+  expect(issuePaths((objects) => (objects[ball]!.loose!.id = "loose.anvil"))).toContainEqual([
+    "objects", ball, "loose",
+  ]);
+  // A loose thing collides, as a solid, and is nothing else.
+  expect(issuePaths((objects) => (objects[seat]!.collision = null))).toContainEqual([
+    "objects", seat, "loose",
+  ]);
+  expect(issuePaths((objects) => (objects[seat]!.overhead = true))).toContainEqual([
+    "objects", seat, "loose",
+  ]);
+  expect(
+    issuePaths((objects) => (objects[seat]!.attachedTo = "house-chair-2-seat")),
+  ).toContainEqual(["objects", seat, "loose"]);
+  // A collision-test fixture, left out of a race's build, is never loose
+  // nor part of a loose thing.
+  expect(
+    issuePaths((objects) => (objects[seat]!.availability = "collision-test")),
+  ).toContainEqual(["objects", seat, "loose"]);
+  expect(
+    issuePaths((objects) => (objects[leg]!.availability = "collision-test")),
+  ).toContainEqual(["objects", leg, "attachedTo"]);
+  // A sphere is round, and collides only as a solid.
+  expect(
+    issuePaths((objects) => {
+      const { visual } = objects[ball]!;
+      if (visual.shape === "sphere") visual.scale.y = 0.3;
+    }),
+  ).toContainEqual(["objects", ball, "visual"]);
+  expect(
+    issuePaths((objects) => {
+      const { collision } = objects[ball]!;
+      if (collision) (collision as { role: string }).role = "drivable-surface";
+    }),
+  ).toContainEqual(["objects", ball, "collision", "role"]);
+  // A part joins a loose thing and may collide as part of it, but never
+  // as ground, and is never loose itself.
+  const chairLeg = LONGERON_CROSSING_DOCUMENT.objects[leg]!;
+  expect(chairLeg.attachedTo).toBe("house-chair-1-seat");
+  expect(chairLeg.collision?.role).toBe("solid-obstacle");
+  expect(
+    issuePaths((objects) => (objects[leg]!.attachedTo = "house-kitchen-table-top")),
+  ).toContainEqual(["objects", leg, "attachedTo"]);
+  expect(
+    issuePaths((objects) => {
+      const { collision } = objects[leg]!;
+      if (collision) collision.role = "drivable-surface";
+    }),
+  ).toContainEqual(["objects", leg, "attachedTo"]);
+  expect(
+    issuePaths((objects) => (objects[leg]!.loose = { id: "loose.chair", version: 1 })),
+  ).toContainEqual(["objects", leg, "attachedTo"]);
+  // A door's parts still never collide.
+  const door = structuredClone(FALLS_VIEW_PARK_DOCUMENT);
+  const handle = door.objects.find((object) => object.id === "tunnel-door-4-handle")!;
+  handle.collision = structuredClone(
+    door.objects.find((object) => object.id === "tunnel-door-4-lintel")!.collision,
+  );
+  expect(courseDocumentSchema.safeParse(door).success).toBe(false);
+
+  // Version thirteen has neither, and a version-thirteen course upgrades
+  // unchanged.
+  expect(() =>
+    parseCourseDocument({ ...LONGERON_CROSSING_DOCUMENT, schemaVersion: 13 }),
+  ).toThrow();
+  const legacy = structuredClone(LONGERON_CROSSING_DOCUMENT);
+  legacy.objects = legacy.objects.filter(
+    (object) => object.visual.shape !== "sphere" && !object.attachedTo,
+  );
+  for (const object of legacy.objects) delete object.loose;
+  expect(parseCourseDocument({ ...legacy, schemaVersion: 13 })).toEqual(legacy);
 });

@@ -15,7 +15,7 @@ import { buildLongeronCrossingBlockout } from "../src/game/course/longeron-cross
  */
 const SEED = path.resolve(
   import.meta.dirname,
-  "../src/game/course/longeron-crossing.v13.json",
+  "../src/game/course/longeron-crossing.v14.json",
 );
 
 function sorted(value: unknown): unknown {

@@ -25,7 +25,7 @@ own editor commands or persistence UI.
 ## Source Ownership
 
 - `src/game/course/course-document.ts` defines strict Zod legacy schemas and the
-  canonical version-thirteen schema, deterministic legacy normalization,
+  canonical version-fourteen schema, deterministic legacy normalization,
   cross-document ID and checkpoint-order refinements, gate-face direction
   alignment, canonical sorting, serialization, inferred TypeScript types, and
   validated seed export.
@@ -33,14 +33,14 @@ own editor commands or persistence UI.
   courses with bundled seeds, and the guest solo course (`falls-view-park`)
   explicit; `course-publication.ts`
   validates protected publication and privacy-minimized public runtime shapes.
-- `src/game/course/rough-course.v13.json` is the canonical portable rough-course
+- `src/game/course/rough-course.v14.json` is the canonical portable rough-course
   sandbox seed. It contains the start/finish gate, three ordered checkpoints
   whose gates reach from the infield into the grass, with directed gate and
   recovery data, an infield barrier, ordinary surfaces and objects, camera
   fixtures, and opt-in collision fixtures.
   It permanently restores only course ID `rough-course`; the official
   Falls View Park document uses the distinct ID `falls-view-park`, seeded by
-  `falls-view-park.v13.json`. Its route is the plan's and the visual
+  `falls-view-park.v14.json`. Its route is the plan's and the visual
   identity's to describe (PR 4.4 in
   [the implementation plan](../../../IMPLEMENTATION_PLAN.md);
   [visual identity](../../../docs/visual-identity.md#course-surfaces)). The
@@ -59,7 +59,7 @@ own editor commands or persistence UI.
   captures in `public/images/courses/`, mapped in
   `src/components/home-steps.tsx`.
   `BUNDLED_COURSE_DOCUMENTS` maps each official course to its seed.
-- `src/game/course/longeron-crossing.v13.json` seeds the village course,
+- `src/game/course/longeron-crossing.v14.json` seeds the village course,
   `longeron-crossing`: for now a blockout, plain boxes at the agreed
   layout's sizes, open only in development builds (`/?longeron-crossing`).
   It is never edited by hand: `src/game/course/longeron-crossing-blockout.ts`
@@ -165,10 +165,10 @@ own editor commands or persistence UI.
 
 ## Document Contract
 
-Canonical version thirteen is strict JSON using metres, Y-up positions, and Euler
+Canonical version fourteen is strict JSON using metres, Y-up positions, and Euler
 degrees. It contains:
 
-- literal schema version `13`;
+- literal schema version `14`;
 - a stable course ID and name;
 - one stable start ID, transform (the start/finish gate), bounded start-gate
   half-extents, and a spawn distance (0–10 m) placing the kart behind the gate
@@ -186,7 +186,7 @@ Every addressable start, checkpoint, and object ID is unique
 across the complete document. IDs use lowercase kebab-case and are independent
 of PlayCanvas entities.
 
-Visual primitives are box and cylinder. Each object owns category,
+Visual primitives are box, cylinder, and (from version fourteen) sphere. Each object owns category,
 availability, editor eligibility, transform, visual primitive, positive scale,
 and semantic material. Optional collision data independently owns a box or
 cylinder shape, local transform, physical dimensions, semantic role, friction,
@@ -304,6 +304,21 @@ of the box; the editor keeps the box, unseen, to select, move, and turn,
 as for bicycles, and redraws the piece when a move ends. Version-twelve
 documents upgrade unchanged.
 
+Version fourteen adds `loose: { id, version }`, a versioned loose type
+(`course-loose-types.ts`: a real thing's mass, friction, and restitution),
+which a kart knocks about in a solo race
+([course interactables](../course-interactables/README.md)). A loose
+object collides as a solid box, cylinder, or sphere, is not attached, and
+is nothing else (no door, lamp, park piece, kit, or the like). Its parts
+name it in `attachedTo`: they move with it as one body, and may collide as
+part of it or not at all; the type's mass is the whole body's. A course
+has at most 100 loose things (`COURSE_LOOSE_OBJECT_LIMIT`), and only a
+standard object (not a collision-test fixture) may be loose or a loose
+thing's part. Version fourteen also adds the sphere: drawn at its uniform
+visual scale (its diameter), colliding at its collider's `radius`, which
+is authored to match. It is round, unbeveled, and not timber, a hedge, or
+water. Version-thirteen documents upgrade unchanged.
+
 Coordinates and dimensions are finite and bounded to the accepted authoring
 envelope. Unknown fields and unsupported enum values fail rather than being
 silently stripped. The complete document validates before scene construction.
@@ -311,16 +326,17 @@ silently stripped. The complete document validates before scene construction.
 ## Legacy Normalization
 
 Stored revisions are immutable, so `parseCourseDocument` keeps strict
-version-one to version-twelve schemas and normalizes them in memory to
-version thirteen; canonical serialization and every new save use version
-thirteen. Version
+version-one to version-thirteen schemas and normalizes them in memory to
+version fourteen; canonical serialization and every new save use version
+fourteen. Version
 four allows mirror angles only up to 85° and no lamps, version five no
 indoor, overhead, or arc objects and no tunnel lamps, and version six no
 planting or hedges and at most eight floodlights, and version seven no
 water, gravel, concrete, work lamps, or bicycles and at most sixteen indoor
 lamps, and version eight no street lamps, and version nine no clearing, and
 version ten no kits, kerbs, bevels, or signs, and version eleven no doors
-and at most twenty indoor lamps; all upgrade unchanged.
+and at most twenty indoor lamps, and version twelve no park pieces, and
+version thirteen no loose things or spheres; all upgrade unchanged.
 Version two adds
 `start.gateHalfExtents`, `checkpoints[].forward`, and
 `checkpoints[].recovery`.
@@ -340,7 +356,7 @@ Version two adds
 - Degenerate coincident anchors or directions that cannot identify a face are
   rejected rather than invented.
 - A loaded version-one row is normalized in memory, and its next save creates a
-  new version-thirteen revision. Persistence responses report the normalized schema
+  new version-fourteen revision. Persistence responses report the normalized schema
   version consistently.
 
 Every legacy collider normalizes to `surface.standard-course@1`, including
@@ -442,7 +458,7 @@ exposed in the UI.
 
 - The runtime test adapter keeps two explicit barrel IDs for collision-transform
   fixtures.
-- Box, cylinder, and arc are the approved primitives; ramps and other palette
+- Box, cylinder, sphere, and arc are the approved primitives; ramps and other palette
   entries are presets over them. Arcs are walls only: curved decks, rising and
   banked arcs are not yet supported. New primitive kinds need runtime,
   collision, and round-trip evidence.

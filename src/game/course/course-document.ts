@@ -9,11 +9,12 @@ import {
 import { getApprovedSurfaceMaterial } from "../kart/kart-material-registry";
 import { COURSE_ARC_MAXIMUM_WIDTH_RATIO } from "./course-arc";
 import { getCourseDoorType } from "./course-door-types";
+import { getCourseLooseType } from "./course-loose-types";
 import { getCoursePoster } from "./course-posters";
-import fallsViewParkDocumentJson from "./falls-view-park.v13.json";
+import fallsViewParkDocumentJson from "./falls-view-park.v14.json";
 import type { OfficialCourseId } from "./course-ids";
-import longeronCrossingDocumentJson from "./longeron-crossing.v13.json";
-import roughCourseDocumentJson from "./rough-course.v13.json";
+import longeronCrossingDocumentJson from "./longeron-crossing.v14.json";
+import roughCourseDocumentJson from "./rough-course.v14.json";
 
 export const courseIdSchema = z
   .string()
@@ -1147,6 +1148,8 @@ const courseDocumentV12BaseSchema = courseDocumentV11BaseSchema
 function validateCourseObjectsV12(
   document: Omit<z.infer<typeof courseDocumentV12BaseSchema>, "schemaVersion">,
   context: z.RefinementCtx,
+  // From version fourteen a part may join a loose thing (checked there).
+  isLoose: (id: string) => boolean = () => false,
 ) {
   validateCourseObjectsV11(document, context, COURSE_INDOOR_LAMP_LIMIT);
   const objects = new Map(document.objects.map((object) => [object.id, object]));
@@ -1192,6 +1195,7 @@ function validateCourseObjectsV12(
     }
     if (
       object.attachedTo !== undefined &&
+      !isLoose(object.attachedTo) &&
       (!objects.get(object.attachedTo)?.door ||
         object.collision !== null ||
         object.overhead ||
@@ -1257,59 +1261,213 @@ export const COURSE_PARK_SIZES = {
   shrub: { x: 1.5, y: 1.15, z: 1.5 },
   "flower-bed": { x: 2.4, y: 0.7, z: 1.1 },
 } as const;
-export const courseDocumentSchema = courseDocumentV12BaseSchema
-  .extend({
-    schemaVersion: z.literal(13),
-    objects: courseDocumentV12BaseSchema.shape.objects.element
-      .extend({ park: z.enum(COURSE_PARK_KINDS).optional() })
-      .array()
-      .min(1)
-      .max(5_000),
+const courseDocumentV13BaseSchema = courseDocumentV12BaseSchema.extend({
+  schemaVersion: z.literal(13),
+  objects: courseDocumentV12BaseSchema.shape.objects.element
+    .extend({ park: z.enum(COURSE_PARK_KINDS).optional() })
+    .array()
+    .min(1)
+    .max(5_000),
+});
+
+function validateCourseObjectsV13(
+  document: Omit<z.infer<typeof courseDocumentV13BaseSchema>, "schemaVersion">,
+  context: z.RefinementCtx,
+  isLoose?: (id: string) => boolean,
+) {
+  validateCourseObjectsV12(document, context, isLoose);
+  document.objects.forEach((object, index) => {
+    if (!object.park) return;
+    const { visual, park } = object;
+    if (
+      visual.shape !== "box" ||
+      !isUpright(object.transform.rotation) ||
+      object.collision !== null ||
+      object.indoors ||
+      object.overhead ||
+      object.lamp ||
+      object.planting ||
+      object.bicycle ||
+      object.kit ||
+      object.door ||
+      object.attachedTo ||
+      object.sign !== undefined ||
+      object.poster ||
+      ["hedge", "water", "line", "hazard"].includes(visual.material) ||
+      visual.bevel
+    ) {
+      context.addIssue({
+        code: "custom",
+        message:
+          "A park piece is an upright outdoor box without collision that is nothing else, and not bevelled, a hedge, water, or road paint",
+        path: ["objects", index, "park"],
+      });
+      return;
+    }
+    const size = COURSE_PARK_SIZES[park];
+    if (
+      (["x", "y", "z"] as const).some(
+        (axis) => Math.abs(visual.scale[axis] - size[axis]) > 1e-6,
+      )
+    ) {
+      context.addIssue({
+        code: "custom",
+        message: "A park piece's box is its real size",
+        path: ["objects", index, "visual", "scale"],
+      });
+    }
+  });
+}
+
+const courseDocumentV13Schema = courseDocumentV13BaseSchema.superRefine(
+  (document, context) => validateCourseObjectsV13(document, context),
+);
+
+// Version fourteen adds loose things a kart knocks about, and spheres. A
+// loose object is a solid of a versioned loose type (course-loose-types.ts):
+// in a solo race it is one rigid body with the parts attached to it, which
+// may collide as part of it, weighing the type's mass in all. A sphere is
+// a round ball, drawn and colliding at its radius.
+/** Each loose thing is a body a kart may wake, so a course has at most this many. */
+const COURSE_LOOSE_OBJECT_LIMIT = 100;
+const courseLooseSchema = z
+  .strictObject({
+    id: z.string().max(80),
+    version: z.number().int().positive(),
   })
-  .superRefine((document, context) => {
-    validateCourseObjectsV12(document, context);
+  .refine((reference) => Boolean(getCourseLooseType(reference)), {
+    message: "Unsupported loose type version",
+  });
+const sphereCollisionSchema = collisionBaseSchema
+  .omit({ role: true })
+  .extend({
+    radius: z.number().finite().positive().max(10_000),
+    // A ball is never driven on.
+    role: z.literal("solid-obstacle"),
+    shape: z.literal("sphere"),
+    surfaceMaterial: surfaceMaterialSchema,
+  });
+const primitiveVisualV14Schema = primitiveVisualV11Schema.extend({
+  shape: z.enum(["box", "cylinder", "sphere"]),
+});
+// Finishes a sphere cannot take: grain laid along a box or round, a
+// hedge's boughs, and open water.
+const UNROUNDED_FINISHES = new Set<string>(["hedge", "timber", "water"]);
+
+const courseDocumentV14BaseSchema = courseDocumentV13BaseSchema.extend({
+  schemaVersion: z.literal(14),
+  objects: courseDocumentV13BaseSchema.shape.objects.element
+    .extend({
+      collision: z
+        .discriminatedUnion("shape", [
+          ...courseDocumentV13BaseSchema.shape.objects.element.shape.collision.unwrap()
+            .options,
+          sphereCollisionSchema,
+        ])
+        .nullable(),
+      loose: courseLooseSchema.optional(),
+      visual: z.discriminatedUnion("shape", [
+        primitiveVisualV14Schema,
+        arcVisualSchema.extend({ material: visualMaterialV11Schema }),
+      ]),
+    })
+    .array()
+    .min(1)
+    .max(5_000),
+});
+
+export const courseDocumentSchema = courseDocumentV14BaseSchema.superRefine(
+  (document, context) => {
+    const objects = new Map(document.objects.map((object) => [object.id, object]));
+    const isLoose = (id: string) => Boolean(objects.get(id)?.loose);
+    // The earlier rules read no shape that version fourteen adds.
+    validateCourseObjectsV13(
+      document as unknown as Parameters<typeof validateCourseObjectsV13>[0],
+      context,
+      isLoose,
+    );
+    if (
+      document.objects.filter((object) => object.loose).length >
+      COURSE_LOOSE_OBJECT_LIMIT
+    ) {
+      context.addIssue({
+        code: "custom",
+        message: `A course has at most ${COURSE_LOOSE_OBJECT_LIMIT} loose things`,
+        path: ["objects"],
+      });
+    }
     document.objects.forEach((object, index) => {
-      if (!object.park) return;
-      const { visual, park } = object;
-      if (
-        visual.shape !== "box" ||
-        !isUpright(object.transform.rotation) ||
-        object.collision !== null ||
-        object.indoors ||
+      const { collision, visual } = object;
+      // Something else besides: none of these moves with a loose body.
+      const special =
         object.overhead ||
         object.lamp ||
         object.planting ||
         object.bicycle ||
         object.kit ||
         object.door ||
-        object.attachedTo ||
+        object.park ||
         object.sign !== undefined ||
-        object.poster ||
-        ["hedge", "water", "line", "hazard"].includes(visual.material) ||
-        visual.bevel
+        object.poster;
+      if (
+        visual.shape === "sphere" &&
+        (visual.scale.x !== visual.scale.y ||
+          visual.scale.x !== visual.scale.z ||
+          visual.bevel ||
+          UNROUNDED_FINISHES.has(visual.material) ||
+          special)
       ) {
         context.addIssue({
           code: "custom",
           message:
-            "A park piece is an upright outdoor box without collision that is nothing else, and not bevelled, a hedge, water, or road paint",
-          path: ["objects", index, "park"],
+            "A sphere is round, unbeveled, not timber, a hedge, or water, and nothing else",
+          path: ["objects", index, "visual"],
         });
-        return;
       }
-      const size = COURSE_PARK_SIZES[park];
+      // A collision-test fixture stays out of a race's build, so it never
+      // comes loose, nor is part of a thing that does.
       if (
-        (["x", "y", "z"] as const).some(
-          (axis) => Math.abs(visual.scale[axis] - size[axis]) > 1e-6,
-        )
+        object.loose &&
+        (object.availability !== "standard" ||
+          !collision ||
+          collision.role !== "solid-obstacle" ||
+          collision.shape === "arc" ||
+          collision.shape === "elbow" ||
+          visual.shape === "arc" ||
+          visual.material === "water" ||
+          visual.material === "hedge" ||
+          object.attachedTo !== undefined ||
+          special)
       ) {
         context.addIssue({
           code: "custom",
-          message: "A park piece's box is its real size",
-          path: ["objects", index, "visual", "scale"],
+          message:
+            "A loose thing is standard, collides as a solid box, cylinder, or sphere, is not attached, and is nothing else",
+          path: ["objects", index, "loose"],
+        });
+      }
+      if (object.attachedTo === undefined || !isLoose(object.attachedTo)) return;
+      // A part of a loose thing moves with it, and may collide as part of it.
+      if (
+        object.loose ||
+        object.availability !== "standard" ||
+        (collision &&
+          (collision.role !== "solid-obstacle" ||
+            collision.shape === "arc" ||
+            collision.shape === "elbow")) ||
+        visual.shape === "arc" ||
+        special
+      ) {
+        context.addIssue({
+          code: "custom",
+          message:
+            "A loose thing's part is standard, collides as a solid box, cylinder, or sphere, or not at all, and is nothing else",
+          path: ["objects", index, "attachedTo"],
         });
       }
     });
-  });
+  },
+);
 
 export type CourseDocumentV1 = z.infer<typeof courseDocumentV1Schema>;
 type CourseDocumentV3 = z.infer<typeof courseDocumentV3Schema>;
@@ -1708,6 +1866,14 @@ export function parseCourseDocument(input: unknown): CourseDocument {
     return parseCourseDocument({
       ...courseDocumentV12Schema.parse(input),
       schemaVersion: 13,
+    });
+  }
+
+  // Version thirteen upgrades unchanged.
+  if (hasSchemaVersion(input, 13)) {
+    return parseCourseDocument({
+      ...courseDocumentV13Schema.parse(input),
+      schemaVersion: 14,
     });
   }
 

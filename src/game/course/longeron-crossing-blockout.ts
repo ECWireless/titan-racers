@@ -34,16 +34,18 @@ type Finish =
 type Role = "drivable-surface" | "solid-obstacle";
 
 type BlockoutObject = {
+  attachedTo?: string;
   availability: "standard";
   category: "surface" | "obstacle" | "feature" | "marker";
   collision: Record<string, unknown> | null;
   editable: boolean;
   id: string;
   label?: string;
+  loose?: { id: string; version: number };
   overhead?: true;
   park?: "ornamental-tree" | "shade-tree";
   transform: { position: Vector; rotation: Vector };
-  visual: { material: Finish; scale: Vector; shape: "box" | "cylinder" };
+  visual: { material: Finish; scale: Vector; shape: "box" | "cylinder" | "sphere" };
 };
 
 /** Market Lane's opening sprint, from the chalk line to the kink. */
@@ -66,14 +68,21 @@ const ZERO = { x: 0, y: 0, z: 0 };
 type Span = readonly [number, number];
 
 type BoxOptions = {
+  /** The loose thing this part moves with, as part of its body. */
+  attachedTo?: string;
   category?: BlockoutObject["category"];
   /** How hard the solid drags on a kart that rubs along it (0.7 unless given). */
   friction?: number;
   label?: string;
+  /** Its loose type (course-loose-types.ts): a kart knocks it about. */
+  loose?: string;
   overhead?: boolean;
   role?: Role | null;
   surface?: "lawn-grass" | "short-grass" | "standard-course";
 };
+
+/** A loose type's first version. */
+const looseType = (id: string) => ({ id: `loose.${id}`, version: 1 });
 
 export function buildLongeronCrossingBlockout() {
   const objects: BlockoutObject[] = [];
@@ -99,9 +108,10 @@ export function buildLongeronCrossingBlockout() {
     centre: Vector,
     size: Vector,
     rotation: Vector,
-    { category, friction, label, overhead, role = "solid-obstacle", surface }: BoxOptions,
+    { attachedTo, category, friction, label, loose, overhead, role = "solid-obstacle", surface }: BoxOptions,
   ) {
     objects.push({
+      ...(attachedTo ? { attachedTo } : {}),
       availability: "standard",
       category:
         category ??
@@ -124,6 +134,7 @@ export function buildLongeronCrossingBlockout() {
       editable: true,
       id,
       ...(label ? { label } : {}),
+      ...(loose ? { loose: looseType(loose) } : {}),
       ...(overhead ? { overhead: true as const } : {}),
       transform: {
         position: vector(centre.x, centre.y, centre.z),
@@ -163,7 +174,11 @@ export function buildLongeronCrossingBlockout() {
     at: { x: number; z: number },
     halfWidth: number,
     height: number,
-    { label, round: isRound = false }: { label?: string; round?: boolean } = {},
+    {
+      label,
+      loose,
+      round: isRound = false,
+    }: { label?: string; loose?: string; round?: boolean } = {},
   ) {
     if (!isRound) {
       box(
@@ -172,7 +187,7 @@ export function buildLongeronCrossingBlockout() {
         [at.x - halfWidth, at.x + halfWidth],
         [0, height],
         [at.z - halfWidth, at.z + halfWidth],
-        { label },
+        { label, loose },
       );
       return;
     }
@@ -188,6 +203,7 @@ export function buildLongeronCrossingBlockout() {
       editable: true,
       id,
       ...(label ? { label } : {}),
+      ...(loose ? { loose: looseType(loose) } : {}),
       transform: { position: vector(at.x, height / 2, at.z), rotation: ZERO },
       visual: {
         material: finish,
@@ -757,7 +773,7 @@ export function buildLongeronCrossingBlockout() {
   // footpaths, and end-on to the way out. The race runs its length, in
   // between the legs of one A-frame, under three seats 0.45 m up, and out
   // between the legs of the other. The seats and chains only mark where
-  // they hang until loose objects exist.
+  // they hang; they do not swing yet.
   const SWINGS = { beam: 2.1, leg: 0.12, seat: 0.45, splay: 1, x: [18.9, 21.9] as Span };
   box("playground-swing-beam", "timber", SWINGS.x, [SWINGS.beam - 0.06, SWINGS.beam + 0.06], [EXIT.z - 0.06, EXIT.z + 0.06], {
     label: "Swing set beam",
@@ -936,43 +952,45 @@ export function buildLongeronCrossingBlockout() {
       { label: "Chalk arrow", role: null },
     );
   }
-  // What was left on the tables: crockery a kart will knock off once loose
-  // objects exist. Until then these only mark where it stands, and a kart
-  // passes through them. A lane 0.8 m wide runs clear down the middle.
+  // What was left on the tables: crockery a kart knocks off, pushed to the
+  // tables' outer edges. A lane 2 m wide runs clear down the middle.
   type Crock = readonly [kind: "bowl" | "cup" | "jug" | "plates" | "pot", along: number, across: number];
   const CROCKERY: readonly Crock[] = [
-    ["plates", 0.65, -0.95],
-    ["cup", 0.92, 0.6],
-    ["cup", 1.02, 0.72],
-    ["jug", 1.65, -0.55],
-    ["bowl", 2.12, 0.85],
-    ["cup", 2.65, -1.1],
-    ["pot", 3.12, 0.55],
-    ["cup", 3.28, 0.75],
-    ["cup", 3.38, 0.5],
-    ["bowl", 3.92, -0.7],
-    ["plates", 4.52, 1.0],
-    ["jug", 4.92, 0.5],
-    ["cup", 5.32, -0.5],
-    ["cup", 5.42, -0.85],
-    ["bowl", 5.98, -1.05],
-    ["pot", 6.38, 0.8],
-    ["plates", 6.78, -0.6],
+    ["plates", 0.65, -1.14],
+    ["cup", 0.92, 1.21],
+    ["cup", 1.02, 1.09],
+    ["jug", 1.65, -1.17],
+    ["bowl", 2.12, 1.16],
+    ["cup", 2.65, -1.2],
+    ["pot", 3.12, 1.16],
+    ["cup", 3.28, 1.2],
+    ["cup", 3.38, 1.08],
+    ["bowl", 3.92, -1.14],
+    ["plates", 4.52, 1.16],
+    ["jug", 4.92, 1.15],
+    ["cup", 5.32, -1.08],
+    ["cup", 5.42, -1.21],
+    ["bowl", 5.98, -1.15],
+    ["pot", 6.38, 1.15],
+    ["plates", 6.78, -1.13],
   ];
   const CROCK = {
     bowl: { height: 0.1, width: 0.26 },
     cup: { height: 0.09, width: 0.08 },
     jug: { height: 0.28, width: 0.15 },
-    plates: { height: 0.12, width: 0.26 },
     pot: { height: 0.16, width: 0.18 },
   };
+  // Plates stand in stacks of two or three, 2 cm a plate, 26 cm across.
+  const PLATES = [2, 3, 2];
+  let stack = 0;
   CROCKERY.forEach(([kind, along, across], index) => {
-    const { height, width } = CROCK[kind];
+    const plates = kind === "plates" ? PLATES[stack++]! : 0;
+    const { height, width } = kind === "plates" ? { height: plates * 0.02, width: 0.26 } : CROCK[kind];
     const x = DECK.x[1] - along;
     const z = EXIT.z + across;
     box(`hall-crockery-${index + 1}`, "line", [x - width / 2, x + width / 2], [TABLE.top, TABLE.top + height], [z - width / 2, z + width / 2], {
-      label: `Left on the table: ${kind}`,
-      role: null,
+      label: plates ? `Left on the table: ${plates} plates` : `Left on the table: ${kind}`,
+      loose: kind === "plates" ? `plates-${plates}` : { bowl: "bowl", cup: "cup", jug: "jug", pot: "teapot" }[kind],
     });
   });
   // The tables' benches, stood across the side aisles, alternately out
@@ -1043,8 +1061,7 @@ export function buildLongeronCrossingBlockout() {
   // stands in toward the lime. A kart that tries to slide round the outside
   // meets one slanting face after another: each turns it back into the lane
   // and takes some of its speed, and none stops it dead. A kart that keeps
-  // to the lane never touches. (With loose objects the crates will be
-  // shoved aside instead.)
+  // to the lane never touches.
   const IN = [0.14, 0.11, 0.16, 0.12];
   const OUT = [0.11, 0.13, 0.09, 0.12];
   for (let angle = 0; angle < 180; angle += 6) {
@@ -1452,9 +1469,8 @@ export function buildLongeronCrossingBlockout() {
   box("house-partition-lintel-hall", "obstacleBlock", PARTITION.x, up(2.1, 2.4), [42.2, HALL_WALL[0]], { label: "Partition" });
   box("house-partition-lintel", "obstacleBlock", PARTITION.x, up(2.1, 2.4), PARTITION.opening, { label: "Partition", overhead: true });
 
-  // The living room's furniture, all clear of the line. What a kart will
-  // knock about once loose objects exist stands fixed until then.
-  const LOOSE = "(to come loose in PR 8.5.4)";
+  // The living room's furniture, all clear of the line. The toy box and
+  // the shoes are loose; the rest stands fixed.
   box("house-rug", "verge", [121.2, 124.6], up(0, 0.01), [44.3, 47.3], { label: "Rug", role: null });
   box("house-sofa", "steel", [121.4, 123.8], up(0, 0.45), [48.15, inner.south], { label: "Sofa" });
   box("house-sofa-back", "steel", [121.4, 123.8], up(0.45, 0.85), [48.8, inner.south], { label: "Sofa" });
@@ -1462,9 +1478,9 @@ export function buildLongeronCrossingBlockout() {
   box("house-armchair-back", "verge", [120.5, 120.8], up(0.45, 0.85), [43.6, 44.5], { label: "Armchair" });
   box("house-bookcase", "timber", [124.85, 125.15], up(0, 1.8), [47.2, 49], { label: "Bookcase" });
   box("house-wall-screen", "steel", [123.4, 124.9], up(1, 1.85), [HALL_WALL[1], HALL_WALL[1] + 0.05], { label: "Wall screen", role: null });
-  box("house-toy-box", "line", [120.5, 121.1], up(0, 0.4), [47.9, 48.5], { label: `Toy box ${LOOSE}` });
-  box("house-shoe-1", "kerb", [124.05, 124.33], up(0, THIN), [48.55, 48.65], { label: `Shoe ${LOOSE}` });
-  box("house-shoe-2", "kerb", [124.1, 124.38], up(0, THIN), [48.72, 48.82], { label: `Shoe ${LOOSE}` });
+  box("house-toy-box", "line", [120.5, 121.1], up(0, 0.4), [47.9, 48.5], { label: "Toy box", loose: "toy-box" });
+  box("house-shoe-1", "kerb", [124.05, 124.33], up(0, THIN), [48.55, 48.65], { label: "Shoe", loose: "shoe" });
+  box("house-shoe-2", "kerb", [124.1, 124.38], up(0, THIN), [48.72, 48.82], { label: "Shoe", loose: "shoe" });
   /** A table: its top on four legs, open beneath, standing on the floorboards unless told otherwise. */
   const table = (id: string, label: string, at: Point, top: Point, height: number, legs: Point, floor = KIDS_HOUSE.floor) => {
     box(`${id}-top`, "timber", [at.x - top.x / 2, at.x + top.x / 2], [floor + height - THIN, floor + height], [at.z - top.z / 2, at.z + top.z / 2], {
@@ -1480,7 +1496,7 @@ export function buildLongeronCrossingBlockout() {
       });
     });
   };
-  table("house-coffee-table", `Coffee table ${LOOSE}`, { x: 122.6, z: 47.3 }, { x: 1.2, z: 0.6 }, 0.45, { x: 0.5, z: 0.2 });
+  table("house-coffee-table", "Coffee table", { x: 122.6, z: 47.3 }, { x: 1.2, z: 0.6 }, 0.45, { x: 0.5, z: 0.2 });
 
   // The kitchen: counters along the south wall and part of the north wall,
   // and the kitchen table square across the line. A kart goes under it,
@@ -1493,7 +1509,10 @@ export function buildLongeronCrossingBlockout() {
   box("house-counter-north", "kerb", [126.4, 130.4], up(0, 0.9), [inner.north, 42.3], { label: "Kitchen counter" });
   // A long table: its legs stand wider apart than the doorways either side.
   table("house-kitchen-table", "Kitchen table", KITCHEN_TABLE, { x: 0.9, z: 2.6 }, 0.75, { x: 0.37, z: 1.25 });
-  /** A chair: its seat on four legs, its back on the side away from where it faces. */
+  /**
+   * A loose chair: its seat on four legs, its back on the side away from
+   * where it faces. The seat is the thing; its back and legs move with it.
+   */
   const chair = (id: string, at: Point, facing: number) => {
     const turn = radians(facing);
     const part = (name: string, offset: Point, size: Vector, y: number) =>
@@ -1507,7 +1526,9 @@ export function buildLongeronCrossingBlockout() {
         },
         size,
         { x: 0, y: facing, z: 0 },
-        { label: `Chair ${LOOSE}` },
+        name === "seat"
+          ? { label: "Chair", loose: "chair" }
+          : { attachedTo: `${id}-seat`, label: "Chair" },
       );
     part("seat", ZERO, { x: 0.45, y: THIN, z: 0.45 }, 0.4);
     part("back", { x: 0, z: 0.175 }, { x: 0.45, y: 0.45, z: THIN }, 0.675);
@@ -1552,7 +1573,7 @@ export function buildLongeronCrossingBlockout() {
       { x: 132.2 + along, y: KIDS_HOUSE.floor + height / 2, z: BACK_HALL.z[1] - 0.15 },
       { x: 0.11, y: height, z: 0.28 },
       { x: 0, y: turn, z: 0 },
-      { label: `${kind} ${LOOSE}` },
+      { label: kind, loose: kind.toLowerCase() },
     );
   });
   box("house-hall-pegs", "timber", [132, 134.6], up(1.6, 1.66), [BACK_HALL.z[0], BACK_HALL.z[0] + 0.06], { label: "Coat pegs", role: null });
@@ -1714,17 +1735,21 @@ export function buildLongeronCrossingBlockout() {
   box("yard-5-mattress", "line", [151.55, 151.85], [0, 0.9], [LINE_Z - 0.95, LINE_Z + 0.95], {
     label: "An old mattress stood on edge (the kids' crash pad)",
   });
+  // Each a sofa's back cushion, 50 × 50 × 15 cm, stood on edge like the mattress.
   [-1.3, 1.25].forEach((dz, cushion) => {
-    box(`yard-5-cushion-${cushion + 1}`, "steel", [151.4, 151.9], [0, 0.5], [LINE_Z + dz - 0.25, LINE_Z + dz + 0.25], { label: `Sofa cushion ${LOOSE}` });
+    box(`yard-5-cushion-${cushion + 1}`, "steel", [151.55, 151.7], [0, 0.5], [LINE_Z + dz - 0.25, LINE_Z + dz + 0.25], {
+      label: "Sofa cushion",
+      loose: "cushion",
+    });
   });
   for (let pot = 0; pot < 9; pot += 1) {
     const angle = 1.45 - pot * 0.15;
     const at = { x: THROUGH - 5 + 6.6 * Math.cos(angle), z: LINE_Z - 5 + 6.6 * Math.sin(angle) };
-    // Not solid until they come loose: a fixed pot would stop a kart that
-    // brakes late dead, short of the mattress put there to catch it.
+    // Light plastic nursery pots: a kart that brakes late sends them
+    // flying on its way to the mattress put there to catch it.
     box(`yard-5-flowerpot-${pot + 1}`, "kerb", [at.x - 0.13, at.x + 0.13], [0, 0.18], [at.z - 0.13, at.z + 0.13], {
-      label: `Upturned flowerpot ${LOOSE}`,
-      role: null,
+      label: "Upturned flowerpot",
+      loose: "nursery-pot",
     });
   }
 
@@ -1759,7 +1784,7 @@ export function buildLongeronCrossingBlockout() {
     box(`yard-4-compost-${bay + 1}`, "timber", [151.4, 153.3], [0, 1], [z, z + 1], { label: "Compost bay" });
   });
   placed("yard-4-wheelbarrow", "steel", { x: 142.2, y: 0.275, z: 38 }, { x: 0.6, y: 0.55, z: 1.3 }, { x: 0, y: 5, z: 0 }, { label: "Wheelbarrow" });
-  post("yard-4-watering-can", "steel", { x: 148.35, z: 37.4 }, 0.16, 0.3, { label: `Watering can ${LOOSE}`, round: true });
+  post("yard-4-watering-can", "steel", { x: 148.35, z: 37.4 }, 0.16, 0.3, { label: "Watering can", loose: "watering-can", round: true });
 
   // 4 | 3: apple trees trained flat along three wires, as orchard people
   // grow them, between a post at each end. A kart goes under the lowest
@@ -1807,7 +1832,14 @@ export function buildLongeronCrossingBlockout() {
       [145.7, 32.4, 0.3],
     ] as const
   ).forEach(([x, z, radius], pot) => {
-    post(`yard-3-pot-${pot + 1}`, "kerb", { x, z }, radius, radius * 2.2, { label: `Clay pot ${LOOSE}`, round: true });
+    // The small pots stand empty, waiting for spring, and a kart shoves them
+    // about; the larger ones are planted, far too heavy for a kart to move.
+    const loose = radius > 0.18 ? undefined : radius < 0.155 ? "clay-pot-small" : radius < 0.175 ? "clay-pot-medium" : "clay-pot-wide";
+    post(`yard-3-pot-${pot + 1}`, "kerb", { x, z }, radius, radius * 2.2, {
+      label: loose ? "Clay pot, empty" : "Clay pot, planted",
+      loose,
+      round: true,
+    });
   });
   (
     [
@@ -1870,8 +1902,22 @@ export function buildLongeronCrossingBlockout() {
       [151.5, 24.2],
     ] as const
   ).forEach(([x, z], stool) => post(`yard-2-stool-${stool + 1}`, "timber", { x, z }, 0.2, 0.35, { label: "Stump stool", round: true }));
-  placed("yard-2-toy-wagon", "steel", { x: 146.6, y: 0.15, z: 19.6 }, { x: 0.7, y: 0.3, z: 0.4 }, { x: 0, y: -25, z: 0 }, { label: `Toy wagon ${LOOSE}` });
-  post("yard-2-ball", "line", { x: 147.2, z: 21 }, 0.11, 0.22, { label: `Ball ${LOOSE}`, round: true });
+  placed("yard-2-toy-wagon", "steel", { x: 146.6, y: 0.15, z: 19.6 }, { x: 0.7, y: 0.3, z: 0.4 }, { x: 0, y: -25, z: 0 }, {
+    label: "Toy wagon, its wheels off",
+    loose: "toy-wagon",
+  });
+  // A soccer ball, 22 cm across, resting on the lawn.
+  objects.push({
+    availability: "standard",
+    category: "obstacle",
+    collision: collider("solid-obstacle", { radius: 0.11, shape: "sphere" }),
+    editable: true,
+    id: "yard-2-ball",
+    label: "Ball",
+    loose: looseType("ball"),
+    transform: { position: vector(147.2, 0.11, 21), rotation: ZERO },
+    visual: { material: "line", scale: vector(0.22, 0.22, 0.22), shape: "sphere" },
+  });
 
   // 2 | 1: a white picket fence, whole. The kids' ramp goes over it: planks
   // on a ladder up from the play yard, propped on stumps and crates, a
@@ -2174,7 +2220,7 @@ export function buildLongeronCrossingBlockout() {
     },
     name: "Longeron Crossing",
     objects,
-    schemaVersion: 13,
+    schemaVersion: 14,
     start: {
       // The chalk line on Market Lane, crossed heading west.
       gateHalfExtents: vector(FRONT, 1.5, 0.4),

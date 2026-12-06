@@ -147,12 +147,13 @@ ghost it raced. Apply it with `0021`, before deploying the build that sends
 it, or those starts are refused (racing is unaffected). To roll back code,
 keep it: earlier builds never send the new value.
 
-Courses are saved as schema version thirteen (park furniture and planting,
-from PR 6.11); earlier rows load unchanged, with no
+Courses are saved as schema version fourteen (loose things and spheres,
+from PR 8.5.4); earlier rows load unchanged, with no
 migration. A build from before a course's version cannot read it: rolling the
 code back after a save breaks the editor and the published-course route for
 that course, though players fall back to the bundled course. That holds for
-version thirteen (before PR 6.11), version twelve (doors and the parts they
+version fourteen (before PR 8.5.4), version thirteen (park furniture and
+planting, before PR 6.11), version twelve (doors and the parts they
 carry, posters, and 24 indoor lamps, before PR 6.9), version eleven (kits, kerbs, bevels, signs,
 and elbow collision, before PR 4.4.8), version ten (a course's clearing, before PR
 4.4.7), version nine (street lamps, before PR 4.4.6), version eight (water,
