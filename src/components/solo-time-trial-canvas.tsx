@@ -3875,11 +3875,12 @@ export function SoloTimeTrialCanvas({
           }
         }
         // A door's latch and stops sound from where it is, fading with
-        // distance from the kart. One this kart opened goes to the room.
+        // distance from the kart; a door with no latch opens without a
+        // clack. One this kart opened goes to the room.
         for (const event of courseDoors?.step(dt) ?? []) {
           if (
             ROOM &&
-            event.kind === "unlatched" &&
+            event.kind === "opened" &&
             !event.remote &&
             !roomDoorsOpen.has(event.id)
           ) {
@@ -3894,6 +3895,7 @@ export function SoloTimeTrialCanvas({
               ),
             });
           }
+          if (event.kind === "opened" && !event.latch) continue;
           const kartPosition = kart.getPosition();
           const distance = Math.hypot(
             event.position.x - kartPosition.x,
@@ -3902,8 +3904,8 @@ export function SoloTimeTrialCanvas({
           );
           const reach = Math.min(1, 3 / Math.max(distance, 1));
           raceAudio?.playDoor(
-            event.kind === "unlatched" ? "latch" : "stop",
-            (event.kind === "unlatched" ? 0.7 : Math.min(1, event.speed / 2)) * reach,
+            event.kind === "opened" ? "latch" : "stop",
+            (event.kind === "opened" ? 0.7 : Math.min(1, event.speed / 2)) * reach,
           );
         }
 

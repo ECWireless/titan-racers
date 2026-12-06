@@ -5,7 +5,10 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 
 import { FALLS_VIEW_PARK_DOCUMENT } from "../src/game/course/course-document";
-import { getCourseDoorType } from "../src/game/course/course-door-types";
+import {
+  type CourseDoorType,
+  getCourseDoorType,
+} from "../src/game/course/course-door-types";
 import {
   type AmmoDoorApi,
   type AmmoDoorBody,
@@ -14,9 +17,10 @@ import {
   getCourseDoorFrame,
 } from "../src/game/course/course-doors";
 
-// Door 4's leaf and latch on the vendored Ammo build, in its own frame: its
-// tunnel face is local +Z, its hinge on the local −X edge, and it opens away
-// from a kart coming from +Z. The kart is the Balanced kart's mass and box.
+// Door 4's leaf on the vendored Ammo build, as each worn steel door type
+// version hangs it, in its own frame: its tunnel face is local +Z, its hinge
+// on the local −X edge, and it opens away from a kart coming from +Z. The
+// kart is the Balanced kart's mass and box.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Ammo = Record<string, any>;
 const vendor = join(process.cwd(), "public/vendor/ammo");
@@ -41,7 +45,9 @@ test.beforeAll(async () => {
 const doorObject = FALLS_VIEW_PARK_DOCUMENT.objects.find(
   (object) => object.id === "tunnel-door-4",
 )!;
-const doorType = getCourseDoorType(doorObject.door!.type)!;
+// Version 1 has a latch; version 2, door 4's now, has none.
+const withLatch = getCourseDoorType({ id: "door.worn-steel", version: 1 })!;
+const withoutLatch = getCourseDoorType({ id: "door.worn-steel", version: 2 })!;
 const doorCollision = doorObject.collision as Extract<
   NonNullable<typeof doorObject.collision>,
   { shape: "box" }
@@ -49,13 +55,13 @@ const doorCollision = doorObject.collision as Extract<
 const frame = getCourseDoorFrame(doorObject);
 const KART = { halfExtents: [0.19, 0.0815, 0.2325], mass: 1.849 } as const;
 
-function hang(door: any) {
+function hang(door: any, type: CourseDoorType) {
   return new CourseDoorJoint(
     ammo as unknown as AmmoDoorApi,
     world,
     door as AmmoDoorBody,
     frame,
-    doorType,
+    type,
   );
 }
 
@@ -91,7 +97,7 @@ function doorBody(leaf: [number, number, number], yaw = 0) {
   const { x, y, z } = doorCollision.halfExtents;
   const offset = doorCollision.offset.position;
   return body(
-    doorType.mass,
+    withLatch.mass,
     new ammo.btBoxShape(new ammo.btVector3(x, y, z)),
     [
       leaf[0] + offset.x * Math.cos(yaw) + offset.z * Math.sin(yaw),
@@ -121,10 +127,10 @@ function onLeaf(door: any, point: { x: number; y: number; z: number }) {
 }
 
 /** A hung door 4, and a kart that drives into it square at `x` across it. */
-function scene() {
+function scene(type = withLatch) {
   const door = doorBody([0, 0, 0]);
   door.setFriction(0.5);
-  const joint = hang(door);
+  const joint = hang(door, type);
   const kart = body(KART.mass, new ammo.btBoxShape(new ammo.btVector3(...KART.halfExtents)), [
     0, -0.9, 5,
   ]);
@@ -172,7 +178,10 @@ function scene() {
 }
 
 test("door 4 is a worn steel door hung on its north edge, opening into the store room", () => {
-  expect(doorType).toEqual({ hingeFriction: 2, latchImpulse: 5.5, mass: 40 });
+  expect(getCourseDoorType(doorObject.door!.type)).toBe(withoutLatch);
+  expect(withLatch).toEqual({ hingeFriction: 2, latchImpulse: 5.5, mass: 40 });
+  // The same leaf on the same hinge, without its latch.
+  expect(withoutLatch).toEqual({ hingeFriction: 2, latchImpulse: null, mass: 40 });
   expect(frame).toMatchObject({ axis: 1, stop: Math.PI / 2, width: 1 });
   // The leaf's hinge edge on its back face, in its body's frame: 27.5 mm
   // behind the leaf, where its collider sits.
@@ -180,29 +189,32 @@ test("door 4 is a worn steel door hung on its north edge, opening into the store
   expect(frame.hinge.z).toBeCloseTo(-0.0225 + 0.0275, 9);
 });
 
-test("a door turned on the course hangs closed and latched", () => {
-  // Door 4 is turned 90° about the habitat's up, as on the course.
-  const door = doorBody([78.7275, 1.05, -22], Math.PI / 2);
-  const joint = hang(door);
-  for (let step = 0; step < 60; step += 1) {
-    world.stepSimulation(1 / 120, 1, 1 / 120);
-    joint.step(1 / 120);
+test("a door turned on the course hangs shut at rest, with or without its latch", () => {
+  for (const type of [withLatch, withoutLatch]) {
+    // Door 4 is turned 90° about the habitat's up, as on the course.
+    const door = doorBody([78.7275, 1.05, -22], Math.PI / 2);
+    const joint = hang(door, type);
+    // Only its hinge's friction holds a door without a latch: it stays shut.
+    for (let step = 0; step < 5 * 120; step += 1) {
+      world.stepSimulation(1 / 120, 1, 1 / 120);
+      expect(joint.step(1 / 120)).toBeNull();
+    }
+    expect(joint.opened).toBe(false);
+    expect(Math.abs(joint.openAngle)).toBeLessThan(0.002);
+    joint.destroy();
+    world.removeRigidBody(door);
   }
-  expect(joint.latched).toBe(true);
-  expect(Math.abs(joint.openAngle)).toBeLessThan(0.002);
-  joint.destroy();
-  world.removeRigidBody(door);
 });
 
 test("the latch holds a 3.5 m/s square hit and gives to a 5 m/s one at any substep count", () => {
   for (const substeps of [1, 2, 4, 8]) {
     const { hit, joint, remove } = scene();
     hit(0.25, 3.5, substeps);
-    expect(joint.latched).toBe(true);
+    expect(joint.opened).toBe(false);
     expect(joint.openAngle).toBeLessThan(0.01);
     const events = hit(0.25, 5, substeps);
-    expect(joint.latched).toBe(false);
-    expect(events[0]?.kind).toBe("unlatched");
+    expect(joint.opened).toBe(true);
+    expect(events[0]).toMatchObject({ kind: "opened", latch: true });
     remove();
   }
 });
@@ -212,69 +224,127 @@ test("a push at full drive force, or a hard hit beside the hinge, never opens it
   place(0.25);
   // The Speed kart's drive force at a standstill is about 34 N.
   run(2, 1, () => kart.applyCentralForce(new ammo.btVector3(0, 0, -34)));
-  expect(joint.latched).toBe(true);
+  expect(joint.opened).toBe(false);
   hit(-0.4, 12);
-  expect(joint.latched).toBe(true);
+  expect(joint.opened).toBe(false);
   remove();
 });
 
 test("a hard hit swings it to its stop, and a reset closes and latches it again", () => {
   const { hit, joint, remove, run } = scene();
   const events = [...hit(0.25, 17), ...run(2, 4)];
-  expect(events.map((event) => event.kind)).toEqual(["unlatched", "stopped"]);
+  expect(events.map((event) => event.kind)).toEqual(["opened", "stopped"]);
   // It rests within about 15° of its rubber stop, having bounced off it.
   expect(joint.openAngle).toBeGreaterThan(frame.stop - 0.26);
 
   joint.reset();
-  expect(joint.latched).toBe(true);
+  expect(joint.opened).toBe(false);
   expect(joint.openAngle).toBe(0);
   run(0.1, 1);
   expect(Math.abs(joint.openAngle)).toBeLessThan(0.002);
   hit(0.25, 3.5);
-  expect(joint.latched).toBe(true);
+  expect(joint.opened).toBe(false);
   remove();
 });
 
-test("another page's opening swings it to its stop as it swung there, or sets it at rest", () => {
-  // Turned as on the course, so the hinge's world axis is not the leaf's own.
-  const door = doorBody([78.7275, 1.05, -22], Math.PI / 2);
-  const joint = hang(door);
-  // The leaf's hinge edge stays where it is drawn as the leaf turns.
-  const edge = { x: -0.5, y: 0.8, z: -0.0225 };
-  const hingeEdge = onLeaf(door, edge);
-  const stays = () => {
-    const now = onLeaf(door, edge);
-    expect(
-      Math.hypot(now.x - hingeEdge.x, now.y - hingeEdge.y, now.z - hingeEdge.z),
-    ).toBeLessThan(0.003);
-  };
-  const run = (seconds: number) => {
-    const events: CourseDoorEvent[] = [];
-    for (let step = 0; step < seconds * 120; step += 1) {
-      world.stepSimulation(1 / 120, 1, 1 / 120);
-      const event = joint.step(1 / 120);
-      if (event) events.push(event);
-    }
-    return events;
-  };
-  joint.open(3);
-  const swing = run(0.05);
-  expect(swing[0]).toEqual({ kind: "unlatched", speed: 3, remote: true });
-  expect(joint.latched).toBe(false);
-  // Its free edge moves at about the given speed, the hinge holding its pin.
-  expect(joint.openAngle).toBeGreaterThan(0.05 * 3 * 0.8);
-  expect(joint.openAngle).toBeLessThan(0.05 * 3 * 1.1);
-  const events = run(2);
-  expect(events.map(({ kind }) => kind)).toContain("stopped");
-  expect(joint.openAngle).toBeGreaterThan(frame.stop - 0.26);
-  stays();
-
-  joint.reset();
-  joint.open(null);
-  expect(joint.latched).toBe(false);
-  expect(run(0.5)).toEqual([]);
-  expect(Math.abs(joint.openAngle - frame.stop)).toBeLessThan(0.02);
-  stays();
-  joint.destroy();
-  world.removeRigidBody(door);
+test("without a latch, a 3 m/s hit at its middle opens it, reported once", () => {
+  const { hit, joint, remove, run } = scene(withoutLatch);
+  const events = [...hit(0, 3), ...run(2, 4)];
+  expect(events).toEqual([
+    { kind: "opened", speed: expect.any(Number), latch: false },
+  ]);
+  expect(joint.opened).toBe(true);
+  // Its hinge's friction stops it about 11° open.
+  expect(joint.openAngle).toBeGreaterThan(0.1);
+  remove();
 });
+
+test("without a latch, a nudge short of opening thuds when knocked back into its frame", () => {
+  const { door, hit, joint, place, remove, run } = scene(withoutLatch);
+  // Beside the hinge, a slow hit leaves it ajar, short of opening.
+  expect(hit(-0.2, 1.5)).toEqual([]);
+  expect(joint.openAngle).toBeGreaterThan((0.5 * Math.PI) / 180);
+  expect(joint.opened).toBe(false);
+  place(3);
+  door.setAngularVelocity(new ammo.btVector3(0, -0.5, 0));
+  const events = run(0.5, 4);
+  expect(events.map(({ kind }) => kind)).toEqual(["stopped"]);
+  expect(joint.opened).toBe(false);
+  remove();
+});
+
+test("without a latch, harder hits swing it wider, and a reset closes it at rest", () => {
+  const angles = [1.5, 3, 6, 10].map((speed) => {
+    const { hit, joint, remove, run } = scene(withoutLatch);
+    hit(0, speed);
+    run(1, 4);
+    const angle = joint.openAngle;
+    remove();
+    return angle;
+  });
+  angles.slice(1).forEach((angle, index) => {
+    expect(angle).toBeGreaterThan(angles[index]! + 0.05);
+  });
+
+  const { hit, joint, remove, run } = scene(withoutLatch);
+  hit(0, 10);
+  joint.reset();
+  expect(joint.opened).toBe(false);
+  expect(joint.openAngle).toBe(0);
+  expect(run(1, 1)).toEqual([]);
+  expect(Math.abs(joint.openAngle)).toBeLessThan(0.002);
+  expect(hit(0, 3)[0]).toMatchObject({ kind: "opened", latch: false });
+  remove();
+});
+
+for (const [type, latch] of [
+  [withLatch, true],
+  [withoutLatch, false],
+] as const) {
+  test(`another page's opening swings it to its stop as it swung there, or sets it at rest (latch: ${latch})`, () => {
+    // Turned as on the course, so the hinge's world axis is not the leaf's own.
+    const door = doorBody([78.7275, 1.05, -22], Math.PI / 2);
+    const joint = hang(door, type);
+    // The leaf's hinge edge stays where it is drawn as the leaf turns.
+    const edge = { x: -0.5, y: 0.8, z: -0.0225 };
+    const hingeEdge = onLeaf(door, edge);
+    const stays = () => {
+      const now = onLeaf(door, edge);
+      expect(
+        Math.hypot(now.x - hingeEdge.x, now.y - hingeEdge.y, now.z - hingeEdge.z),
+      ).toBeLessThan(0.003);
+    };
+    const run = (seconds: number) => {
+      const events: CourseDoorEvent[] = [];
+      for (let step = 0; step < seconds * 120; step += 1) {
+        world.stepSimulation(1 / 120, 1, 1 / 120);
+        const event = joint.step(1 / 120);
+        if (event) events.push(event);
+      }
+      return events;
+    };
+    joint.open(3);
+    const swing = run(0.05);
+    expect(swing[0]).toEqual({ kind: "opened", speed: 3, latch, remote: true });
+    expect(joint.opened).toBe(true);
+    // Its free edge moves at about the given speed, the hinge holding its pin.
+    expect(joint.openAngle).toBeGreaterThan(0.05 * 3 * 0.8);
+    expect(joint.openAngle).toBeLessThan(0.05 * 3 * 1.1);
+    const events = run(2);
+    expect(events.map(({ kind }) => kind)).toContain("stopped");
+    expect(joint.openAngle).toBeGreaterThan(frame.stop - 0.26);
+    stays();
+
+    joint.reset();
+    joint.open(null);
+    expect(joint.opened).toBe(true);
+    expect(run(0.5)).toEqual([]);
+    expect(Math.abs(joint.openAngle - frame.stop)).toBeLessThan(0.02);
+    stays();
+    // Opened once, it takes no second opening.
+    joint.open(3);
+    expect(run(0.1)).toEqual([]);
+    joint.destroy();
+    world.removeRigidBody(door);
+  });
+}

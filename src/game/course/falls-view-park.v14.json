@@ -15048,7 +15048,7 @@
         "stop": 90,
         "type": {
           "id": "door.worn-steel",
-          "version": 1
+          "version": 2
         }
       },
       "editable": true,
@@ -65747,9 +65747,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-crate-1-floor",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.0175,
+          "y": 0.15,
+          "z": 0.0175
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-crate-1-post-1",
       "indoors": true,
@@ -65776,9 +65803,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-crate-1-floor",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.0175,
+          "y": 0.15,
+          "z": 0.0175
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-crate-1-post-2",
       "indoors": true,
@@ -65805,9 +65859,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-crate-1-floor",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.0175,
+          "y": 0.15,
+          "z": 0.0175
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-crate-1-post-3",
       "indoors": true,
@@ -65834,9 +65915,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-crate-1-floor",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.0175,
+          "y": 0.15,
+          "z": 0.0175
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-crate-1-post-4",
       "indoors": true,
@@ -65863,9 +65971,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-crate-1-floor",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.3,
+          "y": 0.0375,
+          "z": 0.006
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-crate-1-slat-1",
       "indoors": true,
@@ -65892,9 +66027,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-crate-1-floor",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.3,
+          "y": 0.0375,
+          "z": 0.006
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-crate-1-slat-2",
       "indoors": true,
@@ -65921,9 +66083,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-crate-1-floor",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.3,
+          "y": 0.0375,
+          "z": 0.006
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-crate-1-slat-3",
       "indoors": true,
@@ -65950,9 +66139,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-crate-1-floor",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.3,
+          "y": 0.0375,
+          "z": 0.006
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-crate-1-slat-4",
       "indoors": true,
@@ -65979,9 +66195,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-crate-1-floor",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.3,
+          "y": 0.0375,
+          "z": 0.006
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-crate-1-slat-5",
       "indoors": true,
@@ -66008,9 +66251,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-crate-1-floor",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.3,
+          "y": 0.0375,
+          "z": 0.006
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-crate-1-slat-6",
       "indoors": true,
@@ -66037,9 +66307,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-crate-1-floor",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.006,
+          "y": 0.095,
+          "z": 0.2
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-crate-1-end-1",
       "indoors": true,
@@ -66066,9 +66363,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-crate-1-floor",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.006,
+          "y": 0.025,
+          "z": 0.2
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-crate-1-end-rail-1",
       "indoors": true,
@@ -66095,9 +66419,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-crate-1-floor",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.006,
+          "y": 0.095,
+          "z": 0.2
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-crate-1-end-2",
       "indoors": true,
@@ -66124,9 +66475,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-crate-1-floor",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.006,
+          "y": 0.025,
+          "z": 0.2
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-crate-1-end-rail-2",
       "indoors": true,
@@ -66158,14 +66536,14 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 0.31,
-          "y": 0.3,
-          "z": 0.21
+          "x": 0.3,
+          "y": 0.006,
+          "z": 0.2
         },
         "offset": {
           "position": {
             "x": 0,
-            "y": 0.294,
+            "y": 0,
             "z": 0
           },
           "rotation": {
@@ -66186,6 +66564,10 @@
       "id": "tunnel-store-room-crate-1-floor",
       "indoors": true,
       "label": "Slatted apple crate",
+      "loose": {
+        "id": "loose.apple-crate",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 77.33,
@@ -66209,9 +66591,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-crate-2-floor",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.0175,
+          "y": 0.15,
+          "z": 0.0175
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-crate-2-post-1",
       "indoors": true,
@@ -66238,9 +66647,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-crate-2-floor",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.0175,
+          "y": 0.15,
+          "z": 0.0175
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-crate-2-post-2",
       "indoors": true,
@@ -66267,9 +66703,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-crate-2-floor",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.0175,
+          "y": 0.15,
+          "z": 0.0175
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-crate-2-post-3",
       "indoors": true,
@@ -66296,9 +66759,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-crate-2-floor",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.0175,
+          "y": 0.15,
+          "z": 0.0175
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-crate-2-post-4",
       "indoors": true,
@@ -66325,9 +66815,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-crate-2-floor",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.3,
+          "y": 0.0375,
+          "z": 0.006
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-crate-2-slat-1",
       "indoors": true,
@@ -66354,9 +66871,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-crate-2-floor",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.3,
+          "y": 0.0375,
+          "z": 0.006
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-crate-2-slat-2",
       "indoors": true,
@@ -66383,9 +66927,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-crate-2-floor",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.3,
+          "y": 0.0375,
+          "z": 0.006
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-crate-2-slat-3",
       "indoors": true,
@@ -66412,9 +66983,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-crate-2-floor",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.3,
+          "y": 0.0375,
+          "z": 0.006
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-crate-2-slat-4",
       "indoors": true,
@@ -66441,9 +67039,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-crate-2-floor",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.3,
+          "y": 0.0375,
+          "z": 0.006
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-crate-2-slat-5",
       "indoors": true,
@@ -66470,9 +67095,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-crate-2-floor",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.3,
+          "y": 0.0375,
+          "z": 0.006
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-crate-2-slat-6",
       "indoors": true,
@@ -66499,9 +67151,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-crate-2-floor",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.006,
+          "y": 0.095,
+          "z": 0.2
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-crate-2-end-1",
       "indoors": true,
@@ -66528,9 +67207,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-crate-2-floor",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.006,
+          "y": 0.025,
+          "z": 0.2
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-crate-2-end-rail-1",
       "indoors": true,
@@ -66557,9 +67263,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-crate-2-floor",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.006,
+          "y": 0.095,
+          "z": 0.2
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-crate-2-end-2",
       "indoors": true,
@@ -66586,9 +67319,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-crate-2-floor",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.006,
+          "y": 0.025,
+          "z": 0.2
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-crate-2-end-rail-2",
       "indoors": true,
@@ -66617,10 +67377,40 @@
     {
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.3,
+          "y": 0.006,
+          "z": 0.2
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-crate-2-floor",
       "indoors": true,
+      "loose": {
+        "id": "loose.apple-crate",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 77.34,
@@ -67055,14 +67845,14 @@
         "friction": 0.7,
         "halfExtents": {
           "x": 0.0825,
-          "y": 0.235,
-          "z": 0.36
+          "y": 0.215,
+          "z": 0.1725
         },
         "offset": {
           "position": {
             "x": 0,
-            "y": 0.02,
-            "z": 0.19
+            "y": 0,
+            "z": 0
           },
           "rotation": {
             "x": 0,
@@ -67082,6 +67872,10 @@
       "id": "tunnel-store-room-jerrycan-1",
       "indoors": true,
       "label": "Water jerrycans",
+      "loose": {
+        "id": "loose.steel-jerrycan",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 78.27,
@@ -67106,9 +67900,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-jerrycan-1",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.004,
+          "y": 0.22,
+          "z": 0.1775
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-jerrycan-1-seam",
       "indoors": true,
@@ -67135,9 +67956,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-jerrycan-1",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.03,
+          "y": 0.015,
+          "z": 0.06
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-jerrycan-1-handle-base",
       "indoors": true,
@@ -67164,9 +68012,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-jerrycan-1",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.055,
+          "y": 0.009,
+          "z": 0.008
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-jerrycan-1-handle-1",
       "indoors": true,
@@ -67193,9 +68068,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-jerrycan-1",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.055,
+          "y": 0.009,
+          "z": 0.008
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-jerrycan-1-handle-2",
       "indoors": true,
@@ -67222,9 +68124,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-jerrycan-1",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.055,
+          "y": 0.009,
+          "z": 0.008
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-jerrycan-1-handle-3",
       "indoors": true,
@@ -67251,9 +68180,34 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-jerrycan-1",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "axis": 1,
+        "friction": 0.7,
+        "height": 0.06,
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "radius": 0.0225,
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "cylinder",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-jerrycan-1-spout",
       "indoors": true,
@@ -67280,6 +68234,7 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-jerrycan-1",
       "availability": "standard",
       "category": "feature",
       "collision": null,
@@ -67311,10 +68266,40 @@
     {
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.0825,
+          "y": 0.215,
+          "z": 0.1725
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-jerrycan-2",
       "indoors": true,
+      "loose": {
+        "id": "loose.steel-jerrycan",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 78.27,
@@ -67339,9 +68324,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-jerrycan-2",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.004,
+          "y": 0.22,
+          "z": 0.1775
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-jerrycan-2-seam",
       "indoors": true,
@@ -67368,9 +68380,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-jerrycan-2",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.03,
+          "y": 0.015,
+          "z": 0.06
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-jerrycan-2-handle-base",
       "indoors": true,
@@ -67397,9 +68436,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-jerrycan-2",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.055,
+          "y": 0.009,
+          "z": 0.008
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-jerrycan-2-handle-1",
       "indoors": true,
@@ -67426,9 +68492,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-jerrycan-2",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.055,
+          "y": 0.009,
+          "z": 0.008
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-jerrycan-2-handle-2",
       "indoors": true,
@@ -67455,9 +68548,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-jerrycan-2",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.055,
+          "y": 0.009,
+          "z": 0.008
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-jerrycan-2-handle-3",
       "indoors": true,
@@ -67484,9 +68604,34 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-jerrycan-2",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "axis": 1,
+        "friction": 0.7,
+        "height": 0.06,
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "radius": 0.0225,
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "cylinder",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-jerrycan-2-spout",
       "indoors": true,
@@ -67513,6 +68658,7 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-jerrycan-2",
       "availability": "standard",
       "category": "feature",
       "collision": null,
@@ -67544,11 +68690,39 @@
     {
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "axis": 1,
+        "friction": 0.7,
+        "height": 0.24,
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "radius": 0.1,
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "cylinder",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-watering-can",
       "indoors": true,
       "label": "Watering can",
+      "loose": {
+        "id": "loose.galvanized-watering-can",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 76.62,
@@ -67573,6 +68747,7 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-watering-can",
       "availability": "standard",
       "category": "feature",
       "collision": null,
@@ -67602,9 +68777,34 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-watering-can",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "axis": 1,
+        "friction": 0.7,
+        "height": 0.34,
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "radius": 0.012,
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "cylinder",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-watering-can-spout",
       "indoors": true,
@@ -67631,9 +68831,34 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-watering-can",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "axis": 1,
+        "friction": 0.7,
+        "height": 0.025,
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "radius": 0.0275,
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "cylinder",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-watering-can-rose",
       "indoors": true,
@@ -67660,9 +68885,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-watering-can",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.01,
+          "y": 0.01,
+          "z": 0.1
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-watering-can-handle",
       "indoors": true,
@@ -67689,6 +68941,7 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-watering-can",
       "availability": "standard",
       "category": "feature",
       "collision": null,
@@ -67718,6 +68971,7 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-watering-can",
       "availability": "standard",
       "category": "feature",
       "collision": null,
@@ -67747,9 +69001,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-watering-can",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.01,
+          "y": 0.075,
+          "z": 0.01
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-watering-can-grip",
       "indoors": true,
@@ -67776,6 +69057,7 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-watering-can",
       "availability": "standard",
       "category": "feature",
       "collision": null,
@@ -67805,6 +69087,7 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-watering-can",
       "availability": "standard",
       "category": "feature",
       "collision": null,
@@ -67836,11 +69119,41 @@
     {
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.16,
+          "y": 0.0225,
+          "z": 0.03
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-broom-head",
       "indoors": true,
       "label": "Yard broom",
+      "loose": {
+        "id": "loose.yard-broom",
+        "version": 1
+      },
       "transform": {
         "position": {
           "x": 76.98,
@@ -67864,9 +69177,36 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-broom-head",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.15,
+          "y": 0.0275,
+          "z": 0.0225
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-broom-bristles",
       "indoors": true,
@@ -67893,17 +69233,42 @@
       }
     },
     {
+      "attachedTo": "tunnel-store-room-broom-head",
       "availability": "standard",
       "category": "feature",
-      "collision": null,
+      "collision": {
+        "axis": 1,
+        "friction": 0.7,
+        "height": 1.1855,
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "radius": 0.014,
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "cylinder",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
       "id": "tunnel-store-room-broom-handle",
       "indoors": true,
       "transform": {
         "position": {
           "x": 76.98,
-          "y": 0.6738,
-          "z": -21.6646
+          "y": 0.6668667905192679,
+          "z": -21.66671969485924
         },
         "rotation": {
           "x": 17,
@@ -67915,7 +69280,7 @@
         "material": "timber",
         "scale": {
           "x": 0.028,
-          "y": 1.2,
+          "y": 1.1855,
           "z": 0.028
         },
         "shape": "cylinder"

@@ -9,7 +9,8 @@ How Titan Racers builds course objects that change state during a race, by
 the [course interactables standard](../../game-concepts/course-interactables/README.md)
 on [Ammo constraints](../../tools/playcanvas-ammo/constraints/README.md).
 So far there are two kinds: the hung door (one door, Falls View Park's
-door 4) and loose things (53 on Longeron Crossing). Read it before adding
+door 4) and loose things (53 on Longeron Crossing, 6 in Falls View
+Park's store room). Read it before adding
 either, or changing how they are built, sound, light, or reset.
 
 ## Source Ownership
@@ -29,7 +30,7 @@ either, or changing how they are built, sound, light, or reset.
 - `src/game/course/kart-wheel-pushers.ts`: the kart's tires as solids for
   light loose things.
 - `src/game/course/course-doors.ts`: each door's frame from its document
-  (`getCourseDoorFrame`), its hinge and latch (`CourseDoorJoint`), and
+  (`getCourseDoorFrame`), its hinge and any latch (`CourseDoorJoint`), and
   `addCourseDoors`, which hangs a built course's doors.
 - `src/game/audio/impact-sounds.ts` (`playDoorSound`) and
   `src/game/audio/race-audio.ts` (`playDoor`): the latch's clack and the
@@ -59,23 +60,24 @@ either, or changing how they are built, sound, light, or reset.
   is the kart's habitat field.
 - The hinge pin runs up the leaf's hinge edge, on the face it opens toward,
   with stops at closed and at `stop`. Its friction is a motor holding zero
-  speed. The latch is a point-to-point joint at the free edge's mid-height,
-  inset 5 cm, with the type's breaking impulse. Past 1° open the latch has
-  given: it is removed, the door's lamp comes on, and the latch clacks. The
-  leaf meeting either stop at 0.1 m/s or more thuds. Both sounds fade with
-  distance from the kart (full within 3 m).
-- `door.worn-steel@1` is a 40 kg leaf whose latch gives at 5.5 N·s, with
-  2 N·m of hinge friction. A Balanced-mass kart hitting it square and low
-  breaks the latch at about 4.5 m/s 0.75 m from the hinge, 6 m/s at the
-  middle, and 10 m/s 0.3 m from the hinge, at any substep count. A 34 N
-  push, harder than any official kart's, or a 12 m/s hit 0.1 m from the
-  hinge, never does.
-  The tunnel is 4.5 m wide: a Balanced kart driven across it from a
-  standstill at the far wall reaches about 7 m/s, so a deliberate run
-  opens the door, and a glancing touch in the racing line does not. Little
-  of a hit is left once the latch takes its share: a 2 kg kart swings the
-  door only partway, a 17 m/s one to its stop, and a kart can push it the
-  rest of the way.
+  speed. A type with a latch adds a point-to-point joint at the free edge's
+  mid-height, inset 5 cm, with the type's breaking impulse. Past 1° open
+  the door has opened: any latch is removed, the door's lamp comes on, and
+  a latch, if it had one, clacks. The leaf meeting either stop at 0.1 m/s
+  or more thuds. Both sounds fade with distance from the kart (full within
+  3 m).
+- `door.worn-steel@2`, door 4's, is a 40 kg leaf with 2 N·m of hinge
+  friction and no latch: the friction alone holds it shut, and it stays
+  shut at rest (tested). Harder hits swing it wider (tested). Measured once
+  by hand on the vendored Ammo build at 4 substeps, a Balanced-mass kart
+  hitting it square and low swings it about 2°, 11°, 38°, and 68° at 1.5,
+  3, 6, and 10 m/s at its middle, and about 1°, 4°, 17°, and 35° 0.3 m from
+  the hinge; a scrape along its tunnel face at 8 m/s and 10° moves it 0.6°
+  heading toward the free edge and catches that edge (30°) heading toward
+  the hinge; a full 34 N push opens it to its stop in about 2 s.
+- `door.worn-steel@1` is the same leaf held by a worn latch that gives at
+  5.5 N·s, about 6 m/s square at its middle. Stored revisions of the course
+  still race it.
 - Door 4 is the north tunnel's, 1.0 × 2.1 m and 45 mm thick, flush with the
   wall's tunnel face. It hangs on its north edge and opens 90° into the
   store room, to rest by the room's north wall. Its handle on each face,
@@ -94,8 +96,8 @@ either, or changing how they are built, sound, light, or reset.
   facing the doorway, is The Lucky Lady, the homebuilt sphere that carries
   a family out to homestead the asteroids in G. K. O'Neill's The High
   Frontier (1976).
-- In a room (protocol 4), the page whose kart breaks a latch has the door
-  open at once and sends `open`: the door, the step's race time, and its
+- In a room (protocol 4), the page whose kart first opens the door past 1°
+  has it open at once and sends `open`: the door, the step's race time, and its
   free edge's speed. The room keeps a race's first claim per door, if the
   claimant is racing and its last accepted state was within 1.5 m of the
   door's closed centre across the ground, and lists the race's openings in
@@ -121,8 +123,9 @@ either, or changing how they are built, sound, light, or reset.
   A chair is one body of six parts. Solo races only: in a room the course
   keeps them static, as built.
 - A thing of 1.2 kg or less (`LOOSE_LIGHT_MASS`) is light, and the tires
-  meet it: 39 of the 53 (crockery, shoes, boots, ball, cushions, nursery
-  pots, watering can). The chairs, clay pots, toy box, and toy wagon meet
+  meet it: 39 of Longeron Crossing's 53 (crockery, shoes, boots, ball,
+  cushions, nursery pots, the plastic watering can) and the store room's
+  broom. The chairs, clay pots, toy box, and toy wagon meet
   only the kart's body. Wheel probes never hit loose things, so a kart
   never stands on a shoe. The groups and masks are the
   [collision system's](../collisions/README.md).
@@ -169,10 +172,14 @@ either, or changing how they are built, sound, light, or reset.
   top, floor, or wall at 17 m/s, the stop below the world, reset and
   `setPose` (a tipped chair, reset, answers a blow as an untipped one),
   which things the tires meet, a tire's shove at 6 and 17 m/s, the kart's
-  share of it, and a reset beside a cup.
+  share of it, and a reset beside a cup. Falls View Park's store room: its
+  six bodies rest where authored, the broom stays asleep beside woken
+  neighbors, a walking-pace shove slides it along the wall still leaning,
+  a push at its top lays it on the floor, and a reset stands it back up.
 - `tests/longeron-crossing.spec.ts`: the seed's 53 loose bodies.
-- `tests/course-doors.spec.ts`: door 4's hinge and latch on the vendored
-  Ammo build in Node: a turned door hangs closed, the latch's strength at
+- `tests/course-doors.spec.ts`: both door types on the vendored Ammo build
+  in Node: without a latch, the door stays shut at rest and swings wider to
+  harder hits; with one, a turned door hangs closed, the latch's strength at
   1–8 substeps, a push and a hit near the hinge, the stop, a reset, and
   another page's opening, swinging or at rest.
 - `tests/course-document.spec.ts`: the schema's door, lamp, and part rules.
@@ -182,10 +189,22 @@ either, or changing how they are built, sound, light, or reset.
   and `tests/room-connection.spec.ts`: the room's first plausible claim,
   when a page applies another's, and a claim's resend.
 - `tests/room-race.spec.ts` (the two door tests): a page's kart opens door
-  4 and the room keeps it; a rival's opening swings the page's door with
-  its clack.
+  4 and the room keeps it; a rival's opening swings the page's door to its
+  stop's thud, with no clack.
 
 ## Known Limits
+
+- Another page swings door 4 at the speed its free edge had as it passed
+  1°. A slow push opens it at a slow swing, so there the door may stop a
+  few degrees open while the opener is drawn driving through it: each
+  page's door rests where its own physics left it.
+- A thing that leans on a wall (the store room's broom) holds only while
+  asleep. Woken without being knocked over, it creeps along the wall, about
+  1 mm/s for up to half a minute before it sleeps again, as measured once
+  by hand ([why](../../tools/playcanvas-ammo/README.md#known-limitations)).
+- Door 4 meets only karts, so a loose thing shoved into it passes into the
+  leaf, and one shoved hard enough can leave the store room through the
+  doorway into the tunnel, where it stays until the race restarts.
 
 - A ghost drives through a closed door, and an opponent in a room is drawn
   through one until its opening is recorded.

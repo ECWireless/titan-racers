@@ -760,7 +760,7 @@ async function doorState(canvas: Locator, id: string) {
 }
 
 const DOOR = COURSE.objects.find(({ id }) => id === "tunnel-door-4")!;
-// In the tunnel, 0.6 m out from door 4's latch half, across the ground.
+// In the tunnel, 0.6 m out from door 4's free half, across the ground.
 const BY_DOOR = {
   x: DOOR.transform.position.x + 0.6,
   z: DOOR.transform.position.z - 0.25,
@@ -809,7 +809,7 @@ test("a kart that opens a door tells the room, which keeps the opening", async (
     await page.waitForTimeout(100);
     await step(canvas);
     await page.waitForTimeout(100);
-    // A square hit at 9 m/s on the latch half breaks the latch.
+    // A square hit at 9 m/s on its free half swings it open.
     await pose(9);
     await canvas.evaluate((element) =>
       element.dispatchEvent(
@@ -817,7 +817,7 @@ test("a kart that opens a door tells the room, which keeps the opening", async (
       ),
     );
     expect(await doorState(canvas, DOOR.id)).toMatchObject({
-      latched: false,
+      opened: true,
       lampLit: true,
     });
     const opened = (await rival.next(
@@ -865,7 +865,7 @@ test("another's opening swings the door once its opener is shown reaching it", a
       send();
       await page.waitForTimeout(33);
     }
-    expect((await doorState(canvas, DOOR.id)).latched).toBe(true);
+    expect((await doorState(canvas, DOOR.id)).opened).toBe(false);
     // ...and opens it, waiting there.
     rival.send({ type: "open", door: DOOR.id, t: send(), w: 3 });
     for (let index = 0; index < 45; index += 1) {
@@ -873,14 +873,16 @@ test("another's opening swings the door once its opener is shown reaching it", a
       await page.waitForTimeout(33);
     }
     await expect
-      .poll(async () => (await doorState(canvas, DOOR.id)).latched)
-      .toBe(false);
+      .poll(async () => (await doorState(canvas, DOOR.id)).opened)
+      .toBe(true);
     const door = await doorState(canvas, DOOR.id);
     expect(door.lampLit).toBe(true);
-    // It swung, as the opener's hit swung it, with its latch's clack.
-    expect((await audioState(canvas))?.doors.map(({ kind }) => kind)).toContain(
-      "latch",
-    );
+    // It swung, as the opener's hit swung it, onto its stop: a door with no
+    // latch makes no clack.
+    const sounds = async () =>
+      (await audioState(canvas))?.doors.map(({ kind }) => kind);
+    await expect.poll(sounds).toContain("stop");
+    expect(await sounds()).not.toContain("latch");
   } finally {
     rival?.leave();
     await context.close();

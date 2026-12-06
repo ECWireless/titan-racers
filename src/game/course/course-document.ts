@@ -1100,8 +1100,8 @@ const courseDocumentV11Schema = courseDocumentV11BaseSchema.superRefine(
 
 // Version twelve adds doors, the parts they carry, and 24 indoor lamps. A
 // door is an upright box hung on a hinge along its local −X (left) or +X
-// (right) edge and held shut by a latch, of a versioned door type
-// (course-door-types.ts). It swings toward its local +Z (front) or −Z (back)
+// (right) edge and held shut by its hinge's friction and any latch, of a
+// versioned door type (course-door-types.ts). It swings toward its local +Z (front) or −Z (back)
 // face up to its stop, and may name an indoor lamp that stays dark until it
 // opens. A part attached to a door moves with it and never collides.
 // It also adds posters: a versioned print (course-posters.ts) on a thin

@@ -6,7 +6,7 @@
 ## Purpose And Scope
 
 This node defines the engine-independent standard for course objects that
-change state during a race: a door whose latch gives way, and later ones
+change state during a race: a door that swings open, and later ones
 such as barriers, loose props, or gates that swing. Read it before adding
 one, or changing how one is authored, simulated, reset, shared in a room,
 recorded, or heard.
@@ -21,18 +21,22 @@ damage to karts, or objects that move on their own (lifts, traffic).
 ## Standard
 
 - **State changes come from physics, not triggers.** An object changes
-  state because a real mechanism gave way: a latch with a breaking
-  strength, a hinge with stops and friction. It never opens on entering a
+  state because a real mechanism moved or gave way: a hinge with stops and
+  friction, a latch with a breaking strength. It never opens on entering a
   volume, or on a rule the world doesn't explain, so where and how hard
   the hit landed always matters.
 - **Strength has a physical story.** Choose each strength from what the
   object is (a worn latch, a light barrier) and state it as the hit that
   breaks it: the kart's mass and speed, square on, at a named point. A
-  push under a kart's own drive force never breaks it.
+  push under a kart's own drive force never breaks a latch.
 - **True size, true mass.** The object keeps its real size and mass. At
   1:10 a kart weighs about 2 kg, so a full-size object moves as a real one
-  would under an RC car: a steel door whose latch pops swings ajar, and
-  opens wide only to a much harder hit or a push.
+  would under an RC car: a steel door swings partway to a hit, and opens
+  wide only to a much harder hit or a push.
+- **The first hit shows.** A player who hits a hidden object to see if it
+  gives must see it give on that first hit. A mechanism that soaks up the
+  whole hit before anything moves (a stiff latch on a heavy door) reads as
+  a wall, and the player drives on.
 - **Few named states.** An object has a few discrete states (closed,
   open), and physical motion within them. The change of state is the
   event that is recorded and shared; the motion is the simulation's own.

@@ -71,6 +71,24 @@ const COURSE_LOOSE_TYPES: Readonly<
   "loose.teapot": { 1: solid(0.9, 0.4, 0.1) },
   "loose.plates-2": { 1: solid(0.8, 0.4, 0.1) },
   "loose.plates-3": { 1: solid(1.2, 0.4, 0.1) },
+  // An empty galvanized steel watering can, 20 cm across and 24 cm tall
+  // (about 7.5 liters), of 0.55 mm sheet with a rolled rim, a long spout, and
+  // a rose: 1.3 kg.
+  "loose.galvanized-watering-can": {
+    1: { friction: 0.4, mass: 1.3, restitution: 0.15, rollingFriction: 0.003 },
+  },
+  // An empty 20-liter steel jerrycan, 43 cm tall: 0.55 m² of 0.9 mm pressed
+  // steel sheet, with its handles and cap, about 4 kg. Painted steel slides
+  // on concrete, and its welded box rings rather than bounces.
+  "loose.steel-jerrycan": { 1: solid(4, 0.4, 0.2) },
+  // An empty slatted apple crate, 60 × 40 × 30 cm, of 12 mm pine boards: six
+  // slats, two ends and their rails, a floor, and four corner posts, about
+  // 9.9 liters of wood at 420 kg/m³, or 4.2 kg.
+  "loose.apple-crate": { 1: solid(4.2, 0.5, 0.1) },
+  // A yard broom: a 1.2 m timber handle (0.45 kg) in a 32 cm timber head
+  // (0.5 kg) of stiff plastic bristles (0.15 kg). It leans on a wall by the
+  // friction of its bristles on the floor.
+  "loose.yard-broom": { 1: solid(1.1, 0.5, 0.1) },
 };
 
 export function getCourseLooseType({

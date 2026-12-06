@@ -19,7 +19,7 @@ export type CollisionDebugState = {
   courseDoors: Array<{
     id: string;
     lampLit: boolean;
-    latched: boolean;
+    opened: boolean;
     openAngle: number;
   }>;
   barrelCollisionHeight: number | null;

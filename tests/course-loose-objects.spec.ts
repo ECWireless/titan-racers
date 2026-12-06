@@ -7,7 +7,9 @@ import { expect, test } from "@playwright/test";
 import { selectKartPhysicsSubsteps } from "../src/game/collision/kart-collision-model";
 import { COURSE_ROLLING_FRICTION } from "../src/game/course/build-rough-course";
 import {
+  type CourseDocument,
   type CourseObject,
+  FALLS_VIEW_PARK_DOCUMENT,
   LONGERON_CROSSING_DOCUMENT,
   quaternionFromEulerAngles,
 } from "../src/game/course/course-document";
@@ -19,7 +21,7 @@ import {
   getCourseLooseBodies,
   LOOSE_LIGHT_MASS,
 } from "../src/game/course/course-loose-objects";
-import { multiply, rotate } from "../src/game/course/course-pose";
+import { multiply, type Quaternion, rotate } from "../src/game/course/course-pose";
 import {
   type AmmoKartBody,
   KartWheelPushers,
@@ -43,8 +45,12 @@ const field = createHabitatField(document.enclosure, 9.81);
 let ammo: Ammo;
 let world: any;
 let loose: CourseLooseWorld;
-type FixedSolid = CourseObject & {
+/** A fixed box or round as built: its collider and where that stands. */
+type FixedSolid = {
   collision: Extract<NonNullable<CourseObject["collision"]>, { shape: "box" | "cylinder" }>;
+  id: string;
+  position: Vec3;
+  rotation: Quaternion;
 };
 let statics: FixedSolid[];
 
@@ -68,33 +74,7 @@ test.beforeAll(async () => {
     new ammo.btDefaultCollisionConfiguration(),
   );
   world.setGravity(new ammo.btVector3(0, -9.81, 0));
-  // Every fixed box and round of the course, as the builder makes them.
-  statics = document.objects.filter(
-    (object): object is FixedSolid =>
-      !looseIds.has(object.id) &&
-      (object.collision?.shape === "box" || object.collision?.shape === "cylinder"),
-  );
-  for (const object of statics) {
-    const { collision } = object;
-    expect(collision.offset.position).toEqual({ x: 0, y: 0, z: 0 });
-    const shape =
-      collision.shape === "box"
-        ? new ammo.btBoxShape(
-            new ammo.btVector3(collision.halfExtents.x, collision.halfExtents.y, collision.halfExtents.z),
-          )
-        : new ammo.btCylinderShape(
-            new ammo.btVector3(collision.radius, collision.height / 2, collision.radius),
-          );
-    const ground = collision.role === "drivable-surface";
-    const body = rigid(0, shape, object.transform.position, quaternionFromEulerAngles(object.transform.rotation));
-    body.setFriction(collision.friction);
-    body.setRollingFriction(COURSE_ROLLING_FRICTION);
-    world.addRigidBody(
-      body,
-      ground ? PHYSICS_GROUP.drivableSurface : PHYSICS_GROUP.solidObstacle,
-      ground ? PHYSICS_MASK.drivableSurface : PHYSICS_MASK.solidObstacle,
-    );
-  }
+  statics = addFixedSolids(world, document, (object) => !looseIds.has(object.id));
   loose = new CourseLooseWorld(
     ammo as unknown as AmmoLooseApi,
     world as AmmoLooseWorld,
@@ -116,16 +96,57 @@ function rigid(mass: number, shape: any, at: Vec3, rotation = { w: 1, x: 0, y: 0
   );
 }
 
+/**
+ * Adds the chosen fixed boxes and rounds of a course to a world as the
+ * builder makes them: each collider at its offset, turned with its object,
+ * with the course's friction and rolling friction, as ground or a solid
+ * obstacle. A hung door is never one: it swings, and meets only karts.
+ */
+function addFixedSolids(
+  target: any,
+  course: CourseDocument,
+  which: (object: CourseObject) => boolean,
+): FixedSolid[] {
+  return course.objects.flatMap((object) => {
+    const { collision, transform } = object;
+    if (object.door || (collision?.shape !== "box" && collision?.shape !== "cylinder") || !which(object)) {
+      return [];
+    }
+    const turn = quaternionFromEulerAngles(transform.rotation);
+    const offset = rotate(turn, collision.offset.position);
+    const position = {
+      x: transform.position.x + offset.x,
+      y: transform.position.y + offset.y,
+      z: transform.position.z + offset.z,
+    };
+    const rotation = multiply(turn, quaternionFromEulerAngles(collision.offset.rotation));
+    let shape;
+    if (collision.shape === "box") {
+      const { x, y, z } = collision.halfExtents;
+      shape = new ammo.btBoxShape(new ammo.btVector3(x, y, z));
+    } else {
+      const half = (axis: number) => (axis === collision.axis ? collision.height / 2 : collision.radius);
+      const Cylinder = [ammo.btCylinderShapeX, ammo.btCylinderShape, ammo.btCylinderShapeZ][collision.axis];
+      shape = new Cylinder(new ammo.btVector3(half(0), half(1), half(2)));
+    }
+    const body = rigid(0, shape, position, rotation);
+    body.setFriction(collision.friction);
+    body.setRollingFriction(COURSE_ROLLING_FRICTION);
+    const ground = collision.role === "drivable-surface";
+    target.addRigidBody(
+      body,
+      ground ? PHYSICS_GROUP.drivableSurface : PHYSICS_GROUP.solidObstacle,
+      ground ? PHYSICS_MASK.drivableSurface : PHYSICS_MASK.solidObstacle,
+    );
+    return [{ collision, id: object.id, position, rotation }];
+  });
+}
+
 /** Whether a point lies inside one of the course's fixed solids or its ground. */
 function insideStatic(point: Vec3) {
-  return statics.find(({ collision, transform }) => {
-    const q = quaternionFromEulerAngles(transform.rotation);
+  return statics.find(({ collision, position, rotation: q }) => {
     const inverse = { w: q.w, x: -q.x, y: -q.y, z: -q.z };
-    const d = rotate(inverse, {
-      x: point.x - transform.position.x,
-      y: point.y - transform.position.y,
-      z: point.z - transform.position.z,
-    });
+    const d = rotate(inverse, { x: point.x - position.x, y: point.y - position.y, z: point.z - position.z });
     if (collision.shape === "box") {
       return (
         Math.abs(d.x) < collision.halfExtents.x &&
@@ -133,9 +154,10 @@ function insideStatic(point: Vec3) {
         Math.abs(d.z) < collision.halfExtents.z
       );
     }
+    const along = [d.x, d.y, d.z][collision.axis]!;
     return (
-      Math.abs(d.y) < collision.height / 2 &&
-      Math.hypot(d.x, d.z) < collision.radius
+      Math.abs(along) < collision.height / 2 &&
+      Math.hypot(d.x, d.y, d.z) ** 2 - along ** 2 < collision.radius ** 2
     );
   });
 }
@@ -567,4 +589,223 @@ test("a teleport leaves the tires no motion: a reset beside a cup leaves it be",
   // The tire's nearness wakes it; it settles where it stands, as any woken
   // thing does (within 2 mm, above), never shoved.
   expect(distance(position(cup), at)).toBeLessThan(0.002);
+});
+
+// Falls View Park's store room among all the park's fixed solids and ground,
+// and its loose things under the park's habitat.
+const park = FALLS_VIEW_PARK_DOCUMENT;
+const ROOM = "tunnel-store-room-";
+const BROOM = `${ROOM}broom-head`;
+
+function storeRoom() {
+  const bodies = getCourseLooseBodies(park);
+  const roomWorld = new ammo.btDiscreteDynamicsWorld(
+    new ammo.btCollisionDispatcher(new ammo.btDefaultCollisionConfiguration()),
+    new ammo.btDbvtBroadphase(),
+    new ammo.btSequentialImpulseConstraintSolver(),
+    new ammo.btDefaultCollisionConfiguration(),
+  );
+  const members = new Set(bodies.flatMap((body) => body.members.map(({ id }) => id)));
+  addFixedSolids(roomWorld, park, (object) => !members.has(object.id));
+  const roomField = createHabitatField(park.enclosure, 9.81);
+  const roomLoose = new CourseLooseWorld(
+    ammo as unknown as AmmoLooseApi,
+    roomWorld as AmmoLooseWorld,
+    bodies,
+    () => roomField,
+    -COURSE_LOOSE_FALL_LIMIT,
+  );
+  return {
+    bodies,
+    loose: roomLoose,
+    world: roomWorld,
+    /** Steps the room as a race at rest does, calling `each` after every step. */
+    run(seconds: number, each?: (time: number) => void) {
+      for (let step = 1; step <= Math.round(seconds / STEP); step += 1) {
+        roomLoose.beforeStep();
+        roomWorld.stepSimulation(STEP, 1, STEP);
+        roomLoose.afterStep();
+        each?.(step * STEP);
+      }
+    },
+  };
+}
+
+/** The angle between two turns, degrees. */
+function turnBetween(a: { w: number; x: number; y: number; z: number }, b: typeof a) {
+  const dot = Math.abs(a.w * b.w + a.x * b.x + a.y * b.y + a.z * b.z);
+  return (2 * Math.acos(Math.min(1, dot)) * 180) / Math.PI;
+}
+
+test("Falls View Park's store room: its floor things come loose, rest where authored, and the broom stays asleep", () => {
+  const room = storeRoom();
+  // Each thing and the prefix of its parts' ids.
+  const things = {
+    "watering-can": "watering-can",
+    "jerrycan-1": "jerrycan-1",
+    "jerrycan-2": "jerrycan-2",
+    "crate-1-floor": "crate-1-",
+    "crate-2-floor": "crate-2-",
+    "broom-head": "broom-",
+  };
+  expect(
+    Object.fromEntries(room.bodies.map(({ id, members }) => [id, members.map((member) => member.id).toSorted()])),
+  ).toEqual(
+    Object.fromEntries(
+      Object.entries(things).map(([id, prefix]) => [
+        ROOM + id,
+        park.objects.flatMap((object) => (object.id.startsWith(ROOM + prefix) ? [object.id] : [])).toSorted(),
+      ]),
+    ),
+  );
+  // Only the broom is light enough for the tires.
+  expect(room.bodies.filter(({ type }) => type.mass <= LOOSE_LIGHT_MASS).map(({ id }) => id)).toEqual([BROOM]);
+
+  // Everything but the broom woken where it stands: within 2 mm and a tenth
+  // of a degree, asleep, crate 2 still on crate 1, nothing slid down the
+  // floor's lean (0.36° here). The broom, asleep from the start, is never
+  // touched, so it never wakes or moves.
+  const ids = room.loose.ids();
+  for (const id of ids) {
+    if (id !== BROOM) room.loose.setPose(id, room.loose.getPose(id)!, { x: 0, y: 0, z: 0 });
+  }
+  expect(room.loose.describe().awake).toBe(ids.length - 1);
+  room.run(4, () => expect(room.loose.body(BROOM)!.isActive()).toBe(false));
+  for (const id of ids) {
+    const { transform } = park.objects.find((object) => object.id === id)!;
+    const pose = room.loose.getPose(id)!;
+    const near = id === BROOM ? 1e-5 : 0.002;
+    expect(distance(pose.position, transform.position), id).toBeLessThan(near);
+    expect(turnBetween(pose.rotation, quaternionFromEulerAngles(transform.rotation)), id).toBeLessThan(0.1);
+  }
+  expect(room.loose.describe()).toMatchObject({ awake: 0, stopped: [] });
+  room.loose.destroy();
+});
+
+test("a kart at walking pace shoves the store room's leaning broom along the wall; a push at its top lays it on the floor", () => {
+  const room = storeRoom();
+  const at = room.loose.ids().indexOf(BROOM);
+  const source = room.bodies[at]!;
+  const handle = source.members.find(({ id }) => id === `${ROOM}broom-handle`)!;
+  const bristles = source.members.find(({ id }) => id === `${ROOM}broom-bristles`)!;
+  const handleCollider = park.objects.find(({ id }) => id === handle.id)!.collision;
+  if (handleCollider?.shape !== "cylinder") throw new Error("The broom's handle is round");
+  const wall = park.objects.find(({ id }) => id === `${ROOM}wall-north`)!;
+  const face = wall.transform.position.z - (wall.visual.shape === "arc" ? 0 : wall.visual.scale.z / 2);
+  const floor = park.objects.find(({ id }) => id === `${ROOM}floor`)!;
+  if (floor.collision?.shape !== "box") throw new Error("The store room's floor is a box");
+  const floorTop =
+    floor.transform.position.y + floor.collision.offset.position.y + floor.collision.halfExtents.y;
+  const authored = park.objects.find(({ id }) => id === BROOM)!.transform.position;
+  /** The ends of the broom's handle's collider and its bristles' center, as they are now. */
+  const points = () => {
+    const body = room.loose.bodyPose(at);
+    const place = (offset: Vec3) => {
+      const local = rotate(body.rotation, offset);
+      return { x: body.position.x + local.x, y: body.position.y + local.y, z: body.position.z + local.z };
+    };
+    const end = (along: number) => {
+      const offset = rotate(handle.rotation, { x: 0, y: handleCollider.offset.position.y + along, z: 0 });
+      return place({ x: handle.position.x + offset.x, y: handle.position.y + offset.y, z: handle.position.z + offset.z });
+    };
+    return {
+      bottom: end(-handleCollider.height / 2),
+      bristles: place(bristles.position),
+      top: end(handleCollider.height / 2),
+    };
+  };
+  expect(points().top.y).toBeGreaterThan(1.2);
+  /** How far the broom's colliders reach along a world direction, as they are now. */
+  const reach = (direction: Vec3) => {
+    const body = room.loose.bodyPose(at);
+    const dot = (a: Vec3) => a.x * direction.x + a.y * direction.y + a.z * direction.z;
+    return Math.max(
+      ...source.shapes.map(({ position, rotation, shape }) => {
+        const turn = multiply(body.rotation, rotation);
+        const along = (axis: number) => dot(rotate(turn, { x: +(axis === 0), y: +(axis === 1), z: +(axis === 2) }));
+        const center = dot(body.position) + dot(rotate(body.rotation, position));
+        if (shape.kind === "box") {
+          const { x, y, z } = shape.halfExtents;
+          return center + x * Math.abs(along(0)) + y * Math.abs(along(1)) + z * Math.abs(along(2));
+        }
+        if (shape.kind === "sphere") return center + shape.radius;
+        // A round's end reaches its rim's furthest point.
+        const axis = along(shape.axis);
+        return center + (shape.height / 2) * Math.abs(axis) + shape.radius * Math.sqrt(Math.max(0, 1 - axis ** 2));
+      }),
+    );
+  };
+
+  /**
+   * Steps the room, finding how near the broom's colliders came to the floor
+   * and the wall (below zero, into them), and returns when it last moved
+   * more than 1 mm.
+   */
+  const settle = (seconds: number, label: string) => {
+    const worst = { floor: { gap: Infinity, time: 0 }, wall: { gap: Infinity, time: 0 } };
+    let still = points();
+    let moved: number | undefined;
+    room.run(seconds, (time) => {
+      const gaps = { floor: -reach({ x: 0, y: -1, z: 0 }) - floorTop, wall: face - reach({ x: 0, y: 0, z: 1 }) };
+      for (const side of ["floor", "wall"] as const) {
+        if (gaps[side] < worst[side].gap) worst[side] = { gap: gaps[side], time };
+      }
+      const now = points();
+      if ((Object.keys(now) as Array<keyof typeof now>).some((part) => distance(still[part], now[part]) > 0.001)) {
+        still = now;
+        moved = time;
+      }
+    });
+    // A falling handle's top lands about 5 cm a step: its rim may dip less
+    // than one step's fall into the floor before it is pushed back out.
+    expect(worst.floor.gap, `${label}: floor at ${worst.floor.time.toFixed(2)} s`).toBeGreaterThan(-0.04);
+    expect(worst.wall.gap, `${label}: wall at ${worst.wall.time.toFixed(2)} s`).toBeGreaterThan(-0.002);
+    return moved;
+  };
+
+  // A kart's body, flying level along the wall at walking pace with its
+  // chassis 2 cm up, into the broom's head from the doorway's side, for
+  // 0.6 m: it shoves the broom along the wall, still leaning.
+  const head = room.loose.getPose(BROOM)!.position;
+  const { x, y, z } = KART.halfExtents;
+  const kart = rigid(
+    KART.mass,
+    new ammo.btBoxShape(new ammo.btVector3(x, y, z)),
+    { x: head.x + 0.16 + 0.05 + z, y: 0.02 + y, z: head.z },
+    { w: Math.SQRT1_2, x: 0, y: Math.SQRT1_2, z: 0 },
+  );
+  kart.setFlags(1);
+  kart.setGravity(new ammo.btVector3(0, 0, 0));
+  kart.setAngularFactor(new ammo.btVector3(0, 0, 0));
+  room.world.addRigidBody(kart, PHYSICS_GROUP.kart, PHYSICS_MASK.kart);
+  kart.setActivationState(4);
+  kart.setLinearVelocity(new ammo.btVector3(-1.5, 0, 0));
+  settle(0.4, "shoved");
+  room.world.removeRigidBody(kart);
+  settle(9.6, "shoved");
+  expect(distance(room.loose.getPose(BROOM)!.position, authored)).toBeGreaterThan(0.1);
+  expect(points().top.y).toBeGreaterThan(1.15);
+  expect(points().top.z).toBeGreaterThan(face - 0.02);
+  room.loose.reset();
+
+  // A hand's light push at its handle's top, 0.3 N·s away from the wall,
+  // tips it off its lean: it falls onto the floor and lies still there.
+  room.loose.setPose(BROOM, room.loose.getPose(BROOM)!, { x: 0, y: 0, z: 0 });
+  const top = points().top;
+  const center = room.loose.bodyPose(at).position;
+  (room.loose.body(BROOM) as any).applyImpulse(
+    new ammo.btVector3(0, 0, -0.3),
+    new ammo.btVector3(top.x - center.x, top.y - center.y, top.z - center.z),
+  );
+  const rest = settle(10, "pushed");
+  expect(points().top.y).toBeLessThan(0.05);
+  for (const point of Object.values(points())) expect(point.y).toBeGreaterThan(0.01);
+  expect(rest).toBeLessThan(5);
+
+  // A reset stands it back where it leaned, asleep.
+  room.loose.reset();
+  expect(distance(room.loose.getPose(BROOM)!.position, authored)).toBeLessThan(1e-5);
+  expect(room.loose.body(BROOM)!.isActive()).toBe(false);
+  expect(points().top.y).toBeGreaterThan(1.2);
+  room.loose.destroy();
 });

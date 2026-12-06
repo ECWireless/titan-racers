@@ -51,7 +51,8 @@ own editor commands or persistence UI.
   0.5 m deep; its storm drain is the narrowest standard culvert every
   official kart fits through; its crowd barriers are kits, each its kick
   plank; its north tunnel's door 4 hangs on its hinge before a store room
-  that leads nowhere, where The Lucky Lady's poster hangs
+  that leads nowhere, where The Lucky Lady's poster hangs and the things
+  on its floor come loose in a solo race
   ([course interactables](../course-interactables/README.md));
   and its levee kicker, centred on the crest in its first quarter,
   lands the slowest and fastest official karts back on the crest
@@ -283,7 +284,7 @@ collision, kit, or bevel. Version-ten documents upgrade unchanged.
 
 Version twelve adds `door`, which hangs an upright box colliding as a
 solid box, unturned on it, on a hinge (`course-doors.ts`): `type`, a versioned door type
-(`course-door-types.ts`) giving its mass, latch, and hinge friction;
+(`course-door-types.ts`) giving its mass, any latch, and hinge friction;
 `hinge`, its local −X (`left`) or +X (`right`) edge; `opens`, toward its
 local +Z (`front`) or −Z (`back`) face; `stop`, 10–170°; and an optional
 `lamp`, an indoor lamp that no other door names, dark until the door opens.
