@@ -20,7 +20,8 @@ const facingX = {
 /**
  * A straight room course along x: the start line at 0 and a checkpoint at
  * each of `checkpoints`, all facing +x, with the grid just behind the line,
- * and a door beside the track at x 20, 1 m off its line.
+ * a door beside the track at x 20, 1 m off its line, and two loose things:
+ * one between the grid's front slots, one on the line at x 5.
  */
 export function straightRoomCourse(
   lapCount: number,
@@ -41,6 +42,10 @@ export function straightRoomCourse(
       recovery: { position: { x: x - 1, y: 0, z: 0 } },
     })),
     doors: [{ id: "side-door", position: { x: 20, y: 1.05, z: 1 } }],
+    things: [
+      [-0.5, 0.05, 0],
+      [5, 0.05, 0],
+    ],
   };
 }
 

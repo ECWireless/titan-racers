@@ -12,12 +12,18 @@ import { kartStableIdSchema } from "../kart/kart-assembly-document";
  *
  * 6: the host chooses the course in the lobby (`choose_course`), and a
  * joiner takes the room's course, whatever its token carries.
+ * 7: loose things are shared: a kart's page reports the things it moves on
+ * its `state`, and the room keeps one record of each (`things`).
  */
-export const ROOM_PROTOCOL = 6;
+export const ROOM_PROTOCOL = 7;
 
 export const ROOM_MAX_PLAYERS = 4;
 /** The most doors a room's course may have, so its token fits a URL. */
 export const ROOM_DOOR_LIMIT = 4;
+/** The most loose things a room's course may carry (protocol 7). */
+export const ROOM_THING_LIMIT = 128;
+/** No loose thing's hand-over count comes near this in one race. */
+const ROOM_THING_COUNT_LIMIT = 1_000_000_000;
 export const ROOM_MIN_RACERS = 2;
 /** Entrants have this long to load before the race goes on without them. */
 export const ROOM_LOAD_MS = 30_000;
@@ -37,14 +43,22 @@ export const ROOM_STATE_HZ = 30;
 /** The most states a page resends in one frame after it reconnects. */
 export const ROOM_RESEND_BATCH = 20;
 /**
- * The longest text frame the room server accepts from a client: a signed
- * course, as long as a join token may be.
+ * The longest text frame the room server accepts from a client: a live
+ * state with every loose thing moving (protocol 7), about 17 KB as a page
+ * rounds it.
  */
-export const ROOM_MAX_CLIENT_FRAME_CHARS = 13_312;
-/** A signed course, so `choose_course` with it fits a client frame. */
-export const ROOM_SIGNED_COURSE_MAX_CHARS = ROOM_MAX_CLIENT_FRAME_CHARS - 64;
-/** The longest text frame a client accepts from the room server. */
-const ROOM_MAX_SERVER_FRAME_CHARS = 16_384;
+export const ROOM_MAX_CLIENT_FRAME_CHARS = 24_576;
+/**
+ * A signed course: as long as a join token may be (room-signing.ts), less
+ * room for the rest of `choose_course`. It stays put as frames grow.
+ */
+export const ROOM_SIGNED_COURSE_MAX_CHARS = 13_312 - 64;
+/**
+ * The longest text frame a client accepts from the room server: a relayed
+ * state, or the whole list of loose things, under 25 KB at its longest as
+ * the room rounds it.
+ */
+const ROOM_MAX_SERVER_FRAME_CHARS = 32_768;
 
 /** Close codes, each with its own player copy. */
 export const ROOM_CLOSE = {
@@ -123,6 +137,12 @@ const microseconds = z.number().int().min(0).max(ROOM_RACE_LIMIT_MS * 1_000);
 export const roomRevisionSchema = z.number().int().positive().max(2 ** 31 - 1);
 
 const position = z.tuple([bounded(2e6), bounded(2e6), bounded(2e6)]);
+const quaternion = z.tuple([
+  bounded(1.01),
+  bounded(1.01),
+  bounded(1.01),
+  bounded(1.01),
+]);
 
 /**
  * A kart's state at one fixed step: race time, centre of mass, rotation of
@@ -132,7 +152,7 @@ const position = z.tuple([bounded(2e6), bounded(2e6), bounded(2e6)]);
 const kartStateFields = {
   t: microseconds,
   p: position,
-  q: z.tuple([bounded(1.01), bounded(1.01), bounded(1.01), bounded(1.01)]),
+  q: quaternion,
   /** Metres a second, so a curve between two states needs no third. */
   v: z.tuple([bounded(100), bounded(100), bounded(100)]),
   /** Angular velocity (rad/s), so a kart near another is estimated turning. */
@@ -173,12 +193,72 @@ const doorOpeningFields = {
 const triple = (limit: number) =>
   z.tuple([bounded(limit), bounded(limit), bounded(limit)]);
 
+/**
+ * A loose thing (protocol 7), named by its number: its place among the
+ * course document's loose objects, in the document's order, as the room's
+ * course lists their starts. Each hand-over to a new owner raises its count.
+ */
+const thingNumber = z.number().int().min(0).max(ROOM_THING_LIMIT - 1);
+const thingCount = z.number().int().max(ROOM_THING_COUNT_LIMIT);
+const thingMotion = {
+  p: position,
+  q: quaternion,
+  /** Metres and radians a second: both while it moves, neither at rest. */
+  v: triple(100).optional(),
+  w: triple(100).optional(),
+};
+const movingOrAtRest = ({ v, w }: { v?: unknown; w?: unknown }) =>
+  (v === undefined) === (w === undefined);
+/**
+ * A thing this page's kart moves, as it stands at its state's race time,
+ * under its count. One at rest is its owner's last report of it.
+ */
+const thingReport = z
+  .strictObject({ i: thingNumber, n: thingCount.min(1), ...thingMotion })
+  .refine(movingOrAtRest, { message: "Velocity and spin go together." });
+const thingReports = z
+  .array(thingReport)
+  .min(1)
+  .max(ROOM_THING_LIMIT)
+  .refine(
+    (things) => new Set(things.map(({ i }) => i)).size === things.length,
+    { message: "Each thing at most once." },
+  );
+/**
+ * The room's record of a thing: its count, its owner (null: at rest, no
+ * one's), and the race time of the report it came from. A count of 0 means
+ * as the course placed it: the page puts it back where it was authored,
+ * whatever `p` and `q` say, since the room knows only where it started.
+ */
+const thingRecord = z
+  .strictObject({
+    i: thingNumber,
+    n: thingCount.min(0),
+    by: playerId.nullable(),
+    t: microseconds,
+    ...thingMotion,
+  })
+  .refine(movingOrAtRest, { message: "Velocity and spin go together." })
+  .refine(({ by, v }) => (by !== null) === (v !== undefined), {
+    message: "An owned thing moves, and no other.",
+  })
+  .refine(({ by, n }) => by === null || n > 0, {
+    message: "A thing as the course placed it is no one's.",
+  });
+export type RoomThingReport = z.infer<typeof thingReport>;
+export type RoomThingRecord = z.infer<typeof thingRecord>;
+
 const clientMessageSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("ping"), t: z.number() }),
   z.strictObject({ type: z.literal("choose_kart"), kartId }),
   z.strictObject({ type: z.literal("start") }),
   z.strictObject({ type: z.literal("loaded"), raceId }),
-  z.strictObject({ type: z.literal("state"), ...kartStateFields }),
+  /** A live state, with the loose things its kart moves or just stopped. */
+  z.strictObject({
+    type: z.literal("state"),
+    ...kartStateFields,
+    things: thingReports.optional(),
+  }),
   /** States the room missed while this page was away, oldest first. */
   z.strictObject({
     type: z.literal("states"),
@@ -292,7 +372,23 @@ const serverMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("state"),
     from: playerId,
     ...kartStateFields,
+    /** Only the things the room accepted from this state. */
+    things: thingReports.optional(),
   }),
+  /**
+   * The room's records of loose things (protocol 7): ones handed to a new
+   * owner or come to rest, to everyone; the room's own record, to a page
+   * whose report it refused; or, with `whole`, every thing moved this race,
+   * to a page rejoining it (any other stands where the course placed it).
+   * Empty only when whole.
+   */
+  z
+    .strictObject({
+      type: z.literal("things"),
+      things: z.array(thingRecord).max(ROOM_THING_LIMIT),
+      whole: z.literal(true).optional(),
+    })
+    .refine(({ things, whole }) => whole || things.length > 0),
   /**
    * The room's one record of a touch between this page's kart and another,
    * sent to both as it opens. A page that already answered it does nothing

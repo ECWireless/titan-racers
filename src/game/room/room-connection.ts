@@ -32,7 +32,11 @@ export type RoomView = {
   taken: boolean;
 };
 
-type KartStateMessage = Extract<RoomClientMessage, { type: "state" }>;
+/** A state as kept to resend: never with loose things, which are live only. */
+type KartStateMessage = Omit<
+  Extract<RoomClientMessage, { type: "state" }>,
+  "things"
+>;
 type RaceNotice = Extract<RoomClientMessage, { type: "loaded" | "sit_out" }>;
 type DoorClaim = Extract<RoomClientMessage, { type: "open" }>;
 

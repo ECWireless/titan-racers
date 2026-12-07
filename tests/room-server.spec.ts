@@ -10,6 +10,7 @@ import {
   ROOM_CLOSE,
   ROOM_MAX_CLIENT_FRAME_CHARS,
   ROOM_PROTOCOL,
+  ROOM_SIGNED_COURSE_MAX_CHARS,
   roomRaceReportSchema,
   type RoomServerMessage,
 } from "../src/game/room/room-protocol";
@@ -419,6 +420,86 @@ test("holds a dropped seat, resumes its race, and drops the silent", async () =>
   back.socket.close(1000);
 });
 
+test("shares a loose thing: relayed, a refused take answered, and the whole list on rejoining", async () => {
+  test.setTimeout(60_000);
+  const room = createRoomCode();
+  const adaFields = tokenFields(room);
+  const ada = await Client.signed(adaFields);
+  await ada.next((message) => message.type === "welcome");
+  const guest = await Client.signed(tokenFields(room));
+  await guest.next((message) => message.type === "welcome");
+  for (const client of [ada, guest]) {
+    client.send({ type: "choose_kart", kartId: "kestrel" });
+  }
+  await ada.next((m) => isRoom(m) && m.players.every(({ ready }) => ready));
+  ada.send({ type: "start" });
+  const loading = await guest.next(
+    (m): m is Snapshot => isRoom(m) && m.phase === "loading",
+  );
+  for (const client of [ada, guest]) {
+    client.send({ type: "loaded", raceId: loading.race!.id });
+  }
+  const racingAt = (
+    await guest.next(
+      (m): m is Snapshot => isRoom(m) && m.race?.racingAt != null,
+    )
+  ).race!.racingAt!;
+  await new Promise((resolve) =>
+    setTimeout(resolve, racingAt - Date.now() + 200),
+  );
+  type Things = Extract<RoomServerMessage, { type: "things" }>;
+  const isThings = (message: RoomServerMessage): message is Things =>
+    message.type === "things";
+
+  // From her grid slot, Ada's kart knocks the thing between the front
+  // slots; the guest hears it with her state.
+  const cup = {
+    i: 0,
+    n: 1,
+    p: [-0.4, 0.05, 0],
+    q: [0, 0, 0, 1],
+    v: [1, 0, 0],
+    w: [0, 0, 0],
+  };
+  const t = (Date.now() - racingAt - 50) * 1_000;
+  ada.send({
+    type: "state",
+    ...kartAt(t, -1, { p: [-1, 0.2, -0.5], v: [0, 0, 0] }),
+    things: [cup],
+  });
+  expect(
+    await guest.next((m) => m.type === "state" && m.from === "p1"),
+  ).toMatchObject({ t, things: [cup] });
+
+  // The guest's take at the same count comes too late: it hears Ada's.
+  guest.send({
+    type: "state",
+    ...kartAt(t, -1, { p: [-1, 0.2, 0.5], v: [0, 0, 0] }),
+    things: [{ ...cup, p: [-0.3, 0.05, 0] }],
+  });
+  expect(await guest.next(isThings)).toEqual({
+    type: "things",
+    things: [{ ...cup, by: "p1", t }],
+  });
+  const relayed = await ada.next((m) => m.type === "state" && m.from === "p2");
+  expect(relayed).not.toHaveProperty("things");
+
+  // Ada drops: her thing is handed on, and back in her race she hears it.
+  ada.socket.close(4100);
+  const handed = await guest.next(
+    (m): m is Things => isThings(m) && m.things[0]?.n === 2,
+  );
+  expect(handed.whole).toBeUndefined();
+  const back = await Client.signed(adaFields);
+  await back.next((m) => m.type === "welcome" && m.resume === t);
+  expect(await back.next(isThings)).toMatchObject({
+    whole: true,
+    things: [{ i: 0, n: 2 }],
+  });
+  back.socket.close(1000);
+  guest.socket.close(1000);
+});
+
 test("drops a silent lobby connection, even across hibernation", async () => {
   // Past the room's 10 s idle hibernation and its 30 s silence.
   test.setTimeout(70_000);
@@ -577,6 +658,9 @@ test("takes the host's signed course in the lobby, and refuses a frame over the 
   };
   const signed = await signRoomCourse(SECRET, longeron);
   const frame = JSON.stringify({ type: "choose_course", course: signed });
+  // Its 53 loose things too, within a signed course's cap.
+  expect(longeron.course.things).toHaveLength(53);
+  expect(signed.length).toBeLessThanOrEqual(ROOM_SIGNED_COURSE_MAX_CHARS);
   // Longer than the old 4,096-character cap, but within today's.
   expect(frame.length).toBeGreaterThan(4_096);
   expect(frame.length).toBeLessThanOrEqual(ROOM_MAX_CLIENT_FRAME_CHARS);

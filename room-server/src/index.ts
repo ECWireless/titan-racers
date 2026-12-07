@@ -8,6 +8,10 @@ import {
 } from "../../src/game/room/room-contacts";
 import { RoomLog } from "../../src/game/room/room-log";
 import {
+  RoomThings,
+  roomThingRacers,
+} from "../../src/game/room/room-things";
+import {
   isRoomCode,
   parseClientMessage,
   ROOM_CLOSE,
@@ -15,6 +19,8 @@ import {
   type RoomClientMessage,
   type RoomRaceReport,
   type RoomServerMessage,
+  type RoomThingRecord,
+  type RoomThingReport,
 } from "../../src/game/room/room-protocol";
 import {
   applyRoomEvent,
@@ -267,6 +273,12 @@ export class Room extends DurableObject<Env> {
    */
   private settling: string | null = null;
   private contactsRace: string | null = null;
+  /**
+   * The race's loose things, kept in memory only, as contacts are: a
+   * restart forgets them, and pages' takes teach them again.
+   */
+  private things = new RoomThings();
+  private thingsRace: string | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -309,11 +321,14 @@ export class Room extends DurableObject<Env> {
       playerId,
       heardAt: Date.now(),
     } satisfies Attachment);
-    send(server, {
-      type: "welcome",
-      you: playerId,
-      resume: roomResume(outcome.state, playerId),
-    });
+    const resume = roomResume(outcome.state, playerId);
+    send(server, { type: "welcome", you: playerId, resume });
+    // Back in its race, it hears where every moved thing is; with none
+    // (a room that restarted has forgotten them), all stand as placed.
+    const moved = resume === null ? null : this.raceThings(outcome.state);
+    if (moved) {
+      send(server, { type: "things", whole: true, things: moved.list() });
+    }
     this.commit(outcome);
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -367,17 +382,16 @@ export class Room extends DurableObject<Env> {
     this.dropSilent(now);
     if (message.type === "ping") {
       send(socket, { type: "pong", t: message.t, serverAt: now });
-      return;
-    }
-    if (message.type === "state" || message.type === "states") {
+    } else if (message.type === "state" || message.type === "states") {
       this.kartStates(socket, allowance, playerId, message, now);
-      return;
-    }
-    if (message.type === "choose_course") {
+    } else if (message.type === "choose_course") {
       await this.chooseCourse(socket, playerId, message.course);
-      return;
+    } else {
+      this.commit(applyRoomEvent(this.state, eventFor(message, playerId, now)));
     }
-    this.commit(applyRoomEvent(this.state, eventFor(message, playerId, now)));
+    // Whoever this message stopped racing, or has gone quiet, hands on the
+    // loose things it had moving.
+    this.settleThings(now);
   }
 
   /**
@@ -396,12 +410,21 @@ export class Room extends DurableObject<Env> {
     now: number,
   ) {
     const resent = message.type === "states";
-    const states = resent ? message.states : [message];
+    // Loose things ride on live states only; a resent batch has none.
+    let listed: RoomThingReport[] | undefined;
+    let states: RoomKartState[];
+    if (message.type === "states") {
+      states = message.states;
+    } else {
+      const { things, ...state } = message;
+      listed = things;
+      states = [state];
+    }
     let outcome: RoomOutcome | null = null;
     let changed = false;
     let stored = false;
     let report: RoomOutcome["report"];
-    const relayed: string[] = [];
+    const relayed: RoomKartState[] = [];
     const contacts: RoomContact[] = [];
     for (const state of states) {
       outcome = applyRoomEvent(outcome?.state ?? this.state!, {
@@ -418,9 +441,7 @@ export class Room extends DurableObject<Env> {
         !resent ||
         (racingAt != null &&
           state.t >= (now - racingAt) * 1_000 - RESENT_RELAY_US);
-      if (outcome.accepted && recent) {
-        relayed.push(JSON.stringify({ ...state, type: "state", from: playerId }));
-      }
+      if (outcome.accepted && recent) relayed.push(state);
       // A finisher's last state goes twice, so its repeat is refused.
       const race = outcome.state.race;
       const entrant = race?.entrants.find(({ id }) => id === playerId);
@@ -449,13 +470,31 @@ export class Room extends DurableObject<Env> {
         return;
       }
     }
+    // Only an accepted live state's things count, and only once the state
+    // is within its allowance; a refused state's go nowhere.
+    const reported =
+      !resent && outcome.accepted
+        ? this.raceThings(outcome.state)?.report(
+            playerId,
+            states[0],
+            listed,
+            outcome.state.course.things,
+            now,
+          )
+        : undefined;
     this.commit({
       state: outcome.state,
       changed,
       persist: stored,
       report,
     });
-    for (const frame of relayed) {
+    for (const state of relayed) {
+      const frame = JSON.stringify({
+        ...state,
+        type: "state",
+        from: playerId,
+        ...(reported?.relay.length ? { things: reported.relay } : {}),
+      });
       for (const other of this.ctx.getWebSockets()) {
         if (other !== socket && seatOf(other)) send(other, frame);
       }
@@ -468,6 +507,10 @@ export class Room extends DurableObject<Env> {
         }
       }
     }
+    if (reported?.answers.length) {
+      send(socket, { type: "things", things: reported.answers });
+    }
+    this.broadcastThings(reported?.rested ?? []);
   }
 
   /**
@@ -507,6 +550,34 @@ export class Room extends DurableObject<Env> {
       this.contactsRace = race.id;
     }
     return this.contacts;
+  }
+
+  /** The racing race's loose things, started afresh for each race. */
+  private raceThings(state: RoomState) {
+    const race = state.race;
+    if (!race || race.racingAt === null) return null;
+    if (this.thingsRace !== race.id) {
+      this.things.clear();
+      this.thingsRace = race.id;
+    }
+    return this.things;
+  }
+
+  /** Hands on the things of owners who stopped racing or went quiet. */
+  private settleThings(now: number) {
+    const things = this.state && this.raceThings(this.state);
+    if (things) {
+      this.broadcastThings(things.settle(roomThingRacers(this.state!), now));
+    }
+  }
+
+  /** Records handed on or come to rest, to every seat, as a snapshot goes. */
+  private broadcastThings(records: RoomThingRecord[]) {
+    if (records.length === 0) return;
+    const frame = JSON.stringify({ type: "things", things: records });
+    for (const socket of this.ctx.getWebSockets()) {
+      if (seatOf(socket)) send(socket, frame);
+    }
   }
 
   /** The touches a kart's accepted live state opens with the others. */
@@ -624,9 +695,9 @@ export class Room extends DurableObject<Env> {
       .getWebSockets(playerId)
       .some((socket) => socket !== closing && seatOf(socket) === playerId);
     if (held) return;
-    this.commit(
-      applyRoomEvent(this.state, { type: how, now: Date.now(), playerId }),
-    );
+    const now = Date.now();
+    this.commit(applyRoomEvent(this.state, { type: how, now, playerId }));
+    this.settleThings(now);
   }
 
   async alarm() {

@@ -41,6 +41,8 @@ export function roomGridStart(document: CourseDocument, slot: number) {
 // allows a centimetre.
 const round = (value: number) => Math.round(value * 1e6) / 1e6;
 
+const millimetres = (value: number) => Math.round(value * 1e3) / 1e3;
+
 function rounded<T extends Record<string, number>>(vector: T): T {
   return Object.fromEntries(
     Object.entries(vector).map(([key, value]) => [key, round(value)]),
@@ -80,5 +82,12 @@ export function createRoomCourse(document: CourseDocument): RoomCourse {
         ? [{ id: object.id, position: rounded(object.transform.position) }]
         : [],
     ),
+    // One per loose object, in the document's order: a thing's number.
+    // Millimetres: a take's reach allows a metre and a half.
+    things: document.objects.flatMap((object): [number, number, number][] => {
+      if (!object.loose) return [];
+      const { x, y, z } = object.transform.position;
+      return [[millimetres(x), millimetres(y), millimetres(z)]];
+    }),
   };
 }
