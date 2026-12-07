@@ -9,6 +9,7 @@ import {
 } from "../src/game/course/course-document";
 import { getCourseLooseBodies } from "../src/game/course/course-loose-objects";
 import { buildLongeronCrossingBlockout } from "../src/game/course/longeron-crossing-blockout";
+import { createRaceSessionConfig } from "../src/game/race/race-course";
 import { roomGridStart } from "../src/game/room/room-course";
 
 const document = LONGERON_CROSSING_DOCUMENT;
@@ -83,10 +84,16 @@ test("recovers and starts on open pavement", () => {
     const yaw = (checkpoint.recovery.rotation.y * Math.PI) / 180;
     expect(-Math.sin(yaw) * checkpoint.forward.x - Math.cos(yaw) * checkpoint.forward.z, checkpoint.id).toBeGreaterThan(0.5);
   }
+  // A room's four karts start two by two behind the line, inside its ends.
+  const { center, forward, halfExtents } = createRaceSessionConfig(document).startGate;
   for (let slot = 0; slot < 4; slot += 1) {
     const start = roomGridStart(document, slot);
     expect(floorAt(start), `grid ${slot + 1}`).toBeCloseTo(start.y, 6);
     expect(clearance(start), `grid ${slot + 1}`).toBeGreaterThan(0.3);
+    const dx = start.x - center.x;
+    const dz = start.z - center.z;
+    expect(dx * forward.x + dz * forward.z, `grid ${slot + 1}`).toBeLessThan(-0.3);
+    expect(Math.abs(dx * forward.z - dz * forward.x), `grid ${slot + 1}`).toBeLessThan(halfExtents.x - 0.3);
   }
 });
 

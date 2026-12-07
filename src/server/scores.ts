@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
-import { LEADERBOARD_COURSE_IDS } from "@/game/course/course-ids";
+import { RACE_COURSE_IDS } from "@/game/course/course-ids";
 import { OFFICIAL_KART_IDS } from "@/game/kart/official-kart-roster";
 import { CURRENT_PHYSICS_VERSION } from "@/game/physics/physics-version";
 import {
@@ -23,7 +23,7 @@ import { findLeaderboard } from "@/server/race-results";
 export async function loadScoreBoard(
   viewerUserId: string | null,
   {
-    courseIds = LEADERBOARD_COURSE_IDS,
+    courseIds = RACE_COURSE_IDS,
     kartIds = OFFICIAL_KART_IDS,
   }: { courseIds?: readonly string[]; kartIds?: readonly string[] } = {},
 ): Promise<ScoreBoard> {

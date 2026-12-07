@@ -15,6 +15,7 @@ import {
   roomObjectIdSchema,
   roomPhysicsVersionSchema,
   roomRevisionSchema,
+  ROOM_SIGNED_COURSE_MAX_CHARS,
 } from "./room-protocol";
 
 /**
@@ -71,6 +72,7 @@ const TOKEN_PURPOSE = "titan-racers room token v1";
 const PLAYER_PURPOSE = "titan-racers room player v1";
 const GUEST_PURPOSE = "titan-racers room guest v1";
 const REPORT_PURPOSE = "titan-racers room report v1";
+const COURSE_PURPOSE = "titan-racers room course v1";
 
 function toBase64Url(bytes: Uint8Array) {
   let binary = "";
@@ -270,7 +272,10 @@ const roomTokenSchema = z.strictObject({
 export type RoomToken = z.infer<typeof roomTokenSchema>;
 export type RoomTokenFields = Omit<RoomToken, "version" | "expiresAt">;
 
-/** A token too long for its URL: its course has too much to carry. */
+/**
+ * A token too long for its URL, or a signed course for its message: its
+ * course has too much to carry.
+ */
 export class RoomTokenTooLongError extends Error {}
 
 export async function signRoomToken(
@@ -291,32 +296,109 @@ export async function signRoomToken(
   return signed;
 }
 
+/**
+ * A payload signed for one purpose, parsed by its schema, or null. Each
+ * purpose has its own key, so one kind never reads as another.
+ */
+async function readSigned<T>(
+  secret: string,
+  purpose: string,
+  schema: z.ZodType<T>,
+  signed: string,
+  maxChars: number,
+) {
+  if (signed.length > maxChars) return null;
+  const [payload, signature, extra] = signed.split(".");
+  if (!payload || !signature || extra !== undefined) return null;
+  if (!(await verify(secret, purpose, payload, signature))) return null;
+  const bytes = fromBase64Url(payload);
+  if (!bytes) return null;
+  let parsed;
+  try {
+    parsed = schema.safeParse(JSON.parse(new TextDecoder().decode(bytes)));
+  } catch {
+    return null;
+  }
+  return parsed.success ? parsed.data : null;
+}
+
+/** Not yet expired, nor set further ahead than the app's clock may run. */
+function unexpired(expiresAt: number, now: number) {
+  return (
+    expiresAt >= now &&
+    expiresAt <= now + ROOM_TOKEN_LIFETIME_MS + ROOM_TOKEN_CLOCK_SKEW_MS
+  );
+}
+
 /** A token the app signed that has not expired, or null. */
 export async function readRoomToken(
   secret: string,
   token: string,
   now = Date.now(),
 ) {
-  if (token.length > ROOM_TOKEN_MAX_CHARS) return null;
-  const [payload, signature, extra] = token.split(".");
-  if (!payload || !signature || extra !== undefined) return null;
-  if (!(await verify(secret, TOKEN_PURPOSE, payload, signature))) return null;
-  const bytes = fromBase64Url(payload);
-  if (!bytes) return null;
-  let parsed;
-  try {
-    parsed = roomTokenSchema.safeParse(
-      JSON.parse(new TextDecoder().decode(bytes)),
-    );
-  } catch {
-    return null;
+  const read = await readSigned(
+    secret,
+    TOKEN_PURPOSE,
+    roomTokenSchema,
+    token,
+    ROOM_TOKEN_MAX_CHARS,
+  );
+  return read && unexpired(read.expiresAt, now) ? read : null;
+}
+
+/**
+ * A course the app signed for one room, which its host sends the room to
+ * race it (protocol 6): the room server can't read the database, and
+ * mustn't take a page's word for a course's gates. It lasts as long as a
+ * join token.
+ */
+const roomSignedCourseSchema = z.strictObject({
+  version: z.literal(1),
+  room: z.string().regex(ROOM_CODE_PATTERN),
+  expiresAt: z.number().int().positive(),
+  courseId: roomCourseIdSchema,
+  courseRevision: roomRevisionSchema,
+  course: roomCourseSchema,
+});
+export type RoomSignedCourse = z.infer<typeof roomSignedCourseSchema>;
+export type RoomSignedCourseFields = Omit<
+  RoomSignedCourse,
+  "version" | "expiresAt"
+>;
+
+export async function signRoomCourse(
+  secret: string,
+  fields: RoomSignedCourseFields,
+  now = Date.now(),
+) {
+  const signedCourse: RoomSignedCourse = roomSignedCourseSchema.parse({
+    ...fields,
+    version: 1,
+    expiresAt: now + ROOM_TOKEN_LIFETIME_MS,
+  });
+  const payload = toBase64Url(encoder.encode(JSON.stringify(signedCourse)));
+  const signed = `${payload}.${await sign(secret, COURSE_PURPOSE, payload)}`;
+  // Too long for its message, as a token would be for its URL.
+  if (signed.length > ROOM_SIGNED_COURSE_MAX_CHARS) {
+    throw new RoomTokenTooLongError();
   }
-  if (!parsed.success) return null;
-  const { expiresAt } = parsed.data;
-  return expiresAt < now ||
-    expiresAt > now + ROOM_TOKEN_LIFETIME_MS + ROOM_TOKEN_CLOCK_SKEW_MS
-    ? null
-    : parsed.data;
+  return signed;
+}
+
+/** A course the app signed that has not expired, or null. */
+export async function readRoomCourse(
+  secret: string,
+  signed: string,
+  now = Date.now(),
+) {
+  const read = await readSigned(
+    secret,
+    COURSE_PURPOSE,
+    roomSignedCourseSchema,
+    signed,
+    ROOM_SIGNED_COURSE_MAX_CHARS,
+  );
+  return read && unexpired(read.expiresAt, now) ? read : null;
 }
 
 /**

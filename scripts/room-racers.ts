@@ -266,7 +266,7 @@ async function main() {
       });
       const kart = karts[index % karts.length];
       return race(`${server}/v1/rooms/${code}?token=${token}`, origin, {
-        course,
+        app,
         kartId: kart.id,
         mass: kart.contact.mass,
         // A little apart, so they spread out.
@@ -288,11 +288,11 @@ function race(
   url: string,
   origin: string,
   {
-    course,
+    app,
     kartId,
     mass,
     speed,
-  }: { course: RoomCourse; kartId: string; mass: number; speed: number },
+  }: { app: string; kartId: string; mass: number; speed: number },
 ) {
   // Node's WebSocket (undici) takes headers, so it can send an Origin.
   const socket = new WebSocket(url, {
@@ -308,6 +308,19 @@ function race(
   let snapshot: Extract<RoomServerMessage, { type: "room" }> | null = null;
   let driving: ReturnType<typeof setInterval> | null = null;
   let pushes = new Pushes();
+  // The room's course, which its host may change between races.
+  let course: { id: string; revision: number; gates: RoomCourse } | null = null;
+  async function roomCourse(id: string, revision: number) {
+    if (course?.id !== id || course.revision !== revision) {
+      const response = await fetch(
+        `${app}/api/courses/${id}/published?revision=${revision}`,
+      );
+      if (!response.ok) throw new Error(`Course ${id}: ${response.status}`);
+      const published = await response.json();
+      course = { id, revision, gates: createRoomCourse(published.document) };
+    }
+    return course.gates;
+  }
 
   const pings = setInterval(() => send({ type: "ping", t: Date.now() }), 1_000);
   socket.addEventListener("message", (event) => {
@@ -327,11 +340,18 @@ function race(
       send({ type: "choose_kart", kartId });
     }
     if (message.phase === "loading" && entry) {
-      send({ type: "loaded", raceId: message.race!.id });
+      const raceId = message.race!.id;
+      roomCourse(message.courseId, message.courseRevision).then(
+        () => send({ type: "loaded", raceId }),
+        (error: unknown) => {
+          console.error(error instanceof Error ? error.message : error);
+          send({ type: "sit_out", raceId });
+        },
+      );
     }
-    if (message.phase === "racing" && entry && !driving) {
+    if (message.phase === "racing" && entry && !driving && course) {
       pushes = new Pushes();
-      driving = drive(entry.slot, message.race!.id);
+      driving = drive(course.gates, entry.slot, message.race!.id);
     }
     if (message.phase !== "racing" && driving) {
       clearInterval(driving);
@@ -344,7 +364,7 @@ function race(
     if (driving) clearInterval(driving);
   });
 
-  function drive(slot: number, raceId: string) {
+  function drive(course: RoomCourse, slot: number, raceId: string) {
     const { points, crossings } = racingLine(course, slot);
     let crossed = 0;
     let lastT = -1;

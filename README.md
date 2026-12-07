@@ -95,5 +95,5 @@ context recovery.
 - `tests/`: deterministic pure, browser, and real-database verification.
 
 The rough course is the permanent engineering sandbox and the kart builder's
-test-drive course. The solo time trial races the separate player-facing
-`falls-view-park` course.
+test-drive course. Time trials and rooms race the player-facing courses,
+`falls-view-park` first.

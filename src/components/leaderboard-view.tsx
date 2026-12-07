@@ -5,7 +5,10 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-import { FALLS_VIEW_PARK_COURSE_ID } from "@/game/course/course-ids";
+import {
+  DEFAULT_RACE_COURSE_ID,
+  LEGACY_LINK_COURSE_ID,
+} from "@/game/course/course-ids";
 import {
   type HeldRunNote,
   type HeldRunWait,
@@ -22,7 +25,12 @@ import { medalForRank } from "@/game/race/race-medals";
 import { formatRaceTime } from "@/game/race/race-presentation";
 import { courseBoardPath, SCORE_BOARD_PATH } from "@/lib/leaderboard-path";
 import { fetchScores } from "@/lib/scores-client";
-import { copyLink, ghostLinkUrl, copyNoteFor } from "@/lib/share-link";
+import {
+  copyLink,
+  copyNoteFor,
+  ghostLinkPath,
+  ghostLinkUrl,
+} from "@/lib/share-link";
 
 import { ActionHint } from "./action-hint";
 import { CourseSelector } from "./course-selector";
@@ -74,9 +82,10 @@ async function loadScores(): Promise<ScoresState> {
   return scores ? { scores, status: "ready" } : { status: "unavailable" };
 }
 
-// Offered before the scores name the courses, and if they cannot be loaded.
+// Offered before the scores name the courses, and if they cannot be loaded:
+// the first course offered (Falls View Park).
 const KNOWN_COURSES = [
-  { courseId: FALLS_VIEW_PARK_COURSE_ID, courseName: "Falls View Park" },
+  { courseId: DEFAULT_RACE_COURSE_ID, courseName: "Falls View Park" },
 ];
 
 const time = (microseconds: number) => formatRaceTime(microseconds, 3);
@@ -119,7 +128,7 @@ export function LeaderboardView() {
   const courseId =
     params.get("course") ??
     (params.has("board") || params.has("sort")
-      ? FALLS_VIEW_PARK_COURSE_ID
+      ? LEGACY_LINK_COURSE_ID
       : null);
   const boardNumber =
     courseId === null ? null : parseBoardNumber(params.get("board"));
@@ -264,17 +273,17 @@ export function LeaderboardView() {
   // The held run's outcome belongs to its course: shown on that course's
   // current board, and on the score board by the course's name.
   const heldCourseId = heldRun?.note
-    ? (heldRun.note.courseId ?? FALLS_VIEW_PARK_COURSE_ID)
+    ? (heldRun.note.courseId ?? LEGACY_LINK_COURSE_ID)
     : null;
   const heldRunOutcome =
     heldRun?.note && heldCourseId !== null
       ? { boardPath: courseBoardPath(heldCourseId), note: heldRun.note }
       : null;
 
-  async function copyGhostLink(username: string) {
+  async function copyGhostLink(username: string, boardCourseId: string) {
     // Cleared first, so a repeated note is announced again.
     setCopyNote(null);
-    const outcome = await copyLink(ghostLinkUrl(username));
+    const outcome = await copyLink(ghostLinkUrl(username, boardCourseId));
     setCopyNote(copyNoteFor(outcome));
     if (outcome !== "copied") return;
     setCopiedUsername(username);
@@ -584,7 +593,7 @@ export function LeaderboardView() {
                         aria-label={`Race @${entry.username}'s ghost`}
                         className={rowActionClass}
                         data-controller-default={entry.viewer ? "true" : undefined}
-                        href={`/?ghost=${encodeURIComponent(entry.username)}&from=leaderboard`}
+                        href={`${ghostLinkPath(entry.username, courseId)}&from=leaderboard`}
                       >
                         <RaceGhostIcon />
                       </Link>
@@ -601,7 +610,9 @@ export function LeaderboardView() {
                         aria-label={`Copy @${entry.username}'s ghost link`}
                         className={rowActionClass}
                         type="button"
-                        onClick={() => void copyGhostLink(entry.username)}
+                        onClick={() =>
+                          void copyGhostLink(entry.username, courseId)
+                        }
                       >
                         {copiedUsername === entry.username ? (
                           <CheckIcon />

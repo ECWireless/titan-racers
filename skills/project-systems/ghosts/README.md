@@ -1,13 +1,14 @@
 # Ghost System
 
-**Maturity:** Validated (PRs 5.1–5.5, 2026-11-03).
+**Maturity:** Validated (PRs 5.1–5.5, 2026-11-03; the Ghost setting and
+links that name their course, PR 8.6, 2026-12-07).
 
 ## Purpose And Scope
 
 How Titan Racers records races and replays your best as a ghost, following
 the [ghost standard](../../game-concepts/ghosts/README.md). It owns the
 recording format, the recorder, playback, the ghost kart's look, the
-per-device best, which ghost a race takes, and the Ghost switch.
+per-device best, which ghost a race takes, and the Ghost setting.
 
 A logged-in racer's best is stored and checked by the
 [leaderboard](../leaderboard/README.md).
@@ -21,23 +22,24 @@ A logged-in racer's best is stored and checked by the
   (time-scaled Hermite positions, shorter-arc rotation blend, reset holds).
 - `src/game/ghost/ghost-kart-visual.ts`: the ghost kart, drawn from its own
   document through `createKartAssemblyVisual`.
-- `src/game/ghost/device-ghost.ts`: the per-device best, the ghost choice,
-  and the Ghost switch in `localStorage` (with a subscription, so home's No
-  ghost choice and the pause-menu switch stay in step), and reading a ghost
-  record.
+- `src/game/ghost/device-ghost.ts`: the per-device best, the Ghost setting
+  in `localStorage` (Course best, Your best, or Off, kept over the two keys
+  that held the old ghost choice and switch, with a subscription so home's
+  menu and the pause menu stay in step), and reading a ghost record.
 - `src/game/ghost/board-ghost.ts`: fetching the board's course best, your
   account best, or a named racer's best
   (`GET /api/leaderboards/[courseId]/ghost`).
-- `src/components/play-home.tsx`: a time trial's ghost choice (a ghost
-  link's racer, Course best, Your best, or No ghost, which is the Ghost
-  switch), and loading the board's ghost before a solo race mounts.
+- `src/components/play-home.tsx`: reading a ghost link's racer and course,
+  the Ghost setting in home's menu, and loading the board's ghost before a
+  solo race mounts.
 - A ghost link's preview belongs to
   [`leaderboard`](../leaderboard/README.md).
 - `src/lib/share-link.ts`: ghost link URLs and copying them, for the
   result screen's Copy link and the leaderboard rows'.
 - `src/components/solo-time-trial-canvas.tsx`: recording in the post-physics
   step, posing in the render loop, keeping a new best at finish, and the
-  pause-menu switch (`src/components/setting-switch.tsx`).
+  pause menu's Ghost setting (`GhostSetting` in
+  `src/components/setting-switch.tsx`).
 
 ## Behavior And Invariants
 
@@ -46,20 +48,34 @@ A logged-in racer's best is stored and checked by the
   reset. The recorded pose is the kart root (centre of mass, the point gates
   test) and the assembly rotation; a ghost's visual sits at
   `root + rotation × −centreOfMass` of its own kart.
-- A solo race on a board takes the course best by default, or your account
-  best if you choose your own. Without one (an empty board, a guest, a failed
+- One Ghost setting serves every course: Course best (the default), Your
+  best, or Off. A solo race on a board takes the course best, or your
+  account best if the setting says your own. Without one (an empty board, a guest, a failed
   request, or a kart this build cannot draw) it races your best on this
   device. A board ghost is a record like a device best, built on the server
   from the best's recording and its kart revision. On a board kept across
   publications it carries over to the later revisions, named for the
   revision raced, though it was recorded on an earlier layout. Earlier
   course versions' boards serve no ghosts.
-- A ghost link, `/?ghost=<username>`, names a racer by their exact public
-  username, never an ID, and races their best on the course's current board
-  when opened, so it follows their improvements. Home offers it first in the
-  Ghost choice for that visit, and it shows even with the Ghost switch off.
-  A leaderboard row's Race button adds `&from=leaderboard`, a separate ghost
-  kind in run summaries, and opens home at the kart step.
+- In the pause menu, Off hides the ghost at once, and choosing the best
+  already running shows it at once. Choosing the other best takes effect
+  from the next Restart or Race again, with "Changes at the next restart."
+  under the setting until then.
+- A ghost link, `/?ghost=<username>&course=<course>`, names a racer by
+  their exact public username, never an ID, and races their best on that
+  course's current board when opened, so it follows their improvements. A
+  link with no course means Falls View Park (`LEGACY_LINK_COURSE_ID`), the
+  only course when such links were made. Home's challenge button names the
+  course beside the racer's time and skips the course step, and the race
+  shows that ghost whatever the Ghost setting says. A link to a course the
+  player is not offered opens plain home with a note. A leaderboard row's
+  Race button adds `&from=leaderboard`, a separate ghost kind in run
+  summaries, and opens home at the kart step.
+- In a linked racer's race the pause menu's setting gains a first choice,
+  "@name", checked at the start. Choosing it never changes the saved
+  setting. Off hides the racer's ghost and saves Off; choosing a best saves
+  it and races it from the next restart, and "@name" brings the racer back
+  the same way.
 - A run faster than the ghost raced is raced from the next Race again; the
   device keeps its own best whichever ghost was raced. Bests are
   keyed `titan-racers.ghost.v1:<course>:<revision or seed>:<physics>` and
@@ -84,7 +100,7 @@ A logged-in racer's best is stored and checked by the
   ([scene lighting](../scene-lighting/README.md)), so the ghost fades through
   its batches' `meshInstance.visible`, looked up every frame, rather than its
   material. Toggling `enabled` rebuilds the batch, so it is kept for rare
-  changes (finish, switch, Race again), and the pending rebuild runs at once
+  changes (finish, the setting, Race again), and the pending rebuild runs at once
   (`batcher.updateAll()`) so a fade applies from the first frame.
 - That rebuild can run before the race's first frame, which PlayCanvas's
   own first batching would double
@@ -95,9 +111,10 @@ A logged-in racer's best is stored and checked by the
 - `tests/ghost-trace.spec.ts`, `tests/ghost-playback.spec.ts`, and
   `tests/device-ghost.spec.ts`.
 - `tests/home.spec.ts` two-lap lifecycle: the recording's gate samples and
-  finish time, Race again installing the new best, hiding on the grid, the
-  switch hiding it while paused, and a ghost link's racer; sharing a new
-  best's ghost link.
+  finish time, and Race again installing the new best. The ghost test:
+  hiding on the grid, the setting's choices while paused, and a linked
+  racer's four choices. The link tests: a link's course and racer, and a
+  link to a course not on offer.
 - `tests/race-results.spec.ts` and `tests/leaderboard.spec.ts`: finding a
   racer's best by username, and each row's Race and Copy link.
 

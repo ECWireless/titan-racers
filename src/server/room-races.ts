@@ -1,7 +1,10 @@
 
 import { db } from "@/db/client";
 import { roomRaceEntries, roomRaces } from "@/db/schema";
-import { FALLS_VIEW_PARK_COURSE_ID } from "@/game/course/course-ids";
+import {
+  DEFAULT_RACE_COURSE_ID,
+  isRaceCourseId,
+} from "@/game/course/course-ids";
 import {
   ACCEPTED_PHYSICS_VERSIONS,
   CURRENT_PHYSICS_VERSION,
@@ -21,10 +24,12 @@ import {
   roomKartContact,
   roomPlayerKey,
   RoomTokenTooLongError,
+  signRoomCourse,
   signRoomToken,
 } from "@/game/room/room-signing";
 import {
   loadLatestCoursePublication,
+  type PersistedCoursePublication,
   wasCourseRevisionPublished,
 } from "@/server/course-repository";
 import { wasKartRevisionPublished } from "@/server/kart-repository";
@@ -33,10 +38,36 @@ import { loadOfficialKartRoster } from "@/server/official-kart-roster";
 /**
  * The app's side of private rooms: it signs who may join which room, and
  * stores each finished race the room server reports. Rooms race official
- * karts on Falls View Park; nothing here touches leaderboards.
+ * karts on published courses; nothing here touches leaderboards.
  */
 
 export class RoomsUnavailableError extends Error {}
+
+/** A course a room can't race: not listed, never published, or too big. */
+export class RoomCourseRefusedError extends Error {}
+
+type CoursePublication = Pick<
+  PersistedCoursePublication,
+  "courseId" | "document" | "revision"
+>;
+
+/**
+ * A published course as a room races it, or null if it has more
+ * checkpoints or doors than a room's token or signed course carries.
+ */
+function roomCourseOf({ courseId, document, revision }: CoursePublication) {
+  if (
+    document.checkpoints.length > ROOM_COURSE_CHECKPOINT_LIMIT ||
+    document.objects.filter(({ door }) => door).length > ROOM_DOOR_LIMIT
+  ) {
+    return null;
+  }
+  return {
+    courseId,
+    courseRevision: revision,
+    course: createRoomCourse(document),
+  };
+}
 
 export function roomServerSecret() {
   const secret = process.env.ROOM_SERVER_SECRET?.trim() ?? "";
@@ -56,7 +87,7 @@ export async function issueRoomToken(
 ) {
   const secret = roomServerSecret();
   const [publication, roster] = await Promise.all([
-    loadLatestCoursePublication(FALLS_VIEW_PARK_COURSE_ID),
+    loadLatestCoursePublication(DEFAULT_RACE_COURSE_ID),
     loadOfficialKartRoster(),
   ]).catch(() => {
     // The error itself can name database hosts, so it stays out of logs.
@@ -64,25 +95,16 @@ export async function issueRoomToken(
     throw new RoomsUnavailableError();
   });
   // A bundled roster means the database is out, so no result could be kept.
-  // A course with more checkpoints or doors than a token carries can't
-  // host rooms.
-  if (
-    !publication ||
-    publication.document.checkpoints.length > ROOM_COURSE_CHECKPOINT_LIMIT ||
-    publication.document.objects.filter(({ door }) => door).length >
-      ROOM_DOOR_LIMIT ||
-    roster.source !== "published" ||
-    roster.karts.length === 0
-  ) {
+  // A room opens on the default course; its host may choose another.
+  const course = publication && roomCourseOf(publication);
+  if (!course || roster.source !== "published" || roster.karts.length === 0) {
     throw new RoomsUnavailableError();
   }
   const fields = {
     protocol: ROOM_PROTOCOL,
     room: roomCode,
     join,
-    courseId: publication.courseId,
-    courseRevision: publication.revision,
-    course: createRoomCourse(publication.document),
+    ...course,
     physicsVersion: CURRENT_PHYSICS_VERSION,
     karts: roster.karts.map(({ runtime }) => ({
       id: runtime.kartId,
@@ -105,6 +127,37 @@ export async function issueRoomToken(
     }
     throw error;
   });
+}
+
+/**
+ * A listed course's latest published revision, signed for one room, which
+ * its host sends the room to race it. Rooms race only published courses,
+ * even in development, since only their results are stored.
+ */
+export async function issueRoomCourse(
+  roomCode: string,
+  courseId: string,
+  loadPublication: (
+    courseId: string,
+  ) => Promise<CoursePublication | null> = loadLatestCoursePublication,
+) {
+  if (!isRaceCourseId(courseId)) throw new RoomCourseRefusedError();
+  const secret = roomServerSecret();
+  const publication = await loadPublication(courseId).catch(() => {
+    // The error itself can name database hosts, so it stays out of logs.
+    console.error("Room course lookup failed.");
+    throw new RoomsUnavailableError();
+  });
+  const course = publication && roomCourseOf(publication);
+  if (!course) throw new RoomCourseRefusedError();
+  return signRoomCourse(secret, { room: roomCode, ...course }).catch(
+    (error: unknown) => {
+      if (error instanceof RoomTokenTooLongError) {
+        throw new RoomCourseRefusedError();
+      }
+      throw error;
+    },
+  );
 }
 
 /** Why a report can never be stored; retrying won't change it. */

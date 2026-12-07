@@ -18,8 +18,12 @@ import {
   BUNDLED_COURSE_DOCUMENTS,
   type CourseDocument,
 } from "@/game/course/course-document";
-import { FALLS_VIEW_PARK_COURSE_ID } from "@/game/course/course-ids";
+import { isOfficialCourseId } from "@/game/course/course-ids";
 import { publishedCourseRuntimeSchema } from "@/game/course/course-publication";
+import {
+  fetchOfferedCourses,
+  type OfferedCourse,
+} from "@/game/course/offered-courses";
 import { useControllerMenuNavigation } from "@/game/input/use-controller-menu-navigation";
 import { pauseKartThumbnailRendering } from "@/game/kart/kart-thumbnail-renderer";
 import { RACE_LAP_COUNT } from "@/game/race/race-course";
@@ -104,6 +108,24 @@ async function loadRoomCourse(courseId: string, revision: number) {
 }
 
 /**
+ * A course the app signed for this room, which the host sends the room to
+ * race it; null when the app refuses it, as one not published.
+ */
+async function signedRoomCourse(code: string, courseId: string) {
+  const response = await fetch(`/api/rooms/${code}/course`, {
+    body: JSON.stringify({ courseId }),
+    cache: "no-store",
+    headers: { "content-type": "application/json" },
+    method: "POST",
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (response.status >= 400 && response.status < 500) return null;
+  if (!response.ok) throw new Error(String(response.status));
+  const { course } = (await response.json()) as { course: string };
+  return course;
+}
+
+/**
  * A room's page. `join` comes from the link that opened it (`?join=new`
  * from Create room, `?join=code` from a typed code).
  */
@@ -149,6 +171,32 @@ export function RoomPlay({ code, join }: { code: string; join: RoomJoin }) {
       cancelled = true;
     };
   }, []);
+
+  // The courses a host may choose from; without them, the room's alone.
+  const [offeredCourses, setOfferedCourses] = useState<
+    OfferedCourse[] | null
+  >(null);
+  useEffect(() => {
+    let cancelled = false;
+    void fetchOfferedCourses()
+      .then((courses) => {
+        if (!cancelled) setOfferedCourses(courses);
+      })
+      .catch(() => {
+        if (!cancelled) setOfferedCourses([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  // Why the host's choice of course didn't reach the room, for the course
+  // the room had then.
+  const [courseProblem, setCourseProblem] = useState<{
+    courseId: string;
+    message: string;
+  } | null>(null);
+  // Only the latest choice is sent, however the requests return.
+  const courseRequestRef = useRef(0);
 
   const [activeRace, setActiveRace] = useState<ActiveRace | null>(null);
   // Why this page sits a race out, shown until that race is over.
@@ -255,9 +303,45 @@ export function RoomPlay({ code, join }: { code: string; join: RoomJoin }) {
     window.location.assign("/");
   }
 
+  function chooseCourse(courseId: string) {
+    if (!connection || !view.room) return;
+    const roomCourseId = view.room.courseId;
+    // Pressing the room's own course calls off a choice on its way.
+    const request = ++courseRequestRef.current;
+    setCourseProblem(null);
+    if (courseId === roomCourseId) return;
+    void signedRoomCourse(code, courseId)
+      .then((course) => {
+        if (request !== courseRequestRef.current) return;
+        if (course && connection.getView().status === "open") {
+          // The room's next snapshot marks it chosen.
+          connection.send({ type: "choose_course", course });
+        } else if (course) {
+          // The connection dropped meanwhile, so the room never heard.
+          setCourseProblem({
+            courseId: roomCourseId,
+            message: "Couldn't change the course. Try again.",
+          });
+        } else {
+          setCourseProblem({
+            courseId: roomCourseId,
+            message: "That course can't be raced here yet.",
+          });
+        }
+      })
+      .catch(() => {
+        if (request !== courseRequestRef.current) return;
+        setCourseProblem({
+          courseId: roomCourseId,
+          message: "Couldn't change the course. Try again.",
+        });
+      });
+  }
+
   function chooseKart(kartId: string) {
     // Inside the click: iPhone Safari allows race sound only from one.
     unlockRaceAudio();
+    setCourseProblem(null);
     connection?.send({ type: "choose_kart", kartId });
   }
 
@@ -302,7 +386,11 @@ export function RoomPlay({ code, join }: { code: string; join: RoomJoin }) {
           onRaceAgain={() => {
             const kartId = activeRace.kart.document.kartId;
             leaveRace();
-            chooseKart(kartId);
+            // On another course since, the lobby shows it first: no one
+            // is ready on a course they haven't seen.
+            if (room.courseId === activeRace.course.courseId) {
+              chooseKart(kartId);
+            }
           }}
           />
       </>
@@ -315,18 +403,23 @@ export function RoomPlay({ code, join }: { code: string; join: RoomJoin }) {
       <RoomLobby
         code={code}
         karts={karts}
+        offeredCourses={offeredCourses}
         problem={
           raceProblem && raceProblem.raceId === room.race?.id
             ? raceProblem.message
-            : null
+            : courseProblem && courseProblem.courseId === room.courseId
+              ? courseProblem.message
+              : null
         }
         room={room}
         you={you}
+        onChooseCourse={chooseCourse}
         onChooseKart={chooseKart}
         onLeave={leaveRoom}
         onStart={() => {
           unlockRaceAudio();
           setRaceProblem(null);
+          setCourseProblem(null);
           connection?.send({ type: "start" });
         }}
         />
@@ -411,18 +504,23 @@ function RoomMessage({
 function RoomLobby({
   code,
   karts,
+  offeredCourses,
   problem,
   room,
   you,
+  onChooseCourse,
   onChooseKart,
   onLeave,
   onStart,
 }: {
   code: string;
   karts: PlayableOfficialKart[];
+  /** Null while loading, and empty if they couldn't be. */
+  offeredCourses: OfferedCourse[] | null;
   problem: string | null;
   room: RoomSnapshot;
   you: string;
+  onChooseCourse: (courseId: string) => void;
   onChooseKart: (kartId: string) => void;
   onLeave: () => void;
   onStart: () => void;
@@ -471,11 +569,26 @@ function RoomLobby({
   ).length;
   const away = room.players.some(({ connected }) => !connected);
   const racing = room.race !== null;
-  // The host chooses the course; the official circuit is the only one yet.
-  const course =
-    room.courseId === FALLS_VIEW_PARK_COURSE_ID
-      ? BUNDLED_COURSE_DOCUMENTS[FALLS_VIEW_PARK_COURSE_ID]
-      : null;
+  // The room's course is always shown, by its published name if the list
+  // has it. The host sees every offered course beside it.
+  const roomCourseName =
+    offeredCourses?.find(({ courseId }) => courseId === room.courseId)?.name ??
+    (isOfficialCourseId(room.courseId)
+      ? BUNDLED_COURSE_DOCUMENTS[room.courseId].name
+      : null);
+  const roomCourse =
+    roomCourseName === null
+      ? null
+      : { courseId: room.courseId, name: roomCourseName };
+  const roomOnly = roomCourse ? [roomCourse] : [];
+  const offered = offeredCourses ?? [];
+  const courses = !host
+    ? roomOnly
+    : offered.some(({ courseId }) => courseId === room.courseId)
+      ? offered
+      : [...roomOnly, ...offered];
+  // Only in the lobby: a race is run on the course it started with.
+  const canChooseCourse = host && !racing;
   const kartName = (kartId: string | null) =>
     karts.find(({ document }) => document.kartId === kartId)?.document.name ??
     null;
@@ -495,6 +608,8 @@ function RoomLobby({
     startNote = "Share the code: a race needs at least 2 players.";
   } else if (host && !me?.ready) {
     startNote = "Choose your kart to start the race.";
+  } else if (!me?.ready) {
+    startNote = "Choose your kart to race.";
   } else if (ready < ROOM_MIN_RACERS) {
     startNote = away
       ? "Waiting for everyone to reconnect and choose a kart."
@@ -639,19 +754,27 @@ function RoomLobby({
           <h2 className={LABEL} id="room-course-label">
             {host ? "Choose the course" : "Course · chosen by the host"}
           </h2>
-          {course ? (
+          {courses.length > 0 ? (
             <div
               aria-labelledby="room-course-label"
               className="grid gap-4 md:grid-cols-3"
               role="group"
             >
-              <HomeCourseCard
-                chosen
-                controllerDefault={false}
-                course={course}
-                laps={RACE_LAP_COUNT}
-                onChoose={host ? () => undefined : undefined}
-              />
+              {courses.map((course) => (
+                <HomeCourseCard
+                  chosen={course.courseId === room.courseId}
+                  controllerDefault={false}
+                  course={course}
+                  key={course.courseId}
+                  // Every course races this many laps, in a room as solo.
+                  laps={RACE_LAP_COUNT}
+                  onChoose={
+                    canChooseCourse
+                      ? () => onChooseCourse(course.courseId)
+                      : undefined
+                  }
+                />
+              ))}
             </div>
           ) : null}
         </div>
@@ -890,8 +1013,7 @@ function RoomRace({
 
   // As on home, the race counts as uncovered once the screen starts to fade.
   const covered = cover === "on";
-  const enclosure =
-    BUNDLED_COURSE_DOCUMENTS[FALLS_VIEW_PARK_COURSE_ID].enclosure;
+  const enclosure = activeRace.course.enclosure;
   const youFinished = yourEntry?.finishMicroseconds != null;
   const yourPlace = race
     ? race.entrants.findIndex(({ id }) => id === you) + 1

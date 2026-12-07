@@ -54,6 +54,7 @@ import {
   loadRacerStanding,
 } from "../src/server/leaderboard";
 import { drawSocialCard } from "../src/app/social-card/card";
+import { findGhostLinkStanding } from "../src/server/ghost-link-preview";
 import { ghostLinkMetadata } from "../src/lib/social-metadata";
 import { issueRunTicket, readRunTicket } from "../src/server/run-tickets";
 import { loadScoreBoard } from "../src/server/scores";
@@ -721,6 +722,7 @@ test.describe("verified runs", () => {
     // Its preview names their time and rank, and draws as a card.
     const standing = await loadRacerStanding(board.courseId, username!);
     expect(standing).toEqual({
+      courseId: board.courseId,
       courseName: FALLS_VIEW_PARK_DOCUMENT.name,
       entries: 2,
       rank: 2,
@@ -734,8 +736,31 @@ test.describe("verified runs", () => {
     );
     const [image] = preview.openGraph!.images as Array<{ url: string }>;
     expect(image.url).toBe(
-      `/social-card?racer=${username}&v=${slow.timeMicroseconds}-2-2`,
+      `/social-card?racer=${username}&course=${board.courseId}&v=${slow.timeMicroseconds}-2-2`,
     );
+    // A link's preview looks the racer up on the course it names, or the
+    // default course when it names none; a course not listed (as this
+    // test's own) is never looked up, though the racer has a best there.
+    const looked: string[] = [];
+    const lookUp = async (courseId: string) => {
+      looked.push(courseId);
+      return standing;
+    };
+    await expect(
+      findGhostLinkStanding(username, "longeron-crossing", lookUp),
+    ).resolves.toEqual(standing);
+    await expect(
+      findGhostLinkStanding(username, undefined, lookUp),
+    ).resolves.toEqual(standing);
+    for (const course of [board.courseId, "no-such-course", ["a", "b"]]) {
+      await expect(
+        findGhostLinkStanding(username, course, lookUp),
+      ).resolves.toBeNull();
+    }
+    expect(looked).toEqual(["longeron-crossing", "falls-view-park"]);
+    await expect(
+      findGhostLinkStanding(username, board.courseId),
+    ).resolves.toBeNull();
     const card = await drawSocialCard(standing, {});
     expect(card.headers.get("content-type")).toBe("image/png");
     expect((await card.arrayBuffer()).byteLength).toBeGreaterThan(50_000);

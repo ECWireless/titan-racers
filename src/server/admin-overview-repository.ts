@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
-import { CURRENT_GUEST_COURSE_ID } from "@/game/course/course-ids";
+import { RACE_COURSE_IDS } from "@/game/course/course-ids";
 import {
   createOfficialKartRosterDocuments,
   OFFICIAL_KART_IDS,
@@ -51,9 +51,14 @@ export async function loadAdminOverview(
   range: GameplayDashboardRange,
   timeZone: string,
   now = new Date(),
-  courseId: string = CURRENT_GUEST_COURSE_ID,
+  courses: readonly string[] = RACE_COURSE_IDS,
 ): Promise<AdminOverview> {
   const since = await loadRangeStart(range, timeZone, now);
+  // Counts cover every course players race (or the one a test names).
+  const courseIds = sql.join(
+    courses.map((id) => sql`${id}`),
+    sql`, `,
+  );
   const bucket = range === "all" ? "week" : "day";
   const unit = sql.raw(`'${bucket}'`);
   const startedSince = since ? sql`and started_at >= ${since}` : sql``;
@@ -70,7 +75,7 @@ export async function loadAdminOverview(
         select date_trunc(${unit}, started_at at time zone ${timeZone}) as bucket,
           outcome, user_id
         from gameplay_runs
-        where course_id = ${courseId} ${startedSince}
+        where course_id in (${courseIds}) ${startedSince}
       ), buckets as (
         select generate_series(
           coalesce(
@@ -104,12 +109,12 @@ export async function loadAdminOverview(
         count(*) filter (where ghost = 'shared_link')::int as ghost_shared_link,
         count(*) filter (where ghost = 'leaderboard_racer')::int as ghost_leaderboard_racer
       from gameplay_runs
-      where course_id = ${courseId} ${startedSince}
+      where course_id in (${courseIds}) ${startedSince}
     `),
     db.execute<{ kart_id: string; races: number }>(sql`
       select kart_id, count(*)::int as races
       from gameplay_runs
-      where course_id = ${courseId} ${startedSince}
+      where course_id in (${courseIds}) ${startedSince}
         and kart_id in (${sql.join(
           OFFICIAL_KART_IDS.map((id) => sql`${id}`),
           sql`, `,
@@ -164,7 +169,7 @@ export async function loadAdminOverview(
           ) as board_before
         from race_results result
         join leaderboards board on board.id = result.leaderboard_id
-        where board.course_id = ${courseId}
+        where board.course_id in (${courseIds})
       )
       select count(*) filter (where status = 'verified')::int as verified,
         count(*) filter (where status = 'rejected')::int as rejected,
@@ -196,7 +201,7 @@ export async function loadAdminOverview(
           as everyone_left
       from room_races race
       left join room_race_entries entry on entry.race_id = race.id
-      where race.course_id = ${courseId}
+      where race.course_id in (${courseIds})
         ${since ? sql`and race.ended_at >= ${since}` : sql``}
     `),
   ]);

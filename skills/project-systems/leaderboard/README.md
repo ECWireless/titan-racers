@@ -41,9 +41,10 @@ course versions' boards stay to look at, read-only.
   `generateMetadata`, `src/lib/social-metadata.ts`, and
   `src/app/social-card/`: link previews. Every page shares one card (a
   graded shot from the levee), and a ghost link's page and card show the
-  racer's current best, rank, and course, looked up by exact username. A
-  racer not found, or a lookup that fails or takes over 2 s, gives the plain
-  preview. The card's address carries the time, rank, and entries, so a
+  racer's current best, rank, and course, looked up by exact username on
+  the link's course (Falls View Park when it names none). A racer not
+  found, a course off the list (checked before any lookup), or a lookup
+  that fails or takes over 2 s, gives the plain preview. The card's address carries the time, rank, and entries, so a
   change gets a new picture past preview caches.
 - `src/app/api/runs/tickets/route.ts`, `src/app/api/runs/route.ts`,
   `src/app/api/leaderboards/[courseId]/route.ts`, and its `ghost/route.ts`.
@@ -63,8 +64,9 @@ course versions' boards stay to look at, read-only.
   screen. It opens on the score board (`src/components/score-board.tsx`),
   and `src/components/course-selector.tsx` opens each course's board
   (`?course=<id>`, built by `src/lib/leaderboard-path.ts`), with each
-  row's Race and Copy link buttons for that racer's ghost
-  ([ghosts](../ghosts/README.md)), and the Course versions list. The page's
+  row's Race and Copy link buttons for that racer's ghost on that
+  board's course ([ghosts](../ghosts/README.md)), and the Course versions
+  list. The page's
   controller and arrow-key navigation belongs to
   [editor controller input](../editor-controller-input/README.md).
 - `src/components/held-run-status.tsx`: what became of a kept run, on its
@@ -86,7 +88,7 @@ course versions' boards stay to look at, read-only.
 
 1. A run start sends the course and kart IDs, their revisions, and the
    physics version to `POST /api/runs/tickets`. A racer with a username
-   racing `LEADERBOARD_COURSE_IDS` in an official kart at a revision that
+   racing a listed course (`RACE_COURSE_IDS`) in an official kart at a revision that
    was ever published, on a course revision on its current board, under the
    current physics, gets a ticket: the
    race, the racer, an ID, and the issue time, signed with HMAC-SHA256 under

@@ -4,6 +4,9 @@ import {
   type DeviceGhost,
   keepDeviceGhostIfBest,
   readDeviceGhost,
+  readGhostSetting,
+  subscribeGhostSetting,
+  writeGhostSetting,
 } from "../src/game/ghost/device-ghost";
 import { createBalancedKartDocument } from "../src/game/kart/balanced-kart-document";
 import { CURRENT_PHYSICS_VERSION } from "../src/game/physics/physics-version";
@@ -148,4 +151,35 @@ test("reads back a ghost kept before the kart schema changed", () => {
   }
   const stored = readDeviceGhost("falls-view-park", 10);
   expect(stored?.kart.document).toEqual(expected);
+});
+
+test("presents the stored ghost choice and switch as one setting", () => {
+  const CHOICE = "titan-racers.ghost-choice.v1";
+  const SWITCH = "titan-racers.ghost-switch.v1";
+  // Read from the keys players already have, before this session writes.
+  expect(readGhostSetting()).toBe("course_best");
+  storage.setItem(CHOICE, "own_best");
+  expect(readGhostSetting()).toBe("own_best");
+  storage.setItem(SWITCH, "off");
+  expect(readGhostSetting()).toBe("off");
+  storage.setItem(SWITCH, "on");
+  expect(readGhostSetting()).toBe("own_best");
+
+  const heard: string[] = [];
+  const unsubscribe = subscribeGhostSetting(() => heard.push(readGhostSetting()));
+  // Off leaves the stored choice as it was.
+  writeGhostSetting("off");
+  expect([storage.getItem(SWITCH), storage.getItem(CHOICE)]).toEqual([
+    "off",
+    "own_best",
+  ]);
+  writeGhostSetting("course_best");
+  expect([storage.getItem(SWITCH), storage.getItem(CHOICE)]).toEqual([
+    "on",
+    "course_best",
+  ]);
+  unsubscribe();
+  writeGhostSetting("own_best");
+  expect(heard).toEqual(["off", "course_best"]);
+  expect(readGhostSetting()).toBe("own_best");
 });

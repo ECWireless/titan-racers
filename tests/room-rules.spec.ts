@@ -31,7 +31,10 @@ import {
   RoomLog,
   type RoomLogLine,
 } from "../src/game/room/room-log";
-import type { RoomToken } from "../src/game/room/room-signing";
+import type {
+  RoomSignedCourse,
+  RoomToken,
+} from "../src/game/room/room-signing";
 import {
   crossingAt,
   kartAt,
@@ -200,7 +203,6 @@ test.describe("room joining", () => {
     for (const overrides of [
       { protocol: ROOM_PROTOCOL + 1 },
       { physicsVersion: "older-physics" },
-      { courseId: "another-course" },
     ]) {
       expect(
         run(state, { type: "join", now: 1, token: token("b", {}, overrides) })
@@ -872,6 +874,101 @@ test.describe("room deadlines", () => {
   });
 });
 
+test.describe("the room's course", () => {
+  const OTHER_COURSE = straightRoomCourse(2, [15]);
+  function signedCourse(
+    overrides: Partial<RoomSignedCourse> = {},
+  ): RoomSignedCourse {
+    return {
+      version: 1,
+      room: "abcde",
+      expiresAt: 1,
+      courseId: "longeron-crossing",
+      courseRevision: 1,
+      course: OTHER_COURSE,
+      ...overrides,
+    };
+  }
+  const choose = (
+    state: RoomState,
+    playerId: string,
+    overrides: Partial<RoomSignedCourse> = {},
+  ) =>
+    run(state, {
+      type: "choose_course",
+      now: 1_500,
+      playerId,
+      course: signedCourse(overrides),
+    });
+
+  test("the host changes it in the lobby, and everyone chooses again", () => {
+    const state = lobby(2);
+    const outcome = choose(state, "p1");
+    expect(outcome.changed).toBe(true);
+    expect(outcome.state).toMatchObject({
+      courseId: "longeron-crossing",
+      courseRevision: 1,
+      course: OTHER_COURSE,
+    });
+    // Each kart stays remembered, but no one is ready.
+    expect(
+      outcome.state.players.map(({ kartId, ready }) => [kartId, ready]),
+    ).toEqual([
+      ["kestrel", false],
+      ["kestrel", false],
+    ]);
+    expect(roomSnapshot(outcome.state).courseId).toBe("longeron-crossing");
+    // The state it was given keeps its course.
+    expect(state.course).toBe(COURSE);
+  });
+
+  test("a guest, a race, another room, or the same course changes nothing", () => {
+    expect(choose(lobby(2), "p2").changed).toBe(false);
+    expect(choose(racing(2), "p1").state.courseId).toBe("falls-view-park");
+    const loading = run(lobby(2), {
+      type: "start",
+      now: 2_000,
+      playerId: "p1",
+      raceId: RACE,
+    }).state;
+    expect(choose(loading, "p1").changed).toBe(false);
+    expect(choose(lobby(2), "p1", { room: "fghjk" }).changed).toBe(false);
+    const same = choose(lobby(2), "p1", {
+      courseId: "falls-view-park",
+      courseRevision: 12,
+    });
+    expect(same.changed).toBe(false);
+    expect(same.state.players.every(({ ready }) => ready)).toBe(true);
+  });
+
+  test("stays for the next host, who may change it", () => {
+    let state = choose(lobby(2), "p1").state;
+    state = run(state, { type: "leave", now: 1_600, playerId: "p1" }).state;
+    expect(hostId(state)).toBe("p2");
+    expect(state.courseId).toBe("longeron-crossing");
+    state = choose(state, "p2", {
+      courseId: "falls-view-park",
+      courseRevision: 11,
+      course: COURSE,
+    }).state;
+    expect(state.courseId).toBe("falls-view-park");
+  });
+
+  test("a joiner races the room's course, whichever its token carries", () => {
+    const state = choose(lobby(1), "p1").state;
+    const joined = run(state, {
+      type: "join",
+      now: 1_700,
+      token: token("b"),
+    });
+    expect(joined.joined).toEqual({ playerId: "p2", replaced: false });
+    expect(joined.state).toMatchObject({
+      courseId: "longeron-crossing",
+      course: OTHER_COURSE,
+    });
+  });
+});
+
 test.describe("room protocol", () => {
   test("room codes are random and well formed", () => {
     const codes = new Set(Array.from({ length: 50 }, createRoomCode));
@@ -883,6 +980,14 @@ test.describe("room protocol", () => {
 
   test("parses messages strictly", () => {
     expect(parseClientMessage('{"type":"start"}')).toEqual({ type: "start" });
+    expect(
+      parseClientMessage(
+        JSON.stringify({
+          type: "choose_course",
+          course: `${"e".repeat(4_000)}.${"s".repeat(43)}`,
+        }),
+      ),
+    ).not.toBeNull();
     expect(
       parseClientMessage(
         JSON.stringify({
@@ -911,6 +1016,9 @@ test.describe("room protocol", () => {
       '{"type":"gate","raceId":"00000000-0000-4000-8000-000000000001","gates":1}',
       "not json",
       JSON.stringify({ type: "ping", t: 1, pad: "x".repeat(1_100) }),
+      // A signed course is a payload and a signature, and nothing else.
+      JSON.stringify({ type: "choose_course", course: "not signed" }),
+      JSON.stringify({ type: "choose_course", course: "abc.def" }),
       42,
     ]) {
       expect(parseClientMessage(frame)).toBeNull();

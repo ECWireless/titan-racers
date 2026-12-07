@@ -2,16 +2,20 @@ import { randomBytes } from "node:crypto";
 
 import { expect, test } from "@playwright/test";
 
+import { LONGERON_CROSSING_DOCUMENT } from "../src/game/course/course-document";
+import { createRoomCourse } from "../src/game/room/room-course";
 import {
   createRoomCode,
   parseServerMessage,
   ROOM_CLOSE,
+  ROOM_MAX_CLIENT_FRAME_CHARS,
   ROOM_PROTOCOL,
   roomRaceReportSchema,
   type RoomServerMessage,
 } from "../src/game/room/room-protocol";
 import {
   randomRoomPlayerKey,
+  signRoomCourse,
   signRoomToken,
   verifyRoomReport,
   type RoomTokenFields,
@@ -553,6 +557,58 @@ test("fills at four, gives a new tab the seat, and drops bad messages", async ()
   );
   expect(left.hostId).toBe(`p${Math.min(...seats)}`);
   for (const client of others.slice(1)) client.socket.close();
+});
+
+test("takes the host's signed course in the lobby, and refuses a frame over the cap", async () => {
+  const room = createRoomCode();
+  const host = await Client.signed(tokenFields(room));
+  await host.next((message) => message.type === "welcome");
+  const guest = await Client.signed(tokenFields(room));
+  await guest.next((message) => message.type === "welcome");
+  host.send({ type: "choose_kart", kartId: "kestrel" });
+  guest.send({ type: "choose_kart", kartId: "kestrel" });
+  await guest.next((m) => isRoom(m) && m.players.every(({ ready }) => ready));
+
+  const longeron = {
+    room,
+    courseId: "longeron-crossing",
+    courseRevision: 1,
+    course: createRoomCourse(LONGERON_CROSSING_DOCUMENT),
+  };
+  const signed = await signRoomCourse(SECRET, longeron);
+  const frame = JSON.stringify({ type: "choose_course", course: signed });
+  // Longer than the old 4,096-character cap, but within today's.
+  expect(frame.length).toBeGreaterThan(4_096);
+  expect(frame.length).toBeLessThanOrEqual(ROOM_MAX_CLIENT_FRAME_CHARS);
+  // A guest's, another room's, or an expired one changes nothing, and
+  // keeps its socket.
+  guest.send({ type: "choose_course", course: signed });
+  host.send({
+    type: "choose_course",
+    course: await signRoomCourse(SECRET, { ...longeron, room: createRoomCode() }),
+  });
+  host.send({
+    type: "choose_course",
+    course: await signRoomCourse(SECRET, longeron, Date.now() - 120_000),
+  });
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  expect(
+    guest.messages.some((m) => isRoom(m) && m.courseId !== "falls-view-park"),
+  ).toBe(false);
+  host.socket.send(frame);
+  const changed = await guest.next(
+    (m): m is Snapshot => isRoom(m) && m.courseId === "longeron-crossing",
+  );
+  expect(changed.courseRevision).toBe(1);
+  expect(changed.players.map(({ ready }) => ready)).toEqual([false, false]);
+
+  // A message that would pass, but for its frame's length.
+  guest.socket.send(
+    JSON.stringify({ type: "ping", t: 1 }) +
+      " ".repeat(ROOM_MAX_CLIENT_FRAME_CHARS),
+  );
+  expect(await guest.closed).toBe(ROOM_CLOSE.protocol);
+  host.socket.close(1000);
 });
 
 test("closes a socket that floods the room", async () => {

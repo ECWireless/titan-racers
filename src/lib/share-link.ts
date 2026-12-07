@@ -16,8 +16,15 @@ export function copyNoteFor(outcome: CopyOutcome) {
   return outcome === "copied" ? "Link copied." : "The link couldn't be copied.";
 }
 
-/** A racer's ghost link: it races their best on the current board. */
-export function ghostLinkUrl(username: string) {
-  return new URL(`/?ghost=${encodeURIComponent(username)}`, window.location.origin)
+/**
+ * A racer's ghost link: it races their best on the course's current board.
+ * New links always name the course; one without means the default course.
+ */
+export function ghostLinkPath(username: string, courseId: string) {
+  return `/?ghost=${encodeURIComponent(username)}&course=${encodeURIComponent(courseId)}`;
+}
+
+export function ghostLinkUrl(username: string, courseId: string) {
+  return new URL(ghostLinkPath(username, courseId), window.location.origin)
     .href;
 }

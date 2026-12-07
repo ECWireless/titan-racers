@@ -208,7 +208,7 @@ export async function saveCourseRevision(input: {
 
 /**
  * The newest publication, or the newest of one revision: a room races the
- * revision its first player loaded, even after a newer one is published.
+ * revision it chose its course at, even after a newer one is published.
  */
 export async function loadLatestCoursePublication(
   courseId: string,

@@ -1,9 +1,10 @@
-import { LEADERBOARD_COURSE_IDS } from "../course/course-ids";
+import { isRaceCourseId } from "../course/course-ids";
 import {
   type BoardGhost,
   type DeviceGhost,
   type GhostChoice,
   parseGhostRecord,
+  readDeviceGhost,
 } from "./device-ghost";
 
 /**
@@ -18,10 +19,7 @@ export async function fetchRaceGhost(
   courseRevision: number | null,
   choice: GhostChoice,
 ): Promise<BoardGhost | null> {
-  if (
-    courseRevision === null ||
-    !(LEADERBOARD_COURSE_IDS as readonly string[]).includes(courseId)
-  ) {
+  if (courseRevision === null || !isRaceCourseId(courseId)) {
     return null;
   }
   const best = choice === "course_best" ? "course" : "mine";
@@ -39,6 +37,31 @@ export async function fetchRaceGhost(
   } catch {
     return null;
   }
+}
+
+/** A solo race's ghost, and whether it is your best on this device. */
+export type RaceGhost = {
+  fromDevice: boolean;
+  ghost: DeviceGhost | null;
+  kind: BoardGhost["kind"];
+};
+
+/**
+ * The ghost a solo race takes once the board's is known: the board's, else
+ * your best on this device (read now, so it includes a run just kept).
+ */
+export function boardGhostOrDeviceBest(
+  boardGhost: BoardGhost | null,
+  courseId: string,
+  courseRevision: number | null,
+): RaceGhost {
+  return boardGhost
+    ? { fromDevice: false, ...boardGhost }
+    : {
+        fromDevice: true,
+        ghost: readDeviceGhost(courseId, courseRevision),
+        kind: "own_best",
+      };
 }
 
 /**

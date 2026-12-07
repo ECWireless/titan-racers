@@ -167,7 +167,7 @@ test.describe("admin overview Postgres integration", () => {
     const mergeId = randomUUID();
     try {
       // Sign-ups count every racer, so compare with the count before ours.
-      const { signUps } = (await loadAdminOverview("7d", "America/Denver", now, courseId))
+      const { signUps } = (await loadAdminOverview("7d", "America/Denver", now, [courseId]))
         .racers;
       await db.insert(users).values([
         { email: `${author}@example.invalid`, id: author, name: "Author" },
@@ -360,7 +360,7 @@ test.describe("admin overview Postgres integration", () => {
         .values(roomRows.flatMap(({ entries }) => entries));
 
       const denver = adminOverviewSchema.parse(
-        await loadAdminOverview("7d", "America/Denver", now, courseId),
+        await loadAdminOverview("7d", "America/Denver", now, [courseId]),
       );
       expect(denver.rooms).toEqual({
         endings: {
@@ -425,7 +425,7 @@ test.describe("admin overview Postgres integration", () => {
       });
 
       // In UTC the week starts seven hours earlier and the late run moves a day.
-      const utc = await loadAdminOverview("7d", "UTC", now, courseId);
+      const utc = await loadAdminOverview("7d", "UTC", now, [courseId]);
       expect(utc.races.started).toBe(5);
       expect(utc.activity.map(({ date, started }) => [date, started])).toEqual([
         ["2001-01-01", 2],
@@ -438,7 +438,7 @@ test.describe("admin overview Postgres integration", () => {
       ]);
 
       // All time counts by week, Monday first, from the first race's week.
-      const all = await loadAdminOverview("all", "America/Denver", now, courseId);
+      const all = await loadAdminOverview("all", "America/Denver", now, [courseId]);
       expect(all.bucket).toBe("week");
       expect(all.activity.map(({ date, started }) => [date, started])).toEqual([
         ["2000-12-11", 1],
@@ -460,7 +460,7 @@ test.describe("admin overview Postgres integration", () => {
         rooms: 2,
       });
       // A course with no races at all shows this week, empty.
-      const empty = await loadAdminOverview("all", "America/Denver", now, `${courseId}-none`);
+      const empty = await loadAdminOverview("all", "America/Denver", now, [`${courseId}-none`]);
       expect(empty.activity).toEqual([
         { date: "2001-01-01", finished: 0, signedInRacers: 0, started: 0 },
       ]);

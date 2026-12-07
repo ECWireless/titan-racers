@@ -9,8 +9,11 @@ import { kartStableIdSchema } from "../kart/kart-assembly-document";
  * room server refuses any other with ROOM_CLOSE.version. Raise it whenever
  * a message's shape or meaning changes, then deploy the room server and the
  * app back to back.
+ *
+ * 6: the host chooses the course in the lobby (`choose_course`), and a
+ * joiner takes the room's course, whatever its token carries.
  */
-export const ROOM_PROTOCOL = 5;
+export const ROOM_PROTOCOL = 6;
 
 export const ROOM_MAX_PLAYERS = 4;
 /** The most doors a room's course may have, so its token fits a URL. */
@@ -33,8 +36,13 @@ export const ROOM_RACE_LIMIT_MS = 10 * 60_000;
 export const ROOM_STATE_HZ = 30;
 /** The most states a page resends in one frame after it reconnects. */
 export const ROOM_RESEND_BATCH = 20;
-/** The longest text frame the room server accepts from a client. */
-const ROOM_MAX_CLIENT_FRAME_CHARS = 4_096;
+/**
+ * The longest text frame the room server accepts from a client: a signed
+ * course, as long as a join token may be.
+ */
+export const ROOM_MAX_CLIENT_FRAME_CHARS = 13_312;
+/** A signed course, so `choose_course` with it fits a client frame. */
+export const ROOM_SIGNED_COURSE_MAX_CHARS = ROOM_MAX_CLIENT_FRAME_CHARS - 64;
 /** The longest text frame a client accepts from the room server. */
 const ROOM_MAX_SERVER_FRAME_CHARS = 16_384;
 
@@ -179,6 +187,17 @@ const clientMessageSchema = z.discriminatedUnion("type", [
   /** This page can't race this race (its course or kart failed). */
   z.strictObject({ type: z.literal("sit_out"), raceId }),
   z.strictObject({ type: z.literal("open"), ...doorOpeningFields }),
+  /**
+   * The host's choice of course, as the app signed it for this room
+   * (protocol 6); the room reads it, and takes it only in the lobby.
+   */
+  z.strictObject({
+    type: z.literal("choose_course"),
+    course: z
+      .string()
+      .max(ROOM_SIGNED_COURSE_MAX_CHARS)
+      .regex(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43}$/),
+  }),
 ]);
 export type RoomClientMessage = z.infer<typeof clientMessageSchema>;
 

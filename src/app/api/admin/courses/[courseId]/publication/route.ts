@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { courseIdSchema } from "@/game/course/course-document";
-import { LEADERBOARD_COURSE_IDS } from "@/game/course/course-ids";
+import { isRaceCourseId } from "@/game/course/course-ids";
 import {
   authorizationErrorResponse,
   authorizeRole,
@@ -39,7 +39,7 @@ export async function GET(request: Request, context: RouteContext) {
   const [publication, leaderboard] = await Promise.all([
     loadLatestCoursePublication(courseId),
     // The board a publication would keep or close.
-    (LEADERBOARD_COURSE_IDS as readonly string[]).includes(courseId)
+    isRaceCourseId(courseId)
       ? loadCurrentBoardSummary(courseId)
       : null,
   ]);

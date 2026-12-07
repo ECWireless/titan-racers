@@ -4,8 +4,8 @@
 
 ## Purpose And Scope
 
-How Titan Racers runs multiplayer: private rooms of 2–4 on Falls View
-Park, following the [rooms standard](../../game-concepts/multiplayer-rooms/README.md)
+How Titan Racers runs multiplayer: private rooms of 2–4 on a published
+course the host chooses, following the [rooms standard](../../game-concepts/multiplayer-rooms/README.md)
 on [Cloudflare Durable Objects](../../tools/cloudflare-durable-objects/README.md).
 It owns join tokens, the room server, the room rules and protocol, the
 lobby and room race, kart-to-kart contact by the
@@ -24,7 +24,8 @@ what a finished room race stores.
 - `src/game/race/race-verification.ts`: the run check's step,
   `checkRaceStep`, shared by solo runs and rooms.
 - `src/game/room/room-signing.ts`: Web Crypto HMAC for join tokens,
-  per-room account keys, and signed reports, shared by Node and the Worker.
+  signed courses, per-room account keys, and signed reports, shared by Node
+  and the Worker.
 - `src/game/room/room-clock.ts`: the client's estimate of the room's clock.
 - `src/game/room/room-connection.ts`: the page's WebSocket client, which
   reconnects and resends what the room missed.
@@ -47,7 +48,8 @@ what a finished room race stores.
 - `src/game/room/room-log.ts`: the room server's log lines, from its
   changes of state and each kart going out of touch and back.
 - `src/app/api/rooms/[code]/token/route.ts` and `src/server/room-races.ts`:
-  issuing join tokens; `src/app/api/rooms/results/route.ts`: storing
+  issuing join tokens; `src/app/api/rooms/[code]/course/route.ts`: signing
+  the host's choice of course; `src/app/api/rooms/results/route.ts`: storing
   reports in `room_races` and `room_race_entries` (migration 0029).
 - `src/app/room/[code]/page.tsx` and `src/components/room-play.tsx`: the
   lobby (with the code, a QR code of the room link, and Copy room link),
@@ -67,13 +69,27 @@ what a finished room race stores.
 ## Behavior And Invariants
 
 - A room exists while someone is in it. Its first join, or the first after
-  it empties, fixes its course (gates, reset points, and grid, from that
-  join's token, rounded to micrometres; a course over 16 checkpoints, or
-  whose token would pass 13 KB, can't host rooms), course revision, and
-  physics and protocol versions. A join on another protocol or physics version, or
-  another course, is refused with "refresh"; later joiners race the room's
-  course revision. Its storage is deleted 10 minutes after it empties and
-  any report is delivered.
+  it empties, opens it on the default course (Falls View Park; gates, reset
+  points, and grid, from that join's token, rounded to micrometres) and
+  fixes its physics and protocol versions. A join on another protocol or
+  physics version is refused with "refresh"; every joiner races the room's
+  course revision, whatever course its token carries. Its storage is
+  deleted 10 minutes after it empties and any report is delivered.
+- The host chooses the course in the lobby (protocol 6), from the courses
+  offered (`/api/courses`); guests see only the room's. Pressing one asks
+  the app for a signed course (`POST /api/rooms/[code]/course`, no sign-in
+  needed): the course's latest published revision and its room course,
+  signed under a purpose of its own, naming the room, for 60 s. The app
+  refuses a course that isn't listed, was never published (rooms race only
+  published courses, in development too, since only their results are
+  stored), or has over 16 checkpoints or 4 doors. The page sends it as
+  `choose_course`; the room checks host and lobby, then the signature,
+  then (after that wait) host, lobby, and room code again on the room as it
+  is then. A change clears everyone's ready mark, so all choose a kart
+  again (their last stays remembered); the same course changes nothing. A
+  bad or expired one is ignored without closing the socket. The course
+  stays for later races, and a new host may change it. The page marks
+  the chosen card only from the room's snapshot.
 - A room code is 5 characters from a 31-character alphabet with no 0/O or
   1/I/L, about 28.6 million codes, shown in capitals and typed in either
   case. Each token says why its page joins (protocol 5): `new` (Create
@@ -96,7 +112,8 @@ what a finished room race stores.
   gives up after about 40 s. The count is per Cloudflare location and
   approximate. Locally every page comes from 127.0.0.1, so they share one
   limit.
-- The app signs a 60-second token per connection. A signed-in account,
+- The app signs a 60-second token per connection; a token, or a signed
+  course, whose course would pass 13 KB can't host rooms. A signed-in account,
   including one kept only in a browser, joins with an HMAC of the room code
   and its ID, so a second tab takes the same seat and the room server never
   sees the ID. A guest's key is an HMAC of the room code and a random seat
@@ -112,8 +129,11 @@ what a finished room race stores.
   passed, and one alarm wakes the room for the next, for a deadline or a
   connection about to count as silent. A message that changes nothing
   writes nothing. A socket may send a burst of 600 frames, refilled at 60 a
-  second (a page sends about 32), and 20 messages that change the room,
-  refilled at 5 a second; past either it is closed.
+  second (a page sends about 32), and 20 messages that change the room
+  (`choose_course` among them), refilled at 5 a second; past either it is
+  closed. A client frame may be 13,312 characters (protocol 6, to carry a
+  signed course; Longeron Crossing's is about 4.7 KB); a longer one closes
+  the socket.
 - A close with code 1000 (Leave room, or leaving the page) frees a seat at
   once; any other close, or 5 s of silence while racing (30 s otherwise),
   holds it for 30 s as away: shown as reconnecting, not hosting, and left
@@ -235,10 +255,15 @@ what a finished room race stores.
   account in them; out and back, with why, in `tests/room-contacts.spec.ts`) (`tests/support/room-course.ts` is a
   straight test course).
 - `tests/room-server.spec.ts`: Node clients against `wrangler dev`
-  (`tests/support/room-server.ts`), including a held seat, its resend, and
-  silent connections in a race and in a sleeping lobby.
-- `tests/rooms.spec.ts`: the token and results routes against Postgres.
-- `tests/room-race.spec.ts`: two browsers race one room on one clock,
+  (`tests/support/room-server.ts`), including a held seat, its resend,
+  silent connections in a race and in a sleeping lobby, and a host's signed
+  Longeron Crossing in one frame.
+- `tests/rooms.spec.ts`: the token, course, and results routes against
+  Postgres.
+- `tests/longeron-crossing.spec.ts`: a room's four grid slots on
+  Longeron Crossing stand on open pavement, behind the start line.
+- `tests/room-race.spec.ts`: a host changes the course and a guest's kart
+  is no longer marked; two browsers race one room on one clock,
   crossing gates no faster than the room's check allows, the guest losing
   its connection for a lap gate (`page.routeWebSocket`), and the host
   hearing the guest; and a page pushed at once by a Node rival, with a

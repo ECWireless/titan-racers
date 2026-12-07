@@ -8,7 +8,7 @@ import {
   raceResults,
   users,
 } from "@/db/schema";
-import { LEADERBOARD_COURSE_IDS } from "@/game/course/course-ids";
+import { RACE_COURSE_IDS } from "@/game/course/course-ids";
 import {
   decodeGhostTrace,
   GhostTraceFormatError,
@@ -40,7 +40,7 @@ type LeaderboardRace = Pick<
 export async function isLeaderboardRace(
   race: LeaderboardRace,
   {
-    courseIds = LEADERBOARD_COURSE_IDS,
+    courseIds = RACE_COURSE_IDS,
     kartIds = OFFICIAL_KART_IDS,
   }: { courseIds?: readonly string[]; kartIds?: readonly string[] } = {},
 ) {

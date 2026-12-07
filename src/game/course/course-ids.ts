@@ -24,12 +24,29 @@ export const TELEMETRY_COURSE_IDS = [
   "agricultural-zone",
 ] as const;
 
-// The solo time trial races Falls View Park. The sandbox stays the editor
-// and physics course, and kart test drives use it.
-export const CURRENT_GUEST_COURSE_ID = FALLS_VIEW_PARK_COURSE_ID;
+/**
+ * The courses players race, in the order they are offered. The sandbox stays
+ * the editor and physics course, and kart test drives use it. Each listed
+ * course has a leaderboard; the sandbox never does.
+ */
+export const RACE_COURSE_IDS = [
+  FALLS_VIEW_PARK_COURSE_ID,
+  LONGERON_CROSSING_COURSE_ID,
+] as const;
+export type RaceCourseId = (typeof RACE_COURSE_IDS)[number];
 
-// Only the official circuit has a leaderboard; the sandbox never does.
-export const LEADERBOARD_COURSE_IDS = [FALLS_VIEW_PARK_COURSE_ID] as const;
+/** The course offered first, and alone when the others cannot be known. */
+export const DEFAULT_RACE_COURSE_ID: RaceCourseId = RACE_COURSE_IDS[0];
+
+/**
+ * The course a link from before links named one means: Falls View Park, the
+ * only course then, whatever is offered first now.
+ */
+export const LEGACY_LINK_COURSE_ID: RaceCourseId = FALLS_VIEW_PARK_COURSE_ID;
+
+export function isRaceCourseId(id: unknown): id is RaceCourseId {
+  return RACE_COURSE_IDS.includes(id as RaceCourseId);
+}
 
 /** A course's picture wherever it is chosen, captured from the game. */
 export const COURSE_THUMBNAILS: Partial<Record<string, string>> = {

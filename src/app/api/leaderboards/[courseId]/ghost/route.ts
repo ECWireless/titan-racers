@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { LEADERBOARD_COURSE_IDS } from "@/game/course/course-ids";
+import { isRaceCourseId } from "@/game/course/course-ids";
 import { exactRacerUsernameSchema } from "@/lib/racer-username";
 import { loadBoardGhost, loadRacerGhost } from "@/server/leaderboard";
 import { sessionUserIdOrResponse } from "@/server/session-user";
@@ -24,7 +24,7 @@ const ghostQuerySchema = z.union([
  */
 export async function GET(request: Request, context: RouteContext) {
   const { courseId } = await context.params;
-  if (!(LEADERBOARD_COURSE_IDS as readonly string[]).includes(courseId)) {
+  if (!isRaceCourseId(courseId)) {
     return Response.json({ error: "No leaderboard." }, { status: 404 });
   }
   const query = ghostQuerySchema.safeParse(

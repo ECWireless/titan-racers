@@ -8,9 +8,14 @@ import { createBalancedKartDocument } from "../src/game/kart/balanced-kart-docum
 import { deriveKartSnapshot } from "../src/game/kart/kart-derivation";
 import { kartContactShape } from "../src/game/room/kart-contact";
 import { createRoomCourse } from "../src/game/room/room-course";
-import { ROOM_DOOR_LIMIT, ROOM_PROTOCOL } from "../src/game/room/room-protocol";
+import {
+  ROOM_DOOR_LIMIT,
+  ROOM_PROTOCOL,
+  ROOM_SIGNED_COURSE_MAX_CHARS,
+} from "../src/game/room/room-protocol";
 import {
   randomRoomPlayerKey,
+  readRoomCourse,
   readRoomToken,
   ROOM_COURSE_CHECKPOINT_LIMIT,
   RoomTokenTooLongError,
@@ -20,6 +25,7 @@ import {
   roomContactShape,
   roomKartContact,
   roomPlayerKey,
+  signRoomCourse,
   signRoomReport,
   signRoomToken,
   verifyRoomReport,
@@ -229,6 +235,52 @@ test.describe("room courses", () => {
       expect(slot.y).toBeCloseTo(start.position.y + offset.y, 9);
       expect(slot.z).toBeCloseTo(start.position.z + offset.z, 9);
     });
+  });
+});
+
+test.describe("signed courses", () => {
+  const course = {
+    room: "abcde",
+    courseId: "longeron-crossing",
+    courseRevision: 1,
+    course: straightRoomCourse(2, [10, 20]),
+  };
+
+  test("read back until they expire", async () => {
+    const signed = await signRoomCourse(SECRET, course, NOW);
+    expect(await readRoomCourse(SECRET, signed, NOW)).toEqual({
+      ...course,
+      version: 1,
+      expiresAt: NOW + ROOM_TOKEN_LIFETIME_MS,
+    });
+    expect(
+      await readRoomCourse(SECRET, signed, NOW + ROOM_TOKEN_LIFETIME_MS + 1),
+    ).toBeNull();
+    expect(
+      await readRoomCourse(SECRET, signed, NOW - ROOM_TOKEN_CLOCK_SKEW_MS - 1),
+    ).toBeNull();
+  });
+
+  test("refuse tampering, over-long ones, and join tokens", async () => {
+    const signed = await signRoomCourse(SECRET, course, NOW);
+    const [payload, signature] = signed.split(".");
+    const forged = Buffer.from(
+      Buffer.from(payload, "base64url")
+        .toString("utf8")
+        .replace('"room":"abcde"', '"room":"fghjk"'),
+    ).toString("base64url");
+    for (const bad of [
+      `${forged}.${signature}`,
+      `${payload}.${signature.slice(0, -2)}AA`,
+      `${"a".repeat(ROOM_SIGNED_COURSE_MAX_CHARS)}.${signature}`,
+    ]) {
+      expect(await readRoomCourse(SECRET, bad, NOW)).toBeNull();
+    }
+    expect(await readRoomCourse(`${SECRET}-rotated`, signed, NOW)).toBeNull();
+    // Each is signed for its own purpose, so neither reads as the other.
+    const token = await signRoomToken(SECRET, fields(), NOW);
+    expect(await readRoomCourse(SECRET, token, NOW)).toBeNull();
+    expect(await readRoomToken(SECRET, signed, NOW)).toBeNull();
   });
 });
 

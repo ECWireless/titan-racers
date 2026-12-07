@@ -692,17 +692,43 @@ test.describe("course leaderboard", () => {
       .getByRole("listitem")
       .first();
 
+    // Both name the board's course.
     await expect(
       row.getByRole("link", { name: "Race @quick_racer's ghost" }),
-    ).toHaveAttribute("href", "/?ghost=quick_racer&from=leaderboard");
+    ).toHaveAttribute(
+      "href",
+      "/?ghost=quick_racer&course=falls-view-park&from=leaderboard",
+    );
     await row
       .getByRole("button", { name: "Copy @quick_racer's ghost link" })
       .click();
     // The button itself says so, briefly.
     await expect(row.getByText("Copied", { exact: true })).toBeAttached();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
-      /^https?:\/\/[^/]+\/\?ghost=quick_racer$/,
+      /^https?:\/\/[^/]+\/\?ghost=quick_racer&course=falls-view-park$/,
     );
+
+    // Another course's rows name that course.
+    await page.route("**/api/leaderboards/second-course", (route) =>
+      route.fulfill({ json: board() }),
+    );
+    await page.goto("/leaderboard?course=second-course");
+    const secondRow = page
+      .getByRole("list", { name: "Best times" })
+      .getByRole("listitem")
+      .first();
+    await expect(
+      secondRow.getByRole("link", { name: "Race @quick_racer's ghost" }),
+    ).toHaveAttribute(
+      "href",
+      "/?ghost=quick_racer&course=second-course&from=leaderboard",
+    );
+    await secondRow
+      .getByRole("button", { name: "Copy @quick_racer's ghost link" })
+      .click();
+    await expect
+      .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+      .toMatch(/^https?:\/\/[^/]+\/\?ghost=quick_racer&course=second-course$/);
   });
 
   test("offers earlier course versions quietly, read-only", async ({ page }) => {
