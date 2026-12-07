@@ -18,6 +18,7 @@ import {
 import {
   DEFAULT_RACE_COURSE_ID,
   isRaceCourseId,
+  LEGACY_LINK_COURSE_ID,
   type RaceCourseId,
   SANDBOX_COURSE_ID,
 } from "@/game/course/course-ids";
@@ -178,14 +179,30 @@ async function loadPublishedCourse(courseId: string): Promise<RaceCourse> {
   return { document, revision };
 }
 
-/** A racer named by a ghost link (`?ghost=<username>`), and where from. */
-type RacerLink = { source: RacerGhostSource; username: string };
+/**
+ * A racer named by a ghost link (`?ghost=<username>&course=<courseId>`),
+ * their course, and where from. A link naming no course means the default
+ * course, as every link did before they named one; one naming a course
+ * that is not listed has a null course, and is never looked up.
+ */
+type RacerLink = {
+  courseId: RaceCourseId | null;
+  source: RacerGhostSource;
+  username: string;
+};
 
 function parseRacerLink(search: string): RacerLink | null {
   const params = new URLSearchParams(search);
   const username = exactRacerUsernameSchema.safeParse(params.get("ghost") ?? "");
   if (!username.success) return null;
+  const course = params.get("course");
   return {
+    courseId:
+      course === null
+        ? LEGACY_LINK_COURSE_ID
+        : isRaceCourseId(course)
+          ? course
+          : null,
     source:
       params.get("from") === "leaderboard" ? "leaderboard_racer" : "shared_link",
     username: username.data,
@@ -307,10 +324,6 @@ export function PlayHome() {
   const [selectedCourseId, setSelectedCourseId] = useState<RaceCourseId>(
     DEFAULT_RACE_COURSE_ID,
   );
-  // A ghost link's racer is raced on the first course, their link's.
-  const chosenCourseId = courseSkipped
-    ? DEFAULT_RACE_COURSE_ID
-    : selectedCourseId;
   const [axisRampTest, setAxisRampTest] = useState(false);
   const [courseDocument, setCourseDocument] = useState<CourseDocument>(
     BUNDLED_COURSE_DOCUMENTS[DEFAULT_RACE_COURSE_ID],
@@ -341,6 +354,25 @@ export function PlayHome() {
   const [racerGhostFound, setRacerGhostFound] = useState<
     Awaited<ReturnType<typeof fetchRacerGhost>> | undefined
   >(undefined);
+  // Whether the link's course is offered to this player: undefined until
+  // the offered courses are known, false for a course not listed.
+  const linkCourseOffered =
+    racerGhost === null
+      ? undefined
+      : racerGhost.courseId === null
+        ? false
+        : coursesPending
+          ? undefined
+          : offeredCourses.some(
+              ({ courseId }) => courseId === racerGhost.courseId,
+            );
+  // A link to a course this player can't race opens plain home.
+  const linkCourseRefused = linkCourseOffered === false;
+  // A ghost link's racer is raced on their link's course.
+  const chosenCourseId =
+    courseSkipped && racerGhost?.courseId
+      ? racerGhost.courseId
+      : selectedCourseId;
   // Read from storage only in the browser; the server renders the default.
   const ghostSetting = useSyncExternalStore<GhostSetting>(
     subscribeGhostSetting,
@@ -456,6 +488,7 @@ export function PlayHome() {
   if (
     !entryReopened &&
     racerGhost?.source === "leaderboard_racer" &&
+    racerGhost.courseId !== null &&
     !leaderboardEntry
   ) {
     setLeaderboardEntry(true);
@@ -463,6 +496,23 @@ export function PlayHome() {
     setStep("kart");
     setFocusRequest((request) => request + 1);
   }
+  // A link whose course turns out not to be offered leaves the kart step it
+  // opened on (a leaderboard row's, or a reload's) for plain home.
+  if (linkCourseRefused && courseSkipped) {
+    setCourseSkipped(false);
+    setStep("start");
+    setFocusRequest((request) => request + 1);
+  }
+  useEffect(() => {
+    if (!linkCourseRefused) return;
+    const state: unknown = window.history.state;
+    if (historyField(state, HISTORY_COURSE_SKIPPED_KEY) !== true) return;
+    // A reload or back onto this entry then opens plain home too.
+    const rest = { ...(state as Record<string, unknown>) };
+    delete rest[HISTORY_STEP_KEY];
+    delete rest[HISTORY_COURSE_SKIPPED_KEY];
+    window.history.replaceState(rest, "");
+  }, [linkCourseRefused]);
   useEffect(() => {
     if (leaderboardEntry && !historyStep(window.history.state)) {
       window.history.pushState(
@@ -490,6 +540,7 @@ export function PlayHome() {
   const challengeShown =
     step === "start" &&
     racerGhost !== null &&
+    linkCourseOffered === true &&
     typeof racerGhostFound !== "string";
   useEffect(() => {
     if (mode !== "home") return;
@@ -559,8 +610,8 @@ export function PlayHome() {
   }, []);
 
   // Build the course's lighting and planting ahead too, the first course's
-  // until another is chosen; a race stops whatever is left, so it never
-  // competes with the race's own setup.
+  // (or a ghost link's) until another is chosen; a race stops whatever is
+  // left, so it never competes with the race's own setup.
   useEffect(() => {
     const stopPrewarm = prewarmCourseScene(
       BUNDLED_COURSE_DOCUMENTS[raceCourseId(chosenCourseId)],
@@ -569,10 +620,12 @@ export function PlayHome() {
     return stopPrewarm;
   }, [chosenCourseId]);
 
+  // The racer's best on the link's course, asked for while the offered
+  // courses load; a course not listed is never asked about.
   useEffect(() => {
-    if (!racerGhost) return;
+    if (!racerGhost?.courseId) return;
     let active = true;
-    const request = fetchRacerGhost(DEFAULT_RACE_COURSE_ID, racerGhost.username);
+    const request = fetchRacerGhost(racerGhost.courseId, racerGhost.username);
     racerGhostRequestRef.current = request;
     void request.then((ghost) => {
       if (active) setRacerGhostFound(ghost);
@@ -887,11 +940,16 @@ export function PlayHome() {
   }
 
   const covered = courseLoading !== null && !courseLoading.leaving;
-  const racerGhostNote =
-    racerGhost && typeof racerGhostFound === "string"
+  const linkCourseName = racerGhost?.courseId
+    ? (offeredCourses.find(({ courseId }) => courseId === racerGhost.courseId)
+        ?.name ?? BUNDLED_COURSE_DOCUMENTS[racerGhost.courseId].name)
+    : null;
+  const racerGhostNote = linkCourseRefused
+    ? "This link's course can't be raced yet."
+    : racerGhost && linkCourseOffered && typeof racerGhostFound === "string"
       ? `${
           racerGhostFound === "none"
-            ? `@${racerGhost.username} has no time on this course yet`
+            ? `@${racerGhost.username} has no time on ${linkCourseName} yet`
             : `@${racerGhost.username}'s ghost couldn't be loaded`
         }, so you'll race ${
           ghostSetting === "off"
@@ -929,6 +987,7 @@ export function PlayHome() {
             kartRevision={kartRevision}
             kartSnapshot={kartSnapshot}
             boardGhost={boardGhost}
+            ghostRacer={courseSkipped ? (racerGhost?.username ?? null) : null}
             loadTimings={loadTimings}
             covered={covered}
             recordTelemetry={!axisRampTest}
@@ -982,8 +1041,12 @@ export function PlayHome() {
     stepContent = (
       <HomeStartStep
         challenge={
-          racerGhost && typeof racerGhostFound !== "string"
+          racerGhost &&
+          linkCourseOffered === true &&
+          linkCourseName !== null &&
+          typeof racerGhostFound !== "string"
             ? {
+                courseName: linkCourseName,
                 time: racerGhostFound
                   ? formatRaceTime(racerGhostFound.timeMicroseconds, 3)
                   : null,
@@ -1089,6 +1152,9 @@ export function PlayHome() {
         ) : (
           <div
             aria-busy={soloPending || undefined}
+            aria-describedby={
+              courseSkipped && racerGhostNote ? "kart-step-ghost-note" : undefined
+            }
             aria-label="Official kart selection"
             className="grid gap-4 md:grid-cols-3"
             role="group"
@@ -1104,6 +1170,16 @@ export function PlayHome() {
             ))}
           </div>
         )}
+        {/* A board's Race button opens here, past the start step's note. */}
+        {courseSkipped && racerGhostNote ? (
+          <p
+            className="text-xs leading-5 text-titan-ice/70"
+            id="kart-step-ghost-note"
+            role="status"
+          >
+            {racerGhostNote}
+          </p>
+        ) : null}
         <p
           className={
             soloPending

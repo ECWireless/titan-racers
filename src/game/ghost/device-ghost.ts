@@ -185,6 +185,10 @@ const GHOST_CHOICE_KEY = "titan-racers.ghost-choice.v1";
 /** How a racer's ghost was picked: from a shared link or the leaderboard. */
 export type RacerGhostSource = "leaderboard_racer" | "shared_link";
 
+export function isRacerGhostKind(kind: string): kind is RacerGhostSource {
+  return kind === "leaderboard_racer" || kind === "shared_link";
+}
+
 /** A ghost from the board, and which kind it is. */
 export type BoardGhost = {
   ghost: DeviceGhost;

@@ -5,15 +5,17 @@ import { ghostLinkMetadata } from "@/lib/social-metadata";
 import { findGhostLinkStanding } from "@/server/ghost-link-preview";
 
 /**
- * A ghost link (`/?ghost=<username>`) previews as that racer's challenge,
- * with their current best; any other address keeps the app's own preview.
+ * A ghost link (`/?ghost=<username>&course=<courseId>`) previews as that
+ * racer's challenge, with their current best on that course; any other
+ * address keeps the app's own preview.
  */
 export async function generateMetadata({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<Metadata> {
-  const standing = await findGhostLinkStanding((await searchParams).ghost);
+  const { course, ghost } = await searchParams;
+  const standing = await findGhostLinkStanding(ghost, course);
   return standing ? ghostLinkMetadata(standing) : {};
 }
 

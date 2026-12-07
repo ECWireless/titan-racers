@@ -41,6 +41,7 @@ export function socialMetadata({
 
 /** A racer's standing, as a ghost link's preview shows it. */
 export type GhostLinkStanding = {
+  courseId: string;
   courseName: string;
   entries: number;
   rank: number;
@@ -54,6 +55,8 @@ export function ghostLinkMetadata(standing: GhostLinkStanding): Metadata {
   const time = formatRaceTime(standing.timeMicroseconds, 3);
   const image = new URLSearchParams({
     racer: username,
+    // The card looks the racer up on the link's course.
+    course: standing.courseId,
     // Whatever the card draws changes its address, past any cached copy.
     v: `${standing.timeMicroseconds}-${rank}-${entries}`,
   });

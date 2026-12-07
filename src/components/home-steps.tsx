@@ -178,11 +178,15 @@ export function HomeStartStep({
   onRaceChallenge,
   onTimeTrial,
 }: {
-  /** A ghost link's racer, with their time once known. */
-  challenge: { time: string | null; username: string } | null;
+  /** A ghost link's racer and course, with their time once known. */
+  challenge: {
+    courseName: string;
+    time: string | null;
+    username: string;
+  } | null;
   /** Without a room server, Multiplayer only says it's coming soon. */
   multiplayerAvailable: boolean;
-  /** Why a ghost link's racer is not offered. */
+  /** Why a ghost link's racer is not offered, or its course is not. */
   note: string | null;
   onMultiplayer: () => void;
   onRaceChallenge: () => void;
@@ -202,8 +206,8 @@ export function HomeStartStep({
             controllerDefault
             detail={
               challenge.time
-                ? `Their best: ${challenge.time}`
-                : "Loading their best…"
+                ? `Their best on ${challenge.courseName}: ${challenge.time}`
+                : `Loading their best on ${challenge.courseName}…`
             }
             icon={<RaceGhostIcon className={MENU_ICON} />}
             label={`Race @${challenge.username}'s ghost`}

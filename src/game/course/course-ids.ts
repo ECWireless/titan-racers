@@ -35,8 +35,14 @@ export const RACE_COURSE_IDS = [
 ] as const;
 export type RaceCourseId = (typeof RACE_COURSE_IDS)[number];
 
-/** The course a ghost link without a course means. */
+/** The course offered first, and alone when the others cannot be known. */
 export const DEFAULT_RACE_COURSE_ID: RaceCourseId = RACE_COURSE_IDS[0];
+
+/**
+ * The course a link from before links named one means: Falls View Park, the
+ * only course then, whatever is offered first now.
+ */
+export const LEGACY_LINK_COURSE_ID: RaceCourseId = FALLS_VIEW_PARK_COURSE_ID;
 
 export function isRaceCourseId(id: unknown): id is RaceCourseId {
   return RACE_COURSE_IDS.includes(id as RaceCourseId);

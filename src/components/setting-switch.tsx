@@ -65,23 +65,33 @@ const GHOST_CHOICE =
   "grid min-h-11 min-w-0 place-items-center border px-1 py-1.5 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-titan-hazard motion-reduce:transition-none";
 
 /**
+ * A choice in the Ghost setting: the saved setting, or, in a race from a
+ * ghost link or a leaderboard row, that racer's ghost ("racer").
+ */
+export type GhostSettingChoice = GhostSettingValue | "racer";
+
+/**
  * The player's Ghost setting for every course, saved on this device as it
- * changes. `note` says when a choice takes effect later.
+ * changes. `note` says when a choice takes effect later. A race from a
+ * ghost link or a leaderboard row offers that racer first (`racer`, their
+ * username); choosing them saves nothing.
  */
 export function GhostSetting({
   note = null,
   onChange,
+  racer = null,
   setting,
 }: {
   note?: string | null;
-  onChange?: (setting: GhostSettingValue) => void;
-  setting: GhostSettingValue;
+  onChange?: (setting: GhostSettingChoice) => void;
+  racer?: string | null;
+  setting: GhostSettingChoice;
 }) {
   const labelId = useId();
-  const choose = (next: GhostSettingValue) => {
-    // The choice already saved still reaches a race, where a linked racer's
-    // ghost shows whatever the setting says.
-    if (next !== setting) writeGhostSetting(next);
+  const choose = (next: GhostSettingChoice) => {
+    // The choice already saved still reaches a race, where it may replace
+    // the racer's ghost or a change waiting for the next restart.
+    if (next !== "racer" && next !== setting) writeGhostSetting(next);
     onChange?.(next);
   };
   // Arrows move the choice along, as in any radio group.
@@ -91,15 +101,47 @@ export function GhostSetting({
     if (step === 0) return;
     event.preventDefault();
     const radios = Array.from(
-      event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(
-        '[role="radio"]',
-      ) ?? [],
+      event.currentTarget
+        .closest('[role="radiogroup"]')
+        ?.querySelectorAll<HTMLButtonElement>('[role="radio"]') ?? [],
     );
     const index = radios.indexOf(event.currentTarget);
     const next = radios[(index + step + radios.length) % radios.length];
     next?.focus();
     // A click, so it sounds as a pointer's does.
     next?.click();
+  };
+  const ghostChoiceButton = (label: string, value: GhostSettingChoice) => {
+    const checked = value === setting;
+    return (
+      <button
+        aria-checked={checked}
+        className={`${GHOST_CHOICE} ${
+          checked
+            ? "border-titan-hazard bg-titan-hazard/10 text-titan-hazard"
+            : "border-titan-ice/24 text-titan-ice/80 hover:border-titan-hazard hover:text-titan-hazard"
+        }`}
+        data-ui-sound="toggle"
+        key={value}
+        role="radio"
+        // One stop for Tab, on the choice; arrows move within.
+        tabIndex={checked ? 0 : -1}
+        type="button"
+        onClick={() => choose(value)}
+        onKeyDown={onKeyDown}
+      >
+        {/* On a span: the global `button { font: inherit }` would
+            override these on the button itself. */}
+        <span
+          className={`max-w-full text-center font-mono text-[0.68rem] font-bold leading-4 tracking-[0.1em] ${
+            // A username keeps its own case.
+            value === "racer" ? "truncate" : "uppercase"
+          }`}
+        >
+          {label}
+        </span>
+      </button>
+    );
   };
   return (
     <div
@@ -113,34 +155,13 @@ export function GhostSetting({
       >
         Ghost
       </span>
+      {/* The racer's own row: a username may be long, and four across
+          would not fit a phone. */}
+      {racer !== null ? ghostChoiceButton(`@${racer}`, "racer") : null}
       <span className="grid grid-cols-3 gap-2">
-        {GHOST_SETTING_CHOICES.map(({ label, value }) => {
-          const checked = value === setting;
-          return (
-            <button
-              aria-checked={checked}
-              className={`${GHOST_CHOICE} ${
-                checked
-                  ? "border-titan-hazard bg-titan-hazard/10 text-titan-hazard"
-                  : "border-titan-ice/24 text-titan-ice/80 hover:border-titan-hazard hover:text-titan-hazard"
-              }`}
-              data-ui-sound="toggle"
-              key={value}
-              role="radio"
-              // One stop for Tab, on the choice; arrows move within.
-              tabIndex={checked ? 0 : -1}
-              type="button"
-              onClick={() => choose(value)}
-              onKeyDown={onKeyDown}
-            >
-              {/* On a span: the global `button { font: inherit }` would
-                  override these on the button itself. */}
-              <span className="text-center font-mono text-[0.68rem] font-bold uppercase leading-4 tracking-[0.1em]">
-                {label}
-              </span>
-            </button>
-          );
-        })}
+        {GHOST_SETTING_CHOICES.map(({ label, value }) =>
+          ghostChoiceButton(label, value),
+        )}
       </span>
       <p
         aria-live="polite"

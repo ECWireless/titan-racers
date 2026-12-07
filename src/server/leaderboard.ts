@@ -278,6 +278,7 @@ export async function loadRacerStanding(courseId: string, username: string) {
   const standing = await racerStanding(db, leaderboardId, linked.userId);
   if (!standing) return null;
   return {
+    courseId,
     courseName: linked.published.courseName,
     entries: standing.entries,
     rank: standing.rank,

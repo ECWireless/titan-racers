@@ -1055,6 +1055,189 @@ test.describe("home screen", () => {
     ).toBeVisible();
   });
 
+  test("a ghost link races that racer on its course, past the course step", async ({
+    page,
+  }, testInfo) => {
+    testInfo.setTimeout(240_000);
+    test.skip(
+      testInfo.project.name !== "desktop",
+      "A linked course only needs racing once.",
+    );
+    const { start } = LONGERON_CROSSING_DOCUMENT;
+    const samples = [0, 70_000_000].map((timeMicroseconds) => ({
+      gate: false,
+      position: start.position,
+      reset: false,
+      rotation: { w: 1, x: 0, y: 0, z: 0 },
+      steerDegrees: 0,
+      timeMicroseconds,
+    }));
+    const friendBest = {
+      courseId: LONGERON_CROSSING_DOCUMENT.courseId,
+      courseRevision: 1,
+      kart: {
+        centerOfMass: BALANCED_KART_SNAPSHOT.massProperties.centerOfMass,
+        document: BALANCED_KART_DOCUMENT,
+        wheels: BALANCED_KART_SNAPSHOT.geometry.wheelStations.map(
+          ({ id, radius, steered }) => ({ id, radius, steered }),
+        ),
+      },
+      timeMicroseconds: 70_000_000,
+      trace: ghostTraceToBase64(encodeGhostTrace(samples)),
+    };
+    await page.route(
+      `**/api/courses/${LONGERON_CROSSING_DOCUMENT.courseId}/published`,
+      (route) =>
+        route.fulfill({
+          json: {
+            courseId: LONGERON_CROSSING_DOCUMENT.courseId,
+            document: LONGERON_CROSSING_DOCUMENT,
+            publishedAt: new Date("2026-12-01T00:00:00.000Z").toISOString(),
+            revision: 1,
+            schemaVersion: 4,
+          },
+        }),
+    );
+    const racerAsked: string[] = [];
+    await page.route("**/api/leaderboards/*/ghost?*", (route) => {
+      const url = new URL(route.request().url());
+      if (url.searchParams.get("best") === "racer") {
+        racerAsked.push(url.pathname);
+      }
+      return route.fulfill({
+        json: {
+          ghost:
+            url.pathname.includes(LONGERON_CROSSING_DOCUMENT.courseId) &&
+            url.searchParams.get("racer") === "fast_friend"
+              ? friendBest
+              : null,
+        },
+      });
+    });
+
+    // A link naming no course still means Falls View Park.
+    await page.goto("/?ghost=fast_friend");
+    await expect(
+      page.getByText(
+        `@fast_friend has no time on ${FALLS_VIEW_PARK_DOCUMENT.name} yet, so you'll race the course best.`,
+      ),
+    ).toBeVisible();
+
+    // From a board's Race button it opens on the kart, where the note
+    // shows instead.
+    await page.goto("/?ghost=fast_friend&from=leaderboard");
+    await expect(
+      page.getByRole("heading", { name: "Choose your kart" }),
+    ).toBeVisible();
+    await expect(
+      page.getByText(
+        `@fast_friend has no time on ${FALLS_VIEW_PARK_DOCUMENT.name} yet, so you'll race the course best.`,
+      ),
+    ).toBeVisible();
+    // A board's Race button for Longeron Crossing opens on the kart too,
+    // with that course set.
+    await page.goto(
+      `/?ghost=fast_friend&course=${LONGERON_CROSSING_DOCUMENT.courseId}&from=leaderboard`,
+    );
+    await expect(
+      page.getByRole("heading", { name: "Choose your kart" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("list", { name: "Race setup" }),
+    ).toContainText("Longeron Crossing");
+
+    // One naming Longeron Crossing offers their best there, and opens on
+    // the kart with the course set.
+    await page.goto(
+      `/?ghost=fast_friend&course=${LONGERON_CROSSING_DOCUMENT.courseId}`,
+    );
+    const challenge = page.getByRole("button", {
+      exact: true,
+      name: "Race @fast_friend's ghost",
+    });
+    await expect(challenge).toContainText(
+      `Their best on ${LONGERON_CROSSING_DOCUMENT.name}: 1:10.000`,
+    );
+    await challenge.click();
+    await expect(
+      page.getByRole("heading", { name: "Choose your kart" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("list", { name: "Race setup" }),
+    ).toContainText("Longeron Crossing");
+    await chooseKart(page);
+    const canvas = page.getByTestId("solo-time-trial-canvas");
+    await expect(canvas).toHaveAttribute(
+      "data-course-document-id",
+      LONGERON_CROSSING_DOCUMENT.courseId,
+      { timeout: 30_000 },
+    );
+    await expect(canvas).toHaveAttribute("data-scene-ready", "true", {
+      timeout: 120_000,
+    });
+    expect((await getGhostDebugState(canvas)).finishMicroseconds).toBe(
+      70_000_000,
+    );
+    // Each of the four visits asked for the racer's best on its own course.
+    expect(racerAsked).toEqual([
+      "/api/leaderboards/falls-view-park/ghost",
+      "/api/leaderboards/falls-view-park/ghost",
+      "/api/leaderboards/longeron-crossing/ghost",
+      "/api/leaderboards/longeron-crossing/ghost",
+    ]);
+  });
+
+  test("a ghost link to a course not on offer opens plain home", async ({
+    page,
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== "desktop",
+      "The refused link only needs checking once.",
+    );
+    const racerAsked: string[] = [];
+    await page.route("**/api/leaderboards/*/ghost?*", (route) => {
+      racerAsked.push(new URL(route.request().url()).pathname);
+      return route.fulfill({ json: { ghost: null } });
+    });
+    const note = page.getByText("This link's course can't be raced yet.");
+    const timeTrial = page.getByRole("button", {
+      exact: true,
+      name: "Time Trial",
+    });
+
+    // A course that is not listed is never asked about.
+    await page.goto("/?ghost=quick_racer&course=no-such-course&from=leaderboard");
+    await expect(note).toBeVisible();
+    await expect(timeTrial).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Race @/ })).toHaveCount(0);
+    expect(racerAsked).toEqual([]);
+
+    // A listed course not offered to this player is refused once the
+    // offered courses answer, even from a leaderboard row.
+    await page.route("**/api/courses", (route) =>
+      route.fulfill({
+        json: {
+          courses: [
+            {
+              courseId: FALLS_VIEW_PARK_DOCUMENT.courseId,
+              name: FALLS_VIEW_PARK_DOCUMENT.name,
+            },
+          ],
+        },
+      }),
+    );
+    await page.goto(
+      `/?ghost=quick_racer&course=${LONGERON_CROSSING_DOCUMENT.courseId}&from=leaderboard`,
+    );
+    await expect(note).toBeVisible();
+    await expect(timeTrial).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Race @/ })).toHaveCount(0);
+    await timeTrial.click();
+    await expect(
+      page.getByRole("group", { name: "Course selection" }).getByRole("button"),
+    ).toHaveText([/Falls View Park/]);
+  });
+
   test("keeps the Ghost setting from home's menu on this device", async ({
     page,
   }) => {
@@ -2604,7 +2787,7 @@ test.describe("home screen", () => {
     await finishDialog.getByRole("button", { name: "Copy link" }).click();
     await expect(finishDialog).toContainText("Link copied.");
     expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
-      /^https?:\/\/[^/]+\/\?ghost=quick_racer$/,
+      /^https?:\/\/[^/]+\/\?ghost=quick_racer&course=rough-course$/,
     );
     await finishDialog.getByRole("button", { name: "Race again" }).focus();
     await setSimulationPaused(canvas, false);
@@ -2714,7 +2897,7 @@ test.describe("home screen", () => {
   test("races the course best or your own, hidden on the kart and by its setting", async ({
     page,
   }, testInfo) => {
-    testInfo.setTimeout(360_000);
+    testInfo.setTimeout(420_000);
     test.skip(testInfo.project.name !== "desktop", "Ghost playback only needs to run once.");
     await page.setViewportSize({ height: 270, width: 480 });
     await page.goto("/");
@@ -2863,9 +3046,11 @@ test.describe("home screen", () => {
     expect((await getGhostDebugState(canvas)).visible).toBe(false);
 
     // A ghost link offers and races that racer's best, shown even though
-    // the setting is Off. Their board fixes the course, so the kart starts
+    // the setting is Off. The link names the course, so the kart starts
     // the race.
-    await page.goto("/?ghost=fast_friend");
+    await page.goto(
+      `/?ghost=fast_friend&course=${FALLS_VIEW_PARK_DOCUMENT.courseId}`,
+    );
     await page
       .getByRole("button", { exact: true, name: "Race @fast_friend's ghost" })
       .click();
@@ -2896,22 +3081,59 @@ test.describe("home screen", () => {
     });
     await stepSimulation(canvas, 1);
     expect((await getGhostDebugState(canvas)).visible).toBe(true);
-    // The pause menu shows the saved setting meanwhile, and Off, chosen
-    // again, hides the racer's ghost.
+    // The pause menu offers the racer first, chosen though the setting is
+    // Off. Off hides their ghost, and choosing them again shows it.
+    await page.keyboard.press("Escape");
+    await stepSimulation(canvas, 1);
+    const racerChoice = pausedGhost.getByRole("radio", { name: "@fast_friend" });
+    await expect(pausedGhost.getByRole("radio")).toHaveText([
+      "@fast_friend",
+      "Course best",
+      "Your best",
+      "Off",
+    ]);
+    await expect(racerChoice).toHaveAttribute("aria-checked", "true");
+    await pausedGhost.getByRole("radio", { name: "Off" }).click();
+    expect((await getGhostDebugState(canvas)).visible).toBe(false);
+    await racerChoice.click();
+    await expect(racerChoice).toHaveAttribute("aria-checked", "true");
+    expect((await getGhostDebugState(canvas)).visible).toBe(true);
+    // A best chosen is saved and raced from the next restart, and choosing
+    // the racer again before it calls that off.
+    await pausedGhost.getByRole("radio", { name: "Your best" }).click();
+    await expect(pausedGhost).toContainText("Changes at the next restart.");
+    await racerChoice.click();
+    await expect(pausedGhost).not.toContainText("Changes at the next restart.");
+    const courseBestAsked = page.waitForResponse((response) =>
+      response.url().includes("best=course"),
+    );
+    await pausedGhost.getByRole("radio", { name: "Course best" }).click();
+    await courseBestAsked;
+    await expect(pausedGhost).toContainText("Changes at the next restart.");
+    expect((await getGhostDebugState(canvas)).finishMicroseconds).toBe(
+      80_000_000,
+    );
+    await page.getByRole("button", { name: "Restart" }).click();
+    await setSimulationPaused(canvas, true);
+    expect((await getGhostDebugState(canvas)).finishMicroseconds).toBe(
+      90_000_000,
+    );
+    // The racer is still offered after it; Off is saved again for the
+    // notes below.
     await page.keyboard.press("Escape");
     await stepSimulation(canvas, 1);
     await expect(
-      pausedGhost.getByRole("radio", { name: "Off" }),
+      pausedGhost.getByRole("radio", { name: "Course best" }),
     ).toHaveAttribute("aria-checked", "true");
+    await expect(racerChoice).toHaveAttribute("aria-checked", "false");
     await pausedGhost.getByRole("radio", { name: "Off" }).click();
-    expect((await getGhostDebugState(canvas)).visible).toBe(false);
 
     // A racer with no time there is not offered, and the note says the
     // setting left Off races without a ghost.
     await page.goto("/?ghost=slow_friend");
     await expect(
       page.getByText(
-        "@slow_friend has no time on this course yet, so you'll race without a ghost.",
+        `@slow_friend has no time on ${FALLS_VIEW_PARK_DOCUMENT.name} yet, so you'll race without a ghost.`,
       ),
     ).toBeVisible();
     await expect(page.getByRole("button", { name: /^Race @/ })).toHaveCount(0);
@@ -2921,7 +3143,7 @@ test.describe("home screen", () => {
     await page.goto("/?ghost=fast_friend");
     await expect(
       page.getByRole("button", { name: /Race @fast_friend's ghost/ }),
-    ).toContainText("Their best: 1:20.000");
+    ).toContainText(`Their best on ${FALLS_VIEW_PARK_DOCUMENT.name}: 1:20.000`);
     await page.route(
       `**/api/courses/${FALLS_VIEW_PARK_DOCUMENT.courseId}/published`,
       (route) =>
