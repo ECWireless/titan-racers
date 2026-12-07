@@ -2,7 +2,7 @@ import { loadOfferedCourses } from "@/server/offered-courses";
 
 const NO_STORE_HEADERS = { "cache-control": "no-store" };
 
-/** The courses a player is offered for a solo race, in the order shown. */
+/** The courses a player is offered, in the order shown. */
 export async function GET() {
   try {
     return Response.json(

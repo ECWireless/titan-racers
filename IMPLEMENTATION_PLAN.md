@@ -20,8 +20,7 @@ accepted; the app, README, and durable docs take over from there.
   the Phase 6 closeout, the Phase 6 addendum #71–#76, and #77–#80 with
   Phase 7's integration review).
 - **Now:** Phase 8's second official course, Longeron Crossing; first,
-  PR 8.5.5, Falls View Park's door 4 without its latch, and its store
-  room's things come loose.
+  PR 8.6.1, loose things in rooms.
 - **Next:** Phase 9, starting with PR 9.1, Steam Deck.
 
 ## Guiding Decisions
@@ -274,16 +273,16 @@ Decisions from completed phases that later phases rely on:
   only a seat (`p1`–`p4`) and a race ID, and the platform's own request
   logs stay off, since a join's URL carries its token (PR 6.12).
 - **One room protocol version is live at a time,** raised for each change
-  to its messages (5 since PR 8.2): deploy the room server just before the
+  to its messages (6 since PR 8.6): deploy the room server just before the
   app's PR merges, with no race running. Rooms stay on Cloudflare's Free
   plan until a shared demo; before any shared link, move to Workers Paid
   with the protections Phase 12 lists.
 - **Home is a step-by-step flow**, one history entry a step, with no Quick
   race, and menus sound on every action except in the admin tools. Its
   first screen offers Time Trial, Multiplayer, and Leaderboard (PR 6.6). A
-  time trial goes on to the kart, course, and ghost; Multiplayer creates a
-  room or joins one by its code (PR 8.2), where each racer chooses a kart
-  and the host the course (only Falls View Park so far).
+  time trial goes on to the course, then the kart, which starts the race
+  (PR 8.6); Multiplayer creates a room or joins one by its code (PR 8.2),
+  where each racer chooses a kart and the host the course.
 - **CAD stays out of the game** (Phase 7). build123d is an admin authoring
   tool pinned in a development-only environment under `cad/`; each part is
   a script of named parameters modelled on a real 1:10 part, and writes a
@@ -463,7 +462,7 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
 - [x] PR 8.5: Blockout. The lap as plain boxes, built by
       `pnpm course:longeron-crossing` from the layout's coordinates into a
       bundled seed, and open only in development builds
-      (`?longeron-crossing`). It proves the layout by driving: the feature
+      (`?longeron-crossing`, until PR 8.6's course choice). It proves the layout by driving: the feature
       lead drove each beat as it was built and then the whole lap. The
       four-kart room race on the iPhone that the plan had owed since
       Phase 7 was dropped by the feature lead on 2026-12-03.
@@ -597,22 +596,35 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
     revision from the seed, carrying the door and the store room's loose
     things. A page still on the old app would reject a course whose door
     is version 2. Version 1, with its latch, stays for stored revisions.
-- [ ] PR 8.6: Course choice. One list of official courses replaces the
+- [x] PR 8.6: Course choice. One list of official courses replaces the
       rough-course and Falls View Park assumptions in shared race systems,
       with recovery still working on each.
-  - Solo: Time Trial, then the course, then the kart, then the race. The
-    ghost step goes; Ghost becomes a three-way setting (Course best, Your
-    best, Off) in home's menu and the pause menu.
+  - Players are offered a listed course once it is published. Development
+    builds also offer an unpublished one, from its seed, in place of the
+    `?longeron-crossing` switch.
+  - Solo: Time Trial, then the course, then the kart, which starts the
+    race. The course step shows even with one course on offer. The ghost
+    step goes; Ghost becomes a three-way setting (Course best, Your best,
+    Off) in home's menu and the pause menu.
   - A course board's Race and Copy link buttons name their course. A
     ghost link races that ghost on its course and skips the course step;
-    links from before this name no course and mean Falls View Park.
+    links from before this name no course and mean Falls View Park. In a
+    linked race the pause menu offers that racer's ghost first.
   - A room opens on Falls View Park. Its host picks the course in the
     lobby and may change it between races, which clears everyone's ready.
+    The room takes the course's gates from a copy the app signs for that
+    room (room protocol 6).
   - Each course has its own leaderboard, and scores already count the top
     20 of every course's board.
   - Until PR 8.6.1, a room on Longeron Crossing races its loose things
     fixed, the crockery and nursery pots among them, which were
-    pass-through before PR 8.5.4. Land PR 8.6.1 before rooms race it.
+    pass-through before PR 8.5.4. Nothing in the code keeps rooms off the
+    course: publication is the only gate, by the feature lead's decision
+    on 2026-12-06. **Do not publish Longeron Crossing in production
+    before PR 8.6.1 lands.**
+  - **Rollout:** no migration. Deploy the room server, then merge the
+    app, back to back; a page left open on protocol 5 is told to
+    refresh.
 - [ ] PR 8.6.1: Loose things in rooms. Everyone in a room races in one
       shared world of loose things, so the room sees a cup where it
       landed. Whoever hits a thing owns it: that page works out where it

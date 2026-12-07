@@ -269,7 +269,14 @@ is lost.
   from before have 10 characters and no longer open: a tab left on one
   can't rejoin after the deploy (the token route answers 404, not the 409
   that says "The game has updated"), and reloading it shows the not-found
-  page.
+  page. Protocol 6 (PR 8.6), where a room's host chooses the course,
+  deploys the same way, room server then app, back to back: rooms stored
+  under 5 are closed, and a page left open on 5 is told to refresh. A
+  room races only published courses, in development too.
+- **Longeron Crossing:** do not publish it in production before PR 8.6.1
+  (loose things in rooms) lands. Publication is the only thing that keeps
+  players, and so rooms, off a listed course; nothing in the code holds
+  rooms back.
 - **Join limit:** the room server's `JOINS` rate-limiting binding
   ([how it counts](../skills/project-systems/multiplayer-rooms/README.md#behavior-and-invariants))
   needs no setup beyond deploying `wrangler.jsonc`. `pnpm rooms:dev`

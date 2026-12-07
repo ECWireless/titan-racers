@@ -526,7 +526,7 @@ export function HomeKartCard({
   );
 }
 
-/** One course: picking it moves on to the kart. */
+/** One course: home's moves on to the kart, a room's host's sets its course. */
 export function HomeCourseCard({
   chosen,
   controllerDefault = true,

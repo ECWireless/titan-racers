@@ -30,8 +30,13 @@ own editor commands or persistence UI.
   alignment, canonical sorting, serialization, inferred TypeScript types, and
   validated seed export.
 - `src/game/course/course-ids.ts` keeps the permanent sandbox, the official
-  courses with bundled seeds, and the guest solo course (`falls-view-park`)
-  explicit; `course-publication.ts`
+  courses with bundled seeds, and `RACE_COURSE_IDS`, the one list of
+  courses players race, in the order shown (the first is offered alone
+  when the others cannot be known; every listed course has a leaderboard;
+  the sandbox stays off it). `src/server/offered-courses.ts` and
+  `GET /api/courses` answer the listed courses a player is offered:
+  only published ones in production, and in development builds also
+  unpublished ones, from their seeds. `course-publication.ts`
   validates protected publication and privacy-minimized public runtime shapes.
 - `src/game/course/rough-course.v14.json` is the canonical portable rough-course
   sandbox seed. It contains the start/finish gate, three ordered checkpoints
@@ -62,7 +67,8 @@ own editor commands or persistence UI.
   `BUNDLED_COURSE_DOCUMENTS` maps each official course to its seed.
 - `src/game/course/longeron-crossing.v14.json` seeds the village course,
   `longeron-crossing`: for now a blockout, plain boxes at the agreed
-  layout's sizes, open only in development builds (`/?longeron-crossing`).
+  layout's sizes. Players are offered it once it is published; until
+  then only development builds offer it, from this seed.
   It is never edited by hand: `src/game/course/longeron-crossing-blockout.ts`
   builds it from the layout's coordinates, section by section in lap
   order, then the gates and their recovery poses, and

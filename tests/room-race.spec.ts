@@ -8,7 +8,10 @@ import {
   type WebSocketRoute,
 } from "@playwright/test";
 
-import { FALLS_VIEW_PARK_DOCUMENT } from "../src/game/course/course-document";
+import {
+  FALLS_VIEW_PARK_DOCUMENT,
+  LONGERON_CROSSING_DOCUMENT,
+} from "../src/game/course/course-document";
 import { createBalancedKartDocument } from "../src/game/kart/balanced-kart-document";
 import { deriveKartSnapshot } from "../src/game/kart/kart-derivation";
 import { CURRENT_PHYSICS_VERSION } from "../src/game/physics/physics-version";
@@ -24,6 +27,7 @@ import {
 import {
   randomRoomPlayerKey,
   roomKartContact,
+  signRoomCourse,
   signRoomToken,
 } from "../src/game/room/room-signing";
 import type { RaceAudioDebugState } from "../src/game/audio/race-audio";
@@ -137,6 +141,35 @@ async function joinAs(
         },
       }),
     ),
+    page.route("**/api/courses", (route) =>
+      route.fulfill({
+        json: {
+          courses: [COURSE, LONGERON_CROSSING_DOCUMENT].map(
+            ({ courseId, name }) => ({ courseId, name }),
+          ),
+        },
+      }),
+    ),
+    // A host's choice of course, signed as the app signs it.
+    page.route("**/api/rooms/*/course", async (route) => {
+      const room = new URL(route.request().url()).pathname.split("/")[3];
+      const { courseId } = route.request().postDataJSON() as {
+        courseId: string;
+      };
+      const document = [COURSE, LONGERON_CROSSING_DOCUMENT].find(
+        (course) => course.courseId === courseId,
+      )!;
+      await route.fulfill({
+        json: {
+          course: await signRoomCourse(SECRET, {
+            room,
+            courseId,
+            courseRevision: 1,
+            course: createRoomCourse(document),
+          }),
+        },
+      });
+    }),
     // Any room's, since a page whose new room is taken moves to another.
     page.route("**/api/rooms/*/token", async (route) => {
       const room = new URL(route.request().url()).pathname.split("/")[3];
@@ -886,5 +919,84 @@ test("another's opening swings the door once its opener is shown reaching it", a
   } finally {
     rival?.leave();
     await context.close();
+  }
+});
+
+test("the host changes the course, everyone chooses a kart again, and its race loads", async ({
+  browser,
+}) => {
+  const code = createRoomCode();
+  const contexts = await Promise.all(
+    [0, 1].map(() => browser.newContext()),
+  );
+  const [host, guest] = await Promise.all(
+    contexts.map((context) => context.newPage()),
+  );
+  try {
+    await joinAs(host, code, "ada");
+    await expect(
+      host.getByRole("heading", { name: "Private room" }),
+    ).toBeVisible();
+    await joinAs(guest, code, null, "code");
+    for (const page of [host, guest]) {
+      await page.getByRole("button", { name: /Balanced Kart/ }).click();
+    }
+    await expect(guest.getByText("The host starts the race.")).toBeVisible();
+
+    // The host sees each course, the room's chosen; the guest only the room's.
+    const courses = host.getByRole("group", { name: "Choose the course" });
+    const longeron = courses.getByRole("button", { name: /Longeron Crossing/ });
+    await expect(
+      courses.getByRole("button", { name: new RegExp(COURSE.name) }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(longeron).toHaveAttribute("aria-pressed", "false");
+    const guestCourse = guest.getByRole("group", {
+      name: "Course · chosen by the host",
+    });
+    await expect(guestCourse.getByText(COURSE.name)).toBeVisible();
+    await expect(guestCourse.getByText("Longeron Crossing")).toHaveCount(0);
+
+    await longeron.click();
+    await expect(longeron).toHaveAttribute("aria-pressed", "true");
+    await expect(guestCourse.getByText("Longeron Crossing")).toBeVisible();
+    await expect(guestCourse.getByText(COURSE.name)).toHaveCount(0);
+    // No one is ready on a course they didn't choose a kart for.
+    await expect(
+      guest.getByRole("button", { name: /Balanced Kart/ }),
+    ).toHaveAttribute("aria-pressed", "false");
+    await expect(
+      guest.getByText("Choose your kart to race."),
+    ).toBeVisible();
+    await expect(
+      host.getByText("Choose your kart to start the race."),
+    ).toBeVisible();
+    await expect(
+      host.getByRole("list", { name: "Racers in this room" }),
+    ).not.toContainText("Ready");
+
+    // The race then loads the room's course, at the revision signed.
+    const loads = [host, guest].map((page) =>
+      page.waitForRequest("**/api/courses/longeron-crossing/published*"),
+    );
+    for (const page of [host, guest]) {
+      await page.route("**/api/courses/longeron-crossing/published*", (route) =>
+        route.fulfill({
+          json: {
+            courseId: LONGERON_CROSSING_DOCUMENT.courseId,
+            document: LONGERON_CROSSING_DOCUMENT,
+            publishedAt: "2026-07-12T00:05:00.000Z",
+            revision: 1,
+            schemaVersion: LONGERON_CROSSING_DOCUMENT.schemaVersion,
+          },
+        }),
+      );
+      await page.getByRole("button", { name: /Balanced Kart/ }).click();
+    }
+    await host.getByRole("button", { name: "Start race" }).click();
+    for (const request of await Promise.all(loads)) {
+      expect(new URL(request.url()).searchParams.get("revision")).toBe("1");
+    }
+  } finally {
+    await Promise.all(contexts.map((context) => context.close()));
   }
 });

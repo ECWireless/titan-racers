@@ -24,6 +24,7 @@ import type { RoomDoorOpening } from "./room-doors";
 import type {
   RoomCourse,
   RoomKartContact,
+  RoomSignedCourse,
   RoomToken,
 } from "./room-signing";
 
@@ -101,7 +102,10 @@ export type RoomState = {
   code: string;
   courseId: string;
   courseRevision: number;
-  /** The first joiner's course, which every state is checked against. */
+  /**
+   * The course every state is checked against: the first joiner's, until
+   * the host chooses another in the lobby. It is replaced, never changed.
+   */
   course: RoomCourse;
   physicsVersion: string;
   /** In join order; the first connected player hosts. */
@@ -132,7 +136,14 @@ export type RoomEvent =
   | { type: "start"; now: number; playerId: string; raceId: string }
   | { type: "loaded"; now: number; playerId: string; raceId: string }
   | { type: "state"; now: number; playerId: string; state: RoomKartState }
-  | { type: "open"; now: number; playerId: string; claim: RoomDoorClaim };
+  | { type: "open"; now: number; playerId: string; claim: RoomDoorClaim }
+  | {
+      type: "choose_course";
+      now: number;
+      playerId: string;
+      /** As the room server read it: signed, and not expired. */
+      course: RoomSignedCourse;
+    };
 
 export type RoomOutcome = {
   state: RoomState;
@@ -152,7 +163,10 @@ export type RoomOutcome = {
   report?: RoomRaceReport;
 };
 
-/** A new room, fixed to its first player's course and versions. */
+/**
+ * A new room, on its first player's course (the default course, as the app
+ * signs every token) and fixed to its versions.
+ */
 export function createRoomState(token: RoomToken): RoomState {
   return {
     protocol: ROOM_PROTOCOL,
@@ -222,7 +236,8 @@ export function applyRoomEvent(
   current: RoomState,
   event: RoomEvent,
 ): RoomOutcome {
-  // The course never changes, so it is shared rather than copied.
+  // A course is only ever replaced whole, so it is shared rather than
+  // copied.
   const { course, ...rest } = current;
   const state: RoomState = { ...structuredClone(rest), course };
   const outcome: RoomOutcome = { state, changed: false };
@@ -257,6 +272,9 @@ export function applyRoomEvent(
     case "open":
       changed = openDoor(state, event);
       break;
+    case "choose_course":
+      changed = chooseCourse(state, event.playerId, event.course);
+      break;
     case "tick":
       break;
   }
@@ -278,9 +296,9 @@ function join(outcome: RoomOutcome, token: RoomToken) {
     outcome.refused = "empty";
     return;
   }
+  // A joiner races the room's course, whichever its token carries.
   if (
     token.protocol !== state.protocol ||
-    token.courseId !== state.courseId ||
     token.physicsVersion !== state.physicsVersion
   ) {
     outcome.refused = "version";
@@ -381,6 +399,31 @@ function chooseKart(state: RoomState, playerId: string, kartId: string) {
   if (player.kartId === kartId && player.ready) return false;
   player.kartId = kartId;
   player.ready = true;
+  return true;
+}
+
+/**
+ * The host's choice of course, in the lobby only, for this room. Everyone
+ * chooses a kart again, so no one is started on a course they didn't see;
+ * their last kart stays remembered. The same course changes nothing.
+ */
+function chooseCourse(
+  state: RoomState,
+  playerId: string,
+  signed: RoomSignedCourse,
+) {
+  if (
+    state.race ||
+    hostId(state) !== playerId ||
+    signed.room !== state.code ||
+    signed.courseId === state.courseId
+  ) {
+    return false;
+  }
+  state.courseId = signed.courseId;
+  state.courseRevision = signed.courseRevision;
+  state.course = signed.course;
+  for (const player of state.players) player.ready = false;
   return true;
 }
 

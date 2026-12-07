@@ -19,6 +19,7 @@ import {
 import {
   applyRoomEvent,
   createRoomState,
+  hostId,
   nextRoomDeadline,
   roomResume,
   roomSnapshot,
@@ -28,6 +29,7 @@ import {
   type RoomState,
 } from "../../src/game/room/room-rules";
 import {
+  readRoomCourse,
   readRoomToken,
   ROOM_REPORT_SIGNATURE_HEADER,
   roomContactShape,
@@ -215,7 +217,10 @@ function retire(socket: WebSocket, code: number) {
 }
 
 function eventFor(
-  message: Exclude<RoomClientMessage, { type: "ping" | "state" | "states" }>,
+  message: Exclude<
+    RoomClientMessage,
+    { type: "ping" | "state" | "states" | "choose_course" }
+  >,
   playerId: string,
   now: number,
 ): RoomEvent {
@@ -368,6 +373,10 @@ export class Room extends DurableObject<Env> {
       this.kartStates(socket, allowance, playerId, message, now);
       return;
     }
+    if (message.type === "choose_course") {
+      await this.chooseCourse(socket, playerId, message.course);
+      return;
+    }
     this.commit(applyRoomEvent(this.state, eventFor(message, playerId, now)));
   }
 
@@ -459,6 +468,34 @@ export class Room extends DurableObject<Env> {
         }
       }
     }
+  }
+
+  /**
+   * Reads the host's signed course, then hands it to the rules. Only the
+   * host, in the lobby, spends a signature check. Other messages may be
+   * handled while it runs, so the rules take the room as it is after,
+   * checking host and lobby again, and only if this socket still speaks
+   * for its seat. A bad or expired course changes nothing, and keeps the
+   * socket: a slow page can send one honestly.
+   */
+  private async chooseCourse(
+    socket: WebSocket,
+    playerId: string,
+    signed: string,
+  ) {
+    if (!this.state || this.state.race || hostId(this.state) !== playerId) {
+      return;
+    }
+    const course = await readRoomCourse(this.env.ROOM_SERVER_SECRET, signed);
+    if (!course || !this.state || seatOf(socket) !== playerId) return;
+    this.commit(
+      applyRoomEvent(this.state, {
+        type: "choose_course",
+        now: Date.now(),
+        playerId,
+        course,
+      }),
+    );
   }
 
   /** The racing race's contacts, started afresh for each race. */

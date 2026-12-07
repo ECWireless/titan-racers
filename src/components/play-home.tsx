@@ -23,8 +23,8 @@ import {
   SANDBOX_COURSE_ID,
 } from "@/game/course/course-ids";
 import {
+  fetchOfferedCourses,
   type OfferedCourse,
-  offeredCoursesSchema,
 } from "@/game/course/offered-courses";
 import { withAxisRampTest } from "@/game/course/axis-ramp-test";
 import { prewarmCourseScene } from "@/game/course/course-prewarm";
@@ -137,18 +137,6 @@ function sandboxCourseForced(search = window.location.search) {
 
 function raceCourseId(chosen: RaceCourseId) {
   return sandboxCourseForced() ? SANDBOX_COURSE_ID : chosen;
-}
-
-const COURSES_LOAD_TIMEOUT_MS = 10_000;
-
-/** The courses offered for a time trial, in the order shown. */
-async function loadOfferedCourses(): Promise<OfferedCourse[]> {
-  const response = await fetch("/api/courses", {
-    cache: "no-store",
-    signal: AbortSignal.timeout(COURSES_LOAD_TIMEOUT_MS),
-  });
-  if (!response.ok) throw new Error("Courses unavailable.");
-  return offeredCoursesSchema.parse(await response.json()).courses;
 }
 
 // Without the list (as in a database outage), the first course alone, so a
@@ -562,7 +550,7 @@ export function PlayHome() {
     void (async () => {
       let courses: OfferedCourse[];
       try {
-        courses = await loadOfferedCourses();
+        courses = await fetchOfferedCourses();
       } catch {
         courses = [];
       }

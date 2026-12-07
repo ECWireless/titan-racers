@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 import { eq } from "drizzle-orm";
 
 import { GET as getPublishedCourse } from "../src/app/api/courses/[courseId]/published/route";
+import { POST as postRoomCourse } from "../src/app/api/rooms/[code]/course/route";
 import { POST as postRoomToken } from "../src/app/api/rooms/[code]/token/route";
 import { POST as postRoomResults } from "../src/app/api/rooms/results/route";
 import { db } from "../src/db/client";
@@ -20,6 +21,7 @@ import {
   type RoomRaceReport,
 } from "../src/game/room/room-protocol";
 import {
+  readRoomCourse,
   readRoomToken,
   ROOM_REPORT_SIGNATURE_HEADER,
   roomPlayerKey,
@@ -34,6 +36,10 @@ import {
   publishKartRevision,
   saveKartRevision,
 } from "../src/server/kart-repository";
+import {
+  issueRoomCourse,
+  RoomCourseRefusedError,
+} from "../src/server/room-races";
 import { testAuth } from "./support/test-auth";
 
 const requiredIntegrationVariables = [
@@ -180,6 +186,17 @@ async function report(
   );
 }
 
+function courseRequest(code: string, body: string) {
+  return postRoomCourse(
+    new Request(`${ORIGIN}/api/rooms/${code}/course`, {
+      body,
+      headers: { "content-type": "application/json", origin: ORIGIN },
+      method: "POST",
+    }),
+    { params: Promise.resolve({ code }) },
+  );
+}
+
 test.describe("private rooms", () => {
   test.beforeEach(() => {
     test.skip(
@@ -305,6 +322,50 @@ test.describe("private rooms", () => {
     } finally {
       process.env.ROOM_SERVER_SECRET = secret;
     }
+  });
+
+  test("signs a host's published course for the room, and refuses others", async () => {
+    const code = createRoomCode();
+    // Falls View Park, which the token test also needs published here.
+    const response = await courseRequest(
+      code,
+      JSON.stringify({ courseId: FALLS_VIEW_PARK_COURSE_ID }),
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const { course } = (await response.json()) as { course: string };
+    const publication = (await loadLatestCoursePublication(
+      FALLS_VIEW_PARK_COURSE_ID,
+    ))!;
+    expect(await readRoomCourse(SECRET, course)).toMatchObject({
+      room: code,
+      courseId: FALLS_VIEW_PARK_COURSE_ID,
+      courseRevision: publication.revision,
+      // JSON carries -0 as 0.
+      course: JSON.parse(JSON.stringify(createRoomCourse(publication.document))),
+    });
+
+    // Not a course players race, or not one at all.
+    for (const courseId of ["rough-course", "no-such-course"]) {
+      expect(
+        (await courseRequest(code, JSON.stringify({ courseId }))).status,
+      ).toBe(404);
+    }
+    for (const body of ["{}", '{"courseId":"Falls View Park"}', "not json"]) {
+      expect((await courseRequest(code, body)).status).toBe(400);
+    }
+    expect(
+      (
+        await courseRequest(
+          "not-a-room",
+          JSON.stringify({ courseId: FALLS_VIEW_PARK_COURSE_ID }),
+        )
+      ).status,
+    ).toBe(404);
+    // A listed course never published can't be raced in a room.
+    await expect(
+      issueRoomCourse(code, FALLS_VIEW_PARK_COURSE_ID, async () => null),
+    ).rejects.toBeInstanceOf(RoomCourseRefusedError);
   });
 
   test("stores a reported race once, without who raced", async () => {
