@@ -19,8 +19,8 @@ accepted; the app, README, and durable docs take over from there.
   follow-ups, #30–#57 with the PR 4.5.2 closeout, #59–#63, #64–#70 with
   the Phase 6 closeout, the Phase 6 addendum #71–#76, and #77–#80 with
   Phase 7's integration review).
-- **Now:** Phase 8's second official course, Longeron Crossing; first,
-  PR 8.6.1, loose things in rooms.
+- **Now:** Phase 8's second official course, Longeron Crossing; next,
+  PR 8.7, the Old Valley's kit.
 - **Next:** Phase 9, starting with PR 9.1, Steam Deck.
 
 ## Guiding Decisions
@@ -616,24 +616,43 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
     room (room protocol 6).
   - Each course has its own leaderboard, and scores already count the top
     20 of every course's board.
-  - Until PR 8.6.1, a room on Longeron Crossing races its loose things
-    fixed, the crockery and nursery pots among them, which were
-    pass-through before PR 8.5.4. Nothing in the code keeps rooms off the
-    course: publication is the only gate, by the feature lead's decision
-    on 2026-12-06. **Do not publish Longeron Crossing in production
-    before PR 8.6.1 lands.**
+  - Until PR 8.6.1, a room on Longeron Crossing raced its loose things
+    fixed, the crockery and nursery pots among them, so the course stayed
+    unpublished in production until that PR landed. Nothing in the code
+    keeps rooms off a course: publication is the only gate.
   - **Rollout:** no migration. Deploy the room server, then merge the
     app, back to back; a page left open on protocol 5 is told to
     refresh.
-- [ ] PR 8.6.1: Loose things in rooms. Everyone in a room races in one
+- [x] PR 8.6.1: Loose things in rooms. Everyone in a room races in one
       shared world of loose things, so the room sees a cup where it
-      landed. Whoever hits a thing owns it: that page works out where it
-      goes and sends its position, and the room passes it on. A thing
-      bounces off a rival's kart where its owner sees that kart, and
-      ownership passes to the page whose own kart it touches. Pages see
-      rivals about a tenth of a second late, so a fast thing can differ
-      briefly between pages before all agree where it rests. Its own
-      debrief settles the details.
+      landed (room protocol 7).
+  - **Whoever touches a thing owns it.** That page works out where it
+    goes and lists it on its kart's states, and the room passes it on. A
+    thing of yours that knocks a resting one takes that too. At rest a
+    thing is no one's. Other pages show a rival's thing as late as they
+    show its kart, so the hit comes before the cup flies.
+  - **Changing hands.** Each thing counts its hand-overs. A rival's thing
+    that touches your kart becomes yours. Of two claims the first to reach
+    the room wins, and the other page gives way. A thing of yours bounces
+    off a rival's kart where you see that kart. A finished kart passes
+    through things.
+  - **The room checks that a report is plausible**, as it does a kart's
+    states: a racing sender, its kart or one of its moving things within
+    about 1.5 m of the thing it takes, and no thing over 60 m/s. It keeps
+    one record of each thing, in memory only. When an owner finishes,
+    leaves, or goes quiet with things moving, the room hands them to the
+    nearest racer still in touch.
+  - **A reconnecting page** gets the room's whole list, and the room's
+    record wins, so things it knocked while cut off go back. A room that
+    restarts mid-race forgets its records, and every page's things go back
+    to where the course placed them.
+  - **Limits.** A course carries at most 128 loose things (it was 100).
+    Two moving things of different owners pass through each other, and
+    loose things still make no sound.
+  - **Rollout:** no migration. Deploy the room server, then merge the
+    app, back to back, with no race running; a page left open on protocol
+    6 is told to refresh. Longeron Crossing may be published from here
+    (PR 8.9).
 - [ ] PR 8.7: The Old Valley's kit. Pitched tile roofs, the stucco, tar,
       and timber finishes, the kit pieces, the village's place in the
       valley's painted land, and its midday sun.

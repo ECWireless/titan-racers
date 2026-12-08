@@ -1,7 +1,7 @@
 # Course Interactables
 
 **Maturity:** Candidate (PR 6.9, 2026-11-08; loose things, PR 8.5.4,
-2026-12-06).
+2026-12-06; shared in rooms, PR 8.6.1, 2026-12-07).
 
 ## Purpose And Scope
 
@@ -94,7 +94,9 @@ where it lies is its state. The rules above hold, with these additions.
   outside, so a room can share it.
 - **In a room, its position is shared.** Unlike a door's swing, a thing
   left in the line can change standings, so every page must see it in the
-  same place. Until rooms share it, loose things stand fixed in rooms.
+  same place. One page at a time works out where a thing goes, the page
+  whose kart touched it last, and the others show what it reports
+  ([how rooms do it](../../project-systems/multiplayer-rooms/README.md#behavior-and-invariants)).
 - **Nothing is lost for good.** A thing knocked out of the world stops
   where it fell, and costs and touches nothing until the race starts
   again.

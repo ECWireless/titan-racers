@@ -1328,8 +1328,11 @@ const courseDocumentV13Schema = courseDocumentV13BaseSchema.superRefine(
 // in a solo race it is one rigid body with the parts attached to it, which
 // may collide as part of it, weighing the type's mass in all. A sphere is
 // a round ball, drawn and colliding at its radius.
-/** Each loose thing is a body a kart may wake, so a course has at most this many. */
-const COURSE_LOOSE_OBJECT_LIMIT = 100;
+/**
+ * Each loose thing is a body a kart may wake, so a course has at most this
+ * many; a room numbers each of them (ROOM_THING_LIMIT).
+ */
+export const COURSE_LOOSE_OBJECT_LIMIT = 128;
 const courseLooseSchema = z
   .strictObject({
     id: z.string().max(80),

@@ -53,7 +53,8 @@ type CoursePublication = Pick<
 
 /**
  * A published course as a room races it, or null if it has more
- * checkpoints or doors than a room's token or signed course carries.
+ * checkpoints or doors than a room's token or signed course carries. (A
+ * course document holds no more loose things than a room's does.)
  */
 function roomCourseOf({ courseId, document, revision }: CoursePublication) {
   if (

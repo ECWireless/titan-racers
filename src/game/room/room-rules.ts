@@ -53,9 +53,13 @@ const ROOM_CLOCK_SLACK_US = 250_000;
 const ROOM_DOOR_REACH_METRES = 1.5;
 
 type RoomKart = RoomToken["karts"][number];
+/**
+ * A kart's state, live or resent, without the loose things a live one may
+ * list: those are live only (room-things.ts), never resent.
+ */
 export type RoomKartState = Omit<
   Extract<RoomClientMessage, { type: "state" }>,
-  "type"
+  "type" | "things"
 >;
 /** An accepted state, as later states are checked against it. */
 type CheckedState = Pick<RaceCheckSample, "position" | "timeMicroseconds">;

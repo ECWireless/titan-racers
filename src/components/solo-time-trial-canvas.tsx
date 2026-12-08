@@ -286,6 +286,7 @@ import {
 import { createGhostPose, GhostPlayback } from "@/game/ghost/ghost-playback";
 import { kartContactShape } from "@/game/room/kart-contact";
 import { PageContacts } from "@/game/room/page-contacts";
+import type { PageThingMotion } from "@/game/room/page-things";
 import { ROOM_CONTACT } from "@/game/room/room-contacts";
 import { roomGridStart } from "@/game/room/room-course";
 import { dueRoomDoorOpenings } from "@/game/room/room-doors";
@@ -1248,11 +1249,14 @@ export function SoloTimeTrialCanvas({
       // room's records say another's did.
       const roomDoorsOpen = new Set<string>();
       // Loose things move, so they and their parts stay out of the static
-      // batch. Only a solo race lets them go: in a room they stand fixed,
-      // as built. They take the course's gravity where they are.
-      const courseLoose = ROOM
-        ? null
-        : addCourseLooseObjects(app, COURSE_DOCUMENT, courseEntities, () => kartController.habitat);
+      // batch. They take the course's gravity where they are. In a room
+      // they are shared through the room (page-things.ts, below).
+      const courseLoose = addCourseLooseObjects(
+        app,
+        COURSE_DOCUMENT,
+        courseEntities,
+        () => kartController.habitat,
+      );
       if (courseLoose) runtime.addCleanup(() => courseLoose.destroy());
       const treeMaterials = createCourseTreeMaterials(
         app.graphicsDevice,
@@ -1479,6 +1483,15 @@ export function SoloTimeTrialCanvas({
                 noLoadSpeed,
                 contact,
                 heard: new HeardMotion(),
+                // Where its contact box was drawn last frame, for its
+                // solid box among this page's loose things; `fresh` until
+                // the next step places the box there.
+                drawn: {
+                  shown: false,
+                  fresh: false,
+                  position: { x: 0, y: 0, z: 0 },
+                  rotation: { w: 1, x: 0, y: 0, z: 0 },
+                },
                 visual: createGhostKartVisual(
                   app,
                   opponentKart,
@@ -1494,6 +1507,8 @@ export function SoloTimeTrialCanvas({
         },
       );
       const opponentPose = createGhostPose();
+      const drawnTurn = new pc.Quat();
+      const drawnCenter = new pc.Vec3();
       let lastOpponentFrameAt: number | null = null;
       const opponentAudio = new Map<string, RemoteMotorState>();
       const heardCamera = new HeardMotion();
@@ -3158,6 +3173,13 @@ export function SoloTimeTrialCanvas({
           barrelPhysicsRestitution:
             obstacleAEntity?.rigidbody?.restitution ?? null,
           courseDoors: courseDoors?.describe() ?? [],
+          courseLoose:
+            courseLoose?.ids().map((id, index) => ({
+              id,
+              ...courseLoose.getPose(id)!,
+              role: courseLoose.role(index),
+              state: courseLoose.state(index),
+            })) ?? [],
           courseEntityCount: courseEntities.size,
           coursePark: {
             colliders: trees.root.children.filter((child) =>
@@ -3805,6 +3827,232 @@ export function SoloTimeTrialCanvas({
         kartTouches.push(...touches);
       };
 
+      // In a room, loose things are shared (page-things.ts): this page moves
+      // the ones its kart touches and reports them on its states; a rival's
+      // are placed each step from its reports, as late as its kart is drawn;
+      // and each rival drawn here is a solid box that this page's own moving
+      // things bounce off. A thing's number is its place among the course's
+      // loose objects, in the document's order, as the room's course has it.
+      const roomThings = ROOM && courseLoose ? ROOM.things : null;
+      const looseIds = courseLoose?.ids() ?? [];
+      const thingIds = roomThings
+        ? COURSE_DOCUMENT.objects.flatMap((object) =>
+            object.loose ? [object.id] : [],
+          )
+        : [];
+      // A number's body, by its index among the bodies (-1: none), and back.
+      const thingIndex = thingIds.map((id) => looseIds.indexOf(id));
+      const looseNumbers = looseIds.map((id) => thingIds.indexOf(id));
+      // The book's change each thing last had applied, and the book's.
+      const thingApplied = thingIds.map(() => 0);
+      let thingsVersion = -1;
+      // Rivals' things just theirs, to ease onto their first placing.
+      const thingsEasing = new Set<number>();
+      // Each rival's thing's velocity as placed, to tell a touch after the step.
+      const thingPlacedVelocity = new Float64Array(3 * thingIds.length);
+      const thingMotion: PageThingMotion = {
+        p: [0, 0, 0],
+        q: [0, 0, 0, 1],
+        v: [0, 0, 0],
+        w: [0, 0, 0],
+      };
+      const thingPose = {
+        position: { x: 0, y: 0, z: 0 },
+        rotation: { w: 1, x: 0, y: 0, z: 0 },
+      };
+      const thingVelocity = { x: 0, y: 0, z: 0 };
+      const thingSpin = { x: 0, y: 0, z: 0 };
+      const rivalBoxes = roomThings
+        ? opponentVisuals.map(({ contact }) =>
+            courseLoose!.addRivalBox(
+              contact.halfExtents,
+              DEFAULT_KART_COLLISION_CONSTRUCTION.bodyContactMaterial,
+            ),
+          )
+        : [];
+      runtime.addCleanup(() => {
+        for (const box of rivalBoxes) box.destroy();
+      });
+      const wirePose = ({ p, q }: { p: number[]; q: number[] }) => ({
+        position: { x: p[0]!, y: p[1]!, z: p[2]! },
+        rotation: { x: q[0]!, y: q[1]!, z: q[2]!, w: q[3]! },
+      });
+      const wireVector = (value: number[]) => ({
+        x: value[0]!,
+        y: value[1]!,
+        z: value[2]!,
+      });
+      // Each change in the book, once: whose each thing is, and where a
+      // record or a rest put it. A room's race mounts its own canvas, which
+      // starts by applying whatever the book already holds.
+      const applyRoomThings = () => {
+        if (!roomThings || roomThings.version === thingsVersion) return;
+        thingsVersion = roomThings.version;
+        for (const [i, thing] of roomThings.all()) {
+          const id = thingIds[i];
+          if (!id || thingIndex[i]! < 0 || thingApplied[i] === thing.change) {
+            continue;
+          }
+          thingApplied[i] = thing.change;
+          courseLoose!.setRole(id, thing.role);
+          const { pose } = thing;
+          if (thing.role === "theirs") {
+            thingsEasing.add(i);
+          } else if (thing.role === "rest") {
+            const at = pose ? wirePose(pose) : courseLoose!.authored(id)!;
+            courseLoose!.setPose(id, at, undefined, undefined, true);
+          } else if (pose?.v && pose.w) {
+            courseLoose!.setPose(
+              id,
+              wirePose(pose),
+              wireVector(pose.v),
+              wireVector(pose.w),
+              true,
+            );
+          }
+        }
+      };
+      // Before each step: every rival's thing where its owner is drawn
+      // (or, its owner not drawn, its newest report), and every rival's box.
+      const stepRoomThings = () => {
+        if (!roomThings || !courseLoose) return;
+        applyRoomThings();
+        if (roomThings.theirs.size > 0) {
+          for (const i of roomThings.theirs) {
+            const id = thingIds[i];
+            if (!id || thingIndex[i]! < 0) continue;
+            const owner = roomThings.get(i)!.by!;
+            const shown = ROOM!.opponentEstimate(owner)?.shownUs ?? null;
+            const sampled = roomThings.sample(i, shown, thingMotion);
+            if (sampled === "rest") continue;
+            if (sampled === "hold") {
+              // Before its first report it stays where it is, still.
+              thingVelocity.x = thingVelocity.y = thingVelocity.z = 0;
+              thingSpin.x = thingSpin.y = thingSpin.z = 0;
+              courseLoose.setPose(
+                id,
+                courseLoose.getPose(id)!,
+                thingVelocity,
+                thingSpin,
+              );
+            } else {
+              const { p, q, v, w } = thingMotion;
+              thingPose.position.x = p[0];
+              thingPose.position.y = p[1];
+              thingPose.position.z = p[2];
+              thingPose.rotation.x = q[0];
+              thingPose.rotation.y = q[1];
+              thingPose.rotation.z = q[2];
+              thingPose.rotation.w = q[3];
+              thingVelocity.x = v[0];
+              thingVelocity.y = v[1];
+              thingVelocity.z = v[2];
+              thingSpin.x = w[0];
+              thingSpin.y = w[1];
+              thingSpin.z = w[2];
+              courseLoose.setPose(
+                id,
+                thingPose,
+                thingVelocity,
+                thingSpin,
+                thingsEasing.delete(i),
+              );
+            }
+            thingPlacedVelocity[3 * i] = thingVelocity.x;
+            thingPlacedVelocity[3 * i + 1] = thingVelocity.y;
+            thingPlacedVelocity[3 * i + 2] = thingVelocity.z;
+          }
+          // Rests the samples reached.
+          applyRoomThings();
+        }
+        for (let index = 0; index < rivalBoxes.length; index += 1) {
+          const { drawn, heard } = opponentVisuals[index]!;
+          const box = rivalBoxes[index]!;
+          if (!drawn.shown) {
+            box.remove();
+          } else if (drawn.fresh) {
+            drawn.fresh = false;
+            box.place(drawn.position, drawn.rotation, heard.velocity);
+          }
+        }
+      };
+      // While racing, this page takes each thing at rest that its kart, a
+      // tire, or one of its own moving things set moving, as `roomThingWoke`
+      // finds them through the step. Awake is not enough: Bullet wakes a
+      // thing whose bounds a passing kart's only overlap, and that near
+      // miss must not take it from a rival who hits it.
+      let roomThingsTaking = false;
+      const roomThingWoke = roomThings
+        ? (index: number) => {
+            const i = looseNumbers[index]!;
+            if (
+              roomThingsTaking &&
+              i >= 0 &&
+              courseLoose!.role(index) === "rest" &&
+              courseLoose!.moving(index)
+            ) {
+              roomThings.take(i);
+            }
+          }
+        : undefined;
+      const beforeRoomThingsStep = () => {
+        const lifecycle = raceSession.lifecycleState;
+        roomThingsTaking = lifecycle === "racing" || lifecycle === "recovering";
+        // A finished kart moves nothing more: the room hands its things on.
+        courseLoose?.setKartPasses(roomThings !== null && lifecycle === "finished");
+      };
+      // After each step, while racing: a rival's thing whose velocity this
+      // step changed was touched by this kart or a tire (nothing else meets
+      // it here), so this page takes it; one of its own that fell asleep or
+      // left the world has come to rest.
+      const afterRoomThingsStep = () => {
+        if (!roomThings || !courseLoose || !roomThingsTaking) return;
+        if (roomThings.theirs.size > 0) {
+          for (const i of roomThings.theirs) {
+            const id = thingIds[i];
+            const at = thingIndex[i];
+            if (!id || at === undefined || at < 0) continue;
+            if (courseLoose.state(at) !== "awake") continue;
+            const { velocity } = courseLoose.getMotion(id)!;
+            if (
+              Math.abs(velocity.x - thingPlacedVelocity[3 * i]!) > 0.01 ||
+              Math.abs(velocity.y - thingPlacedVelocity[3 * i + 1]!) > 0.01 ||
+              Math.abs(velocity.z - thingPlacedVelocity[3 * i + 2]!) > 0.01
+            ) {
+              roomThings.take(i);
+            }
+          }
+        }
+        if (roomThings.mine.size > 0) {
+          for (const i of roomThings.mine) {
+            const id = thingIds[i];
+            const at = thingIndex[i];
+            if (!id || at === undefined || at < 0) continue;
+            if (courseLoose.state(at) === "awake") continue;
+            const { position: p, rotation: q } = courseLoose.getPose(id)!;
+            roomThings.rest(i, [p.x, p.y, p.z], [q.x, q.y, q.z, q.w]);
+          }
+        }
+      };
+      // This page's own things, as they stand now, for its next state.
+      const roomThingReport = roomThings
+        ? () =>
+            roomThings.report((i) => {
+              const id = thingIds[i];
+              const pose = id ? courseLoose!.getPose(id) : null;
+              const motion = id ? courseLoose!.getMotion(id) : null;
+              if (!pose || !motion) return null;
+              const { position: p, rotation: q } = pose;
+              const { velocity: v, spin: w } = motion;
+              return {
+                p: [p.x, p.y, p.z],
+                q: [q.x, q.y, q.z, q.w],
+                v: [v.x, v.y, v.z],
+                w: [w.x, w.y, w.z],
+              };
+            })
+        : null;
+
       runtime.onFixedStep((dt) => {
         collisionObserver.beginStep();
         manualRightingCooldownSeconds = Math.max(
@@ -3869,6 +4117,8 @@ export function SoloTimeTrialCanvas({
             : NEUTRAL_DRIVING_INPUT;
         kartController.update(latestDrivingInput, dt);
         stepKartContacts(dt);
+        stepRoomThings();
+        beforeRoomThingsStep();
         courseLoose?.beforeStep();
         placeWheelPushers();
       });
@@ -3952,12 +4202,16 @@ export function SoloTimeTrialCanvas({
         }
         roomStepsSinceState = 0;
         lastRoomStateMicroseconds = state.t;
-        ROOM?.send(state);
+        // With the things this page moves, kept off the state itself, so
+        // the finish's repeat goes without them.
+        const things = roomThingReport?.();
+        ROOM?.send(things ? { ...state, things } : state);
       };
 
       runtime.onPostFixedStep((dt) => {
         collisionObserver.endStep();
-        courseLoose?.afterStep();
+        courseLoose?.afterStep(dt, roomThingWoke);
+        afterRoomThingsStep();
         wheelPushers?.afterStep();
         captureCollisionMetrics();
         captureCameraImpact();
@@ -4464,6 +4718,30 @@ export function SoloTimeTrialCanvas({
                   );
             const seeThrough = pageContacts?.seeThrough(opponent.id) ?? false;
             opponent.visual.setSeeThrough(seeThrough);
+            const { drawn } = opponent;
+            drawn.shown = pose !== null && !seeThrough;
+            if (pose && drawn.shown) {
+              // Its box's center, from its center of mass in its own axes.
+              drawnTurn.set(
+                pose.rotation.x,
+                pose.rotation.y,
+                pose.rotation.z,
+                pose.rotation.w,
+              );
+              drawnTurn.transformVector(
+                drawnCenter.set(
+                  opponent.contact.center.x,
+                  opponent.contact.center.y,
+                  opponent.contact.center.z,
+                ),
+                drawnCenter,
+              );
+              drawn.position.x = pose.position.x + drawnCenter.x;
+              drawn.position.y = pose.position.y + drawnCenter.y;
+              drawn.position.z = pose.position.z + drawnCenter.z;
+              Object.assign(drawn.rotation, pose.rotation);
+              drawn.fresh = true;
+            }
             if (pose && seeThrough && onboardShown) {
               const gap = Math.hypot(
                 pose.position.x - cameraPosition.x,

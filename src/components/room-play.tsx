@@ -278,6 +278,7 @@ export function RoomPlay({ code, join }: { code: string; join: RoomJoin }) {
             outOfTouch: () => connection.outOfTouch(),
             takeContacts: () => connection.takeContacts(),
             doorOpenings: () => connection.doorOpenings(),
+            things: connection.things,
             send: (message) => connection.send(message),
           },
         });

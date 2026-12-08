@@ -16,6 +16,7 @@ import {
   roomPhysicsVersionSchema,
   roomRevisionSchema,
   ROOM_SIGNED_COURSE_MAX_CHARS,
+  ROOM_THING_LIMIT,
 } from "./room-protocol";
 
 /**
@@ -116,11 +117,8 @@ async function verify(
 
 const PLAYER_KEY_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
-const vector = z.strictObject({
-  x: z.number().min(-1e5).max(1e5),
-  y: z.number().min(-1e5).max(1e5),
-  z: z.number().min(-1e5).max(1e5),
-});
+const coordinate = z.number().min(-1e5).max(1e5);
+const vector = z.strictObject({ x: coordinate, y: coordinate, z: coordinate });
 const unit = z.number().min(-1.01).max(1.01);
 const gate = z.strictObject({
   center: vector,
@@ -134,7 +132,7 @@ export const ROOM_COURSE_CHECKPOINT_LIMIT = 16;
 /**
  * What the room checks each kart's states against: the course's gates and
  * reset points, as `createRaceSessionConfig` has them, where each grid
- * slot starts, and its doors.
+ * slot starts, its doors, and where its loose things start.
  */
 export const roomCourseSchema = z.strictObject({
   lapCount: z.number().int().min(1).max(10),
@@ -154,6 +152,13 @@ export const roomCourseSchema = z.strictObject({
   doors: z
     .array(z.strictObject({ id: roomObjectIdSchema, position: vector }))
     .max(ROOM_DOOR_LIMIT),
+  /**
+   * Each loose object's starting place, in the document's order (protocol
+   * 7): a thing's number is its index here.
+   */
+  things: z
+    .array(z.tuple([coordinate, coordinate, coordinate]))
+    .max(ROOM_THING_LIMIT),
 });
 export type RoomCourse = z.infer<typeof roomCourseSchema>;
 

@@ -393,4 +393,51 @@ test.describe("the page's room connection", () => {
     socket.receive(roomSnapshot(lobby));
     expect(connection.takeContacts()).toEqual([]);
   });
+
+  test("keeps loose things off its backlog, and books the room's and rivals' for the race", async () => {
+    const connection = await connected(true);
+    const [socket] = FakeSocket.sockets;
+    const cup = {
+      i: 0,
+      n: 1,
+      p: [0, 0.05, 0] as [number, number, number],
+      q: [0, 0, 0, 1] as [number, number, number, number],
+      v: [1, 0, 0] as [number, number, number],
+      w: [0, 0, 0] as [number, number, number],
+    };
+    // A live state goes with its things; resent, it goes without.
+    connection.send({ type: "state", ...kartAt(1, 0), things: [cup] });
+    expect(socket.sent.at(-1)).toMatchObject({ type: "state", things: [cup] });
+    socket.drop();
+    const back = await reconnect();
+    back.receive({ type: "welcome", you: "p1", resume: 0 });
+    const [batch] = back.sent.filter(({ type }) => type === "states");
+    expect((batch!.states as object[])[0]).not.toHaveProperty("things");
+    // Back in its race, it lists no things until the room's whole list has
+    // put its own right.
+    connection.send({ type: "state", ...kartAt(2, 0), things: [cup] });
+    expect(back.sent.at(-1)).toMatchObject({ type: "state" });
+    expect(back.sent.at(-1)).not.toHaveProperty("things");
+    back.receive({ type: "things", whole: true, things: [] });
+    connection.send({ type: "state", ...kartAt(3, 0), things: [cup] });
+    expect(back.sent.at(-1)).toMatchObject({ type: "state", things: [cup] });
+
+    // A rival's relayed things, and the room's records, reach the book.
+    back.receive({ type: "state", from: "p2", ...kartAt(2, 0), things: [cup] });
+    expect(connection.things.get(0)).toMatchObject({ role: "theirs", by: "p2", n: 1 });
+    back.receive({
+      type: "things",
+      things: [{ ...cup, i: 1, n: 3, by: "p1", t: 2 }],
+    });
+    expect(connection.things.get(1)).toMatchObject({ role: "mine", n: 3 });
+
+    // A new race starts with a clean book.
+    let lobby = createRoomState(token("a"));
+    for (const key of ["a", "b"]) {
+      lobby = applyRoomEvent(lobby, { type: "join", now: 1, token: token(key) })
+        .state;
+    }
+    back.receive(roomSnapshot(lobby));
+    expect([...connection.things.all().keys()]).toEqual([]);
+  });
 });

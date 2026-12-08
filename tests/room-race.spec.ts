@@ -922,6 +922,249 @@ test("another's opening swings the door once its opener is shown reaching it", a
   }
 });
 
+/**
+ * Passes a page's room connection through, keeping what the room sends
+ * it, so a test can see what the room answered.
+ */
+async function watchedRoom(page: Page) {
+  const received: RoomServerMessage[] = [];
+  await page.routeWebSocket(/\/v1\/rooms\//, (route) => {
+    const server = route.connectToServer();
+    server.onMessage((frame) => {
+      const message = parseServerMessage(frame);
+      if (message) received.push(message);
+      route.send(frame);
+    });
+  });
+  return received;
+}
+
+async function looseState(canvas: Locator, id: string) {
+  const things = await canvas.evaluate(
+    (element) =>
+      new Promise<CollisionDebugState["courseLoose"]>((resolve) => {
+        element.dispatchEvent(
+          new CustomEvent("getCollisionDebugState", {
+            detail: {
+              respond: (state: CollisionDebugState) => resolve(state.courseLoose),
+            },
+          }),
+        );
+      }),
+  );
+  return things.find((thing) => thing.id === id)!;
+}
+
+// A thing's number on the wire: its place among the course's loose objects.
+const LOOSE_IDS = COURSE.objects.flatMap((object) =>
+  object.loose ? [object.id] : [],
+);
+// The store room behind door 4, where its things stand.
+const STORE_ROOM = { x: 77.9, z: -22.5 };
+const STORE_ROOM_TRAVEL_MS =
+  (Math.hypot(
+    STORE_ROOM.x - COURSE.start.position.x,
+    STORE_ROOM.z - COURSE.start.position.z,
+  ) /
+    20) *
+  1_000;
+const distance = (a: readonly number[], b: readonly number[]) =>
+  Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
+
+test("a kart that knocks a thing tells the room, and where it came to rest", async ({
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  const code = createRoomCode();
+  const context = await browser.newContext({ viewport: { width: 480, height: 320 } });
+  const page = await context.newPage();
+  let rival: Rival | null = null;
+  try {
+    const received = await watchedRoom(page);
+    const race = await racingAgainstRival(page, code);
+    rival = race.rival;
+    const { canvas } = race;
+    const can = COURSE.objects.find(
+      ({ id }) => id === "tunnel-store-room-watering-can",
+    )!;
+    const number = LOOSE_IDS.indexOf(can.id);
+    // Inside the store room, 1.2 m from the watering can, facing it: door 4
+    // stays shut behind.
+    const { y } = await kartState(canvas);
+    const pose = (x: number, velocity: number) =>
+      canvas.evaluate(
+        (element, detail) =>
+          element.dispatchEvent(new CustomEvent("setKartDebugPose", { detail })),
+        {
+          pose: {
+            linearVelocity: { x: velocity, y: 0, z: 0 },
+            position: { x, y, z: can.transform.position.z },
+            // Facing −X, at the can.
+            rotation: { x: 0, y: 90, z: 0 },
+          },
+        },
+      );
+    // Paused while it "drives" there; then the room hears it in the store
+    // room, at the time it arrived.
+    await step(canvas);
+    await page.waitForTimeout(STORE_ROOM_TRAVEL_MS);
+    await pose(can.transform.position.x + 1.2, 0);
+    await step(canvas);
+    await page.waitForTimeout(100);
+    await step(canvas);
+    await page.waitForTimeout(100);
+    // Then it runs in time, undrawn, and rolls into the can at 3 m/s. A
+    // manual step draws, too slowly here for the room to keep hearing it.
+    await pose(can.transform.position.x + 1.2, -3);
+    await canvas.evaluate((element) =>
+      element.dispatchEvent(
+        new CustomEvent("setSimulationPaused", { detail: { paused: false } }),
+      ),
+    );
+    await expect
+      .poll(async () => (await looseState(canvas, can.id)).role)
+      .toBe("mine");
+    // It backs off, so the can can come to rest away from it.
+    await pose((await kartState(canvas)).x, 1.5);
+    const listed = (message: RoomServerMessage, moving: boolean) =>
+      message.type === "state" &&
+      (message.things ?? []).some(
+        ({ i, n, v }) => i === number && n === 1 && (v !== undefined) === moving,
+      );
+    await expect
+      .poll(() => rival!.messages.some((message) => listed(message, false)), {
+        timeout: 20_000,
+      })
+      .toBe(true);
+    // The room took it from the page's kart, relayed it moving, then its
+    // owner's rest.
+    expect(rival.messages.some((message) => listed(message, true))).toBe(true);
+    const rest = rival.messages.find((message) => listed(message, false)) as
+      Extract<RoomServerMessage, { type: "state" }>;
+    expect(rest).toBeDefined();
+    const report = rest.things!.find(({ i }) => i === number)!;
+    expect(report.w).toBeUndefined();
+    // The page has it there, asleep and no one's.
+    const shown = await looseState(canvas, can.id);
+    expect(shown).toMatchObject({ role: "rest", state: "asleep" });
+    const { position, rotation } = shown;
+    expect(distance([position.x, position.y, position.z], report.p)).toBeLessThan(0.003);
+    expect(
+      Math.abs(
+        rotation.x * report.q[0] +
+          rotation.y * report.q[1] +
+          rotation.z * report.q[2] +
+          rotation.w * report.q[3],
+      ),
+    ).toBeGreaterThan(0.9999);
+    // It moved, and the room refused nothing nor handed it on.
+    expect(
+      distance(report.p, [
+        can.transform.position.x,
+        can.transform.position.y,
+        can.transform.position.z,
+      ]),
+    ).toBeGreaterThan(0.1);
+    expect(received.filter(({ type }) => type === "things")).toEqual([]);
+  } finally {
+    rival?.leave();
+    await context.close();
+  }
+});
+
+test("another's thing is shown where its owner reports it, and rests there", async ({
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  const code = createRoomCode();
+  const context = await browser.newContext({ viewport: { width: 480, height: 320 } });
+  const page = await context.newPage();
+  let rival: Rival | null = null;
+  try {
+    const race = await racingAgainstRival(page, code);
+    rival = race.rival;
+    const { canvas, racingAt } = race;
+    const id = "tunnel-store-room-broom-head";
+    const number = LOOSE_IDS.indexOf(id);
+    const { y } = await kartState(canvas);
+    const authored = await looseState(canvas, id);
+    const from = [authored.position.x, authored.position.y, authored.position.z].map(
+      (value) => Math.round(value * 1_000) / 1_000,
+    );
+    const q = [
+      authored.rotation.x,
+      authored.rotation.y,
+      authored.rotation.z,
+      authored.rotation.w,
+    ].map((value) => Math.round(value * 1e4) / 1e4);
+    // The rival drives into the store room as fast as the room allows...
+    await page.waitForTimeout(STORE_ROOM_TRAVEL_MS);
+    const send = (things?: unknown[]) =>
+      rival!.send({
+        type: "state",
+        t: rival!.raceMicroseconds(racingAt),
+        p: [STORE_ROOM.x, y, STORE_ROOM.z].map(
+          (value) => Math.round(value * 1_000) / 1_000,
+        ),
+        q: [0, 0.7071, 0, 0.7071],
+        v: [0, 0, 0],
+        w: [0, 0, 0],
+        s: 0,
+        r: false,
+        ...(things ? { things } : {}),
+      });
+    const sendFor = async (ms: number, things?: (elapsed: number) => unknown[]) => {
+      const startedAt = Date.now();
+      for (let elapsed = 0; elapsed < ms; elapsed = Date.now() - startedAt) {
+        send(things?.(elapsed));
+        await page.waitForTimeout(33);
+      }
+    };
+    await sendFor(330);
+    expect(await looseState(canvas, id)).toMatchObject({ role: "rest", state: "asleep" });
+    // The page draws slowly here, a frame each second or more, so the
+    // rival's thing is watched alongside its states, not between them.
+    let farthest = 0;
+    let watching = true;
+    const watched = (async () => {
+      while (watching) {
+        const { position, role } = await looseState(canvas, id);
+        if (role === "theirs") {
+          farthest = Math.max(farthest, distance([position.x, position.y, position.z], from));
+        }
+      }
+    })();
+    // ...knocks the broom head 0.4 m along the wall, slowly, so the page
+    // draws it on the way...
+    const along = (metres: number) => [from[0]! + metres, from[1]!, from[2]!];
+    await sendFor(4_000, (elapsed) => [
+      { i: number, n: 1, p: along(Math.round(elapsed / 10) / 1_000), q, v: [0.1, 0, 0], w: [0, 0, 0] },
+    ]);
+    // ...and it comes to rest there.
+    const final = along(0.4);
+    send([{ i: number, n: 1, p: final, q }]);
+    await sendFor(3_000);
+    watching = false;
+    await watched;
+    // The page showed it leave where it was authored, moving as its owner
+    // reported, then has it at rest where its owner last put it, no one's.
+    expect(farthest).toBeGreaterThan(0.1);
+    const at = async () => {
+      const { position } = await looseState(canvas, id);
+      return distance([position.x, position.y, position.z], final);
+    };
+    await expect.poll(at).toBeLessThan(0.003);
+    expect(await looseState(canvas, id)).toMatchObject({ role: "rest", state: "asleep" });
+    // It stays there.
+    await sendFor(1_000);
+    expect(await at()).toBeLessThan(0.003);
+    expect(await looseState(canvas, id)).toMatchObject({ role: "rest", state: "asleep" });
+  } finally {
+    rival?.leave();
+    await context.close();
+  }
+});
+
 test("the host changes the course, everyone chooses a kart again, and its race loads", async ({
   browser,
 }) => {

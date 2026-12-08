@@ -25,6 +25,14 @@ import {
 /** A thing's pose: where its object stands, turned as it is. */
 export type CourseLoosePose = { position: Vec3; rotation: Quaternion };
 
+/**
+ * Whose a thing is on a room's page: at rest and no one's, as in a solo
+ * race; this page's own, moving, which also meets rivals' boxes; or a
+ * rival's, placed from its reports, which meets only this page's kart and
+ * tires and takes no gravity here. A solo race keeps every thing at rest.
+ */
+type CourseLooseRole = "rest" | "mine" | "theirs";
+
 type LooseShape =
   | { kind: "box"; halfExtents: Vec3 }
   | { kind: "cylinder"; axis: 0 | 1 | 2; height: number; radius: number }
@@ -75,6 +83,17 @@ function volume(shape: LooseShape) {
   }
   if (shape.kind === "cylinder") return Math.PI * shape.radius ** 2 * shape.height;
   return (4 / 3) * Math.PI * shape.radius ** 3;
+}
+
+/** From no turn toward `turn`, by `share`: near enough for a short ease. */
+function nlerpFromIdentity(turn: Quaternion, share: number): Quaternion {
+  const sign = turn.w < 0 ? -1 : 1;
+  const w = 1 - share + sign * turn.w * share;
+  const x = sign * turn.x * share;
+  const y = sign * turn.y * share;
+  const z = sign * turn.z * share;
+  const length = Math.hypot(w, x, y, z);
+  return { w: w / length, x: x / length, y: y / length, z: z / length };
 }
 
 /** Half the shape's thinnest size: a sphere that fits inside it. */
@@ -177,6 +196,7 @@ export type AmmoLooseBody = {
   setInterpolationLinearVelocity(velocity: object): void;
   setInterpolationWorldTransform(transform: AmmoTransform): void;
   setLinearVelocity(velocity: object): void;
+  setActivationState(state: number): void;
   setCenterOfMassTransform(transform: AmmoTransform): void;
   setRestitution(restitution: number): void;
   setRollingFriction(friction: number): void;
@@ -249,14 +269,21 @@ export class CourseLooseWorld {
     /** Its collision group and mask: a light one meets the kart's tires too. */
     group: number;
     mask: number;
+    light: boolean;
+    role: CourseLooseRole;
     source: CourseLooseBody;
     /** Out of the world, under the fall limit, until put back. */
     stopped: boolean;
   }>;
   private readonly index: Map<string, number>;
   private readonly vector: InstanceType<AmmoLooseApi["btVector3"]>;
+  // Kept for placing: a room places each rival's thing every step.
+  private readonly transform: AmmoTransform;
+  private readonly turn: { setValue(x: number, y: number, z: number, w: number): void };
   // Gravity is due for every body, not only the awake ones.
   private stale = true;
+  /** This page's kart and tires pass through every thing (a room's finisher). */
+  private kartPasses = false;
 
   constructor(
     private readonly ammo: AmmoLooseApi,
@@ -267,6 +294,9 @@ export class CourseLooseWorld {
     private readonly fallLimit: number,
   ) {
     this.vector = new ammo.btVector3(0, 0, 0);
+    this.transform = new ammo.btTransform();
+    this.transform.setIdentity();
+    this.turn = new ammo.btQuaternion(0, 0, 0, 1) as typeof this.turn;
     this.bodies = bodies.map((source) => this.build(source));
     this.index = new Map(bodies.map(({ id }, at) => [id, at]));
     this.reset();
@@ -283,6 +313,78 @@ export class CourseLooseWorld {
     return at === undefined ? null : this.bodies[at]!.body;
   }
 
+  /** Where a thing's object was authored. */
+  authored(id: string): CourseLoosePose | null {
+    const at = this.index.get(id);
+    if (at === undefined) return null;
+    const { source } = this.bodies[at]!;
+    return compose(source.pose, source.members[0]!);
+  }
+
+  /** A thing's velocity (m/s) and spin (rad/s). */
+  getMotion(id: string): { velocity: Vec3; spin: Vec3 } | null {
+    const at = this.index.get(id);
+    if (at === undefined) return null;
+    const { body } = this.bodies[at]!;
+    const v = body.getLinearVelocity();
+    const w = body.getAngularVelocity();
+    return {
+      velocity: { x: v.x(), y: v.y(), z: v.z() },
+      spin: { x: w.x(), y: w.y(), z: w.z() },
+    };
+  }
+
+  /** Whether a thing, by index, is awake, asleep, or out of the world. */
+  state(index: number): "awake" | "asleep" | "stopped" {
+    const { body, stopped } = this.bodies[index]!;
+    return stopped ? "stopped" : body.isActive() ? "awake" : "asleep";
+  }
+
+  role(index: number) {
+    return this.bodies[index]!.role;
+  }
+
+  /**
+   * Whether a thing, by index, moves faster than a thing may and still
+   * fall asleep. One that Bullet only woke, by a kart passing close, does
+   * not: it stirs under its own weight, slower than this.
+   */
+  moving(index: number) {
+    const { body } = this.bodies[index]!;
+    const v = body.getLinearVelocity();
+    if (Math.hypot(v.x(), v.y(), v.z()) > SLEEP_LINEAR) return true;
+    const w = body.getAngularVelocity();
+    return Math.hypot(w.x(), w.y(), w.z()) > SLEEP_ANGULAR;
+  }
+
+  /**
+   * Makes a thing this page's, a rival's, or no one's: only what it meets
+   * changes, and whether it takes the course's gravity. It stays asleep if
+   * it was, and so do its neighbors.
+   */
+  setRole(id: string, role: CourseLooseRole) {
+    const at = this.index.get(id);
+    if (at === undefined) return;
+    const entry = this.bodies[at]!;
+    if (entry.role === role) return;
+    const wasTheirs = entry.role === "theirs";
+    entry.role = role;
+    this.filter(entry);
+    if (role === "theirs") {
+      this.vector.setValue(0, 0, 0);
+      entry.body.setGravity(this.vector);
+    } else if (wasTheirs) {
+      this.stale = true;
+    }
+  }
+
+  /** A room's finisher's kart and tires pass through every thing. */
+  setKartPasses(passes: boolean) {
+    if (this.kartPasses === passes) return;
+    this.kartPasses = passes;
+    this.bodies.forEach((entry) => this.filter(entry));
+  }
+
   /** Where a thing's object stands now, as its document places it. */
   getPose(id: string): CourseLoosePose | null {
     const at = this.index.get(id);
@@ -292,10 +394,10 @@ export class CourseLooseWorld {
   }
 
   /**
-   * Puts a thing's object at a pose, moving at `velocity` (m/s) or asleep
-   * there without one.
+   * Puts a thing's object at a pose, moving at `velocity` (m/s) and turning
+   * at `spin` (rad/s), or asleep there without a velocity.
    */
-  setPose(id: string, pose: CourseLoosePose, velocity?: Vec3) {
+  setPose(id: string, pose: CourseLoosePose, velocity?: Vec3, spin?: Vec3) {
     const at = this.index.get(id);
     if (at === undefined) return;
     const entry = this.bodies[at]!;
@@ -305,7 +407,7 @@ export class CourseLooseWorld {
     const inverse = conjugate(member.rotation);
     const rotation = multiply(pose.rotation, inverse);
     const position = subtract(pose.position, rotate(rotation, member.position));
-    this.place(entry, { position, rotation }, velocity ?? null);
+    this.place(entry, { position, rotation }, velocity ?? null, spin);
   }
 
   /** Every thing where it was authored, at rest and asleep: a race's start. */
@@ -321,8 +423,9 @@ export class CourseLooseWorld {
     const field = this.field();
     const all = this.stale;
     this.stale = false;
-    for (const { body, source, stopped } of this.bodies) {
-      if (stopped || (!all && !body.isActive())) continue;
+    for (const { body, role, source, stopped } of this.bodies) {
+      // A rival's thing is placed each step, and falls on its owner's page.
+      if (stopped || role === "theirs" || (!all && !body.isActive())) continue;
       const origin = body.getWorldTransform().getOrigin();
       const g = field.gravity({ x: origin.x(), y: origin.y(), z: origin.z() });
       this.vector.setValue(g.x, g.y, g.z);
@@ -372,7 +475,9 @@ export class CourseLooseWorld {
       this.ammo.destroy(body);
       allocations.forEach((allocation) => this.ammo.destroy(allocation));
     }
-    this.ammo.destroy(this.vector);
+    [this.vector, this.transform, this.turn].forEach((allocation) =>
+      this.ammo.destroy(allocation),
+    );
   }
 
   private build(source: CourseLooseBody) {
@@ -455,36 +560,63 @@ export class CourseLooseWorld {
       : PHYSICS_GROUP.looseObject;
     const mask = light ? PHYSICS_MASK.looseLight : PHYSICS_MASK.looseObject;
     this.world.addRigidBody(body, group, mask);
-    return { allocations, body, group, mask, source, stopped: false };
+    return { allocations, body, group, mask, light, role: "rest" as CourseLooseRole, source, stopped: false };
+  }
+
+  /** What a thing meets, by its role. At rest, it is what it meets in a solo race. */
+  private maskOf({ light, role }: (typeof this.bodies)[number]) {
+    const { kart, kartWheel, rivalKart } = PHYSICS_GROUP;
+    let mask =
+      role === "theirs"
+        ? kart | (light ? kartWheel : 0)
+        : (light ? PHYSICS_MASK.looseLight : PHYSICS_MASK.looseObject) |
+          (role === "mine" ? rivalKart : 0);
+    if (this.kartPasses) mask &= ~(kart | kartWheel);
+    return mask;
+  }
+
+  /** Puts a thing's new mask in force: Bullet reads it only as a body joins the world. */
+  private filter(entry: (typeof this.bodies)[number]) {
+    const mask = this.maskOf(entry);
+    if (mask === entry.mask) return;
+    entry.mask = mask;
+    if (entry.stopped) return;
+    this.world.removeRigidBody(entry.body);
+    this.world.addRigidBody(entry.body, entry.group, mask);
   }
 
   private place(
     entry: (typeof this.bodies)[number],
     pose: CourseLoosePose,
     velocity: Vec3 | null,
+    spin?: Vec3,
   ) {
-    const { ammo } = this;
     const { body } = entry;
     if (entry.stopped) {
       this.world.addRigidBody(body, entry.group, entry.mask);
       entry.stopped = false;
     }
     // Through its center of mass, so Bullet turns its inertia with it.
-    const at = ammoTransform(ammo, pose.position, pose.rotation);
-    body.setCenterOfMassTransform(at);
-    body.getMotionState().setWorldTransform(at);
-    ammo.destroy(at);
+    const { position, rotation } = pose;
+    this.vector.setValue(position.x, position.y, position.z);
+    this.turn.setValue(rotation.x, rotation.y, rotation.z, rotation.w);
+    this.transform.setOrigin(this.vector);
+    this.transform.setRotation(this.turn);
+    body.setCenterOfMassTransform(this.transform);
+    body.getMotionState().setWorldTransform(this.transform);
     const v = velocity ?? { x: 0, y: 0, z: 0 };
     this.vector.setValue(v.x, v.y, v.z);
     body.setLinearVelocity(this.vector);
     body.setInterpolationLinearVelocity(this.vector);
-    this.vector.setValue(0, 0, 0);
+    const w = (velocity && spin) ?? { x: 0, y: 0, z: 0 };
+    this.vector.setValue(w.x, w.y, w.z);
     body.setAngularVelocity(this.vector);
     body.setInterpolationAngularVelocity(this.vector);
     // Asleep, nothing settles where it was put; a touch wakes it.
     body.forceActivationState(ISLAND_SLEEPING);
     if (velocity) body.activate(true);
-    this.stale = true;
+    // A rival's thing takes no gravity here.
+    if (entry.role !== "theirs") this.stale = true;
   }
 
   private stop(entry: (typeof this.bodies)[number]) {
@@ -507,6 +639,100 @@ export class CourseLooseWorld {
   }
 }
 
+// Bullet's DISABLE_DEACTIVATION state.
+const DISABLE_DEACTIVATION = 4;
+/**
+ * A rival's box is this heavy, kg, so no thing pushes it: a cup bounces off
+ * it as off a kart many times its weight, which a 1.8 kg kart nearly is.
+ */
+const RIVAL_BOX_MASS = 1_000;
+
+/**
+ * In a room, another kart's contact box where it is drawn on this page:
+ * only this page's own moving things meet it, so they bounce off a rival
+ * as off its kart. It moves at the rival's velocity between placings, and
+ * nothing turns it or pushes it noticeably.
+ */
+export class CourseLooseRivalBox {
+  private readonly allocations: object[] = [];
+  private readonly body: AmmoLooseBody;
+  private readonly transform: AmmoTransform;
+  private readonly origin: InstanceType<AmmoLooseApi["btVector3"]>;
+  private readonly turn: { setValue(x: number, y: number, z: number, w: number): void };
+  private readonly vector: InstanceType<AmmoLooseApi["btVector3"]>;
+  private inWorld = false;
+
+  constructor(
+    private readonly ammo: AmmoLooseApi,
+    private readonly world: AmmoLooseWorld,
+    halfExtents: Vec3,
+    material: { friction: number; restitution: number },
+  ) {
+    const half = new ammo.btVector3(halfExtents.x, halfExtents.y, halfExtents.z);
+    const shape = new ammo.btBoxShape(half);
+    ammo.destroy(half);
+    // No rotational inertia: nothing turns it.
+    const zero = new ammo.btVector3(0, 0, 0);
+    // No motion state: place() moves it.
+    const info = new ammo.btRigidBodyConstructionInfo(
+      RIVAL_BOX_MASS,
+      null as unknown as object,
+      shape,
+      zero,
+    );
+    this.body = new ammo.btRigidBody(info);
+    ammo.destroy(info);
+    ammo.destroy(zero);
+    this.allocations.push(shape);
+    this.body.setActivationState(DISABLE_DEACTIVATION);
+    this.body.setFriction(material.friction);
+    this.body.setRestitution(material.restitution);
+    this.body.setFlags(DISABLE_WORLD_GRAVITY);
+    this.transform = new ammo.btTransform();
+    this.transform.setIdentity();
+    this.origin = new ammo.btVector3(0, 0, 0);
+    this.turn = new ammo.btQuaternion(0, 0, 0, 1) as typeof this.turn;
+    this.vector = new ammo.btVector3(0, 0, 0);
+  }
+
+  /** Puts the box's center at `position`, turned as the kart, moving at `velocity`. */
+  place(position: Vec3, rotation: Quaternion, velocity: Vec3) {
+    if (!this.inWorld) {
+      this.world.addRigidBody(this.body, PHYSICS_GROUP.rivalKart, PHYSICS_MASK.rivalKart);
+      this.inWorld = true;
+    }
+    this.origin.setValue(position.x, position.y, position.z);
+    this.turn.setValue(rotation.x, rotation.y, rotation.z, rotation.w);
+    this.transform.setOrigin(this.origin);
+    this.transform.setRotation(this.turn);
+    this.body.setWorldTransform(this.transform);
+    this.body.setInterpolationWorldTransform(this.transform);
+    // Nothing pulls it: it keeps the rival's velocity through the step.
+    this.vector.setValue(0, 0, 0);
+    this.body.setGravity(this.vector);
+    this.body.setAngularVelocity(this.vector);
+    this.body.setInterpolationAngularVelocity(this.vector);
+    this.vector.setValue(velocity.x, velocity.y, velocity.z);
+    this.body.setLinearVelocity(this.vector);
+    this.body.setInterpolationLinearVelocity(this.vector);
+  }
+
+  /** Out of the world, while its rival isn't drawn or is see-through. */
+  remove() {
+    if (!this.inWorld) return;
+    this.world.removeRigidBody(this.body);
+    this.inWorld = false;
+  }
+
+  destroy() {
+    this.remove();
+    this.ammo.destroy(this.body);
+    [...this.allocations, this.transform, this.origin, this.turn, this.vector].forEach(
+      (allocation) => this.ammo.destroy(allocation),
+    );
+  }
+}
+
 /**
  * The lowest center of a course's drivable ground, m: at or under its
  * lowest top, which is enough for a fall limit meters below it.
@@ -518,19 +744,42 @@ function getCourseLowestGround(document: CourseDocument) {
   return heights.length > 0 ? Math.min(...heights) : 0;
 }
 
+/** A thing placed by a room's record eases there over this long... */
+const EASE_SECONDS = 0.1;
+/** ...unless it is further than this, when it jumps. */
+const EASE_MAX_METERS = 3;
+
 export type CourseLooseObjects = {
   /** Each thing's document id. */
   ids(): string[];
   getPose(id: string): CourseLoosePose | null;
-  setPose(id: string, pose: CourseLoosePose, velocity?: Vec3): void;
+  /** Where a thing's object was authored. */
+  authored(id: string): CourseLoosePose | null;
+  getMotion(id: string): { velocity: Vec3; spin: Vec3 } | null;
+  /**
+   * Puts a thing at a pose (see CourseLooseWorld.setPose); `ease` draws it
+   * sliding there from where it was drawn, over a tenth of a second.
+   */
+  setPose(id: string, pose: CourseLoosePose, velocity?: Vec3, spin?: Vec3, ease?: boolean): void;
+  setRole(id: string, role: CourseLooseRole): void;
+  setKartPasses(passes: boolean): void;
+  /** By index, in `ids()` order. */
+  state(index: number): ReturnType<CourseLooseWorld["state"]>;
+  role(index: number): CourseLooseRole;
+  moving(index: number): boolean;
+  /** A rival's box, out of the world until placed. */
+  addRivalBox(halfExtents: Vec3, material: { friction: number; restitution: number }): CourseLooseRivalBox;
   /** Things and their parts: drawn apart from the static batch. */
   movingIds: ReadonlySet<string>;
   /** Each thing's drawn entity, for drawing them together. */
   roots: readonly pc.Entity[];
   /** Before each fixed step: gravity and Coriolis on each awake thing. */
   beforeStep(): void;
-  /** After each fixed step: stops things out of the world, and draws them where they are. */
-  afterStep(): void;
+  /**
+   * After each fixed step of `seconds`: stops things out of the world, draws
+   * them where they are, and calls `moved` with the index of each awake one.
+   */
+  afterStep(seconds?: number, moved?: (index: number) => void): void;
   /** Every thing where it was authored, asleep: a race's start. */
   reset(): void;
   describe(): ReturnType<CourseLooseWorld["describe"]>;
@@ -585,28 +834,87 @@ export function addCourseLooseObjects(
   bodies.forEach(({ id }, at) => {
     (loose.body(id) as AmmoLooseBody & { entity?: pc.Entity }).entity = roots[at];
   });
+  // Things easing to where a room's record put them: how far off each is
+  // drawn, fading out.
+  const eases = new Map<number, { offset: Vec3; turn: Quaternion; left: number }>();
   const draw = (at: number, { position, rotation }: CourseLoosePose) => {
     const root = roots[at]!;
+    const ease = eases.get(at);
+    if (ease) {
+      const share = ease.left / EASE_SECONDS;
+      const turn = nlerpFromIdentity(ease.turn, share);
+      const drawn = multiply(turn, rotation);
+      root.setPosition(
+        position.x + ease.offset.x * share,
+        position.y + ease.offset.y * share,
+        position.z + ease.offset.z * share,
+      );
+      root.setRotation(drawn.x, drawn.y, drawn.z, drawn.w);
+      return;
+    }
     root.setPosition(position.x, position.y, position.z);
     root.setRotation(rotation.x, rotation.y, rotation.z, rotation.w);
   };
   const order = new Map(bodies.map(({ id }, at) => [id, at]));
   const drawAll = () => roots.forEach((_, at) => draw(at, loose.bodyPose(at)));
+  let moved: ((index: number) => void) | undefined;
+  const drawMoved = (at: number, pose: CourseLoosePose) => {
+    draw(at, pose);
+    moved?.(at);
+  };
 
   return {
     ids: () => loose.ids(),
     getPose: (id) => loose.getPose(id),
-    setPose(id, pose, velocity) {
-      loose.setPose(id, pose, velocity);
+    authored: (id) => loose.authored(id),
+    getMotion: (id) => loose.getMotion(id),
+    setPose(id, pose, velocity, spin, ease) {
       const at = order.get(id);
-      if (at !== undefined) draw(at, loose.bodyPose(at));
+      const root = at === undefined ? null : roots[at]!;
+      const from = ease && root ? { position: root.getPosition().clone(), rotation: root.getRotation().clone() } : null;
+      loose.setPose(id, pose, velocity, spin);
+      if (at === undefined) return;
+      if (from) {
+        const to = loose.bodyPose(at);
+        const offset = subtract(from.position, to.position);
+        if (Math.hypot(offset.x, offset.y, offset.z) <= EASE_MAX_METERS) {
+          eases.set(at, {
+            offset,
+            turn: multiply(
+              { w: from.rotation.w, x: from.rotation.x, y: from.rotation.y, z: from.rotation.z },
+              conjugate(to.rotation),
+            ),
+            left: EASE_SECONDS,
+          });
+        } else {
+          eases.delete(at);
+        }
+      }
+      draw(at, loose.bodyPose(at));
     },
+    setRole: (id, role) => loose.setRole(id, role),
+    setKartPasses: (passes) => loose.setKartPasses(passes),
+    state: (index) => loose.state(index),
+    role: (index) => loose.role(index),
+    moving: (index) => loose.moving(index),
+    addRivalBox: (halfExtents, material) => new CourseLooseRivalBox(ammo, world, halfExtents, material),
     movingIds,
     roots,
     beforeStep: () => loose.beforeStep(),
-    afterStep: () => loose.afterStep(draw),
+    afterStep(seconds = 0, onMoved) {
+      moved = onMoved;
+      loose.afterStep(drawMoved);
+      moved = undefined;
+      if (eases.size === 0) return;
+      for (const [at, ease] of eases) {
+        ease.left -= seconds;
+        if (ease.left <= 0) eases.delete(at);
+        draw(at, loose.bodyPose(at));
+      }
+    },
     reset() {
       loose.reset();
+      eases.clear();
       drawAll();
     },
     describe: () => loose.describe(),

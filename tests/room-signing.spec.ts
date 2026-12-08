@@ -3,7 +3,9 @@ import { expect, test } from "@playwright/test";
 import {
   FALLS_VIEW_PARK_DOCUMENT,
   getCourseStartTransform,
+  LONGERON_CROSSING_DOCUMENT,
 } from "../src/game/course/course-document";
+import { getCourseLooseBodies } from "../src/game/course/course-loose-objects";
 import { createBalancedKartDocument } from "../src/game/kart/balanced-kart-document";
 import { deriveKartSnapshot } from "../src/game/kart/kart-derivation";
 import { kartContactShape } from "../src/game/room/kart-contact";
@@ -209,6 +211,20 @@ test.describe("room courses", () => {
     await expect(
       signRoomToken(SECRET, { ...most, course: unrounded }, NOW),
     ).rejects.toBeInstanceOf(RoomTokenTooLongError);
+  });
+
+  test("list each loose thing's start in body order, to the millimetre", () => {
+    const document = LONGERON_CROSSING_DOCUMENT;
+    const { things } = createRoomCourse(document);
+    // One per body, however many parts it has: a chair is one.
+    expect(things).toHaveLength(53);
+    const mm = (value: number) => Math.round(value * 1e3) / 1e3;
+    getCourseLooseBodies(document).forEach(({ id }, index) => {
+      const { x, y, z } = document.objects.find(
+        (object) => object.id === id,
+      )!.transform.position;
+      expect(things[index]).toEqual([mm(x), mm(y), mm(z)]);
+    });
   });
 
   test("line up each grid slot as PlayCanvas would", async () => {
