@@ -14,13 +14,14 @@ import {
   type RoomServerMessage,
 } from "./room-protocol";
 import { OpponentMotion, type OpponentEstimate } from "./opponent-motion";
+import type { PageThings } from "./page-things";
 import type { RoomDoorOpening } from "./room-doors";
 
 /**
  * What a race canvas needs from its room: the room's clock, its grid slot,
- * the opponents to draw and touch, the room's contact records, and a way to
- * report its own kart. Opponents have no physics of their own; the canvas
- * answers its own kart's contacts with them.
+ * the opponents to draw and touch, the room's contact records, its loose
+ * things, and a way to report its own kart. Opponents have no physics of
+ * their own; the canvas answers its own kart's contacts with them.
  */
 export type CanvasRoom = {
   /** This page's seat. */
@@ -64,6 +65,8 @@ export type CanvasRoom = {
   takeContacts(): RoomContactRecord[];
   /** The doors opened in the room's race so far. */
   doorOpenings(): readonly RoomDoorOpening[];
+  /** The race's loose things, whose each is and where. */
+  things: PageThings;
   send(message: RoomClientMessage): void;
 };
 

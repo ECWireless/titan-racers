@@ -1,6 +1,7 @@
 # Multiplayer Rooms System
 
-**Maturity:** Validated (PRs 6.4–6.6, 2026-11-07; doors, PR 6.9).
+**Maturity:** Validated (PRs 6.4–6.6, 2026-11-07; doors, PR 6.9; loose
+things, PR 8.6.1).
 
 ## Purpose And Scope
 
@@ -41,6 +42,9 @@ what a finished room race stores.
   per touch, in memory.
 - `src/game/room/room-doors.ts`: when a page opens a door another's kart
   opened (protocol 4; see [course interactables](../course-interactables/README.md)).
+- `src/game/room/room-things.ts`: the room's one record per loose thing,
+  in memory, with its checks and hand-ons; `src/game/room/page-things.ts`:
+  a page's book of them, whose each is and where (protocol 7).
 - `scripts/room-racers.ts` (`pnpm rooms:racers`): local guest racers that
   drive the gate line, for QA.
 - `room-server/`: the Worker and the `Room` Durable Object, transport only,
@@ -60,8 +64,8 @@ what a finished room race stores.
   Analytics as `/room/[code]`, without the code, since the code lets anyone
   in.
 - `src/components/solo-time-trial-canvas.tsx`, its `room` prop: the grid
-  slot, the countdown and clock, kart states, drawing opponents, and each
-  step's contacts (`stepKartContacts`).
+  slot, the countdown and clock, kart states, drawing opponents, each
+  step's contacts (`stepKartContacts`), and loose things (`roomThings`).
 - `src/server/admin-overview-repository.ts`: the dashboard's room counts.
 - Operations (secrets, local dev, deploy order):
   [`docs/database-operations.md`](../../../docs/database-operations.md#private-rooms).
@@ -131,9 +135,9 @@ what a finished room race stores.
   writes nothing. A socket may send a burst of 600 frames, refilled at 60 a
   second (a page sends about 32), and 20 messages that change the room
   (`choose_course` among them), refilled at 5 a second; past either it is
-  closed. A client frame may be 13,312 characters (protocol 6, to carry a
-  signed course; Longeron Crossing's is about 4.7 KB); a longer one closes
-  the socket.
+  closed. A client frame may be 24,576 characters (protocol 7: a state
+  with every loose thing moving is about 17 KB, and a signed course at
+  most 13,248 characters); a longer one closes the socket.
 - A close with code 1000 (Leave room, or leaving the page) frees a seat at
   once; any other close, or 5 s of silence while racing (30 s otherwise),
   holds it for 30 s as away: shown as reconnecting, not hosting, and left
@@ -194,6 +198,35 @@ what a finished room race stores.
   whose last accepted state was within 1.5 m, and the snapshot lists the
   race's openings. Other pages swing the door once the opener is drawn
   reaching it, or open it at rest when the opening is long past.
+- Loose things (protocol 7; see
+  [course interactables](../../game-concepts/course-interactables/README.md#loose-things)):
+  the signed course lists each loose thing's start, at most 128, numbered
+  in the document's order. On a page a thing is at rest and no one's, its
+  own, or a rival's.
+  - A page takes a resting thing that its kart, its tires, or its own
+    moving things set moving, and a rival's thing its kart or tires touch,
+    one count up. Awake is not enough: Bullet wakes a thing a kart only
+    passes close to, so a take needs it faster than a thing may sleep at.
+    The page simulates the thing and lists it on every live state until
+    it sleeps, then once more without motion.
+  - The room accepts a take from a racing kart when the kart, or a thing
+    it has moving, is within 1.5 m (plus a quarter second of the thing's
+    speed). It refuses a stale count or a thing over 60 m/s and answers
+    with its record. The first claim to reach it wins. Accepted reports go
+    out with the state; a resent batch carries none.
+  - A rival's thing is placed each step from its owner's reports, at the
+    race time its owner's kart is drawn at. It meets only this page's kart
+    and tires and takes no gravity here. Each rival drawn is a box that
+    only this page's own moving things meet.
+  - A `things` record from the room always wins: for a thing its owner
+    left out (at rest), for one handed on, and, with `whole`, for every
+    thing as a page rejoins its race, so things it moved while cut off go
+    back (it lists none until that list arrives). The room hands a moving
+    thing to the nearest racer heard within 500 ms when its owner
+    finishes, leaves, drops, or goes quiet that long; with no one, it
+    rests where it was.
+  - A finished kart passes through things. The room keeps records in
+    memory only, so a restart mid-race puts every thing back.
 - A resent batch is checked state by state but stored once, spending one
   write from its own allowance (a burst of 60, refilled at 2 a second, a
   30 s outage's worth), not the live one; others are sent only its states
@@ -208,9 +241,9 @@ what a finished room race stores.
   second, which Free may count one by one (see [Cloudflare Durable
   Objects](../../tools/cloudflare-durable-objects/README.md) for billing).
 - `?net=delay,jitter` (ms) holds back opponents' states and the room's
-  contact records on this page, in order, so they bunch, to try the motion
-  on a bad connection; `?perf=1` adds how many opponent frames ran past
-  their newest state, and the longest delay.
+  contact records and loose-thing records on this page, in order, so they
+  bunch, to try the motion on a bad connection; `?perf=1` adds how many
+  opponent frames ran past their newest state, and the longest delay.
 - A race is entered only before it has a start time; a reload mid-race
   sits it out and waits in the lobby. The canvas hides its solo finish,
   stops once the race is over, and the room page shows each race's results
@@ -234,6 +267,9 @@ what a finished room race stores.
   records, a round trip late, so they feel heavier than a player.
 - Opponents are drawn with this page's version of their kart, so across a
   kart republish one can look like its other version, or not appear.
+- Two moving loose things of different owners pass through each other.
+  A thing the room rests with no racer to hand it to stays where it was,
+  in the air or not.
 - No public matchmaking or room leaderboard.
 
 ## Verification
@@ -271,6 +307,16 @@ what a finished room race stores.
 - `tests/room-doors.spec.ts` and the room door tests in
   `tests/room-rules.spec.ts`, `tests/room-connection.spec.ts`, and
   `tests/room-race.spec.ts`: door openings in a room.
+- `tests/room-things.spec.ts`: the room's record of each loose thing
+  (takes, ties, refusals, rest, hand-ons, frame sizes);
+  `tests/page-things.spec.ts`: a page's book (take, rest, giving way, the
+  room's records, sampling a rival's thing); the roles and the rival box
+  against real Ammo in `tests/course-loose-objects.spec.ts`; and the
+  relay, a refusal, a hand-on, and the whole list in
+  `tests/room-server.spec.ts`. In `tests/room-race.spec.ts` a page's kart
+  knocks a thing and a Node rival hears it move and rest, and the page
+  shows a rival's thing where its reports put it. Two real pages over one
+  thing is a two-device check.
 - `tests/admin-overview.spec.ts`: the dashboard's room counts.
 
 ## Related

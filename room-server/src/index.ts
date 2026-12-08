@@ -323,13 +323,17 @@ export class Room extends DurableObject<Env> {
     } satisfies Attachment);
     const resume = roomResume(outcome.state, playerId);
     send(server, { type: "welcome", you: playerId, resume });
+    // A join always changes the room, so its snapshot reaches this socket
+    // here too.
+    this.commit(outcome);
     // Back in its race, it hears where every moved thing is; with none
-    // (a room that restarted has forgotten them), all stand as placed.
+    // (a room that restarted has forgotten them), all stand as placed. It
+    // follows the snapshot, since a page clears its things when the
+    // snapshot shows a race it hadn't seen.
     const moved = resume === null ? null : this.raceThings(outcome.state);
     if (moved) {
       send(server, { type: "things", whole: true, things: moved.list() });
     }
-    this.commit(outcome);
     return new Response(null, { status: 101, webSocket: client });
   }
 

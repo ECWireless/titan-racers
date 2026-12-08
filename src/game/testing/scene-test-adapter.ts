@@ -22,6 +22,14 @@ export type CollisionDebugState = {
     opened: boolean;
     openAngle: number;
   }>;
+  /** Each loose thing, in document order: where its object stands now. */
+  courseLoose: Array<{
+    id: string;
+    position: Position3;
+    rotation: { w: number; x: number; y: number; z: number };
+    role: "rest" | "mine" | "theirs";
+    state: "awake" | "asleep" | "stopped";
+  }>;
   barrelCollisionHeight: number | null;
   barrelCollisionRadius: number | null;
   barrelMaterialMapped: boolean;

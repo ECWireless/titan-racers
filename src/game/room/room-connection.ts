@@ -10,15 +10,17 @@ import {
   type RoomJoin,
   type RoomSnapshot,
 } from "./room-protocol";
+import { PageThings } from "./page-things";
 import { OpponentTracks, type RoomContactRecord } from "./room-race";
 
 /**
  * A page's connection to its room: it fetches a join token, holds one
  * WebSocket, keeps the room's clock from pings, and collects opponents'
- * states and the room's contact records. A dropped connection reconnects by
- * itself to the same seat, and the states the room missed meanwhile are
- * resent, so the kart races on. From its pings it also judges whether it's
- * quick enough to answer a contact in time.
+ * states, the room's contact records, and its race's loose things. A
+ * dropped connection reconnects by itself to the same seat, and the states
+ * the room missed meanwhile are resent, so the kart races on. From its
+ * pings it also judges whether it's quick enough to answer a contact in
+ * time.
  */
 export type RoomView = {
   status: "connecting" | "open" | "reconnecting" | "closed";
@@ -98,6 +100,8 @@ function randomSeatSecret() {
 export class RoomConnection {
   readonly clock = new RoomClock();
   readonly opponents = new OpponentTracks();
+  /** This race's loose things, as reports and the room's records say. */
+  readonly things = new PageThings(() => this.view.you);
   private view = CONNECTING_ROOM_VIEW;
   private lastHeardAt = 0;
   private lastPingAt = 0;
@@ -125,6 +129,11 @@ export class RoomConnection {
   private claims: DoorClaim[] = [];
   /** Live states wait until the room has said what it missed. */
   private resumed = false;
+  /**
+   * Back in its race, this page lists no things until the room's whole
+   * list has put its own right: what it moved while cut off goes back.
+   */
+  private thingsDue = false;
   /**
    * That this page loaded or sat out its race, said again after each
    * reconnect, since one sent as the connection dropped may be lost; the
@@ -395,6 +404,8 @@ export class RoomConnection {
           this.sendNow(this.raceNotice);
         }
         if (message.resume !== null) this.resend(message.resume);
+        // The room sends its whole list of things to a page back in its race.
+        this.thingsDue = message.resume !== null;
         this.resumed = true;
         this.droppedAt = null;
         this.reconnectAttempt = 0;
@@ -411,17 +422,28 @@ export class RoomConnection {
         break;
       }
       case "state":
-        this.deliver(() =>
-          this.opponents.add(message, this.raceMicroseconds()),
-        );
+        this.deliver(() => {
+          this.opponents.add(message, this.raceMicroseconds());
+          if (message.things) {
+            this.things.relayed(message.from, message.t, message.things);
+          }
+        });
         break;
       case "contact":
         this.deliver(() => this.contacts.push(message));
+        break;
+      case "things":
+        this.deliver(() => {
+          this.things.records(message.things, message.whole);
+          if (message.whole) this.thingsDue = false;
+        });
         break;
       case "room": {
         const previous = this.view.room?.race?.id;
         if (message.race?.id !== previous) {
           this.opponents.clear();
+          this.things.clear();
+          this.thingsDue = false;
           this.contacts = [];
           this.backlog = [];
           this.claims = [];
@@ -443,9 +465,9 @@ export class RoomConnection {
   }
 
   /**
-   * Takes in an opponent's state or a contact record: at once, or as
-   * `?net=` holds it back, in order. One held past its race, or this
-   * visit, is dropped.
+   * Takes in an opponent's state, a contact record, or the room's records
+   * of loose things: at once, or as `?net=` holds it back, in order. One
+   * held past its race, or this visit, is dropped.
    */
   private deliver(take: () => void) {
     if (!this.net) {
@@ -505,9 +527,16 @@ export class RoomConnection {
       this.raceNotice = message;
     }
     if (message.type === "state") {
-      this.backlog.push(message);
+      // Loose things are live only: a resent state carries none.
+      const state = { ...message };
+      delete state.things;
+      this.backlog.push(state);
       if (this.backlog.length > BACKLOG_LIMIT) this.backlog.shift();
       if (!this.resumed) return;
+      if (this.thingsDue) {
+        this.sendNow(state);
+        return;
+      }
     }
     if (message.type === "open") {
       this.claims.push(message);

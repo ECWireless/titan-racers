@@ -271,12 +271,11 @@ is lost.
   that says "The game has updated"), and reloading it shows the not-found
   page. Protocol 6 (PR 8.6), where a room's host chooses the course,
   deploys the same way, room server then app, back to back: rooms stored
-  under 5 are closed, and a page left open on 5 is told to refresh. A
-  room races only published courses, in development too.
-- **Longeron Crossing:** do not publish it in production before PR 8.6.1
-  (loose things in rooms) lands. Publication is the only thing that keeps
-  players, and so rooms, off a listed course; nothing in the code holds
-  rooms back.
+  under 5 are closed, and a page left open on 5 is told to refresh.
+  Protocol 7 (PR 8.6.1), where a room shares its loose things, deploys the
+  same way. The room keeps loose things in memory only, so a deploy
+  mid-race also puts every thing back where the course placed it. A room
+  races only published courses, in development too.
 - **Join limit:** the room server's `JOINS` rate-limiting binding
   ([how it counts](../skills/project-systems/multiplayer-rooms/README.md#behavior-and-invariants))
   needs no setup beyond deploying `wrangler.jsonc`. `pnpm rooms:dev`

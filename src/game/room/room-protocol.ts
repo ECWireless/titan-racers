@@ -202,7 +202,11 @@ const thingNumber = z.number().int().min(0).max(ROOM_THING_LIMIT - 1);
 const thingCount = z.number().int().max(ROOM_THING_COUNT_LIMIT);
 const thingMotion = {
   p: position,
-  q: quaternion,
+  // Of unit length, as far as rounding allows: a page turns a thing between
+  // two of these, and one of no length has no turn to give.
+  q: quaternion.refine((q) => Math.abs(Math.hypot(...q) - 1) <= 0.01, {
+    message: "A rotation has unit length.",
+  }),
   /** Metres and radians a second: both while it moves, neither at rest. */
   v: triple(100).optional(),
   w: triple(100).optional(),

@@ -9,6 +9,11 @@ export const PHYSICS_GROUP = {
   kartWheel: 1 << 13,
   /** A loose thing light enough for a tire to shove, besides `looseObject`. */
   looseLight: 1 << 14,
+  /**
+   * In a room, another kart's box, where it is drawn: only this page's own
+   * moving loose things meet it (course-loose-objects.ts).
+   */
+  rivalKart: 1 << 15,
 } as const;
 
 const LOOSE_OBJECT_MASK =
@@ -36,4 +41,5 @@ export const PHYSICS_MASK = {
   // the kart, a wall, a door, or a heavy thing the kart's body shoves.
   kartWheel: PHYSICS_GROUP.looseLight,
   wheelSupport: PHYSICS_GROUP.drivableSurface,
+  rivalKart: PHYSICS_GROUP.looseObject,
 } as const;

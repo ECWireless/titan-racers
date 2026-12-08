@@ -492,10 +492,17 @@ test("shares a loose thing: relayed, a refused take answered, and the whole list
   expect(handed.whole).toBeUndefined();
   const back = await Client.signed(adaFields);
   await back.next((m) => m.type === "welcome" && m.resume === t);
-  expect(await back.next(isThings)).toMatchObject({
+  const whole = await back.next(isThings);
+  expect(whole).toMatchObject({
     whole: true,
     things: [{ i: 0, n: 2 }],
   });
+  // After the snapshot, which would clear a page's things for a race it
+  // hadn't seen.
+  expect(back.messages.findIndex(isRoom)).toBeGreaterThanOrEqual(0);
+  expect(back.messages.findIndex(isRoom)).toBeLessThan(
+    back.messages.indexOf(whole),
+  );
   back.socket.close(1000);
   guest.socket.close(1000);
 });

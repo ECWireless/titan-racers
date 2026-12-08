@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { COURSE_LOOSE_OBJECT_LIMIT } from "../src/game/course/course-document";
 import {
   parseClientMessage,
   parseServerMessage,
@@ -328,6 +329,8 @@ test.describe("room things", () => {
       [moving(0, 1, 0), still(0, 1, 0)],
       [moving(128, 1, 0)],
       [still(0, 0, 0)],
+      // A rotation of no length has no turn to give.
+      [{ ...still(0, 1, 0), q: [0, 0, 0, 0] }],
     ]) {
       expect(parseClientMessage(state(things)), JSON.stringify(things)).toBeNull();
     }
@@ -347,4 +350,8 @@ test.describe("room things", () => {
       expect(parseServerMessage(records(contradiction))).toBeNull();
     }
   });
+});
+
+test("a room can number every loose thing a course may carry", () => {
+  expect(COURSE_LOOSE_OBJECT_LIMIT).toBeLessThanOrEqual(ROOM_THING_LIMIT);
 });

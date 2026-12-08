@@ -17,6 +17,7 @@ import {
   type AmmoLooseApi,
   type AmmoLooseWorld,
   COURSE_LOOSE_FALL_LIMIT,
+  CourseLooseRivalBox,
   CourseLooseWorld,
   getCourseLooseBodies,
   LOOSE_LIGHT_MASS,
@@ -589,6 +590,103 @@ test("a teleport leaves the tires no motion: a reset beside a cup leaves it be",
   // The tire's nearness wakes it; it settles where it stands, as any woken
   // thing does (within 2 mm, above), never shoved.
   expect(distance(position(cup), at)).toBeLessThan(0.002);
+});
+
+// A room's roles: a thing at rest, this page's own, or a rival's.
+
+/** Steps the world as run() does, without its check: a rival's thing passes through solids. */
+function drift(seconds: number, kart?: any) {
+  for (let step = 0; step < Math.round(seconds / STEP); step += 1) {
+    const speed = kart ? Math.hypot(...velocity(kart)) : 0;
+    const substeps = selectKartPhysicsSubsteps({ angularSpeed: 0, linearSpeed: speed, reach: 0.3, stepSeconds: STEP });
+    loose.beforeStep();
+    world.stepSimulation(STEP, substeps, STEP / substeps);
+    loose.afterStep();
+  }
+}
+
+test("a rival's thing passes through the table and other things, without gravity, and only a kart meets it", () => {
+  const cup = "hall-crockery-2";
+  const other = "hall-crockery-3";
+  const otherAt = { ...position(other) };
+  const pose = loose.getPose(cup)!;
+  loose.setRole(cup, "theirs");
+  // Straight through the cup beside it, and on.
+  loose.setPose(cup, { ...pose, position: { ...otherAt, x: otherAt.x + 0.2 } }, { x: -1, y: 0, z: 0 });
+  drift(0.4);
+  expect(velocity(loose.body(cup))).toEqual([-1, 0, 0].map((v) => expect.closeTo(v, 6)));
+  expect(position(cup).x).toBeLessThan(otherAt.x - 0.15);
+  expect(loose.body(other)!.isActive()).toBe(false);
+  expect(distance(position(other), otherAt)).toBeLessThan(1e-6);
+  // Down through the table top and on, not falling faster.
+  loose.setPose(cup, pose, { x: 0, y: -1, z: 0 });
+  drift(0.3);
+  expect(velocity(loose.body(cup))).toEqual([0, -1, 0].map((v) => expect.closeTo(v, 6)));
+  expect(position(cup).y).toBeLessThan(pose.position.y - 0.25);
+  // Held still where it stood, a kart's body meets it.
+  loose.setPose(cup, pose, { x: 0, y: 0, z: 0 });
+  const kart = launch({ ...pose.position, y: chassisHeight(cup) }, { x: -1, y: 0, z: 0 }, 10);
+  let fastest = 0;
+  for (let step = 0; step < 30; step += 1) {
+    drift(STEP, kart);
+    fastest = Math.max(fastest, Math.hypot(...velocity(loose.body(cup))));
+  }
+  world.removeRigidBody(kart);
+  expect(fastest).toBeGreaterThan(8);
+});
+
+test("changing whose things are leaves every sleeper asleep where it stands", () => {
+  const ids = loose.ids();
+  const before = new Map(ids.map((id) => [id, { ...position(id) }]));
+  for (const role of ["mine", "theirs", "rest"] as const) {
+    for (const id of ids) loose.setRole(id, role);
+    loose.setKartPasses(role !== "rest");
+    run(0.5);
+    expect(loose.describe().awake, role).toBe(0);
+  }
+  loose.setKartPasses(false);
+  for (const id of ids) expect(distance(position(id), before.get(id)!), id).toBeLessThan(1e-6);
+});
+
+test("a thing of this page's bounces off a rival's box; one at rest is never woken by it", () => {
+  const box = new CourseLooseRivalBox(ammo as unknown as AmmoLooseApi, world as AmmoLooseWorld, KART.halfExtents, {
+    friction: 0.12,
+    restitution: 0.04,
+  });
+  const cup = "hall-crockery-2";
+  const other = "hall-crockery-3";
+  const cupAt = { ...position(cup) };
+  const otherAt = { ...position(other) };
+  const level = { w: 1, x: 0, y: 0, z: 0 };
+  // At rest, the box sweeps through the other cup at 10 m/s.
+  box.place({ x: otherAt.x + 0.5, y: chassisHeight(other), z: otherAt.z }, level, { x: -10, y: 0, z: 0 });
+  run(0.15);
+  expect(loose.body(other)!.isActive()).toBe(false);
+  expect(distance(position(other), otherAt)).toBeLessThan(1e-6);
+  box.remove();
+  // This page's own cup, woken, is sent off at about the box's speed, as a
+  // kart many times its weight sends it.
+  loose.setRole(cup, "mine");
+  loose.setPose(cup, loose.getPose(cup)!, { x: 0, y: 0, z: 0 });
+  box.place({ x: cupAt.x + 0.5, y: chassisHeight(cup), z: cupAt.z }, level, { x: -10, y: 0, z: 0 });
+  let fastest = 0;
+  for (let step = 0; step < 15; step += 1) {
+    run(STEP);
+    fastest = Math.max(fastest, Math.hypot(...velocity(loose.body(cup))));
+  }
+  box.destroy();
+  expect(fastest).toBeGreaterThan(9);
+  expect(fastest).toBeLessThan(21);
+  expect(position(cup).x).toBeLessThan(cupAt.x - 0.3);
+});
+
+test("a thing put moving keeps the spin it was given", () => {
+  const ball = "yard-2-ball";
+  const pose = loose.getPose(ball)!;
+  loose.setPose(ball, { ...pose, position: { ...pose.position, y: pose.position.y + 2 } }, { x: 0, y: 0, z: 0 }, { x: 0, y: 5, z: 0 });
+  expect(loose.getMotion(ball)!.spin.y).toBeCloseTo(5, 5);
+  run(0.1);
+  expect(loose.getMotion(ball)!.spin.y).toBeCloseTo(5, 2);
 });
 
 // Falls View Park's store room among all the park's fixed solids and ground,
