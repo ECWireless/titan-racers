@@ -27,7 +27,12 @@ phone budget. Art direction and the budget itself live in
   on a race's course, reused while races stay on one placement: radiance by
   direction for the atlas, the fill light, air and sun glow the enclosure
   view shares, and how far a dim course adapts, its lamps are on, and its
-  unlit effects (tire marks, drift smoke) dim.
+  unlit effects (tire marks, drift smoke) dim. Ground within the clearing is
+  mown lawn, except inside a village clearing's footprint
+  (`enclosure.clearing.setting: "village"`), where it is the village's own
+  mean ground (asphalt, paving, grass, and tar roofs, near neutral), so
+  walls are not lit green from below. A village changes only the light
+  from below the horizon, never the fill, adaptation, or effects' dimming.
 - `src/game/kart/kart-visual-material.ts` owns the kart finishes (one
   material per finish) and the authored-color reflectance clamp that the
   [kart visual builder](../kart-builder/README.md) uses. Its two wheel
@@ -64,8 +69,9 @@ phone budget. Art direction and the budget itself live in
   habitat's light and environment atlas, the trees' and hedges' geometry,
   and its signs' letter atlas, each cached per page. The home screen also
   starts loading physics, so a warm race waits for neither.
-- Behind a loading screen, a race grows its course's hedge boughs and
-  then its park after its first frame, not before
+- Behind a loading screen, a race grows its course's hedge boughs, then
+  its park, then its house rows (`growCourseKitGeometry` in
+  `course-building-kit.ts`, a house at a time) after its first frame, not before
   ([progressive loading](../../game-concepts/progressive-loading/README.md)):
   `growCourseHedgeGeometry` in `src/game/course/course-hedge-geometry.ts`
   sets boughs, and `growCourseParkGeometry` in
@@ -100,6 +106,20 @@ phone budget. Art direction and the budget itself live in
   a lower alpha threshold, so a far crown stays as full as a near one.
   Timber, bark, and boughs cast shadows, so the sun's two cascades add up
   to six draws by day; the park adds no lights.
+- `course-trees.ts` also draws the Old Valley kit's house rows
+  ([course data](../course-data/README.md) owns their geometry) in
+  `course-building-kit-materials.ts`'s three materials, three draws per
+  street block: **mineral** (stucco, tar, and concrete over their scans,
+  told apart by a finish code in UV1, soft shadowing in vertex alpha),
+  **coat** (gloss per vertex in alpha), and **window** (bars over
+  glass, the cloth behind it, and a room behind that, all found along the
+  view ray; it replaces
+  `fresnelSchlickPS`, whose dielectric term never rises at grazing
+  angles). None casts: a shadow stand-in of under 100 triangles a row
+  (walls, gables, roof slopes, stacks) is added to the world layer with
+  `addShadowCasters` only, so it casts but never draws. The first frame
+  the rows are added draws them unculled, so every block compiles and
+  uploads before ready.
 - `src/game/course/course-lamps.ts` puts a floodlight's arm, luminaire,
   and downward spot light on each `lamp` object's mast, at real brightness
   from the enclosure's lux scale and the habitat's lamp schedule, with no
@@ -258,8 +278,8 @@ course editor scenes in `src/game/editor/`, and
   exposure raised by it, so dusk keeps its precision in the 8-bit atlas; the
   neutral habitat light keeps its gain. Its CPU build counts toward the startup
   budget ([measured](../../../docs/visual-identity.md#baseline)).
-- The course finishes replace the `diffusePS` chunk (scanned finishes also
-  `normalMapPS` and `glossPS`), the wheel finishes `diffusePS`, `glossPS`,
+- The course finishes replace the `diffusePS` chunk (scanned finishes and
+  the kit's mineral and window materials also `normalMapPS` and `glossPS`), the wheel finishes `diffusePS`, `glossPS`,
   `metalnessPS`, and the `litUser*` hooks, the cascaded-shadow fade patches
   `shadowCascadesPS` and `lightFunctionLightPS`, and the race's colour
   gain patches `tonemappingNeutralPS`, for chunk version 2.20; the fade and

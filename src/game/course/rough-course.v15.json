@@ -5388,7 +5388,7 @@
       }
     }
   ],
-  "schemaVersion": 14,
+  "schemaVersion": 15,
   "start": {
     "gateHalfExtents": {
       "x": 8,

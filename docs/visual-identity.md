@@ -266,6 +266,8 @@ OpenGL normal's x and y with roughness.
 | Powder-coated steel | Metal028 (halved to 512²) | 0.6 m |
 | Nursery bed soil | Ground048 (halved to 512²) | 1 m |
 | Sawn timber | Wood061 (halved to 512²) | 0.6 m, along each piece's grain |
+| Old Valley stucco | Plaster001 (halved to 512²) | 1.5 m, laid along each wall |
+| Old Valley tar roof tiles | Asphalt030 (the asphalt) | 0.55 m |
 
 ### Tree Billboards
 
@@ -295,6 +297,53 @@ are tinted per species and shaded by how deep they sit in the crown and in
 their own branch's lobe of it. A hedge carries the same boughs at a quarter
 to a third (privet's 3–6 cm leaves), one for every two sprays its faces
 count, shaded by how deep they sit behind its clipped face.
+
+## The Old Valley: Block, Tar, Timber
+
+The Old Valley builds from what arrived, in the order it arrived: pale
+mineral walls from the hull builders' kit, black roofs and lanes from
+Titan's tar, and timber from the trees the first families planted. Pale
+below, dark on top, and wood only where everyone shares it. Structure
+never burns, so nothing structural is timber or plastic.
+
+| Element | Rule |
+| --- | --- |
+| Walls | Concrete block under smooth stucco, on the 1.2 m formwork grid. Each house keeps its own neutral wash: cream, buff, off-white, or pale warm grey (about 60% reflectance), never its neighbour's. The bottom 0.6 m is a tar-painted band. No stone, brick, or colour on walls. |
+| Homes | Joined in rows, each house 3.6, 4.8, or 6 m wide and 7.2 m deep, under one 36° gable roof: eaves 5.4 m, ridge 8 m. |
+| Roofs | Lapped tar tiles, 0.6 m wide with 0.3 m showing, gritted and matte. One block vent stack with a louvred cap on each shared wall; open fire is banned, so stacks draw out warm air, not smoke. Work buildings and the hall carry flat tar felt in 1.2 m laps with a 15 cm raised edge. |
+| Doors | One timber door a house, 0.9 × 2.1 m, painted Steel or Sage, with an aluminium kick plate, above one 15 cm step. |
+| Windows | 0.9 × 1.35 m, nine panes in Steel-painted bars, sill 0.9 m up, set back in a reveal over a plain concrete sill. Most have a blind or curtains behind the glass, and a room shows behind that. |
+| Ground | Asphalt lanes, the park's 15 cm kerb, and footways and squares in 0.6 m precast flags. |
+| Timber | Only where it is shared: the hall and its turret, doors, furniture, crates, and what the youth borrow. Hardwood silvers with age. |
+| Fittings | Plain and few: wall-bracket lamps 3 m up, grey downpipes, a louvred air vent low in the tar band. No ornamental iron, hanging signs, or cobbles. |
+| Signals | Orange and hazard stay off everything permanent, so karts and the youth's kit stand out. |
+
+- **The bottom metre gets the detail.** A kart's eye is 0.3 m up, so the
+  kerb face, the step, the kick plate, the tar band and its handcart
+  scuffs, vents, and downpipe feet are made; above them a wall is flat wash
+  and plain windows.
+- **Age shows as parts replaced at different times,** never as dirt: a paler
+  patch of stucco beside a newer downpipe, a door's newer bottom panel,
+  tiles blacker than their neighbours above the same repair. Nobody matches
+  the colour.
+- **No two houses alike, and none hand-built.** A building is one box in the
+  course, drawn as a kit piece. A row takes each house's width, wash, door,
+  windows, fittings, and repair from its ID and the house's place in the
+  row. The kit is five pieces: the house row, the workshop, the hall, the
+  turret, and the lean-to.
+- **Light.** Pale walls carry the shade, and the ground a village's light
+  bounces off is its own paving, not a lawn. Roofed but open places stay on
+  daylight under pale undersides. Rooms have their own lamps, lit by day.
+
+Its palette extends the site's:
+
+| Colour | Hex | Use |
+| --- | --- | --- |
+| Wash (cream) | `#dad0bc` | Walls, with buff `#d3c6ab`, off-white `#e4ddd0`, and pale warm grey `#c9c4b8`. |
+| Tar | `#50555c` | Tiles, felt, and the band at a wall's foot (about 9%). |
+| Flag | `#a89f90` | Paving flags and kerbs (about 35%). |
+| Sage | `#70806a` | The second door colour, beside Steel. |
+| Timber | `#b08347` | Oiled hardwood, silvering toward Muted. |
 
 ## Phone Performance Budget
 

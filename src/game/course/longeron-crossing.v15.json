@@ -481,7 +481,8 @@
           "x": -25,
           "z": -20
         }
-      }
+      },
+      "setting": "village"
     },
     "id": "enclosure.island-three",
     "mirrorAngle": 53,
@@ -6388,7 +6389,7 @@
         "friction": 0.7,
         "halfExtents": {
           "x": 13,
-          "y": 3.2,
+          "y": 2.7,
           "z": 3.6
         },
         "offset": {
@@ -6413,11 +6414,12 @@
       },
       "editable": true,
       "id": "lane-houses-north",
+      "kit": "house-row",
       "label": "Terrace, north side of Market Lane",
       "transform": {
         "position": {
           "x": 83,
-          "y": 3.2,
+          "y": 2.7,
           "z": -7.8
         },
         "rotation": {
@@ -6430,7 +6432,7 @@
         "material": "obstacleBlock",
         "scale": {
           "x": 26,
-          "y": 6.4,
+          "y": 5.4,
           "z": 7.2
         },
         "shape": "box"
@@ -6443,7 +6445,7 @@
         "friction": 0.7,
         "halfExtents": {
           "x": 15,
-          "y": 3.2,
+          "y": 2.7,
           "z": 3.6
         },
         "offset": {
@@ -6468,16 +6470,17 @@
       },
       "editable": true,
       "id": "lane-houses-south",
+      "kit": "house-row",
       "label": "Terrace, south side of Market Lane",
       "transform": {
         "position": {
           "x": 81,
-          "y": 3.2,
+          "y": 2.7,
           "z": 7.8
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 180,
           "z": 0
         }
       },
@@ -6485,7 +6488,7 @@
         "material": "obstacleBlock",
         "scale": {
           "x": 30,
-          "y": 6.4,
+          "y": 5.4,
           "z": 7.2
         },
         "shape": "box"
@@ -47759,7 +47762,7 @@
       }
     }
   ],
-  "schemaVersion": 14,
+  "schemaVersion": 15,
   "start": {
     "gateHalfExtents": {
       "x": 4.2,

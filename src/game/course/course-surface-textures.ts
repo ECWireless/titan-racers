@@ -9,6 +9,8 @@ import gravelAlbedo from "./surface-textures/gravel-albedo.jpg";
 import gravelSurface from "./surface-textures/gravel-surface.jpg";
 import lawnAlbedo from "./surface-textures/lawn-albedo.jpg";
 import lawnSurface from "./surface-textures/lawn-surface.jpg";
+import plasterAlbedo from "./surface-textures/plaster-albedo.jpg";
+import plasterSurface from "./surface-textures/plaster-surface.jpg";
 import smoothConcreteAlbedo from "./surface-textures/smooth-concrete-albedo.jpg";
 import smoothConcreteSurface from "./surface-textures/smooth-concrete-surface.jpg";
 import soilAlbedo from "./surface-textures/soil-albedo.jpg";
@@ -31,6 +33,7 @@ export const COURSE_SCANNED_SURFACES = [
   "concrete",
   "gravel",
   "lawn",
+  "plaster",
   "smoothConcrete",
   "soil",
   "steel",
@@ -50,6 +53,7 @@ const SOURCES = {
   concrete: { albedo: concreteAlbedo, surface: concreteSurface },
   gravel: { albedo: gravelAlbedo, surface: gravelSurface },
   lawn: { albedo: lawnAlbedo, surface: lawnSurface },
+  plaster: { albedo: plasterAlbedo, surface: plasterSurface },
   smoothConcrete: { albedo: smoothConcreteAlbedo, surface: smoothConcreteSurface },
   soil: { albedo: soilAlbedo, surface: soilSurface },
   steel: { albedo: steelAlbedo, surface: steelSurface },

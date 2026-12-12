@@ -7,6 +7,7 @@ import {
   COURSE_INDOOR_LAMP_LIMIT,
   countCourseTrees,
   FALLS_VIEW_PARK_DOCUMENT,
+  LONGERON_CROSSING_DOCUMENT,
   ROUGH_COURSE_DOCUMENT,
   parseCourseDocument,
   serializeCourseDocument,
@@ -26,6 +27,7 @@ import {
   scaleSelectionUniformly,
   updateCourseEditorSelections,
   updateMirrorAngle,
+  getCourseEditorTransformRule,
   updateObjectSelectionPositions,
   coursePresetLimitReached,
   updateSelectionArc,
@@ -511,6 +513,27 @@ test.describe("course editor document commands", () => {
     expect(evening.objects).toEqual(document.objects);
     expect(updateMirrorAngle(document, 90).enclosure.mirrorAngle).toBe(90);
     expect(() => updateMirrorAngle(document, 90.5)).toThrow();
+    // A house row turns only about Y in the inspector.
+    const row = LONGERON_CROSSING_DOCUMENT.objects.find(({ kit }) => kit === "house-row");
+    expect(getCourseEditorTransformRule(row)).toMatchObject({ turns: ["y"], scales: ["x", "y", "z"] });
+    // Each resize inside its limits takes, its collider staying its box.
+    const selection = { id: row!.id, kind: "object" } as const;
+    for (const [axis, multiplier] of [["x", 1.1], ["x", 0.91], ["y", 1.03], ["y", 0.98], ["z", 1.1], ["z", 0.95]] as const) {
+      let resized = LONGERON_CROSSING_DOCUMENT;
+      for (let step = 0; step < 2; step += 1) {
+        const next = scaleSelectionAxis(resized, selection, axis, multiplier);
+        expect(next !== resized, `${axis} × ${multiplier}, step ${step + 1}`).toBe(true);
+        resized = next;
+      }
+      const { collision, visual } = resized.objects.find(({ id }) => id === row!.id)!;
+      const size = visual.shape === "box" ? visual.scale : null;
+      expect(collision).toMatchObject({
+        halfExtents: { x: size!.x / 2, y: size!.y / 2, z: size!.z / 2 },
+      });
+    }
+    // A clearing's setting stays as the editor found it.
+    const village = updateMirrorAngle(structuredClone(LONGERON_CROSSING_DOCUMENT), 60);
+    expect(village.enclosure.clearing?.setting).toBe("village");
   });
 
   test("adds a smooth curved barrier and sizes it by its arc", () => {

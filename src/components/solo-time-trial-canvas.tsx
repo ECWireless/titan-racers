@@ -1268,6 +1268,7 @@ export function SoloTimeTrialCanvas({
       const parkLater = countdownHeldRef.current;
       const trees = addCourseTrees(app, COURSE_DOCUMENT, {
         colliders: true,
+        kit: courseSurfaces.kit,
         materials: treeMaterials,
         parkLater,
         surfaces: courseSurfaces.materials,
@@ -1288,7 +1289,8 @@ export function SoloTimeTrialCanvas({
         if (courseLoose?.movingIds.has(id)) return;
         entity.forEach((node) => {
           const visual = (node as pc.Entity).render ?? (node as pc.Entity).model;
-          if (visual) visual.batchGroupId = courseBatch.id;
+          // A kit building's box keeps only its collision.
+          if (visual?.enabled) visual.batchGroupId = courseBatch.id;
         });
       });
       // Loose things draw in one moving batch per finish, as the kart does,

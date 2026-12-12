@@ -57,9 +57,8 @@ building and driving, and each valley's youth keep to one kind of machine:
 
 The habitat sets every valley's bones (the floor, the windows, the frames),
 a valley sets its own character and building style, and each town adds one
-landmark and one trade. The Old Valley's style is in
-[the implementation plan](../IMPLEMENTATION_PLAN.md#phase-8-second-official-course)
-until its kit is built.
+landmark and one trade. The Old Valley's style is
+[Block, Tar, Timber](visual-identity.md#the-old-valley-block-tar-timber).
 
 ### Rendering
 

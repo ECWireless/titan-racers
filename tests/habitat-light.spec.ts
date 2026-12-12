@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import {
   FALLS_VIEW_PARK_DOCUMENT,
+  LONGERON_CROSSING_DOCUMENT,
   ROUGH_COURSE_DOCUMENT,
 } from "../src/game/course/course-document";
 import { courseLampLux } from "../src/game/course/course-lamps";
@@ -84,6 +85,91 @@ test("darkens toward night as the mirror opens, adapting and lighting lamps at d
   const starter = getHabitatLight(ROUGH_COURSE_DOCUMENT.enclosure);
   expect(starter.airGlow).toBeCloseTo(0.4, 2);
   expect(starter).toMatchObject({ adaptation: 1, lampsOn: 0 });
+});
+
+/** Cosine-weighted mean light arriving from below the horizon. */
+function lightFromBelow(light: ReturnType<typeof getHabitatLight>) {
+  const sum = { b: 0, g: 0, r: 0 };
+  let total = 0;
+  for (let i = 0; i < 16; i += 1) {
+    const elevation = -((i + 0.5) / 16) * (Math.PI / 2);
+    const weight = Math.cos(elevation);
+    for (let j = 0; j < 32; j += 1) {
+      const azimuth = ((j + 0.5) / 32) * Math.PI * 2;
+      const color = light.radiance({
+        x: Math.cos(elevation) * Math.sin(azimuth),
+        y: Math.sin(elevation),
+        z: Math.cos(elevation) * Math.cos(azimuth),
+      });
+      sum.b += color.b * weight;
+      sum.g += color.g * weight;
+      sum.r += color.r * weight;
+      total += weight;
+    }
+  }
+  return { b: sum.b / total, g: sum.g / total, r: sum.r / total };
+}
+
+test("a village's ground lights its walls from below near neutral; a park's lawn does not", () => {
+  const enclosure = LONGERON_CROSSING_DOCUMENT.enclosure;
+  expect(enclosure.clearing?.setting).toBe("village");
+  const park = { ...enclosure, clearing: { footprint: enclosure.clearing!.footprint } };
+  const village = lightFromBelow(getHabitatLight(enclosure));
+  const lawn = lightFromBelow(getHabitatLight(park));
+  // Sunlight is warm in itself (blue 0.857 of green): the ground below
+  // should add little tint of its own to it.
+  const { color } = getEnclosureFrame(enclosure).definition.sunlight;
+  const sunTint = color.b / color.g;
+  expect(village.b / village.g / sunTint).toBeGreaterThan(0.85);
+  expect(lawn.b / lawn.g / sunTint).toBeLessThan(0.7);
+  // The village's ground is paler than a lawn, so lights a wall more.
+  expect(luminance(village)).toBeGreaterThan(luminance(lawn));
+
+  // A park, named or not, is lit exactly as before the setting existed;
+  // so is the habitat's own fill light above.
+  for (const base of [FALLS_VIEW_PARK_DOCUMENT.enclosure, sunlit]) {
+    const named = { ...base, clearing: { ...base.clearing!, setting: "park" as const } };
+    expect(getHabitatLight(named).atlasPixels()).toEqual(getHabitatLight(base).atlasPixels());
+  }
+  expect(getHabitatLight(enclosure).fill).toEqual(getHabitatLight(park).fill);
+});
+
+test("only the ground inside a village's footprint is the village's, at every heading", () => {
+  const blueness = ({ b, g }: { b: number; g: number }) => b / g;
+  for (const heading of [-90, 0, 90, 180]) {
+    const base = LONGERON_CROSSING_DOCUMENT.enclosure;
+    const enclosure = { ...base, placement: { ...base.placement, heading } };
+    const frame = getEnclosureFrame(enclosure);
+    const { radius } = frame.definition;
+    const light = getHabitatLight(enclosure);
+    // The view from 1 m over the course's origin toward the floor under a
+    // course point, as the habitat light traces it.
+    const toward = (x: number, z: number) => {
+      const p = { x, y: 0, z };
+      const along = p.x * frame.sunward.x + p.z * frame.sunward.z;
+      const across = p.x * frame.spinward.x + p.z * frame.spinward.z;
+      const floor = frame.point(
+        enclosure.placement.axial + along,
+        enclosure.placement.azimuth + (Math.asin(across / radius) * 180) / Math.PI,
+        radius,
+      );
+      const ray = { x: floor.x, y: floor.y - 1, z: floor.z };
+      const length = Math.hypot(ray.x, ray.y, ray.z);
+      return light.radiance({ x: ray.x / length, y: ray.y / length, z: ray.z / length });
+    };
+    // Either side of the footprint's edges (x -25 to 170, z -20 to 70),
+    // all inside the clearing's lawn.
+    const probes: Array<[[number, number], [number, number]]> = [
+      [[160, 0], [185, 0]],
+      [[-15, 0], [-40, 0]],
+      [[0, 60], [0, 85]],
+      [[0, -12], [0, -35]],
+    ];
+    for (const [inside, outside] of probes) {
+      const at = `heading ${heading}, ${inside} / ${outside}`;
+      expect(blueness(toward(...inside)), at).toBeGreaterThan(blueness(toward(...outside)) * 1.25);
+    }
+  }
 });
 
 test("builds the elevation-only atlas from directional light", () => {

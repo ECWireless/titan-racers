@@ -8,7 +8,7 @@ import type {
   CourseObject,
   CourseVisualMaterial,
 } from "./course-document";
-import { ROUGH_COURSE_DOCUMENT } from "./course-document";
+import { isCourseBuildingKit, ROUGH_COURSE_DOCUMENT } from "./course-document";
 import {
   type CourseArc,
   createCourseArcGeometry,
@@ -256,6 +256,12 @@ export function buildRoughCourse(
         // Bicycles and park pieces draw with the trees; only the editor
         // keeps their unseen selection boxes.
         if (object.bicycle || object.park) entity.enabled = false;
+        // A building of the kit draws with them too, but keeps its box's
+        // collision: only its box's visual goes.
+        if (isCourseBuildingKit(object)) {
+          const visual = entity.render ?? entity.model;
+          if (visual) visual.enabled = false;
+        }
         courseEntities.set(object.id, entity);
 
         if (object.availability === "collision-test") {

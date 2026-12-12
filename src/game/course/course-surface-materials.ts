@@ -18,6 +18,7 @@ import {
   type CourseSurfaceImages,
 } from "./course-surface-textures";
 import type { CourseVisualMaterial } from "./course-document";
+import { createCourseKitMaterials } from "./course-building-kit-materials";
 import { getCoursePoster, type CoursePosterReference } from "./course-posters";
 import { getCourseSignGlyphs } from "./course-sign";
 import { COURSE_WATER_FLOW_SPEED } from "./course-water";
@@ -719,6 +720,8 @@ export function createCourseSurfaceMaterials(
       return material;
     },
   };
+  // The Old Valley kit's buildings: outdoors only.
+  const kit = createCourseKitMaterials(device);
   let waterSeconds = 0;
   return {
     /** Moves the water's ripples downstream by a frame's time. */
@@ -736,6 +739,7 @@ export function createCourseSurfaceMaterials(
       );
     },
     indoorMaterials,
+    kit,
     materials,
     posters,
     signs,
@@ -811,8 +815,14 @@ export function createCourseSurfaceMaterials(
         ]);
         material.update();
       }
+      kit.useScans({
+        asphalt: textures.asphalt,
+        plaster: textures.plaster,
+        smoothConcrete: textures.smoothConcrete,
+      });
     },
     destroy() {
+      kit.destroy();
       [materials, indoorMaterials].forEach((finishes) =>
         Object.values(finishes ?? {}).forEach((material) => material.destroy()),
       );

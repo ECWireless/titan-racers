@@ -69,6 +69,9 @@ const BELT_COVER = 0.45;
 // Mean albedos of the enclosure view's surfaces.
 const LAND = { b: 0.042, g: 0.093, r: 0.076 };
 const LAWN = { b: 0.071, g: 0.127, r: 0.093 };
+// A village's ground inside its footprint: about 30% asphalt, 25% paving
+// flags, 25% grass, and 20% tar roofs.
+const VILLAGE = { b: 0.14, g: 0.156, r: 0.148 };
 const PLATING = { b: 0.105, g: 0.11, r: 0.11 };
 const TERRACES = { b: 0.031, g: 0.069, r: 0.05 };
 const STEEL = { b: 0.068, g: 0.05, r: 0.034 };
@@ -130,12 +133,23 @@ let cachedEnclosure: { key: string; light: EnclosureLight } | null = null;
 let cached: { key: string; light: HabitatLight } | null = null;
 
 /**
+ * An enclosure as a course document holds it: a course in its clearing
+ * may name its setting, and a village's footprint is lit by its own ground.
+ */
+export type LitEnclosure = CourseEnclosure & {
+  clearing?: {
+    footprint: { max: { x: number; z: number }; min: { x: number; z: number } };
+    setting?: "park" | "village";
+  };
+};
+
+/**
  * The light an enclosure sheds on its course, reused while races stay on the
  * same placement. A course's own lamps, given as the illuminance they put on
  * its track while on, count toward how far eyes adjust.
  */
 export function getHabitatLight(
-  enclosure: CourseEnclosure,
+  enclosure: LitEnclosure,
   courseLampLux = 0,
 ): HabitatLight {
   const key = `${JSON.stringify(enclosure)}:${courseLampLux}`;
@@ -155,7 +169,7 @@ export function getHabitatLight(
  * The enclosure's own light, before any course adapts to it: enough for a
  * view of the habitat from outside, without disturbing the race's light.
  */
-export function getEnclosureLight(enclosure: CourseEnclosure): EnclosureLight {
+export function getEnclosureLight(enclosure: LitEnclosure): EnclosureLight {
   const key = JSON.stringify(enclosure);
   if (cachedEnclosure?.key !== key) {
     cachedEnclosure = { key, light: createEnclosureLight(enclosure) };
@@ -189,7 +203,7 @@ function adaptToCourse(
   };
 }
 
-function createEnclosureLight(enclosure: CourseEnclosure): EnclosureLight {
+function createEnclosureLight(enclosure: LitEnclosure): EnclosureLight {
   const frame = getEnclosureFrame(enclosure);
   const { length, radius, sunlight, valleyCount } = frame.definition;
   const halfLength = length / 2;
@@ -211,6 +225,17 @@ function createEnclosureLight(enclosure: CourseEnclosure): EnclosureLight {
   const outward90 = frame.outward(90);
   const origin = { x: 0, y: EYE_HEIGHT, z: 0 };
   const placement = enclosure.placement;
+  // A village's footprint, in course coordinates; a course in a clearing is
+  // square to the axis, so a floor point maps back through the heading.
+  const village =
+    enclosure.clearing?.setting === "village" ? enclosure.clearing.footprint : null;
+  const inVillage = (along: number, around: number) => {
+    if (!village) return false;
+    const across = radius * Math.sin(around / radius);
+    const x = frame.sunward.x * along + frame.spinward.x * across;
+    const z = frame.sunward.z * along + frame.spinward.z * across;
+    return x >= village.min.x && x <= village.max.x && z >= village.min.z && z <= village.max.z;
+  };
 
   const fromOrigin = add(origin, axisMid, -1);
   const originAxial = dot(fromOrigin, frame.sunward);
@@ -287,13 +312,16 @@ function createEnclosureLight(enclosure: CourseEnclosure): EnclosureLight {
     } else if (Math.abs(offset) <= spacing / 4) {
       const clearingTurn =
         ((((azimuth - placement.azimuth + 180) % 360) + 360) % 360) - 180;
-      const inClearing =
-        Math.hypot(
-          axial - placement.axial,
-          (clearingTurn * Math.PI * radius) / 180,
-        ) < CLEARING_RADIUS;
+      const along = axial - placement.axial;
+      const around = (clearingTurn * Math.PI * radius) / 180;
+      const inClearing = Math.hypot(along, around) < CLEARING_RADIUS;
+      const ground = inClearing
+        ? inVillage(along, around)
+          ? VILLAGE
+          : LAWN
+        : LAND;
       const normal = scaled(radial, -1 / length3(radial));
-      color = surfaceLight(inClearing ? LAWN : LAND, hit, normal, fill);
+      color = surfaceLight(ground, hit, normal, fill);
     } else {
       color = beyond(hit, direction);
     }

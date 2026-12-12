@@ -412,7 +412,8 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
   - **Style.** The Old Valley builds in "Block, Tar, Timber": pale stucco
     over block, black tar-tile roofs, and timber only where it is shared
     (the market hall, doors, furniture). It keeps its spares and shows its
-    repairs. The style guide lands with PR 8.7's kit.
+    repairs
+    ([style guide](docs/visual-identity.md#the-old-valley-block-tar-timber)).
   - **The races are underground,** as at the park: the youth's own kit is
     chalk, phones on apple crates, and borrowed doors, boards, carpet, and
     pallets. Nothing looks official.
@@ -656,6 +657,39 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
 - [ ] PR 8.7: The Old Valley's kit. Pitched tile roofs, the stucco, tar,
       and timber finishes, the kit pieces, the village's place in the
       valley's painted land, and its midday sun.
+  - **Stops at** the whole kit and one stretch built from it: Market
+    Lane's two house rows at the start line. The rest of the village
+    stays boxes until PR 8.8.
+  - **One object per building.** A building stays one box of its real
+    size, which also stays its collision, with a field naming its kit
+    piece. The race draws the piece in the box's place, as it does the
+    park's.
+  - **Pieces:** the house row (a terrace of any length, split in code into
+    houses 3.6, 4.8, or 6 m wide under one pitched roof), the workshop,
+    the hall, the turret, and the lean-to. Each house takes its details
+    from its row's ID and its place in the row, so no two match and
+    PR 8.8 hand-builds none.
+  - **Walls are neutral washes:** each house cream, buff, off-white, or
+    pale warm grey. Colour stays on doors and awnings.
+  - **Detail without its cost.** Surfaces draw their own detail (tile
+    rows, window bars and glass, the tar band, repairs); real geometry
+    stands only in the bottom metre and at outlines; soft shadowing is
+    worked out once when a piece is built; plain stand-ins cast the
+    shadows; the village draws in street blocks; and the kit is built
+    while the home screen idles. A room shows behind each window, drawn
+    by the glass itself.
+  - **The village stands in orchard:** rough grass, apple trees in rows,
+    and a lane out to the valley road replace the park's mown circle and
+    ring of trees. The fence stays, as the orchard's.
+  - **Light.** Just past noon, as sited. Pale walls carry the shade;
+    roofed but open places stay on daylight; rooms get their own lamps,
+    on by day, with the house in PR 8.8.
+  - **Phone allowances for the whole village:** the first frame inside
+    its budget, the race ready at most 100 ms later, at most 30 more draw
+    calls and 150,000 triangles (25,000 for Market Lane's two rows), and
+    frame time and CPU work unchanged. Measured in one sitting: `main`
+    solo, the branch solo, and a two-player room race on the branch (the
+    reading PR 8.6.1 left owed).
 - [ ] PR 8.8: Dressing. The village built from the kit, with the youth's
       borrowed objects; each course painted into the other's distant
       view; and Falls View Park's timing portal removed (its post, clamp,

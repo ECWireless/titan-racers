@@ -16,6 +16,7 @@ import {
   type CourseDocument,
   type CourseObject,
   type CoursePrimitiveObject,
+  isCourseBuildingKit,
   isCoursePrimitiveObject,
   isCourseRoundCylinder,
   parseCourseDocument,
@@ -793,6 +794,12 @@ export function updateSelectionGeometry(
       const collision =
         object.collision?.shape === "elbow"
           ? object.collision
+          : // A building kit's box is its collision, to the last digit.
+            isCourseBuildingKit(object) && object.collision?.shape === "box"
+            ? {
+                ...object.collision,
+                halfExtents: mapVectorByAxis(nextScale, (_, value) => value / 2),
+              }
           : barrier && object.collision?.shape === "box"
             ? {
                 ...object.collision,
@@ -1007,6 +1014,13 @@ export function getCourseEditorTransformRule(object: CourseObject | undefined) {
   }
   if (object?.kit === "elbow") {
     return { note: "An elbow scales as a whole.", scales: ["x"] as const, turns };
+  }
+  if (object && isCourseBuildingKit(object)) {
+    return {
+      note: "A house row stands upright; its length, eaves, and depth keep to the kit's limits.",
+      scales: ["x", "y", "z"] as const,
+      turns: ["y"] as const,
+    };
   }
   if (object?.park) {
     return {

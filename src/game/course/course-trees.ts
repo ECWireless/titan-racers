@@ -4,6 +4,9 @@ import { PHYSICS_GROUP, PHYSICS_MASK } from "../physics/collision-groups";
 import { createBicycleGeometry } from "./course-bicycle-geometry";
 import type { CourseBicycle, CourseDocument } from "./course-document";
 import { growCourseHedgeGeometry } from "./course-hedge-geometry";
+import { growCourseKitGeometry } from "./course-building-kit";
+import { KIT_FINISHES, type KitMeshData } from "./course-building-kit-geometry";
+import type { CourseKitMaterials } from "./course-building-kit-materials";
 import { growCourseParkGeometry } from "./course-park";
 import { PARK_FINISHES } from "./course-park-geometry";
 import {
@@ -131,6 +134,19 @@ function createMesh(device: pc.GraphicsDevice, data: TreeMeshData) {
   mesh.setNormals(data.normals);
   if (data.uvs) mesh.setUvs(0, data.uvs);
   if (data.colors) mesh.setColors(data.colors);
+  mesh.setIndices(data.indices);
+  mesh.update();
+  return mesh;
+}
+
+// The kit's vertex streams: positions, normals, colours, and two UV sets.
+function createKitMesh(device: pc.GraphicsDevice, data: KitMeshData) {
+  const mesh = new pc.Mesh(device);
+  mesh.setPositions(data.positions);
+  mesh.setNormals(data.normals);
+  mesh.setColors(data.colors);
+  mesh.setUvs(0, data.uvs);
+  mesh.setUvs(1, data.uvs1);
   mesh.setIndices(data.indices);
   mesh.update();
   return mesh;
@@ -322,11 +338,14 @@ export function addCourseTrees(
   document: CourseDocument,
   {
     colliders,
+    kit,
     materials,
     parkLater = false,
     surfaces,
   }: {
     colliders: boolean;
+    /** The kit's materials, which its buildings draw in. */
+    kit?: CourseKitMaterials;
     materials: CourseTreeMaterials;
     /**
      * Leaves the hedges' boughs and the park out until `growPark` has
@@ -490,8 +509,58 @@ export function addCourseTrees(
   };
   let hedgesStand = !materials.boughs;
   let parkStands = false;
+  let kitStands = !kit;
+  // The kit's shadow stand-in casts in the world layer's shadow pass and is
+  // never drawn in the main view.
+  let standIn: { layer: pc.Layer; meshInstance: pc.MeshInstance } | null = null;
+  const addKit = (kitMaterials: CourseKitMaterials) => {
+    const geometry = growCourseKitGeometry(document, Infinity)!;
+    const drawn: pc.MeshInstance[] = [];
+    for (const block of geometry.blocks) {
+      for (const finish of KIT_FINISHES) {
+        const data = block.meshes[finish];
+        if (data.indices.length === 0) continue;
+        const meshInstance = new pc.MeshInstance(
+          createKitMesh(device, data),
+          kitMaterials[finish],
+        );
+        const entity = new pc.Entity(`course-kit-${finish}-${block.key}`);
+        entity.addComponent("render", {
+          castShadows: false,
+          meshInstances: [meshInstance],
+        });
+        root.addChild(entity);
+        drawn.push(meshInstance);
+      }
+    }
+    // Drawn whole for their first frame, so every block's shaders compile
+    // and its buffers upload before the race is ready, then culled.
+    drawn.forEach((meshInstance) => (meshInstance.cull = false));
+    app.once("postrender", () =>
+      drawn.forEach((meshInstance) => (meshInstance.cull = true)),
+    );
+    const layer = app.scene.layers.getLayerById(pc.LAYERID_WORLD);
+    if (layer && geometry.standIn.indices.length > 0) {
+      const mesh = new pc.Mesh(device);
+      mesh.setPositions(geometry.standIn.positions);
+      mesh.setNormals(geometry.standIn.normals);
+      mesh.setIndices(geometry.standIn.indices);
+      mesh.update();
+      const node = new pc.GraphNode("course-kit-shadow");
+      root.addChild(node);
+      const meshInstance = new pc.MeshInstance(mesh, kitMaterials.shadow, node);
+      meshInstance.castShadow = true;
+      layer.addShadowCasters([meshInstance]);
+      standIn = { layer, meshInstance };
+    }
+    if (colliders) {
+      geometry.colliders.forEach((box, index) =>
+        addCollider(`${box.id}-collision-${index + 1}`, box, true),
+      );
+    }
+  };
   const growPark = (budgetMs: number) => {
-    if (parkStands) return true;
+    if (parkStands && kitStands) return true;
     if (!hedgesStand) {
       const boughs = growCourseHedgeGeometry(document, budgetMs);
       if (!boughs) return false;
@@ -499,9 +568,22 @@ export function addCourseTrees(
       // The hedge's core beneath already casts its shadow.
       addDraw("course-hedge-leaves", boughs, materials.boughs!, undefined, false);
     }
-    const park = growCourseParkGeometry(document, budgetMs);
-    if (!park) return false;
-    parkStands = true;
+    if (!parkStands) {
+      const park = growCourseParkGeometry(document, budgetMs);
+      if (!park) return false;
+      parkStands = true;
+      addParkDraws(park);
+    }
+    if (!kitStands) {
+      if (!growCourseKitGeometry(document, budgetMs)) return false;
+      kitStands = true;
+      addKit(kit!);
+    }
+    return true;
+  };
+  const addParkDraws = (
+    park: NonNullable<ReturnType<typeof growCourseParkGeometry>>,
+  ) => {
     for (const finish of PARK_FINISHES) {
       const material = parkFinishes[finish];
       if (!material) continue;
@@ -519,7 +601,6 @@ export function addCourseTrees(
         addCollider(`${box.id}-collision-${index + 1}`, box, !box.tree),
       );
     }
-    return true;
   };
   if (!parkLater) growPark(Infinity);
 
@@ -527,12 +608,18 @@ export function addCourseTrees(
   return {
     root,
     /**
-     * Builds more of the hedges' boughs, then of the park, for up to
-     * `budgetMs` each, and adds each one's draws (and the park's
-     * colliders) once it is whole. True once both stand.
+     * Builds more of the hedges' boughs, then of the park, then of the
+     * kit's buildings, for up to `budgetMs` each, and adds each one's
+     * draws (and colliders) once it is whole. True once all stand.
      */
     growPark,
     destroy() {
+      if (standIn) {
+        standIn.layer.removeShadowCasters([standIn.meshInstance]);
+        // Its mesh goes with it, its last reference.
+        standIn.meshInstance.destroy();
+        standIn = null;
+      }
       root.destroy();
       buffers.forEach((buffer) => buffer.destroy());
     },

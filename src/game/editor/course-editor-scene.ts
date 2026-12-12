@@ -25,6 +25,7 @@ import {
 } from "../course/course-arc";
 import {
   type CourseDocument,
+  isCourseBuildingKit,
   isCourseRoundCylinder,
 } from "../course/course-document";
 import { isCourseHedge } from "../course/course-hedge-geometry";
@@ -376,6 +377,7 @@ export class CourseEditorScene {
     this.trees?.destroy();
     this.trees = addCourseTrees(this.app, this.currentDocument, {
       colliders: false,
+      kit: this.courseSurfaces.kit,
       materials: this.treeMaterials,
       surfaces: this.materials,
     });
@@ -812,10 +814,10 @@ export class CourseEditorScene {
     this.updateCamera();
   }
 
-  /** Selection boxes for bicycles and the permanent park kit. */
+  /** Selection boxes for bicycles, the permanent park kit, and kit buildings. */
   private pieceBoxes() {
     return this.currentDocument.objects.flatMap((object) => {
-      const entity = object.bicycle || object.park
+      const entity = object.bicycle || object.park || isCourseBuildingKit(object)
         ? this.documentEntities.get(
             selectionKey({ id: object.id, kind: "object" }),
           )
@@ -953,7 +955,10 @@ export class CourseEditorScene {
     } else if (this.tool === "rotate") {
       // Crowd barriers and park pieces turn only about Y.
       const selected = this.selectedObject();
-      const upright = selected?.kit === "crowd-barrier" || Boolean(selected?.park);
+      const upright =
+        selected?.kit === "crowd-barrier" ||
+        Boolean(selected?.park) ||
+        Boolean(selected && isCourseBuildingKit(selected));
       (["x", "z", "f", "xyz"] as const).forEach((shape) =>
         this.rotateGizmo.enableShape(shape, !upright),
       );
