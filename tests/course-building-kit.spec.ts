@@ -1,10 +1,12 @@
 import { expect, test } from "@playwright/test";
 
 import {
-  COURSE_HOUSE_ROW_LIMITS,
+  COURSE_BUILDING_KIT_LIMITS,
+  estimateCourseBuildingKitTriangles,
   LONGERON_CROSSING_DOCUMENT,
+  type CourseBuildingKit,
 } from "../src/game/course/course-document";
-import { getCourseKitGeometry } from "../src/game/course/course-building-kit";
+import { getCourseKitGeometry, getCourseStallAwnings } from "../src/game/course/course-building-kit";
 import {
   buildHouseRow,
   buildHouseRowHouse,
@@ -15,6 +17,22 @@ import {
   planHouseRow,
   type KitMeshes,
 } from "../src/game/course/course-building-kit-geometry";
+import {
+  buildHall,
+  buildLeanTo,
+  buildMarketStall,
+  buildTurret,
+  buildWorkshop,
+  KIT_PRODUCE,
+  LEAN_FRONT,
+  planHall,
+  planLeanTo,
+  planMarketStall,
+  planTurret,
+  planWorkshop,
+  type KitPiece,
+  type LeanToFrontThing,
+} from "../src/game/course/course-building-kit-pieces";
 
 // The kit's budget: see PR 8.7 in the implementation plan.
 const LANE_TRIANGLES = 25_000;
@@ -141,7 +159,7 @@ test("a row draws every finish, and its stand-in casts", () => {
   const codes = new Set<number>();
   const { uvs1 } = row.meshes.mineral;
   for (let i = 0; i < uvs1.length; i += 2) codes.add(Math.floor(uvs1[i]! + 0.0005));
-  for (const code of [KIT_MINERAL_CODE.stuccoFront, KIT_MINERAL_CODE.stucco, KIT_MINERAL_CODE.tiles, KIT_MINERAL_CODE.tar, KIT_MINERAL_CODE.concrete]) {
+  for (const code of [KIT_MINERAL_CODE.stucco, KIT_MINERAL_CODE.tiles, KIT_MINERAL_CODE.tar, KIT_MINERAL_CODE.concrete]) {
     expect(codes, `finish ${code}`).toContain(code);
   }
   expect(row.meshes.coat.indices.length).toBeGreaterThan(0);
@@ -152,9 +170,9 @@ test("a row draws every finish, and its stand-in casts", () => {
 
 test("at the smallest size allowed, every window sits inside its wall", () => {
   const { depth, eaves, length } = {
-    depth: COURSE_HOUSE_ROW_LIMITS.depth.min,
-    eaves: COURSE_HOUSE_ROW_LIMITS.eaves.min,
-    length: COURSE_HOUSE_ROW_LIMITS.length.min,
+    depth: COURSE_BUILDING_KIT_LIMITS["house-row"].z.min,
+    eaves: COURSE_BUILDING_KIT_LIMITS["house-row"].y.min,
+    length: COURSE_BUILDING_KIT_LIMITS["house-row"].x.min,
   };
   // The walls stop at the soffit, 0.25 m under the eaves; a gable rises
   // from there at the roof's 36°.
@@ -194,16 +212,23 @@ test("rows stand in the course turned by their yaw: the south row's steps face t
   }
 });
 
-test("Market Lane's rows keep to the triangle budget, in one block", () => {
+test("Market Lane's rows and stalls keep to the triangle budget, in at most two blocks", () => {
   const kit = getCourseKitGeometry(LONGERON_CROSSING_DOCUMENT);
   const lane = kit.blocks.reduce((sum, block) => sum + triangles(block.meshes), 0);
   const standIn = kit.standIn.indices.length / 3;
   const rows = LONGERON_CROSSING_DOCUMENT.objects.filter((object) => object.kit === "house-row");
+  const stalls = LONGERON_CROSSING_DOCUMENT.objects.filter((object) => object.kit === "market-stall");
   expect(rows.map((row) => row.id).sort()).toEqual(["lane-houses-north", "lane-houses-south"]);
+  expect(stalls).toHaveLength(16);
   expect(lane).toBeLessThan(LANE_TRIANGLES);
-  expect(standIn).toBeLessThan(STAND_IN_TRIANGLES * rows.length);
-  // Both sides of the lane in one street block: three draws.
-  expect(kit.blocks).toHaveLength(1);
+  expect(standIn).toBeLessThan(STAND_IN_TRIANGLES * rows.length + 20 * stalls.length);
+  // The lane's east end falls in the next street block: at most five draws.
+  const draws = kit.blocks.reduce(
+    (sum, block) => sum + KIT_FINISHES.filter((finish) => block.meshes[finish].indices.length > 0).length,
+    0,
+  );
+  expect(kit.blocks.length).toBeLessThanOrEqual(2);
+  expect(draws).toBeLessThanOrEqual(5);
   for (const object of rows) {
     if (object.visual.shape !== "box") continue;
     const row = buildHouseRow(object.visual.scale, object.id);
@@ -215,6 +240,301 @@ test("Market Lane's rows keep to the triangle budget, in one block", () => {
     });
   }
   console.log(
-    `Market Lane: ${lane} triangles in the main view (${kit.blocks.length} block${kit.blocks.length === 1 ? "" : "s"}), stand-in ${standIn}`,
+    `Market Lane: ${lane} triangles in the main view (${kit.blocks.length} blocks, ${draws} draws), stand-in ${standIn}`,
   );
+});
+
+// The smaller pieces, each at the size its limit is set for.
+type Size = { x: number; y: number; z: number };
+type SmallKit = Exclude<CourseBuildingKit, "house-row">;
+const PIECES: Array<{
+  kit: SmallKit;
+  size: Size;
+  limit: number;
+  build: (size: Size, id: string) => KitPiece;
+  /** The piece's costliest plans at a size: every choice its planner can make, at its worst. */
+  worst: (size: Size, id: string) => KitPiece[];
+}> = [
+  { kit: "workshop", size: { x: 14.4, y: 3, z: 7.2 }, limit: 4_000,
+    build: (size, id) => buildWorkshop(planWorkshop(size, id)),
+    worst: (size, id) => {
+      // A door bay first for the lamp, then every bay the costliest of each
+      // kind (or every other bay), with a window in every back bay or a vent in
+      // every one.
+      const plans = [];
+      for (const kind of ["doors", "window", "blank"] as const) {
+        for (const [backWindow, alternate] of [[true, false], [false, false], [true, true], [false, true]] as const) {
+          const plan = planWorkshop(size, id);
+          plan.bays = plan.bays.map((_, k) => (k === 0 || (alternate && k % 2 === 0) ? "doors" : kind));
+          const leaf = plan.leaves.find((leaves) => leaves.length > 0)![0]!;
+          plan.leaves = plan.bays.map((bay) => (bay === "doors" ? [leaf, leaf] : []));
+          plan.backWindows = plan.bays.map(() => backWindow);
+          plan.vents = { front: plan.bays.map((bay) => bay !== "doors"), back: plan.bays.map(() => !backWindow) };
+          plan.lamp = { bay: 0, side: 1 };
+          plans.push(buildWorkshop(plan));
+        }
+      }
+      return plans;
+    } },
+  { kit: "hall", size: { x: 15.4, y: 0.15, z: 10.6 }, limit: 3_000,
+    build: (size, id) => buildHall(planHall(size, id)),
+    worst: (size, id) => [buildHall(planHall(size, id))] },
+  { kit: "turret", size: { x: 2.6, y: 13, z: 2.6 }, limit: 2_500,
+    build: (size, id) => buildTurret(planTurret(size, id)),
+    worst: (size, id) => [buildTurret(planTurret(size, id))] },
+  { kit: "lean-to", size: { x: 4.8, y: 2.7, z: 3.6 }, limit: 3_000,
+    build: (size, id) => buildLeanTo(planLeanTo(size, id)),
+    worst: (size, id) => {
+      // Seven panelled doors; the front two tall pallet stacks, then the
+      // narrowest, tallest board stacks, crates three high in what is left.
+      const plan = planLeanTo(size, id);
+      plan.doors = Array.from({ length: 7 }, (_, k) => ({ ...plan.doors[0]!, panels: true, shift: k * 0.01 }));
+      const front: LeanToFrontThing[] = [];
+      let u = 0.05;
+      const end = size.x - 0.05;
+      while (end - u > 0.2) {
+        const room = end - u;
+        const thing: LeanToFrontThing = front.length < 2 && room >= 1.2
+          ? { kind: "pallets", u0: u, u1: u + 1.2, count: 7 }
+          : room >= 1.2
+            ? { kind: "boards", u0: u, u1: u + 1.2, layers: 7, color: plan.wood }
+            : { kind: "crates", u0: u, u1: u + Math.min(room, 0.45), stack: 3, tone: 1 };
+        front.push(thing);
+        u = thing.u1 + 0.03;
+      }
+      plan.front = front;
+      return [buildLeanTo(plan)];
+    } },
+  { kit: "market-stall", size: { x: 2.4, y: 0.78, z: 1.2 }, limit: 600,
+    build: (size, id) => buildMarketStall(planMarketStall(size, id)),
+    worst: (size, id) => {
+      // Scalloped, four humps, either support, and the counter's length
+      // filled at the closest spacing: four display crates (the most a
+      // plan shows) of four kinds in turn, as a plan steps through them,
+      // then sacks open or closed, or crates.
+      const plans = [];
+      const rests = [
+        { kind: "sack" as const, open: null },
+        { kind: "sack" as const, open: "apples" as const },
+        { kind: "sack" as const, open: "grain" as const },
+        { kind: "crate" as const, open: null },
+      ];
+      for (const supports of ["trestles", "crates"] as const) {
+        for (const [first] of KIT_PRODUCE.entries()) {
+          for (const rest of rests) {
+            const plan = planMarketStall(size, id, "stripes");
+            plan.scalloped = true;
+            plan.supports = supports;
+            plan.humps = Array.from({ length: 4 }, (_, k) => ({ u: 0.2 + k * 0.2, w: 0.5, height: 0.15, radius: 0.3 }));
+            plan.goods = [];
+            for (let u = 0.1; u < size.x - 0.5; ) {
+              const { kind, open } = plan.goods.length < 4 ? { kind: "display" as const, open: null } : rest;
+              const width = kind === "sack" ? 0.42 : 0.52;
+              if (u + width > size.x - 0.08) break;
+              const produce = KIT_PRODUCE[(first + plan.goods.length) % KIT_PRODUCE.length]!;
+              plan.goods.push({ kind, u0: u, u1: u + width, produce, tall: true, open, tone: 1 });
+              u += width + 0.03;
+            }
+            plans.push(buildMarketStall(plan));
+          }
+        }
+      }
+      return plans;
+    } },
+];
+const limitsOf = (kit: SmallKit) => {
+  const { x, y, z } = COURSE_BUILDING_KIT_LIMITS[kit];
+  return [x, y, z] as const;
+};
+/** A piece's box at the corners of its limits. */
+function cornersOf(kit: SmallKit): Size[] {
+  const [x, y, z] = limitsOf(kit);
+  return [x.min, x.max].flatMap((width) =>
+    [y.min, y.max].flatMap((height) =>
+      (kit === "turret" ? [width] : [z.min, z.max]).map((depth) => ({ x: width, y: height, z: depth })),
+    ),
+  );
+}
+
+/** Sizes across a piece's limits, from its smallest to its largest. */
+function sizesWithin({ kit }: (typeof PIECES)[number]) {
+  const [x, y, z] = limitsOf(kit);
+  return [0, 0.25, 0.5, 0.75, 1].map((t, k): Size => {
+    const along = (range: { min: number; max: number }, shift: number) =>
+      range.min + (range.max - range.min) * ((t + shift) % 1.0001);
+    const width = along(x, 0);
+    return { x: width, y: along(y, k * 0.37), z: kit === "turret" ? width : along(z, k * 0.61) };
+  });
+}
+
+test("each smaller piece: the same seed builds it the same, another seed differently, in every finish it needs", () => {
+  for (const piece of PIECES) {
+    const built = piece.build(piece.size, `${piece.kit}-a`);
+    expect(piece.build(piece.size, `${piece.kit}-a`), piece.kit).toEqual(built);
+    expect(piece.build(piece.size, `${piece.kit}-b`).meshes, piece.kit).not.toEqual(built.meshes);
+    expect(built.meshes.mineral.indices.length, piece.kit).toBeGreaterThan(0);
+    expect(built.standIn.indices.length, piece.kit).toBeGreaterThan(0);
+    expect(built.standIn.positions.length).toBe(built.standIn.normals.length);
+    for (const finish of KIT_FINISHES) {
+      const mesh = built.meshes[finish];
+      const corners = mesh.positions.length / 3;
+      expect(mesh.colors.length / 4).toBe(corners);
+      expect(mesh.uvs1.length / 2).toBe(corners);
+      expect(mesh.indices.every((index) => index < corners)).toBe(true);
+      expect([...mesh.positions, ...mesh.normals, ...mesh.colors, ...mesh.uvs, ...mesh.uvs1].every(Number.isFinite), piece.kit).toBe(true);
+    }
+  }
+  // Timber and cloth are mineral finishes: a stall is drawn in that one material.
+  const stall = PIECES.find(({ kit }) => kit === "market-stall")!.build({ x: 2.4, y: 0.78, z: 1.2 }, "stall");
+  const codes = new Set<number>();
+  for (let i = 0; i < stall.meshes.mineral.uvs1.length; i += 2) codes.add(Math.floor(stall.meshes.mineral.uvs1[i]! + 0.0005));
+  expect([...codes].sort()).toEqual([KIT_MINERAL_CODE.timber, KIT_MINERAL_CODE.cloth].sort());
+});
+
+test("each smaller piece keeps under its triangle limit, and its costliest plans under its estimate at every corner of its limits", () => {
+  for (const piece of PIECES) {
+    const built = piece.build(piece.size, piece.kit);
+    expect(triangles(built.meshes), piece.kit).toBeLessThan(piece.limit);
+    const report: string[] = [];
+    // At the corners, and along its length in 0.1 m steps at its largest.
+    const [x, y, z] = limitsOf(piece.kit);
+    const steps = Array.from({ length: Math.round((x.max - x.min) / 0.1) + 1 }, (_, k): Size => {
+      const width = Math.min(x.max, x.min + k * 0.1);
+      return { x: width, y: y.max, z: piece.kit === "turret" ? width : z.max };
+    });
+    for (const size of [...cornersOf(piece.kit), ...steps]) {
+      const estimate = estimateCourseBuildingKitTriangles(piece.kit, size);
+      const worst = Math.max(...piece.worst(size, piece.kit).map((each) => triangles(each.meshes)));
+      expect(worst, `${piece.kit} ${JSON.stringify(size)}`).toBeLessThanOrEqual(estimate);
+      if (!steps.includes(size)) report.push(`${size.x}×${size.y}×${size.z}: ${worst}/${estimate}`);
+    }
+    // And the planner's own choices, across its sizes, under the estimate too.
+    for (const [index, size] of sizesWithin(piece).entries()) {
+      for (let seed = 0; seed < 8; seed++) {
+        const count = triangles(piece.build(size, `${piece.kit}-${index}-${seed}`).meshes);
+        expect(count, `${piece.kit} ${JSON.stringify(size)}`).toBeLessThanOrEqual(estimateCourseBuildingKitTriangles(piece.kit, size));
+      }
+    }
+    console.log(
+      `${piece.kit} at ${piece.size.x} × ${piece.size.y} × ${piece.size.z} m: ${triangles(built.meshes)} triangles, stand-in ${built.standIn.indices.length / 3}; worst/estimate ${report.join(", ")}`,
+    );
+  }
+});
+
+test("a lean-to's front is lined wall to wall: no gap a kart could slip through, at every size", () => {
+  // Kart 0.34 m wide: along the front, between the posts, something within
+  // 0.25 m of the front plane and below 1 m, with no gap over 0.3 m.
+  const corners = cornersOf("lean-to");
+  for (const size of corners) {
+    for (let seed = 0; seed < 40; seed++) {
+      const id = `front-${seed}`;
+      const plan = planLeanTo(size, id);
+      const { meshes } = buildLeanTo(plan);
+      const hx = size.x / 2;
+      const hz = size.z / 2;
+      const spans: Array<[number, number]> = [];
+      for (const thing of plan.front) spans.push([thing.u0 - hx, thing.u1 - hx]);
+      // Check against the built triangles: each span's mesh reaches the front.
+      const { positions } = meshes.mineral;
+      for (const [a, b] of spans) {
+        let reach = -Infinity;
+        for (let i = 0; i < positions.length; i += 3) {
+          const [x, y, z] = [positions[i]!, positions[i + 1]!, positions[i + 2]!];
+          if (y < 1 && x >= a - 0.001 && x <= b + 0.001 && z < hz - 0.05) reach = Math.max(reach, z);
+        }
+        expect(hz - reach, `${id} ${JSON.stringify(size)} at ${a.toFixed(2)}`).toBeLessThanOrEqual(0.25);
+      }
+      // Between the posts (0.08 m in, 0.08 thick), no gap over 0.3 m.
+      const edges = [-hx + 0.12, ...spans.flat(), hx - 0.12];
+      for (let k = 0; k + 1 < edges.length; k += 2) {
+        expect(edges[k + 1]! - edges[k]!, `${id} ${JSON.stringify(size)} gap at ${edges[k]!.toFixed(2)}`).toBeLessThanOrEqual(0.3);
+      }
+      expect(LEAN_FRONT).toBeLessThan(0.25);
+    }
+  }
+});
+
+test("nothing of a smaller piece below 2 m stands more than 0.1 m off its box, but a stall's awning over the lane", () => {
+  for (const piece of PIECES) {
+    for (const [index, size] of sizesWithin(piece).entries()) {
+      for (let seed = 0; seed < 6; seed++) {
+        const { meshes } = piece.build(size, `${piece.kit}-${index}-${seed}`);
+        let worst = { outside: 0, at: "" };
+        for (const finish of KIT_FINISHES) {
+          const { positions } = meshes[finish];
+          for (let i = 0; i < positions.length; i += 3) {
+            const [x, y, z] = [positions[i]!, positions[i + 1]!, positions[i + 2]!];
+            if (y >= 2) continue;
+            // The awning reaches 0.6 m out over the lane, its valance no lower than 1.5 m.
+            if (piece.kit === "market-stall" && y >= 1.5 && z > 0) continue;
+            const outside = Math.max(Math.abs(x) - size.x / 2, Math.abs(z) - size.z / 2, 0);
+            if (outside > worst.outside) worst = { outside, at: `${finish} at ${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)}` };
+          }
+        }
+        expect(worst.outside, `${piece.kit} ${worst.at}`).toBeLessThanOrEqual(0.1 + 1e-6);
+      }
+    }
+  }
+});
+
+test("a stall's goods stay inside its box, and two to four crates show their produce to the lane", () => {
+  const stall = PIECES.find(({ kit }) => kit === "market-stall")!;
+  const kinds = new Set<string>();
+  for (const size of cornersOf("market-stall")) {
+    const plans = [
+      ...stall.worst(size, "goods"),
+      ...Array.from({ length: 12 }, (_, k) => buildMarketStall(planMarketStall(size, `goods-${k}`))),
+    ];
+    for (const { meshes } of plans) {
+      // Under the counter's cloth (which hangs no lower than 0.37 m), and
+      // the real fruit, jars, and bottles wherever they are.
+      let proud = 0;
+      for (const finish of ["mineral", "coat"] as const) {
+        const { positions } = meshes[finish];
+        for (let i = 0; i < positions.length; i += 3) {
+          if (finish === "mineral" && positions[i + 1]! >= 0.37) continue;
+          if (finish === "coat" && positions[i + 1]! >= 1.5) continue;
+          proud = Math.max(proud, positions[i + 2]! - size.z / 2, Math.abs(positions[i]!) - size.x / 2);
+        }
+      }
+      expect(proud, JSON.stringify(size)).toBeLessThanOrEqual(0.005);
+    }
+    for (let k = 0; k < 12; k++) {
+      const { goods } = planMarketStall(size, `goods-${k}`);
+      const shown = goods.filter((good) => good.kind === "display");
+      expect(shown.length).toBeGreaterThanOrEqual(Math.min(2, goods.length));
+      expect(shown.length).toBeLessThanOrEqual(4);
+      shown.forEach((good, i) => {
+        kinds.add(good.produce);
+        if (i > 0) expect(good.produce).not.toBe(shown[i - 1]!.produce);
+      });
+    }
+  }
+  expect([...kinds].sort()).toEqual([...KIT_PRODUCE].sort());
+});
+
+test("no two stalls are alike, and neighbours on Market Lane never share an awning", () => {
+  const size = { x: 2.4, y: 0.78, z: 1.2 };
+  const looks = new Set(
+    Array.from({ length: 16 }, (_, k) => JSON.stringify(buildMarketStall(planMarketStall(size, `stall-${k}`)).meshes.mineral.positions)),
+  );
+  expect(looks.size).toBe(16);
+  // The counter's cloth is never the awning's.
+  for (let k = 0; k < 40; k++) {
+    const plan = planMarketStall(size, `stall-${k}`);
+    expect(plan.counter.kind, `stall-${k}`).not.toBe(plan.awning);
+  }
+  // On the course, each stall's awning differs from its neighbours' either side.
+  const stalls = LONGERON_CROSSING_DOCUMENT.objects.filter((object) => object.kit === "market-stall");
+  const awnings = getCourseStallAwnings(LONGERON_CROSSING_DOCUMENT);
+  for (const stall of stalls) {
+    for (const other of stalls) {
+      if (other === stall) continue;
+      const apart = Math.hypot(
+        other.transform.position.x - stall.transform.position.x,
+        other.transform.position.z - stall.transform.position.z,
+      );
+      if (apart < 3.5) expect(awnings.get(other.id), `${stall.id} and ${other.id}`).not.toBe(awnings.get(stall.id));
+    }
+  }
 });

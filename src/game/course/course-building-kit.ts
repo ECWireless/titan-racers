@@ -7,13 +7,27 @@ import {
   buildHouseRowHouse,
   buildHouseRowShell,
   createEmptyKitMeshes,
+  createEmptyKitShadow,
   KIT_FINISHES,
   planHouseRow,
-  type HouseRowPlan,
   type KitCollider,
   type KitMeshes,
   type KitShadowData,
 } from "./course-building-kit-geometry";
+import {
+  buildHall,
+  buildLeanTo,
+  buildMarketStall,
+  buildTurret,
+  buildWorkshop,
+  KIT_AWNINGS,
+  planHall,
+  planLeanTo,
+  planMarketStall,
+  planTurret,
+  planWorkshop,
+  type KitAwning,
+} from "./course-building-kit-pieces";
 
 type V = [number, number, number];
 
@@ -24,6 +38,8 @@ type V = [number, number, number];
  */
 const KIT_BLOCK = 60;
 
+/** The suffix of an overhead piece's block key, and its entities' names. */
+export const KIT_OVERHEAD = ":overhead";
 export type CourseKitBlock = { key: string; meshes: KitMeshes };
 export type CourseKitGeometry = {
   /** One set of meshes per street block, one mesh per material. */
@@ -33,7 +49,36 @@ export type CourseKitGeometry = {
   colliders: Array<{ halfExtents: V; id: string; position: V; yaw: number }>;
 };
 
-type Unit = { object: CourseDocument["objects"][number]; plan: HouseRowPlan; house: number | null };
+type Built = { meshes: KitMeshes; colliders: KitCollider[]; standIn: KitShadowData };
+/** A piece of building work: a house of a row, a row's shell, or a whole smaller piece. */
+type Unit = { object: CourseDocument["objects"][number]; build: () => Built };
+
+/** Stalls nearer than this are neighbours, whose awnings differ. */
+const STALL_NEIGHBOUR = 4;
+
+/**
+ * Each market stall's awning: its own choice, unless a stall nearer than
+ * STALL_NEIGHBOUR, earlier in the course, already has it; then the next
+ * one free.
+ */
+export function getCourseStallAwnings(document: CourseDocument) {
+  const awnings = new Map<string, KitAwning>();
+  const placed: Array<{ x: number; z: number; awning: KitAwning }> = [];
+  for (const object of document.objects) {
+    if (object.kit !== "market-stall" || object.visual.shape !== "box") continue;
+    const { x, z } = object.transform.position;
+    const near = placed.filter((stall) => Math.hypot(stall.x - x, stall.z - z) < STALL_NEIGHBOUR);
+    const own = planMarketStall(object.visual.scale, object.id).awning;
+    const start = KIT_AWNINGS.indexOf(own);
+    const awning =
+      KIT_AWNINGS.map((_, k) => KIT_AWNINGS[(start + k) % KIT_AWNINGS.length]!).find(
+        (candidate) => !near.some((stall) => stall.awning === candidate),
+      ) ?? own;
+    placed.push({ x, z, awning });
+    awnings.set(object.id, awning);
+  }
+  return awnings;
+}
 
 let cached:
   | {
@@ -56,7 +101,7 @@ export function getCourseKitGeometry(document: CourseDocument) {
 }
 
 /**
- * Builds more of a course's kit buildings, a house at a time for up to
+ * Builds more of a course's kit buildings, a house or piece at a time for up to
  * `budgetMs`, and returns them once every one stands: null until then.
  * Only the last document asked for keeps its progress.
  */
@@ -68,18 +113,60 @@ export function growCourseKitGeometry(document: CourseDocument, budgetMs: number
       cached.document = document;
     } else {
       const units: Unit[] = [];
+      const awnings = getCourseStallAwnings(document);
       for (const object of objects) {
         if (object.visual.shape !== "box") continue;
-        const plan = planHouseRow(object.visual.scale, object.id);
-        plan.houses.forEach((_, house) => units.push({ object, plan, house }));
-        units.push({ object, plan, house: null });
+        const size = object.visual.scale;
+        const piece = (build: () => { meshes: KitMeshes; standIn: KitShadowData }) =>
+          units.push({ object, build: () => ({ ...build(), colliders: [] }) });
+        switch (object.kit) {
+          case "house-row": {
+            const plan = planHouseRow(size, object.id);
+            plan.houses.forEach((_, house) =>
+              units.push({
+                object,
+                build: () => {
+                  const built = { meshes: createEmptyKitMeshes(), colliders: [], standIn: createEmptyKitShadow() };
+                  buildHouseRowHouse(plan, house, built.meshes, built.colliders);
+                  return built;
+                },
+              }),
+            );
+            units.push({
+              object,
+              build: () => {
+                const built = { meshes: createEmptyKitMeshes(), colliders: [], standIn: createEmptyKitShadow() };
+                buildHouseRowShell(plan, built.meshes, built.standIn);
+                return built;
+              },
+            });
+            break;
+          }
+          case "workshop":
+            piece(() => buildWorkshop(planWorkshop(size, object.id)));
+            break;
+          case "hall":
+            piece(() => buildHall(planHall(size, object.id)));
+            break;
+          case "turret":
+            piece(() => buildTurret(planTurret(size, object.id)));
+            break;
+          case "lean-to":
+            piece(() => buildLeanTo(planLeanTo(size, object.id)));
+            break;
+          case "market-stall": {
+            const awning = awnings.get(object.id);
+            piece(() => buildMarketStall(planMarketStall(size, object.id, awning)));
+            break;
+          }
+        }
       }
       cached = {
         document,
         key,
         units,
         built: 0,
-        geometry: { blocks: [], standIn: { positions: [], normals: [], indices: [] }, colliders: [] },
+        geometry: { blocks: [], standIn: createEmptyKitShadow(), colliders: [] },
       };
     }
   }
@@ -93,19 +180,15 @@ export function growCourseKitGeometry(document: CourseDocument, budgetMs: number
   return cached.built === units.length ? geometry : null;
 }
 
-function addUnit(geometry: CourseKitGeometry, { object, plan, house }: Unit) {
-  const meshes = createEmptyKitMeshes();
-  const colliders: KitCollider[] = [];
-  const standIn: KitShadowData = { positions: [], normals: [], indices: [] };
-  if (house === null) buildHouseRowShell(plan, meshes, standIn);
-  else buildHouseRowHouse(plan, house, meshes, colliders);
+function addUnit(geometry: CourseKitGeometry, { object, build }: Unit) {
+  const { meshes, colliders, standIn } = build();
   // The editor can express an upright yaw as (180, 180 - y, 180).
   const right = rotateByEulerAngles(object.transform.rotation, { x: 1, y: 0, z: 0 });
   const angle = Math.atan2(-right.z, right.x);
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
   const { x, z } = object.transform.position;
-  const base = object.transform.position.y - plan.eaves / 2;
+  const base = object.transform.position.y - (object.visual.shape === "box" ? object.visual.scale.y / 2 : 0);
   const place = (px: number, py: number, pz: number): V => [
     px * cos + pz * sin + x,
     py + base,
@@ -116,7 +199,8 @@ function addUnit(geometry: CourseKitGeometry, { object, plan, house }: Unit) {
     ny,
     -nx * sin + nz * cos,
   ];
-  const key = `${Math.floor(x / KIT_BLOCK + 0.5)}:${Math.floor(z / KIT_BLOCK + 0.5)}`;
+  // An overhead piece (a hall's roof) draws apart, so the editor can hide it with the roofs.
+  const key = `${Math.floor(x / KIT_BLOCK + 0.5)}:${Math.floor(z / KIT_BLOCK + 0.5)}${object.overhead ? KIT_OVERHEAD : ""}`;
   let block = geometry.blocks.find((candidate) => candidate.key === key);
   if (!block) {
     block = { key, meshes: createEmptyKitMeshes() };

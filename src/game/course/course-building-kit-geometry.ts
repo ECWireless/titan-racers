@@ -46,9 +46,7 @@ export type KitShadowData = { positions: number[]; normals: number[]; indices: n
 
 /** The mineral finishes, by UV1's whole part (course-building-kit-materials.ts). */
 export const KIT_MINERAL_CODE = {
-  /** Stucco on a front wall, scuffed in its tar band. */
-  stuccoFront: 0,
-  /** Stucco elsewhere: backs, gables, reveals, and stacks. */
+  /** Stucco: walls, reveals, and stacks. */
   stucco: 1,
   /** Lapped tar tiles, their joints and tones drawn by the shader. */
   tiles: 2,
@@ -56,7 +54,26 @@ export const KIT_MINERAL_CODE = {
   tar: 3,
   /** Concrete: sills, steps, and thresholds. */
   concrete: 4,
+  /** Flat tar felt in strips, over the tar's grit (UV0 u across the strips). */
+  felt: 5,
+  /**
+   * Timber over the wood scan, UV0 u along its grain; UV1 y its boards'
+   * width across the grain (0 for one solid piece), plus 10 where painted
+   * or 20 where they are slats with open gaps.
+   */
+  timber: 6,
+  /** Matte cloth; UV1 y its pattern (see KIT_CLOTH). */
+  cloth: 7,
 } as const;
+
+/** Felt strips are this wide; the shader draws their laps. */
+export const KIT_FELT_LAP = 1.2;
+/**
+ * Cloth patterns, in UV1 y as pattern × 1000 + its value: Ice stripes (the
+ * value their width in centimetres, across UV0 u), apples in a crate (the
+ * value the red ones' percentage), or jars' lids.
+ */
+export const KIT_CLOTH = { plain: 0, stripes: 1000, apples: 2000, jars: 3000, pears: 4000, burlap: 5000, grain: 6000 } as const;
 
 const emptyKitMesh = (): KitMeshData => ({
   positions: [],
@@ -66,6 +83,7 @@ const emptyKitMesh = (): KitMeshData => ({
   uvs1: [],
   indices: [],
 });
+export const createEmptyKitShadow = (): KitShadowData => ({ positions: [], normals: [], indices: [] });
 export function createEmptyKitMeshes(): KitMeshes {
   return { mineral: emptyKitMesh(), coat: emptyKitMesh(), window: emptyKitMesh() };
 }
@@ -89,19 +107,19 @@ const TILE_ROW = KIT_TILE.row;
 const TILE_WIDTH = KIT_TILE.width;
 /** How far a row of tiles stands proud at its lower edge. */
 const TILE_LIP = 0.016;
-const DOOR = { width: 0.9, height: 2.1 };
+export const DOOR = { width: 0.9, height: 2.1 };
 const STEP = { height: 0.15, depth: 0.3, width: 1.1 };
-const WINDOW = { width: 0.9, height: 1.35, sill: 0.9, upstairs: 3.3 };
+export const WINDOW = { width: 0.9, height: 1.35, sill: 0.9, upstairs: 3.3 };
 /** A pane sits this far back in its opening. */
 const REVEAL = 0.09;
 /** A door's leaf sits this far back in its opening. */
-const LEAF = 0.07;
+export const LEAF = 0.07;
 /** The tar-painted foot of every wall (the shader paints it). */
 export const KIT_TAR_BAND = 0.6;
 const VENT_STACK = { width: 0.6, above: 0.7 };
 
 // ---------------------------------------------------------------- colours
-const linear = (hex: string): V => {
+export const linear = (hex: string): V => {
   const value = Number.parseInt(hex.slice(1), 16);
   return [16, 8, 0].map((shift) => {
     const c = ((value >> shift) & 255) / 255;
@@ -109,26 +127,27 @@ const linear = (hex: string): V => {
   }) as V;
 };
 /** Cream, buff, off-white, and pale warm grey. */
-const WASH = ["#dad0bc", "#d3c6ab", "#e4ddd0", "#c9c4b8"].map(linear);
+export const WASH = ["#dad0bc", "#d3c6ab", "#e4ddd0", "#c9c4b8"].map(linear);
 /** Tar and Steel, linear; the kit's materials read them too. */
 export const KIT_TAR = linear("#50555c");
 const TAR = KIT_TAR;
-const CONCRETE = linear("#a9a395");
-const PAINT = { steel: linear("#34404a"), sage: linear("#70806a") };
+export const CONCRETE = linear("#a9a395");
+export const PAINT = { steel: linear("#34404a"), sage: linear("#70806a") };
 export const KIT_STEEL = PAINT.steel;
-const PIPE = linear("#8a8f93");
+export const PIPE = linear("#8a8f93");
 const PIPE_NEW = linear("#9ca1a4");
 const GUTTER = linear("#6b737a");
 const SOFFIT = linear("#4a4f55");
 const VENT = linear("#3c4146");
 const CAP = linear("#8c9398");
 const CAP_INSIDE = linear("#25292c");
-const ALUMINIUM = linear("#b8bcbf");
+export const ALUMINIUM = linear("#b8bcbf");
+export const KICK_PLATE = linear("#7d8387");
 const SHADE_INSIDE = linear("#e9e4d8");
 
 // ---------------------------------------------------------------- seeding
 /** One stream per kind of variation, so a rule changed later reshuffles only its own. */
-const stream = (seed: string, ...parts: Array<string | number>) =>
+export const stream = (seed: string, ...parts: Array<string | number>) =>
   random(hashString([seed, ...parts].join(":")));
 
 // ------------------------------------------------------------------- plan
@@ -170,7 +189,7 @@ export type HouseRowPlan = {
   gableWindows: [boolean, boolean];
 };
 
-const pick = <T>(next: () => number, values: readonly T[]) =>
+export const pick = <T>(next: () => number, values: readonly T[]) =>
   values[Math.min(values.length - 1, Math.floor(next() * values.length))]!;
 
 /**
@@ -362,14 +381,14 @@ function planHouse(
 }
 
 // ----------------------------------------------------------- mesh builder
-type Attr = {
+export type Attr = {
   color: V;
   /** Soft shadowing on mineral faces, gloss on coated ones. */
   alpha: number;
   uv1: UV;
 };
 
-function vertex(mesh: KitMeshData, p: V, n: V, uv: UV, attr: Attr, alpha = attr.alpha) {
+export function vertex(mesh: KitMeshData, p: V, n: V, uv: UV, attr: Attr, alpha = attr.alpha) {
   mesh.positions.push(p[0], p[1], p[2]);
   mesh.normals.push(n[0], n[1], n[2]);
   mesh.colors.push(attr.color[0], attr.color[1], attr.color[2], alpha);
@@ -379,7 +398,7 @@ function vertex(mesh: KitMeshData, p: V, n: V, uv: UV, attr: Attr, alpha = attr.
 }
 
 /** Faces `normal`: corners are wound to face it, whichever order they come in. */
-function polygon(
+export function polygon(
   mesh: KitMeshData,
   corners: V[],
   normal: V,
@@ -399,19 +418,19 @@ function polygon(
 }
 
 /** A wall's frame: u along `t`, v up, w out along `n`, from `o`. */
-type Frame = { o: V; t: V; n: V };
-const UP: V = [0, 1, 0];
-const at = (f: Frame, u: number, v: number, w: number): V =>
+export type Frame = { o: V; t: V; n: V };
+export const UP: V = [0, 1, 0];
+export const at = (f: Frame, u: number, v: number, w: number): V =>
   add(add(add(f.o, mul(f.t, u)), mul(UP, v)), mul(f.n, w));
 
-type Rect = { u0: number; u1: number; v0: number; v1: number };
+export type Rect = { u0: number; u1: number; v0: number; v1: number };
 
 /**
  * A flat face on a frame from u 0 to `width` and v 0 to `height` at w,
  * cut on a grid by its holes and `breaks`, skipping the holes. Corners are
  * shared, so soft shadowing interpolates smoothly across it.
  */
-function grid(
+export function grid(
   mesh: KitMeshData,
   f: Frame,
   width: number,
@@ -454,7 +473,7 @@ function grid(
 }
 
 /** A box on a frame between its u, v, and w spans, with the faces asked for. */
-function box(
+export function box(
   mesh: KitMeshData,
   f: Frame,
   [u0, u1]: [number, number],
@@ -482,7 +501,7 @@ function box(
 }
 
 /** A round section from a to b: a pipe, a shade, a stand. */
-function tube(
+export function tube(
   mesh: KitMeshData,
   a: V,
   b: V,
@@ -510,18 +529,18 @@ function tube(
 }
 
 // --------------------------------------------------------------- the row
-type RowContext = {
+export type RowContext = {
   meshes: KitMeshes;
   colliders: KitCollider[];
   soffit: number;
 };
 
-const mineral = (code: number, color: V, seed: number, repair = 0, alpha = 1): Attr => ({
+export const mineral = (code: number, color: V, seed: number, repair = 0, alpha = 1): Attr => ({
   color,
   alpha,
   uv1: [code + Math.min(seed, 0.998), repair],
 });
-const coat = (color: V, gloss: number): Attr => ({ color, alpha: gloss, uv1: [0, 0] });
+export const coat = (color: V, gloss: number): Attr => ({ color, alpha: gloss, uv1: [0, 0] });
 
 /**
  * A stucco repair for the shader, in one float that stays exact on its
@@ -543,7 +562,7 @@ const wallShade = (soffit: number) => (_u: number, v: number) => {
 };
 
 /** A window's opening: stucco reveals, its concrete sill, and its pane. */
-function addWindow(
+export function addWindow(
   ctx: RowContext,
   f: Frame,
   rect: Rect,
@@ -575,7 +594,7 @@ function addWindow(
 }
 
 /** A paint shifted a few percent in tone and, as it ages, faded toward grey. */
-function agePaint(paint: V, toneDraw: number, ageDraw: number): V {
+export function agePaint(paint: V, toneDraw: number, ageDraw: number): V {
   const tone = 1 + (toneDraw - 0.5) * 0.08;
   const fade = Math.max(0, ageDraw - 0.5) * 0.36;
   const grey = (paint[0] * 0.2126 + paint[1] * 0.7152 + paint[2] * 0.0722) * 1.12;
@@ -659,8 +678,9 @@ function addDoor(
         quad, coat(mul(color, 0.88), 0.45));
     }
   });
-  // The brushed-aluminium kick plate along its bottom 0.25 m.
-  box(c, leafFrame, [0.03, DOOR.width - 0.03], [0, 0.25], [0, 0.003], coat(ALUMINIUM, 0.72), "uf");
+  // The kick plate: dulled aluminium, 0.18 m tall, the door's paint showing
+  // all round it so it reads as a plate and not as a gap under the leaf.
+  box(c, leafFrame, [0.06, DOOR.width - 0.06], [0.04, 0.22], [0, 0.003], coat(KICK_PLATE, 0.45), "udlrf");
   // A lever handle on its latch side.
   const handleU = latch > 0 ? DOOR.width - 0.09 : 0.09;
   box(c, leafFrame, [handleU - 0.025, handleU + 0.025], [0.98, 1.1], [0, 0.008], coat(ALUMINIUM, 0.7), "udlrf");
@@ -692,14 +712,14 @@ function frameBox(f: Frame, u: [number, number], v: [number, number], w: [number
   };
 }
 
-/** A plain enamel lamp on a bracket above the door; unlit for now. */
-function addLamp(ctx: RowContext, f: Frame, u: number) {
+/** A plain enamel lamp on a bracket above the door, `lift` up from its 3 m; unlit for now. */
+export function addLamp(ctx: RowContext, f: Frame, u: number, lift = 0) {
   const c = ctx.meshes.coat;
   const enamel = coat(PAINT.steel, 0.55);
-  box(c, f, [u - 0.05, u + 0.05], [2.86, 3.06], [0, 0.02], enamel, "udlrf");
-  box(c, f, [u - 0.012, u + 0.012], [2.975, 3.0], [0.02, 0.3], enamel, "udlrf");
-  const hang = at(f, u, 2.975, 0.29);
-  box(c, f, [u - 0.008, u + 0.008], [2.93, 2.975], [0.282, 0.298], enamel, "lrfb");
+  box(c, f, [u - 0.05, u + 0.05], [2.86 + lift, 3.06 + lift], [0, 0.02], enamel, "udlrf");
+  box(c, f, [u - 0.012, u + 0.012], [2.975 + lift, 3.0 + lift], [0.02, 0.3], enamel, "udlrf");
+  const hang = at(f, u, 2.975 + lift, 0.29);
+  box(c, f, [u - 0.008, u + 0.008], [2.93 + lift, 2.975 + lift], [0.282, 0.298], enamel, "lrfb");
   const top = add(hang, [0, -0.045, 0]);
   const rim = add(hang, [0, -0.17, 0]);
   tube(c, top, rim, 0.045, 0.14, 10, enamel);
@@ -733,7 +753,7 @@ function addDownpipe(ctx: RowContext, f: Frame, u: number, color: V) {
 }
 
 /** One small louvred air vent low in the tar band. */
-function addVent(ctx: RowContext, f: Frame, u: number) {
+export function addVent(ctx: RowContext, f: Frame, u: number) {
   const c = ctx.meshes.coat;
   box(c, f, [u - 0.1, u + 0.1], [0.12, 0.27], [0, 0.01], coat(VENT, 0.3), "udlrf");
   const slat = coat(mul(VENT, 0.45), 0.25);
@@ -777,9 +797,8 @@ export function buildHouseRowHouse(
       ...plan_.ground.map((u) => ({ u: offset + u, v: WINDOW.sill })),
       ...plan_.upstairs.map((u) => ({ u: offset + u, v: WINDOW.upstairs })),
     ].map(({ u, v }) => ({ u0: u - WINDOW.width / 2, u1: u + WINDOW.width / 2, v0: v, v1: v + WINDOW.height }));
-    const code = front ? KIT_MINERAL_CODE.stuccoFront : KIT_MINERAL_CODE.stucco;
     grid(meshes.mineral, f, x1 - x0, soffit, [door, ...windows], [0.4, soffit - 0.6],
-      mineral(code, house.color, house.seed, front ? repair : 0), shade);
+      mineral(KIT_MINERAL_CODE.stucco, house.color, house.seed, front ? repair : 0), shade);
     windows.forEach((rect) => addWindow(ctx, f, rect, house.color, house.seed, tone()));
     // Each door's paint carries its age: a tone of its own, and older
     // doors fade a little toward grey.
@@ -1060,7 +1079,7 @@ export function buildHouseRow(
   const plan = planHouseRow(size, seed);
   const meshes = createEmptyKitMeshes();
   const colliders: KitCollider[] = [];
-  const standIn: KitShadowData = { positions: [], normals: [], indices: [] };
+  const standIn = createEmptyKitShadow();
   plan.houses.forEach((_, index) => buildHouseRowHouse(plan, index, meshes, colliders));
   buildHouseRowShell(plan, meshes, standIn);
   return { plan, meshes, colliders, standIn };

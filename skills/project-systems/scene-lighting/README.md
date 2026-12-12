@@ -70,8 +70,8 @@ phone budget. Art direction and the budget itself live in
   and its signs' letter atlas, each cached per page. The home screen also
   starts loading physics, so a warm race waits for neither.
 - Behind a loading screen, a race grows its course's hedge boughs, then
-  its park, then its house rows (`growCourseKitGeometry` in
-  `course-building-kit.ts`, a house at a time) after its first frame, not before
+  its park, then its kit buildings (`growCourseKitGeometry` in
+  `course-building-kit.ts`, a house or smaller piece at a time) after its first frame, not before
   ([progressive loading](../../game-concepts/progressive-loading/README.md)):
   `growCourseHedgeGeometry` in `src/game/course/course-hedge-geometry.ts`
   sets boughs, and `growCourseParkGeometry` in
@@ -106,18 +106,22 @@ phone budget. Art direction and the budget itself live in
   a lower alpha threshold, so a far crown stays as full as a near one.
   Timber, bark, and boughs cast shadows, so the sun's two cascades add up
   to six draws by day; the park adds no lights.
-- `course-trees.ts` also draws the Old Valley kit's house rows
+- `course-trees.ts` also draws the Old Valley kit's buildings
   ([course data](../course-data/README.md) owns their geometry) in
-  `course-building-kit-materials.ts`'s three materials, three draws per
-  street block: **mineral** (stucco, tar, and concrete over their scans,
-  told apart by a finish code in UV1, soft shadowing in vertex alpha),
+  `course-building-kit-materials.ts`'s three materials, at most three draws
+  per street block: **mineral** (stucco, tar tiles and felt, concrete,
+  timber over the course's wood scan, and matte cloth, told apart by a
+  finish code in UV1, tinted per vertex, soft shadowing in vertex alpha),
   **coat** (gloss per vertex in alpha), and **window** (bars over
   glass, the cloth behind it, and a room behind that, all found along the
   view ray; it replaces
   `fresnelSchlickPS`, whose dielectric term never rises at grazing
   angles). None casts: a shadow stand-in of under 100 triangles a row
-  (walls, gables, roof slopes, stacks) is added to the world layer with
-  `addShadowCasters` only, so it casts but never draws. The first frame
+  (walls, gables, roof slopes, stacks), or a few quads for a smaller
+  piece (a workshop's or hall's box, a turret's shaft and cap, a
+  lean-to's roof and back wall, a stall's awning), is added to the
+  world layer with `addShadowCasters` only, so it casts but never
+  draws. The first frame
   the rows are added draws them unculled, so every block compiles and
   uploads before ready.
 - `src/game/course/course-lamps.ts` puts a floodlight's arm, luminaire,

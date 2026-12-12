@@ -57,11 +57,11 @@ import {
   getAudioWheel,
   getBodyScrapeLevel,
   getContactObjectId,
-  getImpactMaterial,
   getMotorAudioState,
   getRaceCue,
   ImpactAudioGate,
   LandingAudioDetector,
+  getObjectImpactMaterial,
   PARK_IMPACT_MATERIALS,
   resolveImpactMaterial,
   SILENT_MOTOR,
@@ -2465,7 +2465,7 @@ export function SoloTimeTrialCanvas({
         }
         const role = object.collision?.role;
         if (!role) return;
-        const material = getImpactMaterial(object.visual.material);
+        const material = getObjectImpactMaterial(object);
         if (role === "solid-obstacle") {
           solidImpactMaterials.set(object.id, material);
         } else {

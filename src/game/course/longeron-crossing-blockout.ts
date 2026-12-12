@@ -40,7 +40,7 @@ type BlockoutObject = {
   collision: Record<string, unknown> | null;
   editable: boolean;
   id: string;
-  kit?: "house-row";
+  kit?: "house-row" | "market-stall";
   label?: string;
   loose?: { id: string; version: number };
   overhead?: true;
@@ -75,7 +75,7 @@ type BoxOptions = {
   /** How hard the solid drags on a kart that rubs along it (0.7 unless given). */
   friction?: number;
   /** The building of the Old Valley's kit drawn in the box's place. */
-  kit?: "house-row";
+  kit?: "house-row" | "market-stall";
   label?: string;
   /** Its loose type (course-loose-types.ts): a kart knocks it about. */
   loose?: string;
@@ -427,20 +427,24 @@ export function buildLongeronCrossingBlockout() {
     );
   terrace("lane-houses-north", [KINK_X + 2, LANE_EAST], [-FRONT - 7.2, -FRONT], 0, "Terrace, north side of Market Lane");
   terrace("lane-houses-south", [KINK_X - 2, LANE_EAST], [FRONT, FRONT + 7.2], 180, "Terrace, south side of Market Lane");
-  // Side stalls, 2.4 m long: a counter with crates stacked beneath, under
-  // a canopy. Their fronts are the lane's edges.
+  // Side stalls, 2.4 m long: the kit's market stalls, each box its
+  // counter, its awning reaching out over the lane. Their fronts are the
+  // lane's edges, so the north side's face +Z and the south side's turn
+  // 180°.
   const STALL = 2.4;
   const stallCount = Math.floor((LANE_EAST - 1 - (KINK_X + 3)) / (STALL + 0.6));
   for (const [side, sign] of [["north", -1], ["south", 1]] as const) {
     for (let stall = 0; stall < stallCount; stall += 1) {
       const west = KINK_X + 3 + stall * (STALL + 0.6);
-      const id = `lane-stall-${side}-${stall + 1}`;
       const z: Span = sign < 0 ? [-FRONT, -OPEN] : [OPEN, FRONT];
-      box(id, "timber", [west, west + STALL], [0, 0.78], z, { label: "Stall, crates beneath" });
-      box(`${id}-canopy`, "verge", [west - 0.2, west + STALL + 0.2], [2.1, 2.2], [z[0] - (sign < 0 ? 0 : 0.6), z[1] + (sign < 0 ? 0.6 : 0)], {
-        label: "Stall canopy",
-        role: null,
-      });
+      placed(
+        `lane-stall-${side}-${stall + 1}`,
+        "obstacleBlock",
+        { x: west + STALL / 2, y: 0.39, z: (z[0] + z[1]) / 2 },
+        { x: STALL, y: 0.78, z: z[1] - z[0] },
+        { x: 0, y: sign < 0 ? 0 : 180, z: 0 },
+        { kit: "market-stall", label: "Market stall" },
+      );
     }
   }
   box("lane-chalk-line", "line", [LINE_X - 0.05, LINE_X + 0.05], [0, 0.004], [-OPEN, OPEN], {

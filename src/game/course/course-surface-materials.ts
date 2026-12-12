@@ -819,6 +819,7 @@ export function createCourseSurfaceMaterials(
         asphalt: textures.asphalt,
         plaster: textures.plaster,
         smoothConcrete: textures.smoothConcrete,
+        wood: textures.wood,
       });
     },
     destroy() {

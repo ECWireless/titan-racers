@@ -1,6 +1,7 @@
 import * as pc from "playcanvas";
 
 import {
+  KIT_FELT_LAP,
   KIT_STEEL,
   KIT_TAR,
   KIT_TAR_BAND,
@@ -9,15 +10,15 @@ import {
 
 // The Old Valley kit's materials (course-building-kit-geometry.ts describes the
 // vertex data each reads). Surfaces draw their own detail from a few
-// vertex attributes: the tar band, its scuffs, stucco repairs, the joints
-// between houses, the roof tiles' joints and tones, and each window's
-// frame and bars. Lines are filtered by their screen-space footprint on
+// vertex attributes: the tar band, stucco repairs, the joints
+// between houses, the roof tiles' joints and tones, felt's laps, timber's
+// boards, cloth's stripes, and each window's frame and bars. Lines are filtered by their screen-space footprint on
 // continuous coordinates, and fade to their mean where they would shrink
 // below a pixel, so they neither crawl nor alias.
 
 /** Scans the kit samples, as course-surface-materials.ts uploads them. */
 export type CourseKitScans = Record<
-  "plaster" | "asphalt" | "smoothConcrete",
+  "plaster" | "asphalt" | "smoothConcrete" | "wood",
   { albedo: pc.Texture; surface: pc.Texture }
 >;
 
@@ -28,12 +29,14 @@ export type CourseKitScans = Record<
 const PLASTER = { metres: 1.5, normal: 0.55, roughness: 0.79 };
 const GRIT = { metres: 0.55, normal: 0.6, roughness: 0.612 };
 const CONCRETE = { metres: 1, normal: 0.5, roughness: 0.627 };
+// The course's own sawn timber scan, as course-surface-materials.ts lays it.
+const WOOD = { metres: 0.6, normal: 0.6, roughness: 0.405, tint: 0.15 };
 
 /** A number as a GLSL float literal. */
 const float = (value: number) => (Number.isInteger(value) ? `${value}.0` : `${value}`);
 
-// Finishes by code (KIT_MINERAL_CODE): 0 front stucco, 1 other stucco,
-// 2 tar tiles, 3 plain tar, 4 concrete.
+// Finishes by code (KIT_MINERAL_CODE): 1 stucco, 2 tar tiles, 3 plain
+// tar, 4 concrete, 5 felt, 6 timber, 7 cloth.
 const MINERAL_ALBEDO = `
 uniform sampler2D kitPlasterAlbedo;
 uniform sampler2D kitPlasterSurface;
@@ -41,11 +44,13 @@ uniform sampler2D kitGritAlbedo;
 uniform sampler2D kitGritSurface;
 uniform sampler2D kitConcreteAlbedo;
 uniform sampler2D kitConcreteSurface;
-// Repeats per metre of the plaster, the tar's grit, and the concrete.
-uniform vec3 kitScanScale;
+uniform sampler2D kitWoodAlbedo;
+uniform sampler2D kitWoodSurface;
+// Repeats per metre of the plaster, the tar's grit, the concrete, and the wood.
+uniform vec4 kitScanScale;
 // Each scan's relief strength and mean roughness.
-uniform vec3 kitScanNormal;
-uniform vec3 kitScanRoughness;
+uniform vec4 kitScanNormal;
+uniform vec4 kitScanRoughness;
 // The tar's linear colour.
 uniform vec3 kitTar;
 float kitCode;
@@ -122,26 +127,9 @@ void getAlbedo() {
         // The tar band along the foot of every wall, painted.
         float band = 1.0 - smoothstep(${float(KIT_TAR_BAND)} - pixel.y * 0.5, ${float(KIT_TAR_BAND)} + pixel.y * 0.5, uv.y);
         vec3 tar = kitTar * mix(1.0, brightness, 0.6);
-        if (kitCode < 0.5) {
-            // Scuffs on the front, long, broken, and near level about
-            // 0.3 m up, where handcart hubs and pedals catch it.
-            float scuff = 0.0;
-            for (int k = 0; k < 3; k++) {
-                float fk = float(k);
-                float centreV = 0.22 + fk * 0.055 + (kitHash(vec2(fk, kitSeed * 97.0)) - 0.5) * 0.03
-                    + sin(uv.x * (0.31 + fk * 0.11) + kitSeed * 20.0) * 0.006;
-                float width = 0.0035 + kitHash(vec2(fk + 3.0, kitSeed * 53.0)) * 0.004;
-                float run = smoothstep(0.52, 0.62, kitNoise(vec2(uv.x * (1.3 + fk * 0.4) + fk * 17.0 + kitSeed * 31.0, fk)));
-                float grain = 0.6 + 0.4 * kitNoise(vec2(uv.x * 24.0, fk * 5.0 + uv.y * 60.0));
-                scuff = max(scuff, kitLine(abs(uv.y - centreV), width, pixel.y, 0.25 * width / 0.01) * run * grain);
-            }
-            // Clear of the wall's edges, where downpipes stand.
-            scuff *= smoothstep(0.12, 0.35, uv.x);
-            tar = mix(tar, tint * 0.72, scuff * 0.75);
-        }
         dAlbedo = mix(wall, tar, band);
         kitGloss = mix(kitGloss, 0.22, band);
-    } else if (kitCode < 3.5) {
+    } else if (kitCode < 3.5 || (kitCode > 4.5 && kitCode < 5.5)) {
         // Tar: matte, over the asphalt scan's grit at a fine scale.
         vec2 at = uv * kitScanScale.y;
         vec3 ratio = texture2D(kitGritAlbedo, at).rgb * 4.0;
@@ -163,9 +151,27 @@ void getAlbedo() {
             // About one tile in a hundred and fifty patched with a blacker one.
             tone = mix(tone, 0.64, step(0.9935, kitHash(vec2(column * 1.7 + 5.0, row * 0.61 + 2.0))));
             tar *= mix(tone, 1.0, far) * (1.0 - 0.55 * joint);
+        } else if (kitCode > 4.5) {
+            // Felt in strips across u, each its own tone, each lapping the
+            // next: a soft shade along the lap rather than a line, and a
+            // broad weathered mottle. Each seam is filtered over the pixel's
+            // footprint, and far off the strips' tones fade to their mean.
+            float seam = floor(uv.x / ${float(KIT_FELT_LAP)} + 0.5);
+            float into = uv.x - seam * ${float(KIT_FELT_LAP)};
+            float across = smoothstep(-pixel.x, pixel.x, into);
+            float tone = 1.0 + (mix(
+                kitHash(vec2((seam - 1.0) * 3.1 + 1.0, kitSeed * 29.0)),
+                kitHash(vec2(seam * 3.1 + 1.0, kitSeed * 29.0)),
+                across) - 0.5) * 0.16;
+            tone = mix(tone, 1.0, smoothstep(0.08, 0.25, pixel.x));
+            float lap = (1.0 - smoothstep(0.0, 0.07, into)) * across;
+            float lip = smoothstep(0.0, 0.012, into) * (1.0 - smoothstep(0.012, 0.035, into));
+            float shade = 1.0 - 0.1 * lap * (1.0 - smoothstep(0.02, 0.08, pixel.x)) + 0.03 * lip * (1.0 - smoothstep(0.006, 0.02, pixel.x));
+            tar *= tone * shade * (1.0 + (kitNoise(uv * 0.6 + kitSeed * 17.0) - 0.5) * 0.08);
+            kitGloss = 0.12;
         }
         dAlbedo = tar;
-    } else {
+    } else if (kitCode < 4.5) {
         // Concrete: the kerb's colour and scan.
         vec2 at = uv * kitScanScale.z;
         vec3 ratio = texture2D(kitConcreteAlbedo, at).rgb * 4.0;
@@ -175,6 +181,134 @@ void getAlbedo() {
         kitRelief = kitScanNormal.z;
         kitRoughnessMean = kitScanRoughness.z;
         kitGloss = 0.16;
+    } else if (kitCode < 6.5) {
+        // Timber over the course's wood scan, the grain along u, as the
+        // course's own timber finish draws it but tinted per vertex. UV1 y
+        // is its boards' width across the grain: each board its own tone
+        // and its own stretch of the scan, with a soft joint between;
+        // painted boards keep a little of the grain under their paint;
+        // slats have gaps between, shaded no deeper than 45%.
+        float board = vUv1.y;
+        float paint = step(9.5, board) * (1.0 - step(19.5, board));
+        float slats = step(19.5, board);
+        board -= paint * 10.0 + slats * 20.0;
+        float row = board > 0.001 ? floor(uv.y / board) : 0.0;
+        float rowHash = kitHash(vec2(row * 1.37 + 2.0, kitSeed * 97.0 + 1.0));
+        vec2 at = vec2(uv.x + rowHash * 7.0, uv.y) * kitScanScale.w;
+        vec3 ratio = texture2D(kitWoodAlbedo, at).rgb * 4.0;
+        kitSurface = texture2D(kitWoodSurface, at);
+        float brightness = dot(ratio, vec3(0.2126, 0.7152, 0.0722));
+        vec3 grain = mix(vec3(1.0), ratio / max(brightness, 0.002), ${float(WOOD.tint)});
+        vec3 wood = tint * mix(1.0, brightness, mix(1.0, 0.3, paint)) * mix(grain, vec3(1.0), paint);
+        kitRelief = kitScanNormal.w * mix(1.0, 0.4, paint);
+        kitRoughnessMean = kitScanRoughness.w;
+        kitGloss = mix(0.14, 0.3, paint);
+        if (board > 0.001) {
+            wood *= 1.0 + (rowHash - 0.5) * mix(0.16, 0.05, paint);
+            float d = abs(fract(uv.y / board + 0.5) - 0.5) * board;
+            float halfWidth = mix(0.0025, 0.009, slats);
+            float joint = kitLine(d, halfWidth, pixel.y, halfWidth * 2.0 / board);
+            wood *= 1.0 - mix(0.28, 0.45, slats) * joint;
+        }
+        dAlbedo = wood;
+    } else {
+        // Cloth: matte canvas, its tooth from the plaster scan at a fine
+        // scale, sun-faded in broad patches; Ice stripes, apples, or jars'
+        // lids where UV1 y says so.
+        vec2 at = uv * 2.6;
+        vec3 ratio = texture2D(kitPlasterAlbedo, at).rgb * 4.0;
+        kitSurface = texture2D(kitPlasterSurface, at);
+        float brightness = dot(ratio, vec3(0.2126, 0.7152, 0.0722));
+        float pattern = floor(vUv1.y / 1000.0 + 0.0005);
+        float value = vUv1.y - pattern * 1000.0;
+        vec3 cloth = tint;
+        kitRelief = 0.2;
+        kitRoughnessMean = kitScanRoughness.x;
+        kitGloss = 0.06;
+        if (pattern > 4.5) {
+            // Burlap: a soft weave, warp and weft, fading to its mean far
+            // off; or grain, pale and speckled.
+            if (pattern < 5.5) {
+                vec2 w = abs(fract(uv / 0.008) - 0.5) * 2.0;
+                float weave = (1.0 - smoothstep(0.55, 0.95, w.x)) * 0.5 + (1.0 - smoothstep(0.55, 0.95, w.y)) * 0.5;
+                cloth *= mix(0.82 + 0.22 * weave, 0.93, smoothstep(0.002, 0.006, max(pixel.x, pixel.y)));
+                kitRelief = 0.45;
+            } else {
+                float speck = kitHash(floor(uv / 0.006));
+                cloth *= mix(0.85 + 0.3 * speck, 1.0, smoothstep(0.003, 0.009, max(pixel.x, pixel.y)));
+            }
+        } else if (pattern > 2.5 && pattern < 3.5 && value > 1.5) {
+            // Jars or bottles side-on, packed in a row: round glass (the
+            // tint) with a highlight, pale lids or Ice caps, the dark crate
+            // between; their mean far off. v is metres up from the row's foot.
+            bool bottles = value > 2.5;
+            float size = bottles ? 0.068 : 0.075;
+            float cell = floor(uv.x / size);
+            float dx = (fract(uv.x / size) - 0.5) * size + (kitHash(vec2(cell, kitSeed * 7.0)) - 0.5) * 0.006;
+            float top = bottles ? 0.17 : 0.13;
+            float shoulder = top - 0.06;
+            float hw = bottles ? mix(0.03, 0.012, smoothstep(shoulder, shoulder + 0.03, uv.y)) : 0.034;
+            float inside = (1.0 - smoothstep(hw - pixel.x, hw + pixel.x, abs(dx))) * (1.0 - smoothstep(top - pixel.y, top + pixel.y, uv.y));
+            float roundness = sqrt(max(0.0, 1.0 - (dx * dx) / (hw * hw)));
+            float shine = 1.0 - smoothstep(0.0, 0.006 + pixel.x, abs(dx + hw * 0.45));
+            vec3 glass = tint * (0.5 + 0.5 * roundness) + vec3(0.22) * shine;
+            float band = bottles ? 0.02 : 0.022;
+            vec3 cap = bottles ? vec3(0.62, 0.7, 0.72) : vec3(0.68, 0.64, 0.52);
+            vec3 thing = mix(glass, cap * (0.75 + 0.25 * roundness), smoothstep(top - band - pixel.y, top - band + pixel.y, uv.y));
+            vec3 mean = mix(vec3(0.03), mix(tint, cap, 0.2), 0.7);
+            cloth = mix(mix(vec3(0.03, 0.025, 0.02), thing, inside), mean, smoothstep(0.01, 0.03, pixel.x));
+            kitGloss = 0.4;
+        } else if (pattern > 0.5 && pattern < 1.5) {
+            float width = value / 100.0;
+            float d = abs(fract(uv.x / (2.0 * width)) - 0.5) * 2.0 * width;
+            float edge = width * 0.5;
+            float stripe = smoothstep(edge - pixel.x, edge + pixel.x, d);
+            cloth = mix(cloth, vec3(0.88, 0.85, 0.8), stripe);
+        } else if (pattern > 1.5) {
+            // Round things in a crate, packed: apples red or yellow-green,
+            // or jars' lids, with shadow between; their mean where too small.
+            // Pears in taller cells, narrowing to their stalks.
+            bool pears = pattern > 3.5;
+            float size = pattern < 2.5 ? 0.075 : pears ? 0.07 : 0.085;
+            vec2 cell = uv / (pears ? vec2(size, size * 1.35) : vec2(size));
+            vec2 id = floor(cell);
+            vec2 jitter = (vec2(kitHash(id + 3.1), kitHash(id + 7.7)) - 0.5) * 0.25;
+            vec2 off = (fract(cell) - 0.5 - jitter) * size;
+            float r = size * 0.44;
+            if (pears) off.x *= 1.0 + 0.6 * smoothstep(-0.2, 0.5, off.y / r);
+            float d = length(off);
+            float cover = 1.0 - smoothstep(r - pixel.x, r + pixel.x, d);
+            float dome = sqrt(max(0.0, 1.0 - (d * d) / (r * r)));
+            vec3 thing;
+            vec3 mean;
+            if (pears) {
+                thing = mix(vec3(0.5, 0.45, 0.12), vec3(0.42, 0.42, 0.1), kitHash(id * 2.3 + kitSeed));
+                float shine = 1.0 - smoothstep(r * 0.08, r * 0.45, length(off - vec2(-0.2, 0.0) * r));
+                thing *= 0.55 + 0.45 * dome + 0.2 * shine;
+                mean = vec3(0.46, 0.43, 0.11) * 0.6;
+            } else if (pattern < 2.5) {
+                float red = step(kitHash(id * 1.7 + kitSeed * 31.0), value / 100.0);
+                thing = mix(vec3(0.26, 0.48, 0.07), vec3(0.42, 0.05, 0.03), red);
+                float shine = 1.0 - smoothstep(r * 0.08, r * 0.45, length(off - vec2(-0.2, 0.3) * r));
+                thing *= 0.55 + 0.45 * dome + 0.25 * shine;
+                mean = mix(vec3(0.26, 0.48, 0.07), vec3(0.42, 0.05, 0.03), value / 100.0) * 0.6;
+            } else {
+                // Jars' pale lids over their glass (the tint), or bottles'
+                // Ice caps on dark green shoulders.
+                float rim = smoothstep(r * 0.7, r * 0.8, d);
+                if (value > 0.5) {
+                    float cap = 1.0 - smoothstep(r * 0.32 - pixel.x, r * 0.32 + pixel.x, d);
+                    thing = mix(vec3(0.05, 0.12, 0.06) * (0.6 + 0.8 * dome), vec3(0.62, 0.7, 0.72), cap);
+                    mean = vec3(0.08, 0.14, 0.09);
+                } else {
+                    thing = mix(vec3(0.68, 0.64, 0.52) * (0.85 + 0.15 * dome), tint, rim);
+                    mean = mix(vec3(0.68, 0.64, 0.52), tint, 0.4);
+                }
+            }
+            cloth = mix(mix(tint * 0.3, thing, cover), mean, smoothstep(r * 0.3, r * 0.8, pixel.x));
+            kitGloss = 0.3;
+        }
+        dAlbedo = cloth * mix(1.0, brightness, 0.25) * (1.0 + (kitNoise(uv * 0.8 + kitSeed * 23.0) - 0.5) * 0.1);
     }
 }
 `;
@@ -418,9 +552,9 @@ export function createCourseKitMaterials(
   mineral.shaderChunks.glsl.set("diffusePS", MINERAL_ALBEDO);
   mineral.shaderChunks.glsl.set("normalMapPS", MINERAL_NORMAL);
   mineral.shaderChunks.glsl.set("glossPS", MINERAL_GLOSS);
-  mineral.setParameter("kitScanScale", [1 / PLASTER.metres, 1 / GRIT.metres, 1 / CONCRETE.metres]);
-  mineral.setParameter("kitScanNormal", [PLASTER.normal, GRIT.normal, CONCRETE.normal]);
-  mineral.setParameter("kitScanRoughness", [PLASTER.roughness, GRIT.roughness, CONCRETE.roughness]);
+  mineral.setParameter("kitScanScale", [1 / PLASTER.metres, 1 / GRIT.metres, 1 / CONCRETE.metres, 1 / WOOD.metres]);
+  mineral.setParameter("kitScanNormal", [PLASTER.normal, GRIT.normal, CONCRETE.normal, WOOD.normal]);
+  mineral.setParameter("kitScanRoughness", [PLASTER.roughness, GRIT.roughness, CONCRETE.roughness, WOOD.roughness]);
   mineral.setParameter("kitTar", KIT_TAR);
   const bindScans = (scans: CourseKitScans | null) => {
     mineral.setParameter("kitPlasterAlbedo", scans?.plaster.albedo ?? flatAlbedo);
@@ -429,6 +563,8 @@ export function createCourseKitMaterials(
     mineral.setParameter("kitGritSurface", scans?.asphalt.surface ?? flatSurface);
     mineral.setParameter("kitConcreteAlbedo", scans?.smoothConcrete.albedo ?? flatAlbedo);
     mineral.setParameter("kitConcreteSurface", scans?.smoothConcrete.surface ?? flatSurface);
+    mineral.setParameter("kitWoodAlbedo", scans?.wood.albedo ?? flatAlbedo);
+    mineral.setParameter("kitWoodSurface", scans?.wood.surface ?? flatSurface);
   };
   bindScans(null);
   mineral.update();

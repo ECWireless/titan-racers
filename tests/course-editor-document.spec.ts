@@ -531,6 +531,21 @@ test.describe("course editor document commands", () => {
         halfExtents: { x: size!.x / 2, y: size!.y / 2, z: size!.z / 2 },
       });
     }
+    // A turret stays square in plan: its Z follows its X.
+    const withTurret = structuredClone(LONGERON_CROSSING_DOCUMENT);
+    const turret = structuredClone(row!);
+    Object.assign(turret, { id: "turret", kit: "turret" });
+    if (turret.visual.shape === "box" && turret.collision?.shape === "box") {
+      turret.visual.scale = { x: 2.6, y: 9, z: 2.6 };
+      turret.collision.halfExtents = { x: 1.3, y: 4.5, z: 1.3 };
+    }
+    withTurret.objects.push(turret);
+    expect(getCourseEditorTransformRule(turret)).toMatchObject({ turns: ["y"], scales: ["x", "y"] });
+    const wider = scaleSelectionAxis(withTurret, { id: "turret", kind: "object" }, "x", 1.1);
+    expect(wider.objects.at(-1)).toMatchObject({
+      collision: { halfExtents: { x: 1.43, y: 4.5, z: 1.43 } },
+      visual: { scale: { x: 2.86, y: 9, z: 2.86 } },
+    });
     // A clearing's setting stays as the editor found it.
     const village = updateMirrorAngle(structuredClone(LONGERON_CROSSING_DOCUMENT), 60);
     expect(village.enclosure.clearing?.setting).toBe("village");

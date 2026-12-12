@@ -767,7 +767,8 @@ export function updateSelectionGeometry(
         : object.visual.scale;
       // A crowd barrier is drawn to its plank's length on a fixed section,
       // so it scales only along its length; a sign keeps its thickness; an
-      // elbow scales as a whole, by its most changed size.
+      // elbow scales as a whole, by its most changed size; a turret stays
+      // square in plan.
       const nextScale =
         object.kit === "crowd-barrier"
           ? { ...object.visual.scale, x: requestedScale.x }
@@ -775,7 +776,9 @@ export function updateSelectionGeometry(
             ? { ...requestedScale, z: object.visual.scale.z }
             : object.kit === "elbow" || object.visual.shape === "sphere"
               ? scaleUniformly(object.visual.scale, requestedScale)
-              : normalizeCylinderScale(object, requestedScale);
+              : object.kit === "turret"
+                ? pairTurretScale(object.visual.scale, requestedScale)
+                : normalizeCylinderScale(object, requestedScale);
       const scaleRatio = mapVectorByAxis(nextScale, (axis, value) =>
         Math.max(0.01, value / object.visual.scale[axis]),
       );
@@ -1015,9 +1018,16 @@ export function getCourseEditorTransformRule(object: CourseObject | undefined) {
   if (object?.kit === "elbow") {
     return { note: "An elbow scales as a whole.", scales: ["x"] as const, turns };
   }
+  if (object?.kit === "turret") {
+    return {
+      note: "A turret stands upright, square in plan; its width and height keep to the kit's limits.",
+      scales: ["x", "y"] as const,
+      turns: ["y"] as const,
+    };
+  }
   if (object && isCourseBuildingKit(object)) {
     return {
-      note: "A house row stands upright; its length, eaves, and depth keep to the kit's limits.",
+      note: "A building of the kit stands upright; its size keeps to the kit's limits.",
       scales: ["x", "y", "z"] as const,
       turns: ["y"] as const,
     };
@@ -1044,6 +1054,15 @@ export function getCourseEditorTransformRule(object: CourseObject | undefined) {
     scales: ["x", "y", "z"] as const,
     turns,
   };
+}
+
+/** A turret's plan stays square: X and Z take whichever of them changed. */
+function pairTurretScale(
+  current: { x: number; y: number; z: number },
+  requested: { x: number; y: number; z: number },
+) {
+  const width = requested.x !== current.x ? requested.x : requested.z;
+  return { x: width, y: requested.y, z: width };
 }
 
 export function scaleSelectionUniformly(

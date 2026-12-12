@@ -218,20 +218,63 @@ export const COURSE_KITS = ["crowd-barrier", "elbow", "handwheel"] as const;
  * From version fifteen, the Old Valley's building kit: a box naming its
  * piece, drawn as that building in the box's place (course-building-kit.ts).
  */
-export const COURSE_BUILDING_KITS = ["house-row"] as const;
+export const COURSE_BUILDING_KITS = [
+  "house-row",
+  "workshop",
+  "hall",
+  "turret",
+  "lean-to",
+  "market-stall",
+] as const;
 export type CourseBuildingKit = (typeof COURSE_BUILDING_KITS)[number];
-/** A house row's box, in metres: its length, eaves height, and depth. */
-export const COURSE_HOUSE_ROW_LIMITS = {
-  length: { min: 7.2, max: 60 },
-  eaves: { min: 5.1, max: 6 },
-  depth: { min: 6, max: 9 },
-} as const;
 /**
- * House rows are drawn in detail: about 190 triangles a metre, and up to
- * 270 for the shortest rows, which are mostly gable. A course's rows
- * together are at most this long, which keeps them under 150,000.
+ * Each kit piece's box, in metres, by axis, with how its size is named:
+ * a house row's length, eaves height, and depth; a workshop's height is to
+ * its roof's top; a hall's box is its roof slab; a turret is square in
+ * plan (x = z), its height to its finial's top; a lean-to's height is its
+ * roof's high back edge; a market stall's box is its counter.
  */
-export const COURSE_HOUSE_ROW_LENGTH_LIMIT = 550;
+export const COURSE_BUILDING_KIT_LIMITS = {
+  "house-row": { name: "A house row", axes: "length, eaves height, and depth", x: { min: 7.2, max: 60 }, y: { min: 5.1, max: 6 }, z: { min: 6, max: 9 } },
+  workshop: { name: "A workshop", axes: "length, height, and depth", x: { min: 4.8, max: 36 }, y: { min: 2.4, max: 3.6 }, z: { min: 4.8, max: 9 } },
+  hall: { name: "A hall's roof", axes: "length, thickness, and depth", x: { min: 4.8, max: 36 }, y: { min: 0.15, max: 0.3 }, z: { min: 4.8, max: 14.4 } },
+  turret: { name: "A turret", axes: "width, height, and width again", x: { min: 2.4, max: 3 }, y: { min: 7, max: 13 }, z: { min: 2.4, max: 3 } },
+  "lean-to": { name: "A lean-to", axes: "length, height, and depth", x: { min: 2.4, max: 7.2 }, y: { min: 2.4, max: 3 }, z: { min: 2.4, max: 4.8 } },
+  "market-stall": { name: "A market stall", axes: "length, counter height, and depth", x: { min: 1.8, max: 3.6 }, y: { min: 0.7, max: 0.9 }, z: { min: 0.9, max: 1.5 } },
+} as const satisfies Record<CourseBuildingKit, { name: string; axes: string; x: Range; y: Range; z: Range }>;
+type Range = { readonly min: number; readonly max: number };
+/**
+ * The kit is drawn in detail. A course's kit pieces together stay under
+ * this many triangles, each counted by its estimate below.
+ */
+export const COURSE_BUILDING_KIT_TRIANGLE_LIMIT = 150_000;
+/**
+ * A kit piece's triangles in the main view at most, from its kind and box
+ * (course-building-kit.spec.ts holds every estimate above what is built):
+ * a house row about 190 a metre and up to 270 for the shortest rows,
+ * which are mostly gable; a workshop by its bays; a hall's roof by its
+ * bay lines; a lean-to and a stall by their length; a turret whole. Each
+ * bounds the piece's costliest plan at its size (tests/course-building-kit.spec.ts).
+ */
+export function estimateCourseBuildingKitTriangles(
+  kit: CourseBuildingKit,
+  size: { x: number; y: number; z: number },
+) {
+  switch (kit) {
+    case "house-row":
+      return 270 * size.x;
+    case "workshop":
+      return 240 + 140 * Math.ceil(size.x / 2.4);
+    case "hall":
+      return 100 + 8 * (Math.ceil(size.x / 2.4) + Math.ceil(size.z / 2.4));
+    case "turret":
+      return 700;
+    case "lean-to":
+      return 450 + 125 * size.x;
+    case "market-stall":
+      return 150 + 185 * size.x;
+  }
+}
 export function countCourseLamps(
   document: { objects: { lamp?: string }[] },
   kind: CourseLampKind,
@@ -1508,10 +1551,10 @@ const courseDocumentV14Schema = courseDocumentV14BaseSchema.superRefine(
 );
 
 // Version fifteen adds the Old Valley's building kit: `kit: "house-row"`
-// marks an upright outdoor box as a terrace of houses at its real size,
-// its front (with the front doors) toward its local +Z. A race and the
-// editor draw the terrace in the box's place; the box keeps its collision,
-// which is the box itself, solid.
+// (or a workshop, hall roof, turret, lean-to, or market stall) marks an
+// upright outdoor box as that building at its real size, its front toward
+// its local +Z. A race and the editor draw the building in the box's
+// place; the box keeps its collision, which is the box itself, solid.
 const courseDocumentV15BaseSchema = courseDocumentV14BaseSchema.extend({
   schemaVersion: z.literal(15),
   enclosure: enclosureV15Schema,
@@ -1536,11 +1579,12 @@ export const courseDocumentSchema = courseDocumentV15BaseSchema.superRefine(
       document as unknown as Parameters<typeof validateCourseObjectsV14>[0],
       context,
     );
-    let rowLength = 0;
+    let triangles = 0;
     document.objects.forEach((object, index) => {
       if (!isCourseBuildingKit(object)) return;
+      const kit = object.kit as CourseBuildingKit;
       const { visual, collision } = object;
-      if (visual.shape === "box") rowLength += visual.scale.x;
+      if (visual.shape === "box") triangles += estimateCourseBuildingKitTriangles(kit, visual.scale);
       if (
         visual.shape !== "box" ||
         object.availability !== "standard" ||
@@ -1555,7 +1599,8 @@ export const courseDocumentSchema = courseDocumentV15BaseSchema.superRefine(
             collision.offset.rotation[axis] !== 0,
         ) ||
         object.indoors ||
-        object.overhead ||
+        // A hall's roof alone may stand overhead.
+        (object.overhead && kit !== "hall") ||
         object.lamp ||
         object.planting ||
         object.bicycle ||
@@ -1570,32 +1615,32 @@ export const courseDocumentSchema = courseDocumentV15BaseSchema.superRefine(
         context.addIssue({
           code: "custom",
           message:
-            "A building of the kit is a standard, upright outdoor box, colliding as that solid box, that is nothing else: not loose, a door, lamp, sign, or park piece",
+            "A building of the kit is a standard, upright outdoor box, colliding as that solid box, that is nothing else: not loose, a door, lamp, sign, or park piece, and not overhead unless it is a hall's roof",
           path: ["objects", index, "kit"],
         });
         return;
       }
-      const limits = COURSE_HOUSE_ROW_LIMITS;
-      const { x, y, z } = visual.scale;
+      const limits = COURSE_BUILDING_KIT_LIMITS[kit];
+      const range = (axis: "x" | "y" | "z") => `${limits[axis].min}–${limits[axis].max} m`;
       if (
-        x < limits.length.min - 1e-6 ||
-        x > limits.length.max + 1e-6 ||
-        y < limits.eaves.min - 1e-6 ||
-        y > limits.eaves.max + 1e-6 ||
-        z < limits.depth.min - 1e-6 ||
-        z > limits.depth.max + 1e-6
+        (["x", "y", "z"] as const).some(
+          (axis) =>
+            visual.scale[axis] < limits[axis].min - 1e-6 ||
+            visual.scale[axis] > limits[axis].max + 1e-6,
+        ) ||
+        (kit === "turret" && Math.abs(visual.scale.x - visual.scale.z) > 1e-6)
       ) {
         context.addIssue({
           code: "custom",
-          message: `A house row's box is its length (${limits.length.min}–${limits.length.max} m), eaves height (${limits.eaves.min}–${limits.eaves.max} m), and depth (${limits.depth.min}–${limits.depth.max} m)`,
+          message: `${limits.name}'s box is its ${limits.axes} (${range("x")}, ${range("y")}, ${range("z")})${kit === "turret" ? ", square in plan" : ""}`,
           path: ["objects", index, "visual", "scale"],
         });
       }
     });
-    if (rowLength > COURSE_HOUSE_ROW_LENGTH_LIMIT + 1e-6) {
+    if (triangles > COURSE_BUILDING_KIT_TRIANGLE_LIMIT) {
       context.addIssue({
         code: "custom",
-        message: `A course's house rows are at most ${COURSE_HOUSE_ROW_LENGTH_LIMIT} m long in all`,
+        message: `A course's kit buildings are drawn in at most ${COURSE_BUILDING_KIT_TRIANGLE_LIMIT.toLocaleString("en-US")} triangles in all, by their estimates`,
         path: ["objects"],
       });
     }

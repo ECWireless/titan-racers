@@ -341,20 +341,25 @@ visual scale (its diameter), colliding at its collider's `radius`, which
 is authored to match. It is round, unbeveled, and not timber, a hedge, or
 water. Version-thirteen documents upgrade unchanged.
 
-Version fifteen adds the building kit `kit: "house-row"` (to the same
-`kit` field; `COURSE_BUILDING_KITS`): a standard, upright box, at any
-yaw, drawn as an Old Valley terrace (`course-building-kit-geometry.ts`
-builds it from the box's size and the object's ID; its +Z face is the
-front) while it collides as that solid box, its collider matching it.
-Its size keeps to `COURSE_HOUSE_ROW_LIMITS` (length 7.2–60 m, eaves
-5.1–6 m, depth 6–9 m), a course's rows are at most
-`COURSE_HOUSE_ROW_LENGTH_LIMIT` (550 m) long in all, and it is nothing
-else: not indoors, overhead, a lamp, planting, a park piece, door, loose
-thing, part, or sign, nor a hedge, water, line, hazard, or timber. The
-race hides the box and draws the row (`course-building-kit.ts`); the
-editor keeps the box to select, move, turn about Y, and resize in the
-inspector, with no scale handle. Version-fourteen documents upgrade
-unchanged.
+Version fifteen adds the Old Valley's building kit to the same `kit`
+field (`COURSE_BUILDING_KITS`): `house-row`, `workshop`, `hall` (an open
+hall's roof slab), `turret`, `lean-to`, and `market-stall`. Each is a
+standard, upright box, at any yaw, drawn as that building
+(`course-building-kit-geometry.ts` builds the house row and
+`course-building-kit-pieces.ts` the rest, from the box's size and the
+object's ID; its +Z face is the front, its foot the box's foot) while it
+collides as that solid box, its collider matching it. Sizes keep to each
+piece's limits, one table for every piece (`COURSE_BUILDING_KIT_LIMITS`,
+a turret's x = z) that validation and the specs both read; a course's
+pieces together stay under `COURSE_BUILDING_KIT_TRIANGLE_LIMIT` (150,000), each
+counted by `estimateCourseBuildingKitTriangles`, which the kit spec holds
+above each piece's costliest plan at its limits. A piece is nothing else: not indoors, overhead (but a
+hall's roof), a lamp, planting, a park piece, door, loose thing, part, or
+sign, nor a hedge, water, line, hazard, or timber. The race hides the box
+and draws the building (`course-building-kit.ts`, which also keeps
+neighbouring stalls' awnings apart); the editor keeps the box to select,
+move, turn about Y, and resize, its collider following exactly and a
+turret staying square. Version-fourteen documents upgrade unchanged.
 
 Coordinates and dimensions are finite and bounded to the accepted authoring
 envelope. Unknown fields and unsupported enum values fail rather than being

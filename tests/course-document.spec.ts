@@ -5,7 +5,10 @@ import { expect, test } from "@playwright/test";
 import type * as pc from "playcanvas";
 
 import {
+  COURSE_BUILDING_KIT_LIMITS,
+  COURSE_BUILDING_KIT_TRIANGLE_LIMIT,
   COURSE_HEDGE_SPRAY_LIMIT,
+  estimateCourseBuildingKitTriangles,
   COURSE_INDOOR_LAMP_LIMIT,
   COURSE_LAMP_LIMIT,
   COURSE_STREET_LAMP_LIMIT,
@@ -1983,7 +1986,8 @@ test("validates the kit's house rows in v15, and older versions upgrade unchange
   expect(scale((size) => (size.z = 9.1))).toContainEqual(["objects", north, "visual", "scale"]);
   expect(scale((size) => (size.x = 7.2))).toBeUndefined();
   expect(scale((size) => (size.y = 5.1))).toBeUndefined();
-  // At most 550 m of house rows on a course.
+  // A course's kit stays under its triangle limit, each piece by its
+  // estimate: 270 a metre of house row.
   const rows = (count: number, length: number) =>
     courseDocumentSchema.safeParse({
       ...LONGERON_CROSSING_DOCUMENT,
@@ -1999,8 +2003,9 @@ test("validates the kit's house rows in v15, and older versions upgrade unchange
         }),
       ],
     });
+  expect(estimateCourseBuildingKitTriangles("house-row", { x: 50, y: 5.4, z: 7.2 }) * 11).toBeLessThan(COURSE_BUILDING_KIT_TRIANGLE_LIMIT);
   expect(rows(11, 50).success).toBe(true);
-  expect(rows(11, 50.1).error?.issues.map(({ path }) => path)).toContainEqual(["objects"]);
+  expect(rows(12, 50).error?.issues.map(({ path }) => path)).toContainEqual(["objects"]);
   // Upright, a box, outdoors, and nothing else.
   for (const edit of [
     (object: CourseObject) => (object.transform.rotation.x = 10),
@@ -2054,4 +2059,68 @@ test("validates the kit's house rows in v15, and older versions upgrade unchange
   expect(parseCourseDocument({ ...FALLS_VIEW_PARK_DOCUMENT, schemaVersion: 14 })).toEqual(
     FALLS_VIEW_PARK_DOCUMENT,
   );
+});
+
+test("validates the kit's smaller pieces in v15: their sizes, collision, and the triangle limit", () => {
+  // Each piece's box at its limits, as [x, y, z] ranges.
+  const pieces = (["workshop", "hall", "turret", "lean-to", "market-stall"] as const).map((kit) => {
+    const { x, y, z } = COURSE_BUILDING_KIT_LIMITS[kit];
+    return [kit, [x, y, z]] as const;
+  });
+  const stall = LONGERON_CROSSING_DOCUMENT.objects.find((object) => object.id === "lane-stall-north-1")!;
+  expect(stall.kit).toBe("market-stall");
+  const piece = (kit: string, size: { x: number; y: number; z: number }, id = "piece"): CourseObject => {
+    const object = structuredClone(stall);
+    Object.assign(object, { id, kit });
+    if (object.visual.shape === "box" && object.collision?.shape === "box") {
+      object.visual.scale = { ...size };
+      object.collision.halfExtents = { x: size.x / 2, y: size.y / 2, z: size.z / 2 };
+    }
+    object.transform.position = { x: -10, y: size.y / 2, z: -10 };
+    return object;
+  };
+  const issuePaths = (...objects: CourseObject[]) =>
+    courseDocumentSchema
+      .safeParse({ ...LONGERON_CROSSING_DOCUMENT, objects: [...LONGERON_CROSSING_DOCUMENT.objects, ...objects] })
+      .error?.issues.map(({ path }) => path);
+  const at = LONGERON_CROSSING_DOCUMENT.objects.length;
+  for (const [kit, [x, y, z]] of pieces) {
+    expect(issuePaths(piece(kit, { x: x.min, y: y.min, z: z.min })), kit).toBeUndefined();
+    expect(issuePaths(piece(kit, { x: x.max, y: y.max, z: z.max })), kit).toBeUndefined();
+    for (const size of [
+      { x: x.min - 0.05, y: y.min, z: z.min },
+      { x: x.max, y: y.max + 0.05, z: z.max },
+      { x: x.min, y: y.min, z: z.min - 0.05 },
+    ]) {
+      expect(issuePaths(piece(kit, size)), `${kit} ${JSON.stringify(size)}`).toContainEqual(["objects", at, "visual", "scale"]);
+    }
+    // It collides as its own solid box, exactly.
+    const loose = piece(kit, { x: x.min, y: y.min, z: z.min });
+    if (loose.collision?.shape === "box") loose.collision.halfExtents.y += 0.01;
+    expect(issuePaths(loose), kit).toContainEqual(["objects", at, "kit"]);
+    const tilted = piece(kit, { x: x.min, y: y.min, z: z.min });
+    tilted.transform.rotation.z = 5;
+    expect(issuePaths(tilted), kit).toContainEqual(["objects", at, "kit"]);
+    // Only a hall's roof stands overhead.
+    const overhead = { ...piece(kit, { x: x.min, y: y.min, z: z.min }), overhead: true as const };
+    if (kit === "hall") expect(issuePaths(overhead)).toBeUndefined();
+    else expect(issuePaths(overhead), kit).toContainEqual(["objects", at, "kit"]);
+  }
+  // A turret is square in plan.
+  expect(issuePaths(piece("turret", { x: 2.4, y: 9, z: 2.6 }))).toContainEqual(["objects", at, "visual", "scale"]);
+  // Enough workshops pass the course's triangle limit.
+  const workshop = { x: 36, y: 3, z: 9 };
+  const room = COURSE_BUILDING_KIT_TRIANGLE_LIMIT -
+    LONGERON_CROSSING_DOCUMENT.objects.reduce(
+      (sum, object) =>
+        sum +
+        (isCourseBuildingKit(object) && object.visual.shape === "box"
+          ? estimateCourseBuildingKitTriangles(object.kit as "house-row", object.visual.scale)
+          : 0),
+      0,
+    );
+  const fits = Math.floor(room / estimateCourseBuildingKitTriangles("workshop", workshop));
+  const many = (count: number) => Array.from({ length: count }, (_, k) => piece("workshop", workshop, `workshop-${k}`));
+  expect(issuePaths(...many(fits))).toBeUndefined();
+  expect(issuePaths(...many(fits + 1))).toContainEqual(["objects"]);
 });

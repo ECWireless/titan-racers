@@ -666,7 +666,8 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
     park's.
   - **Pieces:** the house row (a terrace of any length, split in code into
     houses 3.6, 4.8, or 6 m wide under one pitched roof), the workshop,
-    the hall, the turret, and the lean-to. Each house takes its details
+    the hall's roof, the turret, the lean-to, and the market stall, which
+    also replaces the boxes on Market Lane's sprint. Each house takes its details
     from its row's ID and its place in the row, so no two match and
     PR 8.8 hand-builds none.
   - **Walls are neutral washes:** each house cream, buff, off-white, or

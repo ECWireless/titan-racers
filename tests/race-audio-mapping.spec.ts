@@ -5,6 +5,7 @@ import {
   getAudioWheel,
   getBodyScrapeLevel,
   getImpactMaterial,
+  getObjectImpactMaterial,
   getMotorAudioState,
   getRaceCue,
   ImpactAudioGate,
@@ -191,6 +192,10 @@ test.describe("race audio mapping", () => {
     expect(getImpactMaterial("ground")).toBe("soft");
     expect(getImpactMaterial("asphalt")).toBe("concrete");
     expect(getImpactMaterial("timber")).toBe("wood");
+    // A kit building sounds as its piece is built, not as its box looks.
+    expect(getObjectImpactMaterial({ kit: "market-stall", visual: { material: "obstacleBlock" } })).toBe("wood");
+    expect(getObjectImpactMaterial({ kit: "house-row", visual: { material: "obstacleBlock" } })).toBe("concrete");
+    expect(getObjectImpactMaterial({ kit: "elbow", visual: { material: "steel" } })).toBe("metal");
   });
 
   test("scrubs from the tire-mark onset and scales load to a quarter at rest", () => {

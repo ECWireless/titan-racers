@@ -7,6 +7,7 @@ import {
   createCourseTreeMaterials,
   type CourseTreeMaterials,
 } from "../course/course-trees";
+import { KIT_OVERHEAD } from "../course/course-building-kit";
 import { createRenderOnlyApplication } from "../render/render-only-application";
 import { applySceneLook, applyShadowPolicy } from "../render/scene-look";
 import {
@@ -359,6 +360,10 @@ export class CourseEditorScene {
         selectionKey({ id: object.id, kind: "object" }),
       );
       if (entity) entity.enabled = !this.roofsHidden;
+    });
+    // An overhead kit piece's drawing, which course-trees.ts adds apart.
+    this.trees?.root.children.forEach((child) => {
+      if (child.name.startsWith("course-kit-") && child.name.endsWith(KIT_OVERHEAD)) child.enabled = !this.roofsHidden;
     });
   }
 
@@ -994,10 +999,11 @@ export class CourseEditorScene {
           : null;
     const cylinder = cylinderAxis !== null;
     // A crowd barrier scales only along its length; a sign keeps its
-    // thickness; an elbow scales only as a whole.
+    // thickness; an elbow scales only as a whole; a turret's Z follows its X.
     const kit = selectedObject?.kit === "crowd-barrier";
     const sign = selectedObject?.sign !== undefined;
     const elbow = selectedObject?.kit === "elbow";
+    const turret = selectedObject?.kit === "turret";
 
     this.scaleGizmo.uniform = cylinder;
     (["x", "y", "z"] as const).forEach((axis, index) =>
@@ -1005,7 +1011,7 @@ export class CourseEditorScene {
         axis,
         kit
           ? axis === "x"
-          : sign
+          : sign || turret
             ? axis !== "z"
             : !elbow && (!cylinder || index === cylinderAxis),
       ),
