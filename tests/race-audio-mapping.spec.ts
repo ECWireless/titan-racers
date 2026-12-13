@@ -196,6 +196,10 @@ test.describe("race audio mapping", () => {
     expect(getObjectImpactMaterial({ kit: "market-stall", visual: { material: "obstacleBlock" } })).toBe("wood");
     expect(getObjectImpactMaterial({ kit: "house-row", visual: { material: "obstacleBlock" } })).toBe("concrete");
     expect(getObjectImpactMaterial({ kit: "elbow", visual: { material: "steel" } })).toBe("metal");
+    // A modelled object sounds as its model is made, not as its box looks.
+    expect(getObjectImpactMaterial({ model: "sack", visual: { material: "kerb" } })).toBe("soft");
+    expect(getObjectImpactMaterial({ model: "apple-basket", visual: { material: "kerb" } })).toBe("wood");
+    expect(getObjectImpactMaterial({ model: "ladder", visual: { material: "kerb" } })).toBe("wood");
   });
 
   test("scrubs from the tire-mark onset and scales load to a quarter at rest", () => {

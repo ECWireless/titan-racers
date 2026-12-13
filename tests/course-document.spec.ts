@@ -29,6 +29,7 @@ import {
   ROUGH_COURSE_DOCUMENT,
   serializeCourseDocument,
 } from "../src/game/course/course-document";
+import { COURSE_MODELS } from "../src/game/course/course-models";
 import { createOfficialKartRosterDocuments } from "../src/game/kart/official-kart-roster";
 import { deriveKartSnapshot } from "../src/game/kart/kart-derivation";
 import {
@@ -207,7 +208,7 @@ function findObject(id: string) {
 }
 
 test("parses the versioned rough course with stable IDs and ordered checkpoints", () => {
-  expect(ROUGH_COURSE_DOCUMENT.schemaVersion).toBe(15);
+  expect(ROUGH_COURSE_DOCUMENT.schemaVersion).toBe(16);
   expect(ROUGH_COURSE_DOCUMENT.units).toBe("meters");
   expect(ROUGH_COURSE_DOCUMENT.start.id).toBe("start-position");
   expect(ROUGH_COURSE_DOCUMENT.checkpoints).toHaveLength(3);
@@ -865,7 +866,7 @@ test("validates posters: a known print on a thin board of its shape", () => {
 });
 
 test("serializes the seeds deterministically and round trips without changes", () => {
-  for (const seed of ["rough-course.v15.json", "falls-view-park.v15.json"]) {
+  for (const seed of ["rough-course.v16.json", "falls-view-park.v16.json"]) {
     const source = readFileSync(
       join(process.cwd(), "src/game/course", seed),
       "utf8",
@@ -877,7 +878,7 @@ test("serializes the seeds deterministically and round trips without changes", (
   }
   expect(serializeCourseDocument(ROUGH_COURSE_DOCUMENT)).toBe(
     readFileSync(
-      join(process.cwd(), "src/game/course/rough-course.v15.json"),
+      join(process.cwd(), "src/game/course/rough-course.v16.json"),
       "utf8",
     ),
   );
@@ -910,7 +911,7 @@ test("normalizes version-one course data without mutating the stored input", () 
   expect(withoutDerived(normalized)).toEqual(
     withoutDerived(ROUGH_COURSE_DOCUMENT),
   );
-  expect(normalized.schemaVersion).toBe(15);
+  expect(normalized.schemaVersion).toBe(16);
 });
 
 test("normalizes a valid one-checkpoint version-one course", () => {
@@ -1105,7 +1106,7 @@ test("normalizes v2 to standard surfaces without inferring physics from visuals"
   const input = createVersionTwoSeed();
   const stored = structuredClone(input);
   const normalized = parseCourseDocument(input);
-  expect(normalized.schemaVersion).toBe(15);
+  expect(normalized.schemaVersion).toBe(16);
   // Legacy karts keep spawning on the start gate.
   expect(normalized.start.spawnDistance).toBe(0);
   for (const object of normalized.objects) {
@@ -1800,7 +1801,7 @@ test("upgrades version twelve unchanged and serializes park markers only as vers
   }
   const normalized = parseCourseDocument({ ...legacy, schemaVersion: 12 });
   expect(normalized).toEqual(legacy);
-  expect(normalized.schemaVersion).toBe(15);
+  expect(normalized.schemaVersion).toBe(16);
   const bench = structuredClone(FALLS_VIEW_PARK_DOCUMENT.objects.find((object) => object.park === "bench")!);
   expect(() => parseCourseDocument({ ...legacy, schemaVersion: 12, objects: [...legacy.objects, bench] })).toThrow();
   expect(parseCourseDocument(JSON.parse(serializeCourseDocument(FALLS_VIEW_PARK_DOCUMENT)))).toEqual(FALLS_VIEW_PARK_DOCUMENT);
@@ -1918,6 +1919,8 @@ test("validates loose things, spheres, and the parts a loose thing carries in v1
     delete object.loose;
     // Version fifteen's building kit.
     if (isCourseBuildingKit(object)) delete object.kit;
+    // Version sixteen's modelled objects.
+    delete object.model;
   }
   // And its clearing's setting and lane.
   delete legacy.enclosure.clearing!.setting;
@@ -1934,7 +1937,7 @@ test("a v15 clearing may name its setting, which serialization keeps", () => {
     parseCourseDocument(JSON.parse(serializeCourseDocument(village))).enclosure.clearing,
   ).toEqual(village.enclosure.clearing);
   // Only a village has a lane, so these carry none.
-  const named = (setting: string, schemaVersion = 15) => ({
+  const named = (setting: string, schemaVersion = 16) => ({
     ...structuredClone(village),
     enclosure: { ...village.enclosure, clearing: { ...village.enclosure.clearing!, lane: undefined, setting } },
     schemaVersion,
@@ -1994,7 +1997,8 @@ test("validates the kit's house rows in v15, and older versions upgrade unchange
     courseDocumentSchema.safeParse({
       ...LONGERON_CROSSING_DOCUMENT,
       objects: [
-        ...LONGERON_CROSSING_DOCUMENT.objects.filter((object) => !isCourseBuildingKit(object)),
+        // The rows alone: the lane's modelled objects count too (v16 below).
+        ...LONGERON_CROSSING_DOCUMENT.objects.filter((object) => !isCourseBuildingKit(object) && !object.model),
         ...Array.from({ length: count }, (_, k) => {
           const row = structuredClone(LONGERON_CROSSING_DOCUMENT.objects[north]!);
           if (row.visual.shape === "box" && row.collision?.shape === "box") {
@@ -2055,6 +2059,8 @@ test("validates the kit's house rows in v15, and older versions upgrade unchange
   const legacy = structuredClone(LONGERON_CROSSING_DOCUMENT);
   for (const object of legacy.objects) {
     if (isCourseBuildingKit(object)) delete object.kit;
+    // Version sixteen's modelled objects.
+    delete object.model;
   }
   delete legacy.enclosure.clearing!.setting;
   delete legacy.enclosure.clearing!.lane;
@@ -2119,11 +2125,87 @@ test("validates the kit's smaller pieces in v15: their sizes, collision, and the
         sum +
         (isCourseBuildingKit(object) && object.visual.shape === "box"
           ? estimateCourseBuildingKitTriangles(object.kit as "house-row", object.visual.scale)
-          : 0),
+          : 0) +
+        // Its modelled objects count too.
+        (object.model ? COURSE_MODELS[object.model].triangles : 0),
       0,
     );
   const fits = Math.floor(room / estimateCourseBuildingKitTriangles("workshop", workshop));
   const many = (count: number) => Array.from({ length: count }, (_, k) => piece("workshop", workshop, `workshop-${k}`));
   expect(issuePaths(...many(fits))).toBeUndefined();
   expect(issuePaths(...many(fits + 1))).toContainEqual(["objects"]);
+});
+
+test("validates modelled objects in v16, and version fifteen upgrades unchanged", () => {
+  const index = (model: string) =>
+    LONGERON_CROSSING_DOCUMENT.objects.findIndex((object) => object.model === model);
+  const sack = index("sack");
+  const issuePaths = (edit: (object: CourseObject) => void, objects: CourseObject[] = []) => {
+    const document = structuredClone(LONGERON_CROSSING_DOCUMENT);
+    edit(document.objects[sack]!);
+    document.objects.push(...objects);
+    return courseDocumentSchema.safeParse(document).error?.issues.map(({ path }) => path);
+  };
+  expect(issuePaths(() => {})).toBeUndefined();
+  // A sack only stands, turned any way about Y; a ladder leans any way.
+  expect(issuePaths((object) => (object.transform.rotation = { x: 180, y: 45, z: 180 }))).toBeUndefined();
+  const leaning = structuredClone(LONGERON_CROSSING_DOCUMENT);
+  leaning.objects[index("ladder")]!.transform.rotation = { x: 30, y: 45, z: 10 };
+  expect(courseDocumentSchema.safeParse(leaning).success).toBe(true);
+  // A standard outdoor box of its model's size, colliding as that box, and nothing else.
+  for (const edit of [
+    (object: CourseObject) => {
+      if (object.visual.shape === "box" && object.collision?.shape === "box") {
+        object.visual.scale.x = 0.6;
+        object.collision.halfExtents.x = 0.3;
+      }
+    },
+    (object: CourseObject) => (object.transform.rotation = { x: 30, y: 45, z: 10 }),
+    (object: CourseObject) => {
+      if (object.visual.shape === "box") object.visual.bevel = 0.02;
+    },
+    (object: CourseObject) => (object.kit = "market-stall"),
+    (object: CourseObject) => (object.kit = "crowd-barrier"),
+    (object: CourseObject) => (object.loose = { id: "loose.shoe", version: 1 }),
+    (object: CourseObject) => (object.indoors = true),
+    (object: CourseObject) => (object.overhead = true),
+    (object: CourseObject) => (object.park = "bench"),
+    (object: CourseObject) => (object.availability = "collision-test"),
+    (object: CourseObject) => (object.collision = null),
+    (object: CourseObject) => {
+      if (object.collision?.shape === "box") object.collision.offset.position.y = 0.1;
+    },
+  ]) {
+    expect(issuePaths(edit)).toContainEqual(["objects", sack, "model"]);
+  }
+  // Each model's mesh counts toward the kit's triangle limit.
+  const used = LONGERON_CROSSING_DOCUMENT.objects.reduce(
+    (sum, object) =>
+      sum +
+      (isCourseBuildingKit(object) && object.visual.shape === "box"
+        ? estimateCourseBuildingKitTriangles(object.kit as "house-row", object.visual.scale)
+        : 0) +
+      (object.model ? COURSE_MODELS[object.model].triangles : 0),
+    0,
+  );
+  const fits = Math.floor((COURSE_BUILDING_KIT_TRIANGLE_LIMIT - used) / COURSE_MODELS.sack.triangles);
+  const sacks = (count: number) =>
+    Array.from({ length: count }, (_, k) => ({
+      ...structuredClone(LONGERON_CROSSING_DOCUMENT.objects[sack]!),
+      id: `sack-${k}`,
+    }));
+  expect(issuePaths(() => {}, sacks(fits))).toBeUndefined();
+  expect(issuePaths(() => {}, sacks(fits + 1))).toContainEqual(["objects"]);
+
+  // Version fifteen has no modelled objects, and a version-fifteen course
+  // upgrades unchanged.
+  expect(() =>
+    parseCourseDocument({ ...LONGERON_CROSSING_DOCUMENT, schemaVersion: 15 }),
+  ).toThrow();
+  const legacy = structuredClone(LONGERON_CROSSING_DOCUMENT);
+  for (const object of legacy.objects) delete object.model;
+  expect(parseCourseDocument({ ...legacy, schemaVersion: 15 })).toEqual(legacy);
+  expect(parseCourseDocument({ ...FALLS_VIEW_PARK_DOCUMENT, schemaVersion: 15 })).toEqual(
+    FALLS_VIEW_PARK_DOCUMENT,
+  );
 });

@@ -18,6 +18,7 @@
  * north through the neighbors' back yards, and home west along Market Lane.
  */
 import { ORCHARD_LANE_WIDTH } from "../enclosure/habitat-land";
+import { COURSE_MODELS, type CourseModel } from "./course-models";
 
 type Vector = { x: number; y: number; z: number };
 
@@ -44,6 +45,7 @@ type BlockoutObject = {
   kit?: "house-row" | "market-stall";
   label?: string;
   loose?: { id: string; version: number };
+  model?: CourseModel;
   overhead?: true;
   park?: "ornamental-tree" | "shade-tree";
   transform: { position: Vector; rotation: Vector };
@@ -80,6 +82,8 @@ type BoxOptions = {
   label?: string;
   /** Its loose type (course-loose-types.ts): a kart knocks it about. */
   loose?: string;
+  /** The modelled object drawn in the box's place (course-models.ts). */
+  model?: BlockoutObject["model"];
   overhead?: boolean;
   role?: Role | null;
   surface?: "lawn-grass" | "short-grass" | "standard-course";
@@ -112,7 +116,7 @@ export function buildLongeronCrossingBlockout() {
     centre: Vector,
     size: Vector,
     rotation: Vector,
-    { attachedTo, category, friction, kit, label, loose, overhead, role = "solid-obstacle", surface }: BoxOptions,
+    { attachedTo, category, friction, kit, label, loose, model, overhead, role = "solid-obstacle", surface }: BoxOptions,
   ) {
     objects.push({
       ...(attachedTo ? { attachedTo } : {}),
@@ -140,6 +144,7 @@ export function buildLongeronCrossingBlockout() {
       ...(kit ? { kit } : {}),
       ...(label ? { label } : {}),
       ...(loose ? { loose: looseType(loose) } : {}),
+      ...(model ? { model } : {}),
       ...(overhead ? { overhead: true as const } : {}),
       transform: {
         position: vector(centre.x, centre.y, centre.z),
@@ -477,6 +482,42 @@ export function buildLongeronCrossingBlockout() {
       );
     }
   }
+
+  // The youth borrowed a sack, a basket of apples, and a ladder for the
+  // race and left them by the start, against the north terrace's front wall
+  // between the last stall and its east end (a window and bare wall, no
+  // door). Each is one box of its real size, drawn as its model, its front
+  // to the lane.
+  // A filled sack, its back 5 cm off the wall, turned 8°.
+  const SACK = COURSE_MODELS.sack.size;
+  placed("lane-sack", "kerb", vector(94.72, SACK.y / 2, -FRONT + 0.05 + SACK.z / 2), SACK, vector(0, 8, 0), {
+    label: "Sack",
+    model: "sack",
+  });
+  // A round bushel basket heaped with apples, its back 7 cm off the wall.
+  const BASKET = COURSE_MODELS["apple-basket"].size;
+  placed("lane-apple-basket", "kerb", vector(95.24, BASKET.y / 2, -FRONT + 0.07 + BASKET.z / 2), BASKET, ZERO, {
+    label: "Basket of apples",
+    model: "apple-basket",
+  });
+  // A ten-rung ladder leaning on the wall at 75° to the ground: its foot's
+  // back edge on the ground, its top's back edge on the wall. Its local +y
+  // leans 15° toward the wall (-z), its front (+z) toward the lane.
+  const LADDER = COURSE_MODELS.ladder.size;
+  const LEAN = radians(15);
+  placed(
+    "lane-ladder",
+    "kerb",
+    vector(
+      95.7,
+      (LADDER.y / 2) * Math.cos(LEAN) + (LADDER.z / 2) * Math.sin(LEAN),
+      -FRONT + (LADDER.y / 2) * Math.sin(LEAN) + (LADDER.z / 2) * Math.cos(LEAN),
+    ),
+    LADDER,
+    vector(-15, 0, 0),
+    { label: "Ladder", model: "ladder" },
+  );
+
   box("lane-chalk-line", "line", [LINE_X - 0.05, LINE_X + 0.05], [0, 0.004], [-OPEN, OPEN], {
     label: "Chalk start line",
     role: null,
@@ -2251,7 +2292,7 @@ export function buildLongeronCrossingBlockout() {
     enclosure: ENCLOSURE,
     name: "Longeron Crossing",
     objects,
-    schemaVersion: 15,
+    schemaVersion: 16,
     start: {
       // The chalk line on Market Lane, crossed heading west.
       gateHalfExtents: vector(FRONT, 1.5, 0.4),

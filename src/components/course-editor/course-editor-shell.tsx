@@ -459,10 +459,10 @@ export function CourseEditorShell({
   }
 
   // The start has no size, a curve is sized by its Arc controls, and a
-  // bicycle or a park piece keeps its real size.
+  // bicycle, a park piece, or a modelled object keeps its real size.
   const curveSelected = selectedObject?.visual.shape === "arc";
   const realSizeSelected = Boolean(
-    selectedObject?.bicycle || selectedObject?.park,
+    selectedObject?.bicycle || selectedObject?.park || selectedObject?.model,
   );
   const transformRule = getCourseEditorTransformRule(selectedObject);
   const scaleUnavailable =

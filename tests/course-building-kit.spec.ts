@@ -232,16 +232,18 @@ test("rows stand in the course turned by their yaw: the south row's steps face t
   }
 });
 
-test("Market Lane's rows and stalls keep to the triangle budget, in at most two blocks", () => {
+test("Market Lane's rows, stalls, and modelled objects keep to the triangle budget, in at most two blocks", () => {
   const kit = growCourseKitGeometry(LONGERON_CROSSING_DOCUMENT, Infinity)!;
   const lane = kit.blocks.reduce((sum, block) => sum + triangles(block.meshes), 0);
   const standIn = kit.standIn.indices.length / 3;
   const rows = LONGERON_CROSSING_DOCUMENT.objects.filter((object) => object.kit === "house-row");
   const stalls = LONGERON_CROSSING_DOCUMENT.objects.filter((object) => object.kit === "market-stall");
   expect(rows.map((row) => row.id).sort()).toEqual(["lane-houses-north", "lane-houses-south"]);
+  // The modelled objects by the start each cast by a stand-in of at most 160 triangles.
+  const models = LONGERON_CROSSING_DOCUMENT.objects.filter((object) => object.model);
   expect(stalls).toHaveLength(16);
   expect(lane).toBeLessThan(LANE_TRIANGLES);
-  expect(standIn).toBeLessThan(STAND_IN_TRIANGLES * rows.length + 20 * stalls.length);
+  expect(standIn).toBeLessThan(STAND_IN_TRIANGLES * rows.length + 20 * stalls.length + 160 * models.length);
   // The lane's east end falls in the next street block: at most five draws.
   const draws = kit.blocks.reduce(
     (sum, block) => sum + KIT_FINISHES.filter((finish) => block.meshes[finish].indices.length > 0).length,

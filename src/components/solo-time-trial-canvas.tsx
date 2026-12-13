@@ -117,7 +117,7 @@ import { addCourseOrchard, loadCourseOrchardImages } from "@/game/course/course-
 import {
   type CourseDocument,
   getCourseStartTransform,
-  isCourseBuildingKit,
+  isDrawnByCourseKit,
   ROUGH_COURSE_DOCUMENT,
 } from "@/game/course/course-document";
 import {
@@ -1048,7 +1048,7 @@ export function SoloTimeTrialCanvas({
 
     const initializeScene = async () => {
       // The race waits for the scanned finishes so they never pop in.
-      const drawsKit = COURSE_DOCUMENT.objects.some(isCourseBuildingKit);
+      const drawsKit = COURSE_DOCUMENT.objects.some(isDrawnByCourseKit);
       const [, courseSurfaceImages, orchardImages, kitImages] = await Promise.all([
         loadAmmoPhysics(),
         loadCourseSurfaceImages(),

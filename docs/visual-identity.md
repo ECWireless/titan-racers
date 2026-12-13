@@ -333,6 +333,13 @@ never burns, so nothing structural is timber or plastic.
   row. The kit is six pieces: the house row, the workshop, the hall's roof
   (its posts are the course's own), the turret, the lean-to, and the market
   stall.
+- **What the youth borrow is modelled.** A sack, a basket of apples, and
+  a ladder are too round or too fine to build from boxes, so each is a
+  small mesh modelled in Blender at its real size, in the kit's own
+  timber, cloth, and paint, with the soft shadow where its parts meet
+  baked in. Each is a few hundred triangles (the basket about 1,700),
+  counts toward the kit's 150,000, and is merged into the kit's draws.
+  Buildings, the orchard, and kart parts stay built in code and CAD.
 - **The turret is the village's clock.** A board-and-batten shaft of oiled
   larch, a clock stage, and a louvred belfry under a tiled cap. Its dials
   are painted as a signwriter paints one: a pale day half and a dark night

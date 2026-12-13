@@ -7396,6 +7396,174 @@
     },
     {
       "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.25,
+          "y": 0.35,
+          "z": 0.2
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "lane-sack",
+      "label": "Sack",
+      "model": "sack",
+      "transform": {
+        "position": {
+          "x": 94.72,
+          "y": 0.35,
+          "z": -3.95
+        },
+        "rotation": {
+          "x": 0,
+          "y": 8,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.5,
+          "y": 0.7,
+          "z": 0.4
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.23,
+          "y": 0.19,
+          "z": 0.23
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "lane-apple-basket",
+      "label": "Basket of apples",
+      "model": "apple-basket",
+      "transform": {
+        "position": {
+          "x": 95.24,
+          "y": 0.19,
+          "z": -3.9
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.46,
+          "y": 0.38,
+          "z": 0.46
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.21,
+          "y": 1.5,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "lane-ladder",
+      "label": "Ladder",
+      "model": "ladder",
+      "transform": {
+        "position": {
+          "x": 95.7,
+          "y": 1.46183,
+          "z": -3.763475
+        },
+        "rotation": {
+          "x": -15,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.42,
+          "y": 3,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
       "category": "marker",
       "collision": null,
       "editable": true,
@@ -47373,7 +47541,7 @@
       }
     }
   ],
-  "schemaVersion": 15,
+  "schemaVersion": 16,
   "start": {
     "gateHalfExtents": {
       "x": 4.2,

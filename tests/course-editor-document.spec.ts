@@ -551,6 +551,45 @@ test.describe("course editor document commands", () => {
     expect(village.enclosure.clearing?.setting).toBe("village");
   });
 
+  test("moves and turns a modelled object as its model allows, and keeps its model's size", () => {
+    const ladder = LONGERON_CROSSING_DOCUMENT.objects.find(({ model }) => model === "ladder")!;
+    const selection = { id: ladder.id, kind: "object" } as const;
+    expect(getCourseEditorTransformRule(ladder)).toMatchObject({ scales: [], turns: ["x", "y", "z"] });
+    // A sack only stands.
+    const sack = LONGERON_CROSSING_DOCUMENT.objects.find(({ model }) => model === "sack")!;
+    expect(getCourseEditorTransformRule(sack)).toMatchObject({ scales: [], turns: ["y"] });
+    const standing = { id: sack.id, kind: "object" } as const;
+    expect(
+      updateSelectionGeometry(LONGERON_CROSSING_DOCUMENT, standing, {
+        ...getSelectionGeometry(LONGERON_CROSSING_DOCUMENT, standing)!,
+        rotation: { x: 30, y: 8, z: 0 },
+      }),
+    ).toBe(LONGERON_CROSSING_DOCUMENT);
+    // Moved and turned, its collider stays its box, which follows it.
+    const geometry = getSelectionGeometry(LONGERON_CROSSING_DOCUMENT, selection)!;
+    const moved = updateSelectionGeometry(LONGERON_CROSSING_DOCUMENT, selection, {
+      ...geometry,
+      position: { x: 90, y: 1.5, z: -3 },
+      rotation: { x: -20, y: 30, z: 5 },
+    });
+    expect(moved).not.toBe(LONGERON_CROSSING_DOCUMENT);
+    expect(moved.objects.find(({ id }) => id === ladder.id)).toMatchObject({
+      collision: ladder.collision,
+      transform: { position: { x: 90, y: 1.5, z: -3 }, rotation: { x: -20, y: 30, z: 5 } },
+      visual: ladder.visual,
+    });
+    // It never resizes: its box is its model's size.
+    expect(scaleSelectionAxis(LONGERON_CROSSING_DOCUMENT, selection, "y", 1.1)).toBe(LONGERON_CROSSING_DOCUMENT);
+    expect(scaleSelectionUniformly(LONGERON_CROSSING_DOCUMENT, selection, 2)).toBe(LONGERON_CROSSING_DOCUMENT);
+    const scale = ladder.visual.shape === "box" ? ladder.visual.scale : null;
+    expect(
+      updateSelectionGeometry(LONGERON_CROSSING_DOCUMENT, selection, {
+        ...geometry,
+        scale: { ...scale!, y: 3.3 },
+      }),
+    ).toBe(LONGERON_CROSSING_DOCUMENT);
+  });
+
   test("adds a smooth curved barrier and sizes it by its arc", () => {
     const document = addCourseObjectPreset(
       structuredClone(ROUGH_COURSE_DOCUMENT),
