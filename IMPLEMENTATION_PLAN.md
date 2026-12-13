@@ -20,7 +20,7 @@ accepted; the app, README, and durable docs take over from there.
   the Phase 6 closeout, the Phase 6 addendum #71–#76, and #77–#80 with
   Phase 7's integration review).
 - **Now:** Phase 8's second official course, Longeron Crossing; next,
-  PR 8.8.1, the park's portal and the distant views.
+  PR 8.8.2, a trial of modelled objects.
 - **Next:** Phase 9, starting with PR 9.1, Steam Deck.
 
 ## Guiding Decisions
@@ -710,18 +710,19 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
       kit's 150,000 triangles; if the race ready nears 1,500 ms, prepare
       the orchard while the home screen idles, then cut the village's
       ground collision into fewer bodies.
-- [ ] PR 8.8.1: The park's portal and the distant views.
+- [x] PR 8.8.1: The park's portal and the distant views.
   - **Falls View Park's timing portal goes:** its post, clamp, and
     crossbeam. Its light becomes the tunnel's own ceiling lamp, filling
     the gap in the row over the start. The line, the taped grid, and the
     start gate stay, and the park keeps its leaderboard.
   - **Each course shows in the other's distant view,** with no new draw
-    calls. Renders showed that flat paint does not read at 1.7 km, so
-    only what has height or light is shown: the hills lie flat at both
-    sites and low along a vale between them, the park's ring of trees
-    stands in the village's view, and the village's street lamps show as
-    points of light from the park at dusk. A top-down picture of each
-    course was tried and dropped.
+    calls. The land paints each clearing (the park's lawn, the village's
+    orchard edge and lane), but renders showed that flat paint does not
+    read at 1.7 km, so height and light carry the view: the hills lie
+    flat at both sites and low along a vale between them, the park's ring
+    of trees stands in the village's view, and the village's street lamps
+    show as points of light from the park at dusk. A top-down picture of
+    each course was tried and dropped.
   - **Longeron Crossing's hour moves** from mirror angle 53° to 56°, so
     its daylight reaches the park and the falls beyond it. Its streets
     look the same at both.
@@ -753,9 +754,13 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
   - Market Lane's stalls move off the houses' doors and front steps,
     where PR 8.7 left them standing.
   - The clock tower keeps its place outside the hall's north-west corner,
-    12 m tall, its dial to the square.
+    12 m tall, its dial to the square. Its hand still reads just past
+    noon; decide whether it follows PR 8.8.1's early afternoon.
   - The youth add a phone propped on an apple crate at the chalk line, and
     their rags are orange.
+  - Its phone sitting starts with a `main` race on the Balanced kart:
+    PR 8.8.1 read the village's CPU work at a 4 ms median with the
+    Handling kart, against PR 8.7's 3 ms with the Balanced kart.
 - [ ] PR 8.8.4: The village, beats 5 to 8 (the roofs, the way down, the
       house, the back yards).
   - The house's rooms become true interiors, drawn as an eye adjusted to

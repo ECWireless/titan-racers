@@ -8,6 +8,7 @@ export type CourseSite = { courseId: string; enclosure: LitEnclosure };
  * Where each valley course stands, so the others in its valley can show
  * it in their distant view: each enclosure as its bundled seed has it
  * (tests/course-sites.spec.ts pins them, so update a site with its seed).
+ * A site belongs to its course by courseId, wherever a copy is raced.
  */
 export const COURSE_SITES: readonly CourseSite[] = [
   {
@@ -53,15 +54,16 @@ export function getValleyPlace(enclosure: LitEnclosure) {
 }
 
 /**
- * The nearest other course in the raced course's valley, or null: one whose
- * centre stands at least twice the flattened ground's reach away, so the
- * two clearings' flat ground never overlaps, and never the raced course's
- * own placement.
+ * The nearest other course in the raced course's valley, or null: never the
+ * raced course's own site, even when the course has been moved off it, and
+ * only one whose centre stands at least twice the flattened ground's reach
+ * away, so the two clearings' flat ground never overlaps.
  */
-export function getOtherCourseSite(enclosure: LitEnclosure): CourseSite | null {
+export function getOtherCourseSite({ courseId, enclosure }: CourseSite): CourseSite | null {
   const here = getValleyPlace(enclosure);
   let nearest: { distance: number; site: CourseSite } | null = null;
   for (const site of COURSE_SITES) {
+    if (site.courseId === courseId) continue;
     if (site.enclosure.id !== enclosure.id || site.enclosure.version !== enclosure.version) continue;
     const there = getValleyPlace(site.enclosure);
     if (there.valley !== here.valley) continue;

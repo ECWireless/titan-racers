@@ -1874,7 +1874,7 @@ export function SoloTimeTrialCanvas({
           createEnclosureView(
             app,
             camera,
-            COURSE_DOCUMENT.enclosure,
+            COURSE_DOCUMENT,
             habitatLight,
           ),
         );

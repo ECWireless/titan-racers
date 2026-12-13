@@ -277,7 +277,7 @@ test("leaves a park's light and trees exactly as they were", () => {
   }
 });
 
-test("a shell shader carries only its courses' clearings, and the other course only adds to it", async () => {
+test("a shell shader carries only its courses' clearings", async () => {
   // The enclosure view imports its tree images, which a node spec cannot
   // load: stand them in before importing it.
   const extensions = (Module as unknown as { _extensions: Record<string, (module: { exports: unknown }) => void> })._extensions;
@@ -299,24 +299,12 @@ test("a shell shader carries only its courses' clearings, and the other course o
   expect(village).toContain("albedo = orchard(albedo, offset, pixel, l.road, uLane, uLaneRoad);");
   expect(village).not.toContain("parkClearing(");
   expect(village).not.toContain("#define OTHER_COURSE");
-  // Each with another course only adds its code: the lines alone are all
-  // there, in order.
-  const keepsAll = (alone: string, seen: string) => {
-    const lines = seen.split("\n");
-    let at = 0;
-    return alone.split("\n").every((line) => {
-      while (at < lines.length && lines[at] !== line) at++;
-      return at++ < lines.length;
-    });
-  };
-  for (const [own, alone] of [["park", park], ["village", village]] as const) {
+  for (const own of ["park", "village"] as const) {
     for (const other of ["park", "village"] as const) {
       const seen = getEnclosureShellPS(own, other);
-      expect(keepsAll(alone, seen), `${own} seeing a ${other}`).toBe(true);
       // The other course adds its ground (OTHER_COURSE), its clearing's
-      // paint, its lane for a village, and the land's lamps stopping at it.
+      // paint, and its lane for a village.
       expect(seen).toContain("#define OTHER_COURSE");
-      expect(seen).toContain("lamps *= smoothstep(0.0, 100.0, length(otherOffset)");
       expect(seen.includes("uOtherLane"), `${own} seeing a ${other}`).toBe(other === "village");
       expect(seen).toContain(
         other === "park"

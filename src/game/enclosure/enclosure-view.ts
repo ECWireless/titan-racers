@@ -35,7 +35,6 @@ import {
 import {
   AEROSOL_EXTINCTION,
   type HabitatLight,
-  type LitEnclosure,
   RAYLEIGH_EXTINCTION,
 } from "./habitat-light";
 import {
@@ -44,7 +43,7 @@ import {
   sceneLux,
 } from "./island-three";
 import { getVillageLane } from "./village-orchard";
-import { getOtherCourseSite, getValleyPlace } from "./course-sites";
+import { type CourseSite, getOtherCourseSite, getValleyPlace } from "./course-sites";
 import {
   CONIFER_SPECIES,
   TREE_CROWN_SHADE,
@@ -858,9 +857,10 @@ export function drawsEnclosure() {
 export function createEnclosureView(
   app: pc.AppBase,
   raceCamera: pc.Entity,
-  enclosure: LitEnclosure,
+  course: CourseSite,
   habitat: HabitatLight,
 ) {
+  const { enclosure } = course;
   const frame = getEnclosureFrame(enclosure);
   const { length, radius, valleyCount } = frame.definition;
   const halfLength = length / 2;
@@ -1009,7 +1009,7 @@ export function createEnclosureView(
   // A village's clearing is an orchard, its lane running on to the road.
   const lane = getVillageLane(enclosure);
   // The other course of the valley shows in its own clearing.
-  const other = getOtherCourseSite(enclosure);
+  const other = getOtherCourseSite(course);
   const otherLane = other && getVillageLane(other.enclosure);
   const otherSetting = other ? (otherLane ? "village" : "park") : null;
   const otherPlace = other && getValleyPlace(other.enclosure);

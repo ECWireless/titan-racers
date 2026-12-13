@@ -24,15 +24,24 @@ test("keeps each course's site as its seed places it", () => {
 });
 
 test("finds the other course of a valley, and none for a course alone in its own", () => {
-  expect(getOtherCourseSite(FALLS_VIEW_PARK_DOCUMENT.enclosure)?.courseId).toBe("longeron-crossing");
-  expect(getOtherCourseSite(LONGERON_CROSSING_DOCUMENT.enclosure)?.courseId).toBe("falls-view-park");
+  expect(getOtherCourseSite(FALLS_VIEW_PARK_DOCUMENT)?.courseId).toBe("longeron-crossing");
+  expect(getOtherCourseSite(LONGERON_CROSSING_DOCUMENT)?.courseId).toBe("falls-view-park");
   // The Starter Course has its valley to itself.
-  expect(getOtherCourseSite(ROUGH_COURSE_DOCUMENT.enclosure)).toBeNull();
-  // A course never finds a site at its own placement, nor one whose flat
-  // ground would meet its own.
+  expect(getOtherCourseSite(ROUGH_COURSE_DOCUMENT)).toBeNull();
+  // A course moved far off its own site never finds that site as another's.
+  const moved = {
+    courseId: park.courseId,
+    enclosure: { ...park.enclosure, placement: { ...park.enclosure.placement, azimuth: 98 } },
+  };
+  expect(getOtherCourseSite(moved)?.courseId).toBe("longeron-crossing");
+  expect(getOtherCourseSite({ ...moved, courseId: "a-copy" })?.courseId).toBe("falls-view-park");
+  // Nor does a course find one whose flat ground would meet its own.
   const near = {
-    ...FALLS_VIEW_PARK_DOCUMENT.enclosure,
-    placement: { ...LONGERON_CROSSING_DOCUMENT.enclosure.placement, axial: 12_900 },
+    courseId: "a-copy",
+    enclosure: {
+      ...park.enclosure,
+      placement: { ...village.enclosure.placement, axial: 12_900 },
+    },
   };
   expect(getOtherCourseSite(near)).toBeNull();
 });
