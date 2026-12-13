@@ -28,6 +28,8 @@ import {
 } from "@/game/course/offered-courses";
 import { withAxisRampTest } from "@/game/course/axis-ramp-test";
 import { prewarmCourseScene } from "@/game/course/course-prewarm";
+import { getCourseClearingLane } from "@/game/course/course-clearing";
+import { loadCourseOrchardImages } from "@/game/course/course-orchard-scene";
 import { loadCourseSurfaceImages } from "@/game/course/course-surface-textures";
 import { publishedCourseRuntimeSchema } from "@/game/course/course-publication";
 import { useControllerMenuNavigation } from "@/game/input/use-controller-menu-navigation";
@@ -536,6 +538,14 @@ export function PlayHome() {
       ?.querySelector<HTMLElement>('[data-controller-default="true"]')
       ?.focus();
   }, [challengeShown, coursesLoading, focusRequest, kartsLoading, mode, step]);
+
+  // A village's orchard trees, decoded once a village is the course to be
+  // raced; a park never downloads them.
+  useEffect(() => {
+    if (getCourseClearingLane(BUNDLED_COURSE_DOCUMENTS[chosenCourseId].enclosure)) {
+      void loadCourseOrchardImages();
+    }
+  }, [chosenCourseId]);
 
   useEffect(() => {
     let active = true;

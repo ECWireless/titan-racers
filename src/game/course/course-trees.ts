@@ -29,6 +29,26 @@ const BARK_COLOR = "#6b6254";
 // The scanned leaves, muted toward the course's olive turf.
 const LEAF_TINT = [0.95, 1, 0.85] as const;
 
+/** A leaf image as a clamped, mipmapped texture; the caller destroys it. */
+export function createLeafTexture(
+  device: pc.GraphicsDevice,
+  name: string,
+  image: HTMLImageElement,
+  format: number,
+) {
+  const result = new pc.Texture(device, {
+    addressU: pc.ADDRESS_CLAMP_TO_EDGE,
+    addressV: pc.ADDRESS_CLAMP_TO_EDGE,
+    format,
+    magFilter: pc.FILTER_LINEAR,
+    minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR,
+    mipmaps: true,
+    name,
+  });
+  result.setSource(image);
+  return result;
+}
+
 /**
  * Bark, the trees' leaf sprays, the boughs of them that the park and the
  * hedges carry, the parked bicycles' two finishes, and the park's coated
@@ -48,16 +68,7 @@ export function createCourseTreeMaterials(
 
   const textures: pc.Texture[] = [];
   const texture = (name: string, image: HTMLImageElement, format: number) => {
-    const result = new pc.Texture(device, {
-      addressU: pc.ADDRESS_CLAMP_TO_EDGE,
-      addressV: pc.ADDRESS_CLAMP_TO_EDGE,
-      format,
-      magFilter: pc.FILTER_LINEAR,
-      minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR,
-      mipmaps: true,
-      name,
-    });
-    result.setSource(image);
+    const result = createLeafTexture(device, name, image, format);
     textures.push(result);
     return result;
   };

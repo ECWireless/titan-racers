@@ -333,6 +333,18 @@ never burns, so nothing structural is timber or plastic.
   row. The kit is six pieces: the house row, the workshop, the hall's roof
   (its posts are the course's own), the turret, the lean-to, and the market
   stall.
+- **Orchard.** A village stands in apple orchard, not a park: unmown
+  grass, straight rows, a tarred lane, and a five-bar timber gate in the
+  fence. Its grass is graded to meet the village's paving level, as the
+  people who built the village would have graded it: no step, wall, or gap
+  at the edge. Each tree is three crossed cards (6 triangles) cut from one
+  1024×512 picture of two modelled trees, baked with its leaves' own
+  directions so the sun lights a crown as a volume and shows through it
+  from behind. A tree takes its picture, turn, size, mirror, and tint
+  from its place, and never matches its neighbour in the row. The cards
+  cast no shadows; the grass carries each crown's shade from one small
+  image. Beyond the fence the land paints the rows, and they fade to
+  their average tone once a tree is a few pixels wide.
 - **Light.** Pale walls carry the shade, and the ground a village's light
   bounces off is its own paving, not a lawn. Roofed but open places stay on
   daylight under pale undersides. Rooms have their own lamps, lit by day.

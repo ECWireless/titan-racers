@@ -59,7 +59,7 @@ const piece = (): ParkGeometry => ({
 const ONE = { x: 1, y: 1, z: 1 };
 export const sub = (a: V, b: V): V => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 export const dot = (a: V, b: V) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const smooth = (from: number, to: number, value: number) => {
+export const smooth = (from: number, to: number, value: number) => {
   const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
   return t * t * (3 - 2 * t);
 };
@@ -156,7 +156,7 @@ function collider(result: ParkGeometry, center: V, size: V) {
 // Round wood through `path`, `radius(ring, angle)` metres thick, smooth
 // around and closed at its far end; its near end stands in the ground or
 // inside the wood it grows from.
-function tube(
+export function tube(
   mesh: TreeMeshData,
   path: V[],
   radius: (ring: number, angle: number) => number,

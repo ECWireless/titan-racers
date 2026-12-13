@@ -131,7 +131,13 @@ test("a village's ground lights its walls from below near neutral; a park's lawn
     const named = { ...base, clearing: { ...base.clearing!, setting: "park" as const } };
     expect(getHabitatLight(named).atlasPixels()).toEqual(getHabitatLight(base).atlasPixels());
   }
-  expect(getHabitatLight(enclosure).fill).toEqual(getHabitatLight(park).fill);
+  // Fill comes from above, where a village's own ground never shows; its
+  // orchard only swaps the horizon's belt of trees for lower, nearer rows.
+  const fill = getHabitatLight(enclosure).fill;
+  const parkFill = getHabitatLight(park).fill;
+  for (const channel of ["r", "g", "b"] as const) {
+    expect(Math.abs(fill[channel] / parkFill[channel] - 1)).toBeLessThan(0.01);
+  }
 });
 
 test("only the ground inside a village's footprint is the village's, at every heading", () => {

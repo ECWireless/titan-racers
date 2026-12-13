@@ -17,6 +17,7 @@
  * a cottage's front window, through the house and out of its back doors,
  * north through the neighbors' back yards, and home west along Market Lane.
  */
+import { ORCHARD_LANE_WIDTH } from "../enclosure/habitat-land";
 
 type Vector = { x: number; y: number; z: number };
 
@@ -377,7 +378,35 @@ export function buildLongeronCrossingBlockout() {
   const YARDS: Patch = { x: [ROW.back, ROW.yards], z: [ROW.north, ROW.south] };
   /** Mown grass between the street and the end yard. */
   const VERGE: Patch = { x: [112, ROW.yards], z: [STREET.half, ROW.north] };
-  const LAID: readonly Patch[] = [PLAYGROUND, ...ORCHARD, ...GREEN, FORECOURTS, YARDS, VERGE, LANE_ON, BACK_STREET];
+  const ENCLOSURE = {
+    clearing: {
+      footprint: {
+        max: { x: GROUND.x[1], z: GROUND.z[1] },
+        min: { x: GROUND.x[0], z: GROUND.z[0] },
+      },
+      // A village: its own ground, not a park's lawn, lights its walls.
+      setting: "village" as const,
+      // Its lane carries the back street on south through the orchard to
+      // the valley road.
+      lane: { x: (ROW.yards + STREET.east) / 2, z: GROUND.z[1] },
+    },
+    id: "enclosure.island-three" as const,
+    // Just past noon: the sun's image leans 16° along the valley, away
+    // from the falls (22° off overhead in all, the village being 15.8° up
+    // the valley's side), and its mirror's band reaches the village.
+    mirrorAngle: 53,
+    // The Old Valley, 1.3 km anti-sunward of Falls View Park and 1.1 km
+    // up the valley's side from its centre line; +x is sunward.
+    placement: { axial: 12_200, azimuth: 135.8, heading: -90, height: 0.16 },
+    version: 1 as const,
+  };
+  // The back street runs on south, level, as the orchard's lane to the
+  // ground's edge, where the orchard's grass is graded to meet it.
+  const LANE_OUT: Patch = {
+    x: [ENCLOSURE.clearing.lane.x - ORCHARD_LANE_WIDTH / 2, ENCLOSURE.clearing.lane.x + ORCHARD_LANE_WIDTH / 2],
+    z: [BACK_STREET.z[1], GROUND.z[1]],
+  };
+  const LAID: readonly Patch[] = [PLAYGROUND, ...ORCHARD, ...GREEN, FORECOURTS, YARDS, VERGE, LANE_ON, BACK_STREET, LANE_OUT];
   const CELL = { x: 13, z: 15 };
   for (let column = 0; column * CELL.x < GROUND.x[1] - GROUND.x[0]; column += 1) {
     for (let row = 0; row * CELL.z < GROUND.z[1] - GROUND.z[0]; row += 1) {
@@ -2033,6 +2062,7 @@ export function buildLongeronCrossingBlockout() {
   // mown grass between it and the end yard.
   split(LANE_ON).forEach((patch, index) => lay(`lane-east-${index + 1}`, { finish: "asphalt", label: "Market Lane" }, patch));
   split(BACK_STREET).forEach((patch, index) => lay(`back-street-${index + 1}`, { finish: "asphalt", label: "Back street" }, patch));
+  lay("back-street-lane", { finish: "asphalt", label: "The orchard's lane, on from the back street" }, LANE_OUT);
   split(VERGE).forEach((patch, index) => lay(`lane-verge-${index + 1}`, MOWN, patch));
 
   // ------------------------------------------------------------- gates
@@ -2217,25 +2247,7 @@ export function buildLongeronCrossingBlockout() {
   return {
     checkpoints,
     courseId: "longeron-crossing",
-    enclosure: {
-      clearing: {
-        footprint: {
-          max: { x: GROUND.x[1], z: GROUND.z[1] },
-          min: { x: GROUND.x[0], z: GROUND.z[0] },
-        },
-        // A village: its own ground, not a park's lawn, lights its walls.
-        setting: "village",
-      },
-      id: "enclosure.island-three",
-      // Just past noon: the sun's image leans 16° along the valley, away
-      // from the falls (22° off overhead in all, the village being 15.8° up
-      // the valley's side), and its mirror's band reaches the village.
-      mirrorAngle: 53,
-      // The Old Valley, 1.3 km anti-sunward of Falls View Park and 1.1 km
-      // up the valley's side from its centre line; +x is sunward.
-      placement: { axial: 12_200, azimuth: 135.8, heading: -90, height: 0.16 },
-      version: 1,
-    },
+    enclosure: ENCLOSURE,
     name: "Longeron Crossing",
     objects,
     schemaVersion: 15,

@@ -1919,8 +1919,9 @@ test("validates loose things, spheres, and the parts a loose thing carries in v1
     // Version fifteen's building kit.
     if (isCourseBuildingKit(object)) delete object.kit;
   }
-  // And its clearing's setting.
+  // And its clearing's setting and lane.
   delete legacy.enclosure.clearing!.setting;
+  delete legacy.enclosure.clearing!.lane;
   expect(parseCourseDocument({ ...legacy, schemaVersion: 13 })).toEqual(legacy);
 });
 
@@ -1932,9 +1933,10 @@ test("a v15 clearing may name its setting, which serialization keeps", () => {
   expect(
     parseCourseDocument(JSON.parse(serializeCourseDocument(village))).enclosure.clearing,
   ).toEqual(village.enclosure.clearing);
+  // Only a village has a lane, so these carry none.
   const named = (setting: string, schemaVersion = 15) => ({
     ...structuredClone(village),
-    enclosure: { ...village.enclosure, clearing: { ...village.enclosure.clearing!, setting } },
+    enclosure: { ...village.enclosure, clearing: { ...village.enclosure.clearing!, lane: undefined, setting } },
     schemaVersion,
   });
   expect(courseDocumentSchema.safeParse(named("park")).success).toBe(true);
@@ -2055,6 +2057,7 @@ test("validates the kit's house rows in v15, and older versions upgrade unchange
     if (isCourseBuildingKit(object)) delete object.kit;
   }
   delete legacy.enclosure.clearing!.setting;
+  delete legacy.enclosure.clearing!.lane;
   expect(parseCourseDocument({ ...legacy, schemaVersion: 14 })).toEqual(legacy);
   expect(parseCourseDocument({ ...FALLS_VIEW_PARK_DOCUMENT, schemaVersion: 14 })).toEqual(
     FALLS_VIEW_PARK_DOCUMENT,

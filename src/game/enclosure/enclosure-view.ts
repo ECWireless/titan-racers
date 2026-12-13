@@ -23,21 +23,26 @@ import {
   BELT,
   CLEARING_RADIUS,
   FLAT_AROUND_COURSE,
+  ORCHARD,
+  ORCHARD_LANE_ASPHALT,
+  ORCHARD_LANE_WIDTH,
   PARK,
   RENDER_ALBEDO,
+  roadAcross,
   TREES,
 } from "./habitat-land";
 import {
   AEROSOL_EXTINCTION,
   type HabitatLight,
+  type LitEnclosure,
   RAYLEIGH_EXTINCTION,
 } from "./habitat-light";
 import {
-  type CourseEnclosure,
   getEnclosureFrame,
   NEUTRAL_WHITE,
   sceneLux,
 } from "./island-three";
+import { getVillageLane } from "./village-orchard";
 import {
   CONIFER_SPECIES,
   TREE_CROWN_SHADE,
@@ -473,6 +478,76 @@ void main(void) {
 }
 `;
 
+// A village's clearing is an orchard (ORCHARD in habitat-land.ts): long
+// grass out to its edge, rows of crowns along its lane beyond the clearing,
+// where its course's own trees stand on them and they read as their shade,
+// and the lane on to the valley road. The race draws the clearing itself.
+// The park's clearing and belt in SHELL_PS, which the village's replaces.
+const SHELL_PARK_CLEARING = `    // The course sits in a mown clearing, ringed by a belt of trees except
+    // where water or the road crosses it.
+    vec2 offset = fromClearing(c.x, c.y);
+    float pixel = max(f.x, f.y);
+    float fromCentre = length(offset);
+    albedo = mix(albedo, LAWN, inside(fromCentre - CLEARING_RADIUS, pixel + 40.0));
+    if (fromCentre < CLEARING_RADIUS + BELT_INSET + BELT_DEPTH + pixel) {
+      float open = smoothstep(12.0, 25.0, nearerWater(q, seed, l.river, l.riverHalfWidth, l.lake).x)
+        * smoothstep(8.0, 14.0, abs(l.road));
+      albedo = mix(albedo, FOREST, beltCover(offset, pixel) * open);
+    }
+`;
+const ORCHARD_GLSL = /* glsl */ `
+// The lane's start and direction in clearing coordinates, and which side
+// of the valley road it starts on.
+uniform vec4 uLane;
+uniform float uLaneRoad;
+const vec3 ORCHARD_GRASS = ${glslVec3(ORCHARD.grass)};
+const vec3 ORCHARD_CROWN = ${glslVec3(ORCHARD.crown)};
+const float ORCHARD_OUTER = ${glslFloat(ORCHARD.outer)};
+const float ORCHARD_COVER = ${glslFloat(ORCHARD.cover)};
+const vec2 ORCHARD_SPACING = vec2(${glslFloat(ORCHARD.rowSpacing)}, ${glslFloat(ORCHARD.treeSpacing)});
+const float LANE_HALF = ${glslFloat(ORCHARD_LANE_WIDTH / 2)};
+const vec3 LANE_ASPHALT = ${glslVec3(ORCHARD_LANE_ASPHALT)};
+
+vec3 orchard(vec3 albedo, vec2 offset, float pixel, float road) {
+  float r = length(offset);
+  albedo = mix(albedo, ORCHARD_GRASS, inside(r - ORCHARD_OUTER - 4.0, pixel + 10.0));
+  vec2 rel = offset - uLane.xy;
+  float along = dot(rel, uLane.zw);
+  float across = dot(rel, vec2(-uLane.w, uLane.z));
+  // Trees stand midway between whole steps across and along the rows.
+  vec2 local = (fract(vec2(across, along) / ORCHARD_SPACING) - 0.5) * ORCHARD_SPACING;
+  float crown = inside(length(local) - 2.3, pixel);
+  // Once rows are a few pixels apart they blend to their mean cover, so
+  // they never shimmer.
+  float cover = mix(crown, ORCHARD_COVER, smoothstep(1.0, 3.0, pixel));
+  float planted = inside(CLEARING_RADIUS + 1.0 - r, pixel) * inside(r - ORCHARD_OUTER, pixel);
+  albedo = mix(albedo, ORCHARD_CROWN, cover * planted);
+  float lane = band(across, LANE_HALF, pixel) * step(0.0, along)
+    * step(CLEARING_RADIUS - 6.0, r) * smoothstep(2.0, 6.0, road * uLaneRoad);
+  // The race's asphalt where it hands the lane on at the clearing's edge,
+  // easing to the valley's roads by the time it meets them.
+  vec3 asphalt = mix(LANE_ASPHALT, ROAD, smoothstep(CLEARING_RADIUS, CLEARING_RADIUS + 300.0, r));
+  return mix(albedo, asphalt, lane);
+}
+`;
+if (!SHELL_PS.includes(SHELL_PARK_CLEARING)) {
+  throw new Error("The shell's park clearing has changed; update the village's");
+}
+if (SHELL_PS.split("void main(void) {").length !== 2) {
+  throw new Error("The shell's main() has changed; update where the village's orchard goes");
+}
+const SHELL_VILLAGE_PS = SHELL_PS.replace(
+  "void main(void) {",
+  `${ORCHARD_GLSL}\nvoid main(void) {`,
+).replace(
+  SHELL_PARK_CLEARING,
+  `    vec2 offset = fromClearing(c.x, c.y);
+    float pixel = max(f.x, f.y);
+    float fromCentre = length(offset);
+    albedo = orchard(albedo, offset, pixel, l.road);
+`,
+);
+
 const WINDOW_PS = /* glsl */ `
 
 // The sun's brightness relative to its light.
@@ -740,7 +815,7 @@ export function drawsEnclosure() {
 export function createEnclosureView(
   app: pc.AppBase,
   raceCamera: pc.Entity,
-  enclosure: CourseEnclosure,
+  enclosure: LitEnclosure,
   habitat: HabitatLight,
 ) {
   const frame = getEnclosureFrame(enclosure);
@@ -888,10 +963,26 @@ export function createEnclosureView(
     SHELL_DEPTH,
     VALLEY_SPACING: spacing,
   };
-  const shellMaterial = createMaterial("shell", SHELL_VS, SHELL_PS, constants, {
-    attributes: { vertex_relief: pc.SEMANTIC_ATTR8 },
-    defines: ["RELIEF"],
-  });
+  // A village's clearing is an orchard, its lane running on to the road.
+  const lane = getVillageLane(enclosure);
+  const shellMaterial = createMaterial(
+    lane ? "shell-village" : "shell",
+    SHELL_VS,
+    lane ? SHELL_VILLAGE_PS : SHELL_PS,
+    constants,
+    {
+      attributes: { vertex_relief: pc.SEMANTIC_ATTR8 },
+      defines: ["RELIEF"],
+    },
+  );
+  if (lane) {
+    shellMaterial.setParameter("uLane", [lane.start.a, lane.start.s, lane.direction.a, lane.direction.s]);
+    const start = { axial: axial + lane.start.a, across: clearing.across + lane.start.s };
+    shellMaterial.setParameter(
+      "uLaneRoad",
+      Math.sign(start.across - roadAcross(start.axial, courseSeed)),
+    );
+  }
   const glassMaterial = createMaterial("glass", SHELL_VS, WINDOW_PS, constants, {
     defines: ["FAR"],
   });
@@ -1102,7 +1193,7 @@ export function createEnclosureView(
       app.root.addChild(lights);
     }
     // Lay the trees out now, so their atlases arriving costs only an upload.
-    const trees = createTreeInstances(clearing, courseSeed, valleyHalfWidth);
+    const trees = createTreeInstances(clearing, courseSeed, valleyHalfWidth, lane);
     if (trees.length === 0) return;
     void loadTreeImages().then((images) => {
       if (images && !disposed) addTrees(trees, images);

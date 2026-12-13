@@ -11,6 +11,29 @@ export const CLEARING_RADIUS = 220;
  * toward the falls.
  */
 export const BELT = { depth: 55, inset: 4, vistaDegrees: 16 };
+/**
+ * A village's clearing is an apple orchard in place of a park's lawn and
+ * belt: trees in rows `rowSpacing` apart and `treeSpacing` apart along
+ * them, out to `outer` from the clearing's centre, the rows running along
+ * the village's lane with the lane between two of them. Its long grass, and
+ * its crowns and their shade, seen from above, have these linear albedos;
+ * crowns cover `cover` of the planted ground.
+ */
+export const ORCHARD = {
+  cover: 0.41,
+  crown: [0.04, 0.055, 0.025],
+  grass: [0.133, 0.162, 0.078],
+  outer: 262,
+  rowSpacing: 8,
+  treeSpacing: 5.5,
+} as const;
+/** A village's lane: plain asphalt, this wide. */
+export const ORCHARD_LANE_WIDTH = 3;
+/**
+ * The lane's asphalt as the race lays it (COURSE_ASPHALT_COLOR, linear),
+ * where the land takes the lane on past the clearing's edge.
+ */
+export const ORCHARD_LANE_ASPHALT = [0.0932, 0.1122, 0.126] as const;
 /** Hills settle flat around a course, rising fully beyond this range. */
 export const FLAT_AROUND_COURSE = { from: CLEARING_RADIUS + 150, to: CLEARING_RADIUS + 450 };
 /**

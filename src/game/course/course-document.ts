@@ -458,7 +458,8 @@ const clearingFootprintSchema = z.strictObject({
 // footprint, out to the clearing's fence, the habitat floor is drawn and
 // drivable (course-clearing.ts). Version fifteen adds the clearing's
 // setting: a village's ground (asphalt, paving, roofs, some grass) lights
-// its walls from below in place of a park's lawn (habitat-light.ts).
+// its walls from below in place of a park's lawn (habitat-light.ts), and an
+// orchard stands around it, crossed by its lane (course-orchard.ts).
 const clearingEnclosureSchema = <Clearing extends z.ZodType<{ footprint: z.infer<typeof clearingFootprintSchema> }>>(
   clearing: Clearing,
 ) =>
@@ -502,12 +503,38 @@ const clearingEnclosureSchema = <Clearing extends z.ZodType<{ footprint: z.infer
 const enclosureV10Schema = clearingEnclosureSchema(
   z.strictObject({ footprint: clearingFootprintSchema }),
 );
+// A village's lane leaves its footprint at a point on one of its edges,
+// square to that edge, for the valley road (course-clearing.ts). It stands
+// clear of the corners by the lane's width.
+const COURSE_CLEARING_LANE_CORNER = 3;
 const enclosureV15Schema = clearingEnclosureSchema(
-  z.strictObject({
-    footprint: clearingFootprintSchema,
-    // What stands around the course; absent means a park.
-    setting: z.enum(["park", "village"]).optional(),
-  }),
+  z
+    .strictObject({
+      footprint: clearingFootprintSchema,
+      // What stands around the course; absent means a park.
+      setting: z.enum(["park", "village"]).optional(),
+      lane: footprintCornerSchema.optional(),
+    })
+    .superRefine((clearing, context) => {
+      if (!clearing.lane) return;
+      if (clearing.setting !== "village") {
+        context.addIssue({ code: "custom", message: "Only a village has a lane", path: ["lane"] });
+      }
+      const { max, min } = clearing.footprint;
+      const { x, z } = clearing.lane;
+      const within = (value: number, from: number, to: number) =>
+        value >= from + COURSE_CLEARING_LANE_CORNER && value <= to - COURSE_CLEARING_LANE_CORNER;
+      const onEdge =
+        ((x === min.x || x === max.x) && within(z, min.z, max.z)) ||
+        ((z === min.z || z === max.z) && within(x, min.x, max.x));
+      if (!onEdge) {
+        context.addIssue({
+          code: "custom",
+          message: "A lane must leave from a footprint edge, clear of its corners",
+          path: ["lane"],
+        });
+      }
+    }),
 );
 
 // Version four places the course in its habitat enclosure, whose sunlight

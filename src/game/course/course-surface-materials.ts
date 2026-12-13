@@ -585,6 +585,9 @@ export function createCourseSurfaceMaterials(
     baseLawn: finish(lawn(), 0.05, [0.55, 0.42, 0], undefined, "lawn"),
     ground: finish(turf(), 0.08, [0.45, 0.3, 0.035], "ground", "turf"),
     lawn: finish(lawn(), 0.05, [0.55, 0.42, 0], "lawn", "lawn"),
+    // A village orchard's grass: the lawn's scan, left long, so paler and
+    // drier, in broader patches (ORCHARD.grass in habitat-land.ts).
+    orchardGrass: finish(hex("#66704f"), 0.05, [0.65, 0.45, 0], undefined, "lawn"),
     verge: finish(turf(), 0.08, [0.45, 0.3, 0.035], "verge", "turf"),
     line: finish(hex("#e8e3d7"), 0.27, [0.12, 0.04, 0], "line", "paint"),
     hazard: finish(hex("#ffbd59"), 0.27, [0.12, 0.04, 0], "line", "paint"),

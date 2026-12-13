@@ -92,7 +92,12 @@ own:
   the course the woods and park trees are real trees, 10–24 m tall: three
   broadleaves and a fir, each a billboard baked from a scanned tree that
   turns to face the camera ([tree billboards](visual-identity.md#tree-billboards)).
-  Beyond, the woods' canopy rises 12 m as relief. In the course's valley, the town
+  Beyond, the woods' canopy rises 12 m as relief. A village's clearing is
+  an apple orchard in place of the lawn and its ring: long grass and rows
+  of apple trees 3.3–4.1 m high out to 262 m, the rows running along a 3 m lane that
+  leaves the village, passes the fence at a timber field gate, and runs on
+  to the valley road. Woods and park trees start beyond 277 m and stay off
+  the lane. In the course's valley, the town
   and village centres stand as blocks of three to five storeys.
 - End caps are ribbed plating. In each valley's sector, eight terraces climb
   from the floor to 0.7 R, reaching 800 m into the valley: each a 150 m step

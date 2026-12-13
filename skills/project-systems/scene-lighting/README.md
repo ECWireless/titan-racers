@@ -31,8 +31,10 @@ phone budget. Art direction and the budget itself live in
   mown lawn, except inside a village clearing's footprint
   (`enclosure.clearing.setting: "village"`), where it is the village's own
   mean ground (asphalt, paving, grass, and tar roofs, near neutral), so
-  walls are not lit green from below. A village changes only the light
-  from below the horizon, never the fill, adaptation, or effects' dimming.
+  walls are not lit green from below. A village with a lane stands in an
+  orchard: its ground out to 262 m is long grass under crowns, and its
+  horizon band is the orchard's lower, nearer rows (3.7 m at 60 m, 80%
+  cover) in place of the belt.
 - `src/game/kart/kart-visual-material.ts` owns the kart finishes (one
   material per finish) and the authored-color reflectance clamp that the
   [kart visual builder](../kart-builder/README.md) uses. Its two wheel
@@ -145,7 +147,24 @@ phone budget. Art direction and the budget itself live in
   not. The fence's weld mesh is one two-sided, alpha-tested mesh
   in the posts' steel colour, from a coverage texture built on the CPU. Its
   threshold is low, so alpha to coverage (under MSAA) thins it to a haze at
-  distance, as wire fencing looks, and casts no shadows.
+  distance, as wire fencing looks, and casts no shadows. A village's lane
+  (asphalt) and gate (timber) batch with the course's finishes; its ground
+  is the orchard grass finish (the lawn scan, paler) with an
+  ambient-occlusion image of soft shade under each crown, on UV1, darkening
+  sun and sky alike. The orchard's trees are one mesh of three crossed
+  cards per tree from two baked apple trees side by side in 1024×512 images
+  (`scripts/bake-apple-tree.ts`, each tree of single 7–9.5 cm leaves):
+  colour, and a shape image of the crown's normal x and y and its coverage.
+  Each planted tree is one of the two, mirrored or not, never the same as
+  its neighbour in the row. The cards rebuild the crown's normals about each
+  card (their triangles wind to face their normals), fade a card turned
+  edge-on to the viewer (measured level), add light through the leaves
+  (warm yellow-green toward the sun, some through a crown's shaded side,
+  told from bark and apples by colour) with a floor at the habitat's fill,
+  alpha-test with alpha to coverage, stop at the bake's highest leaf, cast
+  and take no shadows, and carry each tree's tint and its crown's
+  foot-to-top shade in vertex colours (at most 1, as the engine clamps). Beyond the clearing the land paints the lane in the race's
+  asphalt, easing to the valley roads' tone over 300 m.
 - `src/game/course/course-interior.ts` lights a course's indoors: an
   interior environment atlas built by elevation from the light a lamp-lit
   service tunnel's floor, walls, and ceiling give back

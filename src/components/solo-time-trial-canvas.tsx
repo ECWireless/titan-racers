@@ -112,6 +112,8 @@ import {
   isUnderCourseWater,
 } from "@/game/course/course-water";
 import { loadCourseSurfaceImages } from "@/game/course/course-surface-textures";
+import { getCourseClearingLane } from "@/game/course/course-clearing";
+import { addCourseOrchard, loadCourseOrchardImages } from "@/game/course/course-orchard-scene";
 import {
   type CourseDocument,
   getCourseStartTransform,
@@ -1045,9 +1047,10 @@ export function SoloTimeTrialCanvas({
 
     const initializeScene = async () => {
       // The race waits for the scanned finishes so they never pop in.
-      const [, courseSurfaceImages] = await Promise.all([
+      const [, courseSurfaceImages, orchardImages] = await Promise.all([
         loadAmmoPhysics(),
         loadCourseSurfaceImages(),
+        getCourseClearingLane(COURSE_DOCUMENT.enclosure) ? loadCourseOrchardImages() : null,
       ]);
       const loadedAt = performance.now();
 
@@ -1306,16 +1309,32 @@ export function SoloTimeTrialCanvas({
       );
       // The habitat floor around the course, in its clearing, and its
       // fence; the ground and posts batch with the course's finishes.
+      // A village's clearing is an orchard: its grass, lane, and gate are
+      // laid with the clearing; its trees and their shade grow later.
+      const orchard = addCourseOrchard(app, COURSE_DOCUMENT, {
+        grass: courseSurfaces.materials.orchardGrass,
+        images: orchardImages,
+      });
+      if (orchard) {
+        runtime.addCleanup(() => orchard.destroy());
+        // With no loading screen, it stands from the start, as the park does.
+        if (!parkLater) orchard.grow();
+      }
       const clearing = addCourseClearing(app, COURSE_DOCUMENT, {
-        lawn: courseSurfaces.materials.baseLawn,
+        asphalt: courseSurfaces.materials.asphalt,
+        lawn: orchard ? courseSurfaces.materials.orchardGrass : courseSurfaces.materials.baseLawn,
         steel: courseSurfaces.materials.steel,
         surfaceResolver,
+        timber: courseSurfaces.materials.timber,
       });
       if (clearing) {
         runtime.addCleanup(() => clearing.destroy());
         clearing.batched.forEach((entity) => {
           if (entity.render) entity.render.batchGroupId = courseBatch.id;
         });
+        // A village's floor slabs grow with the park; with no loading
+        // screen, they stand from the start, as the park does.
+        if (!parkLater) clearing.grow();
       }
 
       function syncObstacleCollision(
@@ -4940,7 +4959,18 @@ export function SoloTimeTrialCanvas({
           const budget = document.hidden
             ? Infinity
             : Math.max(PARK_SLICE_MS, (performance.now() - parkSliceEnded) / 2);
-          const stands = trees.growPark(budget);
+          // The orchard grows alongside it, a step a slice and more in
+          // what the slice has left.
+          const sliceStart = performance.now();
+          const parkStands = trees.growPark(budget);
+          const orchardStands =
+            orchard?.grow(budget - (performance.now() - sliceStart)) ?? true;
+          // Then the village's floor slabs, in what is left: all stand
+          // before the race is ready, as the trunks' colliders do.
+          const stands =
+            parkStands &&
+            orchardStands &&
+            (clearing?.grow(budget - (performance.now() - sliceStart)) ?? true);
           parkSliceEnded = performance.now();
           if (!stands) {
             parkTimer = window.setTimeout(growPark);

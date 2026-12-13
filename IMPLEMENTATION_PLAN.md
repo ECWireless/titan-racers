@@ -484,7 +484,7 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
   - **Falls View Park** is not measured: no automatic driver laps it yet.
     The kart should now run with the Balanced Kart there. It reaches the
     levee kicker at about 11–12 m/s, by estimate, where the browser test
-    still sends it at 8.1; PR 8.10's kicker case checks the landing.
+    still sends it at 8.1; PR 8.11's kicker case checks the landing.
   - **The roster.** The Handling and Balanced karts now share a drivetrain,
     and the Short 8:1 gearbox stays in the catalog with no official kart
     using it.
@@ -511,7 +511,7 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
   - **Left as they are:** the chase camera passes through the kitchen table
     top and through the hedge above the slot; the house's rooms have no
     light of their own; a flat-out Speed Kart lands 0.7 m inside the end
-    yard's fence. PR 8.7's detail work and PR 8.10's course checks take
+    yard's fence. PR 8.7's detail work and PR 8.11's course checks take
     these up.
   - **The lap times above** (28–29 s) were estimated on the 290 m lap and
     are not redone here. The two-lap time on a phone was measured in
@@ -560,7 +560,7 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
     - A kart body hitting the 28 cm jug at 8 m/s can spin the kart.
     - Two Speed Kart failures in the scripted house drives were already
       on `main`: flat out it lands nose-down short of the window, and at
-      6 m/s hands-off it drifts into the washroom's corner. PR 8.10's
+      6 m/s hands-off it drifts into the washroom's corner. PR 8.11's
       automatic driver takes these up.
 - [x] PR 8.5.5: Door 4 without its latch, and its store room's things
       come loose. A player who hit Falls View Park's door 4 hoping for a
@@ -653,7 +653,7 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
   - **Rollout:** no migration. Deploy the room server, then merge the
     app, back to back, with no race running; a page left open on protocol
     6 is told to refresh. Longeron Crossing may be published from here
-    (PR 8.9).
+    (PR 8.10).
 - [ ] PR 8.7: The Old Valley's kit. Pitched tile roofs, the stucco, tar,
       and timber finishes, the kit pieces, the village's place in the
       valley's painted land, and its midday sun.
@@ -681,7 +681,14 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
     by the glass itself.
   - **The village stands in orchard:** rough grass, apple trees in rows,
     and a lane out to the valley road replace the park's mown circle and
-    ring of trees. The fence stays, as the orchard's.
+    ring of trees. The fence stays, as the orchard's, with a timber field
+    gate where the lane leaves. Each tree is three crossed cards cut from
+    one picture of two modelled apple trees, loaded only for a village;
+    trunks inside the fence stop a kart. A course names where its lane
+    leaves (`enclosure.clearing.lane`), and Longeron Crossing's back
+    street runs on to meet it. The orchard's grass is graded over 8 m to
+    meet the village's ground level on every side, so no edge stands as a
+    step. Parks are unchanged.
   - **Light.** Just past noon, as sited. Pale walls carry the shade;
     roofed but open places stay on daylight; rooms get their own lamps,
     on by day, with the house in PR 8.8.
@@ -696,9 +703,17 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
       view; and Falls View Park's timing portal removed (its post, clamp,
       and crossbeam go, its work light hangs from the ceiling, and the park
       keeps its leaderboard), so both courses' races look unsanctioned.
-- [ ] PR 8.9: Publish and close. Thumbnail, publication, leaderboard, and
+- [ ] PR 8.9: The back road. An easter egg, built before the course is
+      published: knock the orchard's gate open and drive the lane and a
+      back road from Longeron Crossing to Falls View Park. The courses
+      stand 1.7 km apart, so the road is about 2.2 km, three to four
+      minutes in a kart. It needs ground to drive on beyond a clearing's
+      fence, real verges where the land beside the road is only painted,
+      a gate that swings when hit, and the far course's objects loaded on
+      the way, all inside the phone budget.
+- [ ] PR 8.10: Publish and close. Thumbnail, publication, leaderboard, and
       the phase's integration review.
-- [ ] PR 8.10: Automated course QA. On request ("run QA on a course for
+- [ ] PR 8.11: Automated course QA. On request ("run QA on a course for
       an hour"), drive a course without a person, give a short report, and
       fix what the feature lead picks from it. It covers three things:
       performance; bugs, such as karts spinning on seemingly nothing on

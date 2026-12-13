@@ -82,7 +82,15 @@ own editor commands or persistence UI.
   the clearing's 220 m edge, strips across the curve at most 10 m wide (their
   chords sag at most 3.1 mm) cut into pieces at most 20 m long along the
   axis, each a 0.5 m slab whose top is the drawn ground; at the edge the
-  slabs run a little past it, under ground the fence closes off. It also
+  slabs run a little past it, under ground the fence closes off. Round a
+  village the ground is graded (`getClearingGround`): level with the
+  course's ground (y 0) at the footprint's edge on every side, it eases
+  (smoothstep, by distance to the footprint, so corners are rounded) to the
+  floor's own curve over an 8 m verge, inside the 9 m the orchard's trunks
+  keep clear. The verge's pieces are cut finely (0.8 m across the grade, 5 m
+  along the twisting east and west verges) and each slab takes its quad's
+  best plane, so no step over 5 mm opens between slabs. A park's ground is
+  its floor, unchanged. It also
   builds the park fence ringing the clearing 215 m out, inside the belt of
   trees: weld-mesh panels 1.2 m high between 60 mm posts every 2.5 m, plumb
   to the floor, with a 0.1 m collider (the thinnest solid obstacle) for each
@@ -91,7 +99,26 @@ own editor commands or persistence UI.
   ([scene lighting](../scene-lighting/README.md)) and adds a static body per
   slab, which supports karts as lawn grass and resolves straight to it, so
   the surface lookup never scans the clearing's slabs, and a static obstacle
-  per fence collider. The editor draws neither.
+  per fence collider. The editor draws neither. A village with a lane
+  (below) gets a field gate where the lane meets the fence: the mesh and
+  posts across its 3.9 m opening give way to a timber five-bar gate, drawn
+  only, while the fence's colliders stay whole.
+- `src/game/course/course-orchard.ts` lays out a village's orchard (ORCHARD in
+  `habitat-land.ts`): apple trees in rows 8 m apart along its lane, 5.5 m
+  apart in a row, the lane midway between two rows; trunks 9 m clear of the
+  footprint, an 8 m headland inside the fence, out to 262 m. It builds the
+  trees' cards (one mesh; drawn as `scene-lighting` describes), the lane's
+  asphalt strip over the floor, and the grass's shade image.
+  `course-orchard-scene.ts` draws them: the cards, shade, and trunk colliders
+  (one static body for the trunks inside the fence, all one shared cylinder,
+  built even without the images) grow after the first frame with the park;
+  the lane and gate batch with the clearing. Its images
+  load only for a village: the home page fetches them once a village is the
+  chosen course, the race page otherwise. Longeron Crossing's back street
+  runs on flat as the lane to the footprint's edge (`back-street-lane`, off
+  the lap, cut into the yard's concrete like every laid patch: paving laid
+  under asphalt is drawn over it from a distance), where the strip starts
+  level with it and climbs the graded verge.
 - `src/game/course/build-rough-course.ts` projects a validated document into
   PlayCanvas visual, collision, rigid-body, tag, group, and mask state. It
   returns stable-ID entity maps plus two explicit sandbox obstacle lookups used
@@ -165,7 +192,14 @@ own editor commands or persistence UI.
 - `tests/course-clearing.spec.ts` owns the clearing's floor and fence: every
   vertex on the habitat floor, slab tops within the sagitta, no ground inside
   the footprint, support everywhere outside it, and a closed fence whose
-  colliders stand on the floor and hold its panels.
+  colliders stand on the floor and hold its panels; and a village's verge:
+  level at the edge, on the floor at its outer end, monotonic between, its
+  grass on the grade, and no step between its slabs.
+- `tests/course-orchard.spec.ts` owns the orchard and the lane: rows on
+  their spacing, clear of the footprint, lane, headland, and fence; the
+  trunk count; the cards' winding; the lane's path through the gate and its
+  flat start; the lane's validation; and pins on a park's light, trees,
+  and land shader.
 - `tests/course-detail.spec.ts` owns the generated details: crowd-barrier
   frames, bevels, handwheels, elbows and their collision against the pipe
   drawn, sign lettering, and timber grain.
@@ -277,7 +311,10 @@ fifteen lets the clearing name its `setting`, `"park"` (when absent) or
 `"village"`; a village changes the ground the habitat light bounces off
 inside the footprint
 ([scene lighting](../scene-lighting/README.md)). Longeron Crossing is a
-village; the editor keeps the setting as it finds it.
+village; the editor keeps the setting as it finds it. A village may also
+name a `lane`: the point on a footprint edge (clear of its corners by 3 m)
+where its lane leaves, square to that edge, for the valley road. With a
+lane, its clearing is an orchard (`course-orchard.ts`).
 
 Version eleven adds `kit: "crowd-barrier"` (`COURSE_KITS`), equipment
 drawn about an upright box that is not a lamp, roof, bed, bicycle, hedge,

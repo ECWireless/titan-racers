@@ -8,6 +8,7 @@ import {
   fineVariation,
   hash,
   HUB_RADIUS,
+  ORCHARD,
   PARK,
   parkTree,
   pathOffset,
@@ -25,6 +26,7 @@ import {
   waterEdge,
   woodIndex,
 } from "./habitat-land";
+import type { getVillageLane } from "./village-orchard";
 import {
   add,
   cross,
@@ -672,7 +674,12 @@ const INSTANCE_STRIDE = 8;
  * the belt around its clearing, the woods, and single park trees, each a
  * baked species billboard.
  */
-export function createTreeInstances(clearing: { axial: number; across: number }, seed: number, valleyHalfWidth: number) {
+export function createTreeInstances(
+  clearing: { axial: number; across: number },
+  seed: number,
+  valleyHalfWidth: number,
+  lane: ReturnType<typeof getVillageLane> = null,
+) {
   const trees: number[] = [];
   const broadleaves = TREE_SPECIES.map((_, index) => index).filter(
     (index) => index !== CONIFER_SPECIES,
@@ -697,27 +704,37 @@ export function createTreeInstances(clearing: { axial: number; across: number },
     Math.abs(qy - roadAcross(qx, seed)) > 8 + margin &&
     Math.abs(qy) < valleyHalfWidth - 40;
 
-  // The belt, in a jittered 9 m grid.
+  // The belt, in a jittered 9 m grid. A village's orchard (drawn with its
+  // course) stands in its place.
   const beltCell = 9;
-  for (let cx = -BELT_REACH; cx < BELT_REACH; cx += beltCell) {
-    for (let cy = -BELT_REACH; cy < BELT_REACH; cy += beltCell) {
-      const dx = cx + beltCell * (0.15 + 0.7 * hash(cx + 41, cy));
-      const dy = cy + beltCell * (0.15 + 0.7 * hash(cx, cy + 41));
-      if (beltCover(dx, dy) < 0.5) continue;
-      const qx = clearing.axial + dx;
-      const qy = clearing.across + dy;
-      if (clear(qx, qy, 6)) plant(qx, qy, "belt");
+  if (!lane) {
+    for (let cx = -BELT_REACH; cx < BELT_REACH; cx += beltCell) {
+      for (let cy = -BELT_REACH; cy < BELT_REACH; cy += beltCell) {
+        const dx = cx + beltCell * (0.15 + 0.7 * hash(cx + 41, cy));
+        const dy = cy + beltCell * (0.15 + 0.7 * hash(cx, cy + 41));
+        if (beltCover(dx, dy) < 0.5) continue;
+        const qx = clearing.axial + dx;
+        const qy = clearing.across + dy;
+        if (clear(qx, qy, 6)) plant(qx, qy, "belt");
+      }
     }
   }
 
+  // Beyond a village's orchard, and clear of its lane to the road.
+  const offLane = (dx: number, dy: number) => {
+    if (!lane) return true;
+    const along = (dx - lane.start.a) * lane.direction.a + (dy - lane.start.s) * lane.direction.s;
+    const across = (dx - lane.start.a) * lane.direction.s - (dy - lane.start.s) * lane.direction.a;
+    return along < 0 || Math.abs(across) > 6;
+  };
   const inReach = (qx: number, qy: number) => {
     const dx = qx - clearing.axial;
     const dy = qy - clearing.across;
     const distance = Math.sqrt(dx * dx + dy * dy);
     return (
-      distance > CLEARING_RADIUS + 20 &&
+      (lane ? distance > ORCHARD.outer + 15 && offLane(dx, dy) : distance > CLEARING_RADIUS + 20) &&
       distance < TREES.radius &&
-      beltCover(dx, dy) < 0.5 &&
+      (lane !== null || beltCover(dx, dy) < 0.5) &&
       // Thinning toward the edge of reach, where the canopy rises instead.
       hash(qx * 0.11, qy * 0.13) <
         1 - 0.6 * smoothstep(TREES.canopyFrom, TREES.radius, distance)
