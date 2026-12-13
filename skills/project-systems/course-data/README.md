@@ -25,7 +25,7 @@ own editor commands or persistence UI.
 ## Source Ownership
 
 - `src/game/course/course-document.ts` defines strict Zod legacy schemas and the
-  canonical version-fifteen schema, deterministic legacy normalization,
+  canonical version-sixteen schema, deterministic legacy normalization,
   cross-document ID and checkpoint-order refinements, gate-face direction
   alignment, canonical sorting, serialization, inferred TypeScript types, and
   validated seed export.
@@ -38,14 +38,14 @@ own editor commands or persistence UI.
   only published ones in production, and in development builds also
   unpublished ones, from their seeds. `course-publication.ts`
   validates protected publication and privacy-minimized public runtime shapes.
-- `src/game/course/rough-course.v15.json` is the canonical portable rough-course
+- `src/game/course/rough-course.v16.json` is the canonical portable rough-course
   sandbox seed. It contains the start/finish gate, three ordered checkpoints
   whose gates reach from the infield into the grass, with directed gate and
   recovery data, an infield barrier, ordinary surfaces and objects, camera
   fixtures, and opt-in collision fixtures.
   It permanently restores only course ID `rough-course`; the official
   Falls View Park document uses the distinct ID `falls-view-park`, seeded by
-  `falls-view-park.v15.json`. Its route is the plan's and the visual
+  `falls-view-park.v16.json`. Its route is the plan's and the visual
   identity's to describe (PR 4.4 in
   [the implementation plan](../../../IMPLEMENTATION_PLAN.md);
   [visual identity](../../../docs/visual-identity.md#course-surfaces)). The
@@ -65,9 +65,10 @@ own editor commands or persistence UI.
   captures in `public/images/courses/`, mapped in
   `src/components/home-steps.tsx`.
   `BUNDLED_COURSE_DOCUMENTS` maps each official course to its seed.
-- `src/game/course/longeron-crossing.v15.json` seeds the village course,
+- `src/game/course/longeron-crossing.v16.json` seeds the village course,
   `longeron-crossing`: a blockout of boxes at the agreed layout's sizes,
-  Market Lane's two terraces drawn as house rows. Players are offered it once it is published; until
+  Market Lane's two terraces drawn as house rows, with a sack, a basket of
+  apples, and a ladder by the start drawn as modelled objects. Players are offered it once it is published; until
   then only development builds offer it, from this seed.
   It is never edited by hand: `src/game/course/longeron-crossing-blockout.ts`
   builds it from the layout's coordinates, section by section in lap
@@ -172,6 +173,17 @@ own editor commands or persistence UI.
   axis keeps both sides in one), with the steps' boxes in place;
   `course-prewarm.ts` prepares it and `course-trees.ts` draws it after the
   park pieces.
+- `src/game/course/course-models.ts` lists the modelled objects
+  (`COURSE_MODELS`): each one's box in metres, its mesh's triangles, and
+  whether it only stands upright. It has no PlayCanvas and no mesh import,
+  so the document module reads it. `course-model-meshes.ts` decodes each
+  committed mesh file (`model-meshes/<name>.json`, integers written by the
+  Blender scripts in [`blender/`](../../../blender/README.md)) once, and
+  `course-building-kit.ts` merges each placed object into the kit's
+  blocks, turned as its box is. `tests/course-models.spec.ts` holds the
+  table equal to the files, each placed mesh inside its placed box, every
+  triangle facing the way its normals do, and the ladder leaning on its
+  wall from the ground, through neither.
 - `src/game/course/course-water.ts` finds a document's water boxes and their
   flow, and tells the race when a kart's centre of mass is under water, so
   it is drowned and recovered.
@@ -220,10 +232,10 @@ own editor commands or persistence UI.
 
 ## Document Contract
 
-Canonical version fifteen is strict JSON using metres, Y-up positions, and Euler
+Canonical version sixteen is strict JSON using metres, Y-up positions, and Euler
 degrees. It contains:
 
-- literal schema version `15`;
+- literal schema version `16`;
 - a stable course ID and name;
 - one stable start ID, transform (the start/finish gate), bounded start-gate
   half-extents, and a spawn distance (0–10 m) placing the kart behind the gate
@@ -403,6 +415,20 @@ neighbouring stalls' awnings apart); the editor keeps the box to select,
 move, turn about Y, and resize, its collider following exactly and a
 turret staying square. Version-fourteen documents upgrade unchanged.
 
+Version sixteen adds modelled objects: `model: "sack"`, `"apple-basket"`,
+or `"ladder"` (`COURSE_MODELS`) marks a standard outdoor box of exactly
+its model's size as that object, colliding as that solid box, its collider
+matching it. A sack and a basket only stand upright, at any yaw, because
+their meshes have no underside; a ladder takes any rotation. A modelled
+object is nothing else: not a kit piece, bevelled, overhead, loose, a
+door, lamp, sign, or park piece. Its mesh's triangles count toward
+`COURSE_BUILDING_KIT_TRIANGLE_LIMIT` with the kit's pieces. The race hides
+the box and draws the mesh with the kit; the editor keeps the box to
+select, move, and turn as its model allows, never resizes it, and offers
+none to add (a seed's generator places them, as
+`longeron-crossing-blockout.ts` does by the start). Version-fifteen documents
+upgrade unchanged.
+
 Coordinates and dimensions are finite and bounded to the accepted authoring
 envelope. Unknown fields and unsupported enum values fail rather than being
 silently stripped. The complete document validates before scene construction.
@@ -410,9 +436,9 @@ silently stripped. The complete document validates before scene construction.
 ## Legacy Normalization
 
 Stored revisions are immutable, so `parseCourseDocument` keeps strict
-version-one to version-fourteen schemas and normalizes them in memory to
-version fifteen; canonical serialization and every new save use version
-fifteen. Version
+version-one to version-fifteen schemas and normalizes them in memory to
+version sixteen; canonical serialization and every new save use version
+sixteen. Version
 four allows mirror angles only up to 85° and no lamps, version five no
 indoor, overhead, or arc objects and no tunnel lamps, and version six no
 planting or hedges and at most eight floodlights, and version seven no
@@ -421,7 +447,7 @@ lamps, and version eight no street lamps, and version nine no clearing, and
 version ten no kits, kerbs, bevels, or signs, and version eleven no doors
 and at most twenty indoor lamps, and version twelve no park pieces, and
 version thirteen no loose things or spheres, and version fourteen no
-house rows; all upgrade unchanged.
+house rows, and version fifteen no modelled objects; all upgrade unchanged.
 Version two adds
 `start.gateHalfExtents`, `checkpoints[].forward`, and
 `checkpoints[].recovery`.
@@ -441,7 +467,7 @@ Version two adds
 - Degenerate coincident anchors or directions that cannot identify a face are
   rejected rather than invented.
 - A loaded version-one row is normalized in memory, and its next save creates a
-  new version-fifteen revision. Persistence responses report the normalized schema
+  new version-sixteen revision. Persistence responses report the normalized schema
   version consistently.
 
 Every legacy collider normalizes to `surface.standard-course@1`, including

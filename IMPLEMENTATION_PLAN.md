@@ -20,7 +20,7 @@ accepted; the app, README, and durable docs take over from there.
   the Phase 6 closeout, the Phase 6 addendum #71–#76, and #77–#80 with
   Phase 7's integration review).
 - **Now:** Phase 8's second official course, Longeron Crossing; next,
-  PR 8.8.2, a trial of modelled objects.
+  PR 8.8.3, the village's beats 1 to 4.
 - **Next:** Phase 9, starting with PR 9.1, Steam Deck.
 
 ## Guiding Decisions
@@ -731,21 +731,34 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
   - **Rollout:** deploy, reset Falls View Park to its seed from the
     deployed `main`, and publish it with New leaderboard off. A guest's
     own best kept on a device is dropped by any republish.
-- [ ] PR 8.8.2: A trial of modelled objects. Three borrowed objects where
+- [x] PR 8.8.2: A trial of modelled objects. Three borrowed objects where
       boxes look worst (a sack, a basket of apples, a ladder) stand fixed
-      on Market Lane by the start, each built twice: from the course's
-      boxes, and by a Blender script, kept as its source as the CAD parts'
-      are. They are compared in the game on look, triangles, and draw
-      calls, and the better of each stays.
-  - A modelled object is one box of its real size, which stays its
-    collision, with a field naming it; the race draws its committed mesh
-    in the box's place, merged into the kit's street blocks (course format
-    16). If no modelled object wins, the object type is deleted.
-  - Blender 5.2 LTS, from blender.org, is a development tool kept outside
-    the repository, as build123d's environment is. The kit, the orchard,
-    and kart parts stay built in code and CAD, and no AI model generator
-    is used: they call outside services, cost money, and work against one
-    identity.
+      on Market Lane by the start. Each was built twice, from the course's
+      boxes and by a Blender script, and compared in the game; the feature
+      lead kept the modelled version of all three.
+  - **A modelled object** is one box of its real size, which stays its
+    collision, with a field naming it (course format 16). The race draws
+    its committed mesh in the box's place, merged into the kit's street
+    blocks, and its triangles count toward the kit's 150,000. A sack and
+    a basket only stand upright, because their meshes have no underside;
+    the ladder turns any way.
+  - **What the trial measured,** modelled against boxes: the sack is 463
+    triangles against 324, the basket 1,574 against 10,400 (a course
+    sphere is 512 triangles, and each apple was one), and the ladder 620
+    against 824. Each modelled object is one object in the course, where
+    the boxes took 4, 22, and 12. The frame drew in 90 calls against 93.
+    The three mesh files add about 37 KB to the download, compressed.
+  - **Blender 5.2 LTS** is a development tool kept outside the
+    repository, as build123d's environment is; its scripts are in
+    `blender/`, kept as the meshes' source as the CAD parts' are. The
+    kit, the orchard, and kart parts stay built in code and CAD, and no
+    AI model generator is used: they call outside services, cost money,
+    and work against one identity.
+  - **Rollout:** deploy only. Stored courses upgrade as they load, so
+    nothing is republished. A page left open across the deploy cannot
+    read a format 16 course until it reloads: it falls back to its
+    bundled course, so its solo races are unranked and it sits out a
+    room's race, as at every format change.
 - [ ] PR 8.8.3: The village, beats 1 to 4 (Market Lane, the back lane, the
       market hall, the square), built from the kit with the youth's
       borrowed objects dressed where they stand. Each beat is built,
@@ -753,6 +766,9 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
       next.
   - Market Lane's stalls move off the houses' doors and front steps,
     where PR 8.7 left them standing.
+  - A kart fits under the ladder leaning by the start and stops against
+    the basket behind it. Open that pocket or close it when the lane is
+    dressed.
   - The clock tower keeps its place outside the hall's north-west corner,
     12 m tall, its dial to the square. Its hand still reads just past
     noon; decide whether it follows PR 8.8.1's early afternoon.
