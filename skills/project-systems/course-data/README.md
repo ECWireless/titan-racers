@@ -25,7 +25,7 @@ own editor commands or persistence UI.
 ## Source Ownership
 
 - `src/game/course/course-document.ts` defines strict Zod legacy schemas and the
-  canonical version-fourteen schema, deterministic legacy normalization,
+  canonical version-fifteen schema, deterministic legacy normalization,
   cross-document ID and checkpoint-order refinements, gate-face direction
   alignment, canonical sorting, serialization, inferred TypeScript types, and
   validated seed export.
@@ -38,14 +38,14 @@ own editor commands or persistence UI.
   only published ones in production, and in development builds also
   unpublished ones, from their seeds. `course-publication.ts`
   validates protected publication and privacy-minimized public runtime shapes.
-- `src/game/course/rough-course.v14.json` is the canonical portable rough-course
+- `src/game/course/rough-course.v15.json` is the canonical portable rough-course
   sandbox seed. It contains the start/finish gate, three ordered checkpoints
   whose gates reach from the infield into the grass, with directed gate and
   recovery data, an infield barrier, ordinary surfaces and objects, camera
   fixtures, and opt-in collision fixtures.
   It permanently restores only course ID `rough-course`; the official
   Falls View Park document uses the distinct ID `falls-view-park`, seeded by
-  `falls-view-park.v14.json`. Its route is the plan's and the visual
+  `falls-view-park.v15.json`. Its route is the plan's and the visual
   identity's to describe (PR 4.4 in
   [the implementation plan](../../../IMPLEMENTATION_PLAN.md);
   [visual identity](../../../docs/visual-identity.md#course-surfaces)). The
@@ -65,9 +65,9 @@ own editor commands or persistence UI.
   captures in `public/images/courses/`, mapped in
   `src/components/home-steps.tsx`.
   `BUNDLED_COURSE_DOCUMENTS` maps each official course to its seed.
-- `src/game/course/longeron-crossing.v14.json` seeds the village course,
-  `longeron-crossing`: for now a blockout, plain boxes at the agreed
-  layout's sizes. Players are offered it once it is published; until
+- `src/game/course/longeron-crossing.v15.json` seeds the village course,
+  `longeron-crossing`: a blockout of boxes at the agreed layout's sizes,
+  Market Lane's two terraces drawn as house rows. Players are offered it once it is published; until
   then only development builds offer it, from this seed.
   It is never edited by hand: `src/game/course/longeron-crossing-blockout.ts`
   builds it from the layout's coordinates, section by section in lap
@@ -82,7 +82,15 @@ own editor commands or persistence UI.
   the clearing's 220 m edge, strips across the curve at most 10 m wide (their
   chords sag at most 3.1 mm) cut into pieces at most 20 m long along the
   axis, each a 0.5 m slab whose top is the drawn ground; at the edge the
-  slabs run a little past it, under ground the fence closes off. It also
+  slabs run a little past it, under ground the fence closes off. Round a
+  village the ground is graded (`getClearingGround`): level with the
+  course's ground (y 0) at the footprint's edge on every side, it eases
+  (smoothstep, by distance to the footprint, so corners are rounded) to the
+  floor's own curve over an 8 m verge, inside the 9 m the orchard's trunks
+  keep clear. The verge's pieces are cut finely (0.8 m across the grade, 5 m
+  along the twisting east and west verges) and each slab takes its quad's
+  best plane, so no step over 5 mm opens between slabs. A park's ground is
+  its floor, unchanged. It also
   builds the park fence ringing the clearing 215 m out, inside the belt of
   trees: weld-mesh panels 1.2 m high between 60 mm posts every 2.5 m, plumb
   to the floor, with a 0.1 m collider (the thinnest solid obstacle) for each
@@ -91,7 +99,26 @@ own editor commands or persistence UI.
   ([scene lighting](../scene-lighting/README.md)) and adds a static body per
   slab, which supports karts as lawn grass and resolves straight to it, so
   the surface lookup never scans the clearing's slabs, and a static obstacle
-  per fence collider. The editor draws neither.
+  per fence collider. The editor draws neither. A village with a lane
+  (below) gets a field gate where the lane meets the fence: the mesh and
+  posts across its 3.9 m opening give way to a timber five-bar gate, drawn
+  only, while the fence's colliders stay whole.
+- `src/game/course/course-orchard.ts` lays out a village's orchard (ORCHARD in
+  `habitat-land.ts`): apple trees in rows 8 m apart along its lane, 5.5 m
+  apart in a row, the lane midway between two rows; trunks 9 m clear of the
+  footprint, an 8 m headland inside the fence, out to 262 m. It builds the
+  trees' cards (one mesh; drawn as `scene-lighting` describes), the lane's
+  asphalt strip over the floor, and the grass's shade image.
+  `course-orchard-scene.ts` draws them: the cards, shade, and trunk colliders
+  (one static body for the trunks inside the fence, all one shared cylinder;
+  without the images, none of the three, so no kart hits an unseen trunk) grow after the first frame with the park;
+  the lane and gate batch with the clearing. Its images
+  load only for a village: the home page fetches them once a village is the
+  chosen course, the race page otherwise. Longeron Crossing's back street
+  runs on flat as the lane to the footprint's edge (`back-street-lane`, off
+  the lap, cut into the yard's concrete like every laid patch: paving laid
+  under asphalt is drawn over it from a distance), where the strip starts
+  level with it and climbs the graded verge.
 - `src/game/course/build-rough-course.ts` projects a validated document into
   PlayCanvas visual, collision, rigid-body, tag, group, and mask state. It
   returns stable-ID entity maps plus two explicit sandbox obstacle lookups used
@@ -132,6 +159,16 @@ own editor commands or persistence UI.
   collides it, behind a race's loading screen once its first frame is
   drawn (see [scene lighting](../scene-lighting/README.md)). Only a tree's trunk
   omits the `obstacle` tag.
+- `src/game/course/course-building-kit-geometry.ts` builds a house row (no
+  PlayCanvas, so node specs run it): the row split on a 1.2 m grid into
+  seeded houses, never two alike nor neighbours in one wash, each house's
+  walls, openings, door, fixtures, and front step (its one collider), then
+  the shared roof, gables, and a low-triangle shadow stand-in.
+  `course-building-kit.ts` grows a document's rows house by house, merged
+  by finish in 60 m blocks (offset half a block, so a street on a course
+  axis keeps both sides in one), with the steps' boxes in place;
+  `course-prewarm.ts` prepares it and `course-trees.ts` draws it after the
+  park pieces.
 - `src/game/course/course-water.ts` finds a document's water boxes and their
   flow, and tells the race when a kart's centre of mass is under water, so
   it is drowned and recovered.
@@ -155,7 +192,15 @@ own editor commands or persistence UI.
 - `tests/course-clearing.spec.ts` owns the clearing's floor and fence: every
   vertex on the habitat floor, slab tops within the sagitta, no ground inside
   the footprint, support everywhere outside it, and a closed fence whose
-  colliders stand on the floor and hold its panels.
+  colliders stand on the floor and hold its panels; and a village's verge:
+  level at the edge, on the floor at its outer end, monotonic between, its
+  grass on the grade, and no step between its slabs.
+- `tests/course-orchard.spec.ts` owns the orchard and the lane: rows on
+  their spacing, clear of the footprint, lane, headland, and fence; the
+  trunk count; the cards' winding; the lane's path through the gate and its
+  flat start, as wide as the laid lane; the lane's validation; pins on a
+  park's light and trees; and the shell shader, a park's the base and a
+  village's changed only where the orchard replaces it.
 - `tests/course-detail.spec.ts` owns the generated details: crowd-barrier
   frames, bevels, handwheels, elbows and their collision against the pipe
   drawn, sign lettering, and timber grain.
@@ -172,10 +217,10 @@ own editor commands or persistence UI.
 
 ## Document Contract
 
-Canonical version fourteen is strict JSON using metres, Y-up positions, and Euler
+Canonical version fifteen is strict JSON using metres, Y-up positions, and Euler
 degrees. It contains:
 
-- literal schema version `14`;
+- literal schema version `15`;
 - a stable course ID and name;
 - one stable start ID, transform (the start/finish gate), bounded start-gate
   half-extents, and a spawn distance (0–10 m) placing the kart behind the gate
@@ -262,7 +307,15 @@ and the course must be turned square to
 the axis, so the footprint meets the floor along straight edges. Falls View
 Park's footprint is its perimeter walls' outer faces. Version ten also lets
 outdoor overhead objects, earthworks over a roof, support karts; an indoor
-roof still never does. Version-nine documents upgrade unchanged.
+roof still never does. Version-nine documents upgrade unchanged. Version
+fifteen lets the clearing name its `setting`, `"park"` (when absent) or
+`"village"`; a village changes the ground the habitat light bounces off
+inside the footprint
+([scene lighting](../scene-lighting/README.md)). Longeron Crossing is a
+village; the editor keeps the setting as it finds it. A village may also
+name a `lane`: the point on a footprint edge (clear of its corners by 3 m)
+where its lane leaves, square to that edge, for the valley road. With a
+lane, its clearing is an orchard (`course-orchard.ts`).
 
 Version eleven adds `kit: "crowd-barrier"` (`COURSE_KITS`), equipment
 drawn about an upright box that is not a lamp, roof, bed, bicycle, hedge,
@@ -326,6 +379,27 @@ visual scale (its diameter), colliding at its collider's `radius`, which
 is authored to match. It is round, unbeveled, and not timber, a hedge, or
 water. Version-thirteen documents upgrade unchanged.
 
+Version fifteen adds the Old Valley's building kit to the same `kit`
+field (`COURSE_BUILDING_KITS`): `house-row`, `workshop`, `hall` (an open
+hall's roof slab), `turret`, `lean-to`, and `market-stall`. Each is a
+standard, upright box, at any yaw, drawn as that building
+(`course-building-kit-geometry.ts` builds the house row and
+`course-building-kit-pieces.ts` the rest, from the box's size and the
+object's ID; its +Z face is the front, its foot the box's foot) while it
+collides as that solid box, its collider matching it. Sizes keep to each
+piece's limits, one table for every piece (`COURSE_BUILDING_KIT_LIMITS`,
+a turret's x = z) that validation and the specs both read; a course's
+pieces together stay under `COURSE_BUILDING_KIT_TRIANGLE_LIMIT` (150,000), each
+counted by `estimateCourseBuildingKitTriangles`, which the kit spec holds
+above each piece's costliest plan at its limits and above what the planner
+plans. A piece is nothing else: not indoors, overhead (but a
+hall's roof), a lamp, planting, a park piece, door, loose thing, part, or
+sign, nor a hedge, water, line, hazard, or timber. The race hides the box
+and draws the building (`course-building-kit.ts`, which also keeps
+neighbouring stalls' awnings apart); the editor keeps the box to select,
+move, turn about Y, and resize, its collider following exactly and a
+turret staying square. Version-fourteen documents upgrade unchanged.
+
 Coordinates and dimensions are finite and bounded to the accepted authoring
 envelope. Unknown fields and unsupported enum values fail rather than being
 silently stripped. The complete document validates before scene construction.
@@ -333,9 +407,9 @@ silently stripped. The complete document validates before scene construction.
 ## Legacy Normalization
 
 Stored revisions are immutable, so `parseCourseDocument` keeps strict
-version-one to version-thirteen schemas and normalizes them in memory to
-version fourteen; canonical serialization and every new save use version
-fourteen. Version
+version-one to version-fourteen schemas and normalizes them in memory to
+version fifteen; canonical serialization and every new save use version
+fifteen. Version
 four allows mirror angles only up to 85° and no lamps, version five no
 indoor, overhead, or arc objects and no tunnel lamps, and version six no
 planting or hedges and at most eight floodlights, and version seven no
@@ -343,7 +417,8 @@ water, gravel, concrete, work lamps, or bicycles and at most sixteen indoor
 lamps, and version eight no street lamps, and version nine no clearing, and
 version ten no kits, kerbs, bevels, or signs, and version eleven no doors
 and at most twenty indoor lamps, and version twelve no park pieces, and
-version thirteen no loose things or spheres; all upgrade unchanged.
+version thirteen no loose things or spheres, and version fourteen no
+house rows; all upgrade unchanged.
 Version two adds
 `start.gateHalfExtents`, `checkpoints[].forward`, and
 `checkpoints[].recovery`.
@@ -363,7 +438,7 @@ Version two adds
 - Degenerate coincident anchors or directions that cannot identify a face are
   rejected rather than invented.
 - A loaded version-one row is normalized in memory, and its next save creates a
-  new version-fourteen revision. Persistence responses report the normalized schema
+  new version-fifteen revision. Persistence responses report the normalized schema
   version consistently.
 
 Every legacy collider normalizes to `surface.standard-course@1`, including

@@ -53,6 +53,17 @@ torus study's 47 m² minimum. So:
 A building's "up" points at the axis, so on the valleys overhead buildings
 hang down toward the viewer.
 
+### Around A Course
+
+A park's clearing is mown lawn ringed by a belt of tall trees. A village's
+is an apple orchard (ORCHARD in `src/game/enclosure/habitat-land.ts`): long
+grass and rows of 3.3–4.1 m apple trees out to 262 m, the rows running
+along the village's lane, which crosses the orchard, leaves through a field
+gate, and runs on as paint to the valley road. Woods and park trees stand
+only beyond the orchard and off the lane. The race draws the orchard's trees
+and, inside its clearing, its grass, lane, and gate; the land shader paints
+the ground beyond and the lane on to the road.
+
 ### Scale From The Floor
 
 Across a habitat, single buildings vanish. A 15 m house subtends 0.4° from

@@ -9,6 +9,8 @@ import gravelAlbedo from "./surface-textures/gravel-albedo.jpg";
 import gravelSurface from "./surface-textures/gravel-surface.jpg";
 import lawnAlbedo from "./surface-textures/lawn-albedo.jpg";
 import lawnSurface from "./surface-textures/lawn-surface.jpg";
+import plasterAlbedo from "./surface-textures/plaster-albedo.jpg";
+import plasterSurface from "./surface-textures/plaster-surface.jpg";
 import smoothConcreteAlbedo from "./surface-textures/smooth-concrete-albedo.jpg";
 import smoothConcreteSurface from "./surface-textures/smooth-concrete-surface.jpg";
 import soilAlbedo from "./surface-textures/soil-albedo.jpg";
@@ -102,4 +104,26 @@ export function loadCourseSurfaceImages() {
     },
   );
   return loading;
+}
+
+/** The plaster scan only the Old Valley kit's buildings draw. */
+export type CourseKitImages = { plaster: { albedo: HTMLImageElement; surface: HTMLImageElement } };
+
+let loadingKit: Promise<CourseKitImages | null> | undefined;
+
+/**
+ * Decodes the kit's plaster once per page, for a course that draws the
+ * kit; a park never downloads it. Resolves null if it fails, and the kit
+ * keeps its flat plaster; the next call retries.
+ */
+export function loadCourseKitImages() {
+  loadingKit ??= Promise.all([decodeImage(plasterAlbedo.src), decodeImage(plasterSurface.src)]).then(
+    ([albedo, surface]): CourseKitImages => ({ plaster: { albedo, surface } }),
+    (error: unknown) => {
+      console.error("Unable to load the kit's plaster", error);
+      loadingKit = undefined;
+      return null;
+    },
+  );
+  return loadingKit;
 }

@@ -27,7 +27,14 @@ phone budget. Art direction and the budget itself live in
   on a race's course, reused while races stay on one placement: radiance by
   direction for the atlas, the fill light, air and sun glow the enclosure
   view shares, and how far a dim course adapts, its lamps are on, and its
-  unlit effects (tire marks, drift smoke) dim.
+  unlit effects (tire marks, drift smoke) dim. Ground within the clearing is
+  mown lawn, except inside a village clearing's footprint
+  (`enclosure.clearing.setting: "village"`), where it is the village's own
+  mean ground (asphalt, paving, grass, and tar roofs, near neutral), so
+  walls are not lit green from below. A village with a lane stands in an
+  orchard: its ground out to 262 m is long grass under crowns, and its
+  horizon band is the orchard's lower, nearer rows (3.7 m at 60 m, 80%
+  cover) in place of the belt.
 - `src/game/kart/kart-visual-material.ts` owns the kart finishes (one
   material per finish) and the authored-color reflectance clamp that the
   [kart visual builder](../kart-builder/README.md) uses. Its two wheel
@@ -53,7 +60,10 @@ phone budget. Art direction and the budget itself live in
   `course-surface-textures.ts` decodes the scans once per page; the home
   screen starts it, the race waits for it before its first frame, and the
   course editor switches to the scans when they arrive. If they fail, those
-  surfaces keep the grain finish. Signs' lettering is plain paint in its
+  surfaces keep the grain finish. The kit's plaster scan, and the kit's
+  materials, load only for a course that draws the kit (the home page once
+  it is chosen, the race, and the editor); without the scan its stucco
+  stays flat. Signs' lettering is plain paint in its
   finish's colour (with the indoor environment indoors), alpha-tested from
   a one-channel letter atlas, one material per finish used; the lettering
   casts no shadow and batches with signs of its finish.
@@ -64,8 +74,9 @@ phone budget. Art direction and the budget itself live in
   habitat's light and environment atlas, the trees' and hedges' geometry,
   and its signs' letter atlas, each cached per page. The home screen also
   starts loading physics, so a warm race waits for neither.
-- Behind a loading screen, a race grows its course's hedge boughs and
-  then its park after its first frame, not before
+- Behind a loading screen, a race grows its course's hedge boughs, then
+  its park, then its kit buildings (`growCourseKitGeometry` in
+  `course-building-kit.ts`, a house or smaller piece at a time) after its first frame, not before
   ([progressive loading](../../game-concepts/progressive-loading/README.md)):
   `growCourseHedgeGeometry` in `src/game/course/course-hedge-geometry.ts`
   sets boughs, and `growCourseParkGeometry` in
@@ -100,6 +111,25 @@ phone budget. Art direction and the budget itself live in
   a lower alpha threshold, so a far crown stays as full as a near one.
   Timber, bark, and boughs cast shadows, so the sun's two cascades add up
   to six draws by day; the park adds no lights.
+- `course-trees.ts` also draws the Old Valley kit's buildings
+  ([course data](../course-data/README.md) owns their geometry) in
+  `course-building-kit-materials.ts`'s three materials, at most three draws
+  per street block: **mineral** (stucco, tar tiles and felt, concrete,
+  timber over the course's wood scan, matte cloth, and the turret clock's
+  painted dial, drawn from its disc's own coordinates, told apart by a
+  finish code in UV1, tinted per vertex, soft shadowing in vertex alpha),
+  **coat** (gloss per vertex in alpha), and **window** (bars over
+  glass, the cloth behind it, and a room behind that, all found along the
+  view ray; it replaces
+  `fresnelSchlickPS`, whose dielectric term never rises at grazing
+  angles). None casts: a shadow stand-in of under 100 triangles a row
+  (walls, gables, roof slopes, stacks), or a few quads for a smaller
+  piece (a workshop's or hall's box, a turret's shaft and cap, a
+  lean-to's roof and back wall, a stall's awning), is added to the
+  world layer with `addShadowCasters` only, so it casts but never
+  draws. The first frame
+  the rows are added draws them unculled, so every block compiles and
+  uploads before ready.
 - `src/game/course/course-lamps.ts` puts a floodlight's arm, luminaire,
   and downward spot light on each `lamp` object's mast, at real brightness
   from the enclosure's lux scale and the habitat's lamp schedule, with no
@@ -121,7 +151,24 @@ phone budget. Art direction and the budget itself live in
   not. The fence's weld mesh is one two-sided, alpha-tested mesh
   in the posts' steel colour, from a coverage texture built on the CPU. Its
   threshold is low, so alpha to coverage (under MSAA) thins it to a haze at
-  distance, as wire fencing looks, and casts no shadows.
+  distance, as wire fencing looks, and casts no shadows. A village's lane
+  (asphalt) and gate (timber) batch with the course's finishes; its ground
+  is the orchard grass finish (the lawn scan, paler) with an
+  ambient-occlusion image of soft shade under each crown, on UV1, darkening
+  sun and sky alike. The orchard's trees are one mesh of three crossed
+  cards per tree from two baked apple trees side by side in 1024×512 images
+  (`scripts/bake-apple-tree.ts`, each tree of single 7–9.5 cm leaves):
+  colour, and a shape image of the crown's normal x and y and its coverage.
+  Each planted tree is one of the two, mirrored or not, never the same as
+  its neighbour in the row. The cards rebuild the crown's normals about each
+  card (their triangles wind to face their normals), fade a card turned
+  edge-on to the viewer (measured level), add light through the leaves
+  (warm yellow-green toward the sun, some through a crown's shaded side,
+  told from bark and apples by colour) with a floor at the habitat's fill,
+  alpha-test with alpha to coverage, stop at the bake's highest leaf, cast
+  and take no shadows, and carry each tree's tint and its crown's
+  foot-to-top shade in vertex colours (at most 1, as the engine clamps). Beyond the clearing the land paints the lane in the race's
+  asphalt, easing to the valley roads' tone over 300 m.
 - `src/game/course/course-interior.ts` lights a course's indoors: an
   interior environment atlas built by elevation from the light a lamp-lit
   service tunnel's floor, walls, and ceiling give back
@@ -258,8 +305,12 @@ course editor scenes in `src/game/editor/`, and
   exposure raised by it, so dusk keeps its precision in the 8-bit atlas; the
   neutral habitat light keeps its gain. Its CPU build counts toward the startup
   budget ([measured](../../../docs/visual-identity.md#baseline)).
-- The course finishes replace the `diffusePS` chunk (scanned finishes also
-  `normalMapPS` and `glossPS`), the wheel finishes `diffusePS`, `glossPS`,
+- The course finishes replace the `diffusePS` chunk (scanned finishes and
+  the kit's mineral and window materials also `normalMapPS` and `glossPS`;
+  the mineral also `metalnessPS`, the coat `glossPS` and `metalnessPS`,
+  the window `fresnelSchlickPS`), the orchard's cards `normalMapPS`,
+  `opacityPS`, and `combinePS` (a hand copy of the engine's
+  `combineColor`), the wheel finishes `diffusePS`, `glossPS`,
   `metalnessPS`, and the `litUser*` hooks, the cascaded-shadow fade patches
   `shadowCascadesPS` and `lightFunctionLightPS`, and the race's colour
   gain patches `tonemappingNeutralPS`, for chunk version 2.20; the fade and

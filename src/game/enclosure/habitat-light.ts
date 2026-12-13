@@ -2,7 +2,7 @@ import {
   createDirectionalEnvironmentAtlasPixels,
   type LinearColor,
 } from "../render/habitat-environment-atlas";
-import { BELT, CLEARING_RADIUS, HUB_RADIUS } from "./habitat-land";
+import { BELT, CLEARING_RADIUS, HUB_RADIUS, ORCHARD } from "./habitat-land";
 import {
   add,
   type CourseEnclosure,
@@ -13,6 +13,7 @@ import {
   type Vector3,
 } from "./island-three";
 import { TREE_CROWN_SHADE, TREE_MEAN_ALBEDO } from "./tree-billboards";
+import { getVillageLane } from "./village-orchard";
 
 /**
  * The light Island Three sheds on a course, computed on the CPU from the same
@@ -65,10 +66,26 @@ const COURSE_LAMP_VIEW_SHARE = 0.4;
 const BELT_HEIGHT = 16;
 const BELT_DISTANCE = CLEARING_RADIUS + BELT.inset + BELT.depth / 2;
 const BELT_COVER = 0.45;
+// A village's orchard fills it lower and nearer: rows of trees 3.7 m high
+// on average (3.3 to 4.1 m), the nearest some 10 m beyond the village, seen
+// down and across rows that close up with distance.
+const ORCHARD_HEIGHT = 3.7;
+const ORCHARD_DISTANCE = 60;
+const ORCHARD_COVER = 0.8;
 
 // Mean albedos of the enclosure view's surfaces.
 const LAND = { b: 0.042, g: 0.093, r: 0.076 };
 const LAWN = { b: 0.071, g: 0.127, r: 0.093 };
+// A village's ground inside its footprint: about 30% asphalt, 25% paving
+// flags, 25% grass, and 20% tar roofs.
+const VILLAGE = { b: 0.14, g: 0.156, r: 0.148 };
+// An orchard's ground: its long grass under its crowns.
+const ORCHARD_GROUND = Object.fromEntries(
+  (["r", "g", "b"] as const).map((channel, c) => [
+    channel,
+    ORCHARD.grass[c]! + (ORCHARD.crown[c]! - ORCHARD.grass[c]!) * ORCHARD.cover,
+  ]),
+) as LinearColor;
 const PLATING = { b: 0.105, g: 0.11, r: 0.11 };
 const TERRACES = { b: 0.031, g: 0.069, r: 0.05 };
 const STEEL = { b: 0.068, g: 0.05, r: 0.034 };
@@ -130,12 +147,24 @@ let cachedEnclosure: { key: string; light: EnclosureLight } | null = null;
 let cached: { key: string; light: HabitatLight } | null = null;
 
 /**
+ * An enclosure as a course document holds it: a course in its clearing
+ * may name its setting, and a village's footprint is lit by its own ground.
+ */
+export type LitEnclosure = CourseEnclosure & {
+  clearing?: {
+    footprint: { max: { x: number; z: number }; min: { x: number; z: number } };
+    lane?: { x: number; z: number };
+    setting?: "park" | "village";
+  };
+};
+
+/**
  * The light an enclosure sheds on its course, reused while races stay on the
  * same placement. A course's own lamps, given as the illuminance they put on
  * its track while on, count toward how far eyes adjust.
  */
 export function getHabitatLight(
-  enclosure: CourseEnclosure,
+  enclosure: LitEnclosure,
   courseLampLux = 0,
 ): HabitatLight {
   const key = `${JSON.stringify(enclosure)}:${courseLampLux}`;
@@ -155,7 +184,7 @@ export function getHabitatLight(
  * The enclosure's own light, before any course adapts to it: enough for a
  * view of the habitat from outside, without disturbing the race's light.
  */
-export function getEnclosureLight(enclosure: CourseEnclosure): EnclosureLight {
+export function getEnclosureLight(enclosure: LitEnclosure): EnclosureLight {
   const key = JSON.stringify(enclosure);
   if (cachedEnclosure?.key !== key) {
     cachedEnclosure = { key, light: createEnclosureLight(enclosure) };
@@ -189,7 +218,7 @@ function adaptToCourse(
   };
 }
 
-function createEnclosureLight(enclosure: CourseEnclosure): EnclosureLight {
+function createEnclosureLight(enclosure: LitEnclosure): EnclosureLight {
   const frame = getEnclosureFrame(enclosure);
   const { length, radius, sunlight, valleyCount } = frame.definition;
   const halfLength = length / 2;
@@ -211,6 +240,23 @@ function createEnclosureLight(enclosure: CourseEnclosure): EnclosureLight {
   const outward90 = frame.outward(90);
   const origin = { x: 0, y: EYE_HEIGHT, z: 0 };
   const placement = enclosure.placement;
+  // A village's footprint, in course coordinates; a course in a clearing is
+  // square to the axis, so a floor point maps back through the heading.
+  const village =
+    enclosure.clearing?.setting === "village" ? enclosure.clearing.footprint : null;
+  // A village with a lane stands in an orchard, in place of a park's lawn
+  // and belt of trees.
+  const orchard = getVillageLane(enclosure) !== null;
+  const band = orchard
+    ? { cover: ORCHARD_COVER, distance: ORCHARD_DISTANCE, height: ORCHARD_HEIGHT }
+    : { cover: BELT_COVER, distance: BELT_DISTANCE, height: BELT_HEIGHT };
+  const inVillage = (along: number, around: number) => {
+    if (!village) return false;
+    const across = radius * Math.sin(around / radius);
+    const x = frame.sunward.x * along + frame.spinward.x * across;
+    const z = frame.sunward.z * along + frame.spinward.z * across;
+    return x >= village.min.x && x <= village.max.x && z >= village.min.z && z <= village.max.z;
+  };
 
   const fromOrigin = add(origin, axisMid, -1);
   const originAxial = dot(fromOrigin, frame.sunward);
@@ -287,13 +333,22 @@ function createEnclosureLight(enclosure: CourseEnclosure): EnclosureLight {
     } else if (Math.abs(offset) <= spacing / 4) {
       const clearingTurn =
         ((((azimuth - placement.azimuth + 180) % 360) + 360) % 360) - 180;
-      const inClearing =
-        Math.hypot(
-          axial - placement.axial,
-          (clearingTurn * Math.PI * radius) / 180,
-        ) < CLEARING_RADIUS;
+      const along = axial - placement.axial;
+      const around = (clearingTurn * Math.PI * radius) / 180;
+      const fromCentre = Math.hypot(along, around);
+      const ground = orchard
+        ? inVillage(along, around)
+          ? VILLAGE
+          : fromCentre < ORCHARD.outer
+            ? ORCHARD_GROUND
+            : LAND
+        : fromCentre < CLEARING_RADIUS
+          ? inVillage(along, around)
+            ? VILLAGE
+            : LAWN
+          : LAND;
       const normal = scaled(radial, -1 / length3(radial));
-      color = surfaceLight(inClearing ? LAWN : LAND, hit, normal, fill);
+      color = surfaceLight(ground, hit, normal, fill);
     } else {
       color = beyond(hit, direction);
     }
@@ -309,15 +364,16 @@ function createEnclosureLight(enclosure: CourseEnclosure): EnclosureLight {
       g: channel(color.g, sunColor.g, 1),
       r: channel(color.r, sunColor.r, 0),
     };
-    // Low on the horizon, the belt of trees around the clearing stands in
-    // front of the rest, close enough to be clear of haze.
+    // Low on the horizon, the belt of trees around the clearing (or a
+    // village's orchard) stands in front of the rest, close enough to be
+    // clear of haze.
     const level = Math.hypot(direction.x, direction.z);
-    if (direction.y < 0 || direction.y * BELT_DISTANCE > BELT_HEIGHT * level) {
+    if (direction.y < 0 || direction.y * band.distance > band.height * level) {
       return seen;
     }
     const facing = { x: -direction.x / level, y: 0, z: -direction.z / level };
-    const trees = surfaceLight(LEAVES, scaled(facing, -BELT_DISTANCE), facing, fill);
-    const mix = (a: number, b: number) => a + (b - a) * BELT_COVER;
+    const trees = surfaceLight(LEAVES, scaled(facing, -band.distance), facing, fill);
+    const mix = (a: number, b: number) => a + (b - a) * band.cover;
     return { b: mix(seen.b, trees.b), g: mix(seen.g, trees.g), r: mix(seen.r, trees.r) };
   };
 

@@ -8,7 +8,7 @@ import type {
   CourseObject,
   CourseVisualMaterial,
 } from "./course-document";
-import { ROUGH_COURSE_DOCUMENT } from "./course-document";
+import { isCourseBuildingKit, ROUGH_COURSE_DOCUMENT } from "./course-document";
 import {
   type CourseArc,
   createCourseArcGeometry,
@@ -41,6 +41,7 @@ import {
   type CoursePosterReference,
 } from "./course-posters";
 import { CourseSurfaceResolver } from "./course-surface-resolver";
+import { getCourseOrchardLane } from "./course-orchard";
 import { createCourseTimberGeometry } from "./course-timber";
 import {
   createCourseWaterSurfaceGeometry,
@@ -66,6 +67,7 @@ export type RoughCourseMaterials = Record<
   // The base ground draws under every coplanar surface layer.
   baseGround: pc.StandardMaterial;
   baseLawn: pc.StandardMaterial;
+  orchardGrass: pc.StandardMaterial;
   // Solid asphalt decks, which draw with no layer bias.
   baseAsphalt: pc.StandardMaterial;
 };
@@ -256,6 +258,12 @@ export function buildRoughCourse(
         // Bicycles and park pieces draw with the trees; only the editor
         // keeps their unseen selection boxes.
         if (object.bicycle || object.park) entity.enabled = false;
+        // A building of the kit draws with them too, but keeps its box's
+        // collision: only its box's visual goes.
+        if (isCourseBuildingKit(object)) {
+          const visual = entity.render ?? entity.model;
+          if (visual) visual.enabled = false;
+        }
         courseEntities.set(object.id, entity);
 
         if (object.availability === "collision-test") {
@@ -597,17 +605,23 @@ export function addCourseClearing(
   app: pc.AppBase,
   document: CourseDocument,
   {
+    asphalt,
     lawn,
     steel,
     surfaceResolver,
+    timber,
   }: {
+    // A village's lane, laid over the floor, and its field gate.
+    asphalt: pc.Material;
     lawn: pc.Material;
     steel: pc.StandardMaterial;
     surfaceResolver: CourseSurfaceResolver;
+    timber: pc.Material;
   },
 ) {
   const ground = getCourseClearingGround(document.enclosure);
   const fence = getCourseClearingFence(document.enclosure);
+  const lane = getCourseOrchardLane(document.enclosure);
   if (!ground || !fence) return null;
   const root = new pc.Entity("course-clearing");
   const meshTexture = new pc.Texture(app.graphicsDevice, {
@@ -699,6 +713,9 @@ export function addCourseClearing(
       // share its batch.
       addMesh("course-clearing-fence-posts", fence.posts, steel, true),
     ];
+    // A village's lane is drawn only: the floor beneath carries karts.
+    if (lane) batched.push(addMesh("course-clearing-lane", lane, asphalt));
+    if (fence.gate) batched.push(addMesh("course-clearing-gate", fence.gate, timber, true));
     addMesh("course-clearing-fence-mesh", fence.panels, meshMaterial);
 
     const zero = { x: 0, y: 0, z: 0 };
@@ -718,7 +735,8 @@ export function addCourseClearing(
       normal: { x: 0, y: 1, z: 0 },
       right: { x: 1, y: 0, z: 0 },
     } as const;
-    ground.pieces.forEach((piece, index) => {
+    const addGround = (index: number) => {
+      const piece = ground.pieces[index]!;
       const name = `course-clearing-ground-${index + 1}`;
       const entity = addSlab(name, piece, {
         ...COURSE_CLEARING_SURFACE,
@@ -733,7 +751,14 @@ export function addCourseClearing(
         shape: "box",
       });
       surfaceResolver.addStandaloneSurface(name, surface);
-    });
+    };
+    // A village's finely cut verge has many slabs; they grow after the
+    // first frame, with its orchard, and stand before the race is ready
+    // (all of them outside the footprint, where no kart starts). A park's
+    // stand at once.
+    const village = document.enclosure.clearing?.setting === "village";
+    let grown = village ? 0 : ground.pieces.length;
+    for (let index = 0; index < grown; index++) addGround(index);
     fence.colliders.forEach((collider, index) =>
       addSlab(`course-clearing-fence-${index + 1}`, collider, {
         friction: 0.6,
@@ -744,12 +769,31 @@ export function addCourseClearing(
       }),
     );
     app.root.addChild(root);
-    return { batched, destroy };
+    return {
+      batched,
+      destroy,
+      /**
+       * Builds the floor's next slabs while `budgetMs` lasts (at least a
+       * chunk a call); true once all of them stand.
+       */
+      grow(budgetMs = Infinity) {
+        const start = performance.now();
+        while (grown < ground.pieces.length) {
+          const end = Math.min(grown + CLEARING_SLAB_CHUNK, ground.pieces.length);
+          for (; grown < end; grown++) addGround(grown);
+          if (performance.now() - start >= budgetMs) break;
+        }
+        return grown >= ground.pieces.length;
+      },
+    };
   } catch (error) {
     destroy();
     throw error;
   }
 }
+
+/** How many of a village's floor slabs grow at a time. */
+const CLEARING_SLAB_CHUNK = 100;
 
 /**
  * Lights an indoor object only with lights that reach indoors (whose mask

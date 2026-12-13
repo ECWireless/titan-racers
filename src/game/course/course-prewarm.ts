@@ -1,4 +1,6 @@
 import { growCourseHedgeGeometry } from "./course-hedge-geometry";
+import { growCourseKitGeometry } from "./course-building-kit";
+import { getCourseClearingGround } from "./course-clearing";
 import { growCourseParkGeometry } from "./course-park";
 import { getHabitatLight } from "../enclosure/habitat-light";
 import type { CourseDocument } from "./course-document";
@@ -15,7 +17,7 @@ import {
  * Builds the CPU-side parts of a race on this course while the page is
  * otherwise idle, such as the home screen while a kart is chosen: the
  * finishes' pixels, the habitat's light and its environment atlas, the
- * planting's geometry, and its signs' letters. Each is cached per page, so
+ * planting's and kit buildings' geometry, its clearing's ground, and its signs' letters. Each is cached per page, so
  * a race on the same course finds it ready, or part built. Steps run one at
  * a time while the page is idle, or, where the browser cannot say (Safari),
  * once the player has not touched or typed for half a second; the returned
@@ -41,6 +43,9 @@ export function prewarmCourseScene(document: CourseDocument) {
     // slice a step.
     () => growCourseParkGeometry(document, PARK_SLICE_MS) !== null,
     () => growCourseHedgeGeometry(document, PARK_SLICE_MS) !== null,
+    // The kit's buildings, a house at a time.
+    () => growCourseKitGeometry(document, PARK_SLICE_MS) !== null,
+    () => getCourseClearingGround(document.enclosure),
     ...(document.objects.some((object) => object.sign !== undefined)
       ? [getCourseSignGlyphs]
       : []),

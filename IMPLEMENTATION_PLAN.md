@@ -20,7 +20,7 @@ accepted; the app, README, and durable docs take over from there.
   the Phase 6 closeout, the Phase 6 addendum #71–#76, and #77–#80 with
   Phase 7's integration review).
 - **Now:** Phase 8's second official course, Longeron Crossing; next,
-  PR 8.7, the Old Valley's kit.
+  PR 8.8, dressing.
 - **Next:** Phase 9, starting with PR 9.1, Steam Deck.
 
 ## Guiding Decisions
@@ -412,7 +412,8 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
   - **Style.** The Old Valley builds in "Block, Tar, Timber": pale stucco
     over block, black tar-tile roofs, and timber only where it is shared
     (the market hall, doors, furniture). It keeps its spares and shows its
-    repairs. The style guide lands with PR 8.7's kit.
+    repairs
+    ([style guide](docs/visual-identity.md#the-old-valley-block-tar-timber)).
   - **The races are underground,** as at the park: the youth's own kit is
     chalk, phones on apple crates, and borrowed doors, boards, carpet, and
     pallets. Nothing looks official.
@@ -483,7 +484,7 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
   - **Falls View Park** is not measured: no automatic driver laps it yet.
     The kart should now run with the Balanced Kart there. It reaches the
     levee kicker at about 11–12 m/s, by estimate, where the browser test
-    still sends it at 8.1; PR 8.10's kicker case checks the landing.
+    still sends it at 8.1; PR 8.11's kicker case checks the landing.
   - **The roster.** The Handling and Balanced karts now share a drivetrain,
     and the Short 8:1 gearbox stays in the catalog with no official kart
     using it.
@@ -510,7 +511,7 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
   - **Left as they are:** the chase camera passes through the kitchen table
     top and through the hedge above the slot; the house's rooms have no
     light of their own; a flat-out Speed Kart lands 0.7 m inside the end
-    yard's fence. PR 8.7's detail work and PR 8.10's course checks take
+    yard's fence. PR 8.7's detail work and PR 8.11's course checks take
     these up.
   - **The lap times above** (28–29 s) were estimated on the 290 m lap and
     are not redone here. The two-lap time on a phone was measured in
@@ -559,7 +560,7 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
     - A kart body hitting the 28 cm jug at 8 m/s can spin the kart.
     - Two Speed Kart failures in the scripted house drives were already
       on `main`: flat out it lands nose-down short of the window, and at
-      6 m/s hands-off it drifts into the washroom's corner. PR 8.10's
+      6 m/s hands-off it drifts into the washroom's corner. PR 8.11's
       automatic driver takes these up.
 - [x] PR 8.5.5: Door 4 without its latch, and its store room's things
       come loose. A player who hit Falls View Park's door 4 hoping for a
@@ -652,18 +653,88 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
   - **Rollout:** no migration. Deploy the room server, then merge the
     app, back to back, with no race running; a page left open on protocol
     6 is told to refresh. Longeron Crossing may be published from here
-    (PR 8.9).
-- [ ] PR 8.7: The Old Valley's kit. Pitched tile roofs, the stucco, tar,
+    (PR 8.10).
+- [x] PR 8.7: The Old Valley's kit. Pitched tile roofs, the stucco, tar,
       and timber finishes, the kit pieces, the village's place in the
       valley's painted land, and its midday sun.
+  - **Stops at** the whole kit and one stretch built from it: Market
+    Lane's two house rows at the start line. The rest of the village
+    stays boxes until PR 8.8.
+  - **One object per building.** A building stays one box of its real
+    size, which also stays its collision, with a field naming its kit
+    piece. The race draws the piece in the box's place, as it does the
+    park's.
+  - **Pieces:** the house row (a terrace of any length, split in code into
+    houses 3.6, 4.8, or 6 m wide under one pitched roof), the workshop,
+    the hall's roof, the turret, the lean-to, and the market stall, which
+    also replaces the boxes on Market Lane's sprint. Each house takes its details
+    from its row's ID and its place in the row, so no two match and
+    PR 8.8 hand-builds none.
+  - **Walls are neutral washes:** each house cream, buff, off-white, or
+    pale warm grey. Colour stays on doors and awnings.
+  - **Detail without its cost.** Surfaces draw their own detail (tile
+    rows, window bars and glass, the tar band, repairs); real geometry
+    stands only in the bottom metre and at outlines; soft shadowing is
+    worked out once when a piece is built; plain stand-ins cast the
+    shadows; the village draws in street blocks; and the kit is built
+    while the home screen idles. A room shows behind each window, drawn
+    by the glass itself.
+  - **The village stands in orchard:** rough grass, apple trees in rows,
+    and a lane out to the valley road replace the park's mown circle and
+    ring of trees. The fence stays, as the orchard's, with a timber field
+    gate where the lane leaves. Each tree is three crossed cards cut from
+    one picture of two modelled apple trees, loaded only for a village;
+    trunks inside the fence stop a kart. A course names where its lane
+    leaves (`enclosure.clearing.lane`), and Longeron Crossing's back
+    street runs on to meet it. The orchard's grass is graded over 8 m to
+    meet the village's ground level on every side, so no edge stands as a
+    step. Parks are unchanged.
+  - **Light.** Just past noon, as sited. Pale walls carry the shade;
+    roofed but open places stay on daylight; rooms get their own lamps,
+    on by day, with the house in PR 8.8.
+  - **Phone allowances for the whole village:** the first frame inside
+    its budget, the race ready inside 1,500 ms, at most 30 more draw
+    calls than the boxes drew (an 87 median, 104 at most) and 150,000
+    triangles, and frame time and CPU work unchanged. The loading screen
+    holds for 2,500 ms, so that race-ready limit leaves a second to
+    spare. It replaces a first limit of 100 ms over `main`: Market Lane's
+    rows, its stalls, and the orchard measured 566 ms over, with nothing
+    for the player to see, and inside every other allowance
+    (`docs/visual-identity.md`).
 - [ ] PR 8.8: Dressing. The village built from the kit, with the youth's
       borrowed objects; each course painted into the other's distant
       view; and Falls View Park's timing portal removed (its post, clamp,
       and crossbeam go, its work light hangs from the ceiling, and the park
       keeps its leaderboard), so both courses' races look unsanctioned.
-- [ ] PR 8.9: Publish and close. Thumbnail, publication, leaderboard, and
-      the phase's integration review.
-- [ ] PR 8.10: Automated course QA. On request ("run QA on a course for
+      Market Lane's stalls move off the houses' doors and front steps,
+      where PR 8.7 left them standing. The village holds PR 8.7's phone
+      allowances; if the race ready nears 1,500 ms, prepare the orchard
+      while the home screen idles, then cut the village's ground
+      collision into fewer bodies.
+  - **A trial of modelled objects.** Three borrowed objects where boxes
+    look worst (a sack, a basket of apples, a ladder) are also built by
+    Blender scripts, kept as their source as the CAD parts' are, and
+    compared in the game with their box versions on look, triangles, and
+    draw calls. The better of each stays. A modelled object needs a
+    course object that draws a mesh over a simple collision shape. The
+    kit, the orchard, and kart parts stay built in code and CAD, and no
+    AI model generator is used: they call outside services, cost money,
+    and work against one identity.
+- [ ] PR 8.9: The back road. An easter egg, built before the course is
+      published: knock the orchard's gate open and drive the lane and a
+      back road from Longeron Crossing to Falls View Park. The courses
+      stand 1.7 km apart, so the road is about 2.2 km, three to four
+      minutes in a kart. It needs ground to drive on beyond a clearing's
+      fence, real verges where the land beside the road is only painted,
+      a gate that swings when hit, and the far course's objects loaded on
+      the way, all inside the phone budget. Until then the lane inside
+      the fence drives as grass, and the gate sounds as the steel fence
+      behind it.
+- [ ] PR 8.10: Publish and close. Thumbnail, publication, leaderboard, and
+      the phase's integration review. Before publication, one warm
+      two-player iPhone room race on Longeron Crossing with `?perf=1`
+      holds the phone budget: the reading owed since PR 8.6.1.
+- [ ] PR 8.11: Automated course QA. On request ("run QA on a course for
       an hour"), drive a course without a person, give a short report, and
       fix what the feature lead picks from it. It covers three things:
       performance; bugs, such as karts spinning on seemingly nothing on
@@ -673,6 +744,16 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
       View Park browser tests that fail locally (the storm drain and berm
       climb, and the levee kicker) and the Speed Kart's nose-dive off
       Longeron Crossing's kicker.
+  - **No rented GPU.** Performance counts only on the reference iPhone,
+    and the driver, the physics, and the counts need no graphics. Renders
+    first try the development machine's built-in graphics in place of
+    software rendering; a GPU is rented by the hour only if that falls
+    short.
+  - **Two trials, each kept only if it proves useful:** a MuJoCo copy of
+    a kart as a second opinion on the ramp spin and the nose-dive, and
+    Gemini Hydrogen, through Antigravity, reviewing one recorded lap,
+    read-only. DeepMind's robotics plugin for Antigravity is not used: it
+    is for robot arms.
 
 **Done when:** the second course is published, races two laps solo and in a
 room, has its own leaderboard, and holds the phone budget.

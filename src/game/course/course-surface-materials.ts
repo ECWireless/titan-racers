@@ -15,9 +15,15 @@ import {
 import {
   COURSE_SCANNED_SURFACES,
   type CourseScannedSurface,
+  type CourseKitImages,
   type CourseSurfaceImages,
 } from "./course-surface-textures";
 import type { CourseVisualMaterial } from "./course-document";
+import {
+  createCourseKitMaterials,
+  type CourseKitMaterials,
+  type CourseKitScans,
+} from "./course-building-kit-materials";
 import { getCoursePoster, type CoursePosterReference } from "./course-posters";
 import { getCourseSignGlyphs } from "./course-sign";
 import { COURSE_WATER_FLOW_SPEED } from "./course-water";
@@ -584,6 +590,9 @@ export function createCourseSurfaceMaterials(
     baseLawn: finish(lawn(), 0.05, [0.55, 0.42, 0], undefined, "lawn"),
     ground: finish(turf(), 0.08, [0.45, 0.3, 0.035], "ground", "turf"),
     lawn: finish(lawn(), 0.05, [0.55, 0.42, 0], "lawn", "lawn"),
+    // A village orchard's grass: the lawn's scan, left long, so paler and
+    // drier, in broader patches (ORCHARD.grass in habitat-land.ts).
+    orchardGrass: finish(hex("#66704f"), 0.05, [0.65, 0.45, 0], undefined, "lawn"),
     verge: finish(turf(), 0.08, [0.45, 0.3, 0.035], "verge", "turf"),
     line: finish(hex("#e8e3d7"), 0.27, [0.12, 0.04, 0], "line", "paint"),
     hazard: finish(hex("#ffbd59"), 0.27, [0.12, 0.04, 0], "line", "paint"),
@@ -719,6 +728,27 @@ export function createCourseSurfaceMaterials(
       return material;
     },
   };
+  const scanTexture = (name: string, source: HTMLImageElement, format: number) => {
+    const result = new pc.Texture(device, {
+      name,
+      format,
+      mipmaps: true,
+      minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR,
+      magFilter: pc.FILTER_LINEAR,
+      // Anisotropic filtering added little at the chase camera's angle.
+      anisotropy: 1,
+      addressU: pc.ADDRESS_REPEAT,
+      addressV: pc.ADDRESS_REPEAT,
+    });
+    result.setSource(source);
+    scanTextures.push(result);
+    return result;
+  };
+  // The Old Valley kit's buildings (outdoors only), made only for a course
+  // that draws them, and the scans they sample as each arrives.
+  let kit: CourseKitMaterials | undefined;
+  const kitScans: Partial<CourseKitScans> = {};
+  let scansUsed = false;
   let waterSeconds = 0;
   return {
     /** Moves the water's ripples downstream by a frame's time. */
@@ -736,6 +766,14 @@ export function createCourseSurfaceMaterials(
       );
     },
     indoorMaterials,
+    /** The kit's materials, made on first use. */
+    kitMaterials() {
+      if (!kit) {
+        kit = createCourseKitMaterials(device);
+        kit.useScans(kitScans);
+      }
+      return kit;
+    },
     materials,
     posters,
     signs,
@@ -747,27 +785,8 @@ export function createCourseSurfaceMaterials(
      * code-built grain.
      */
     useScans(images: CourseSurfaceImages) {
-      if (scanTextures.length > 0) return;
-      const texture = (
-        name: string,
-        source: HTMLImageElement,
-        format: number,
-      ) => {
-        const result = new pc.Texture(device, {
-          name,
-          format,
-          mipmaps: true,
-          minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR,
-          magFilter: pc.FILTER_LINEAR,
-          // Anisotropic filtering added little at the chase camera's angle.
-          anisotropy: 1,
-          addressU: pc.ADDRESS_REPEAT,
-          addressV: pc.ADDRESS_REPEAT,
-        });
-        result.setSource(source);
-        scanTextures.push(result);
-        return result;
-      };
+      if (scansUsed) return;
+      scansUsed = true;
       const scans = COURSE_SCANNED_SURFACES.map(
         (surface) => [surface, images[surface]] as const,
       );
@@ -775,8 +794,8 @@ export function createCourseSurfaceMaterials(
         scans.map(([surface, image]) => [
           surface,
           {
-            albedo: texture(`course-${surface}-albedo`, image.albedo, pc.PIXELFORMAT_SRGBA8),
-            surface: texture(`course-${surface}-surface`, image.surface, pc.PIXELFORMAT_RGBA8),
+            albedo: scanTexture(`course-${surface}-albedo`, image.albedo, pc.PIXELFORMAT_SRGBA8),
+            surface: scanTexture(`course-${surface}-surface`, image.surface, pc.PIXELFORMAT_RGBA8),
           },
         ]),
       ) as Record<CourseScannedSurface, { albedo: pc.Texture; surface: pc.Texture }>;
@@ -811,8 +830,24 @@ export function createCourseSurfaceMaterials(
         ]);
         material.update();
       }
+      Object.assign(kitScans, {
+        asphalt: textures.asphalt,
+        smoothConcrete: textures.smoothConcrete,
+        wood: textures.wood,
+      });
+      kit?.useScans(kitScans);
+    },
+    /** Switches the kit's plaster to its scan; until then it stays flat. */
+    useKitScans(images: CourseKitImages) {
+      if (kitScans.plaster) return;
+      kitScans.plaster = {
+        albedo: scanTexture("course-plaster-albedo", images.plaster.albedo, pc.PIXELFORMAT_SRGBA8),
+        surface: scanTexture("course-plaster-surface", images.plaster.surface, pc.PIXELFORMAT_RGBA8),
+      };
+      kit?.useScans(kitScans);
     },
     destroy() {
+      kit?.destroy();
       [materials, indoorMaterials].forEach((finishes) =>
         Object.values(finishes ?? {}).forEach((material) => material.destroy()),
       );

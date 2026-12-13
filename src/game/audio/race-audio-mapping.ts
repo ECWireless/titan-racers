@@ -1,4 +1,4 @@
-import type { CourseObject } from "../course/course-document";
+import type { CourseBuildingKit, CourseObject } from "../course/course-document";
 
 /**
  * Turns kart state into sound parameters. Pure and presentation only: it reads
@@ -206,6 +206,24 @@ export const PARK_IMPACT_MATERIALS: Record<
   shrub: "soft",
   "flower-bed": "concrete",
 };
+
+/**
+ * What a kart hits of a kit building: the timber of a stall, lean-to,
+ * turret, or hall; a house row's or workshop's stucco and concrete.
+ */
+export const BUILDING_KIT_IMPACT_MATERIALS: Record<CourseBuildingKit, ImpactMaterial> = {
+  "house-row": "concrete",
+  workshop: "concrete",
+  hall: "wood",
+  turret: "wood",
+  "lean-to": "wood",
+  "market-stall": "wood",
+};
+
+/** What a course object sounds like when hit: a kit building by its piece, anything else by its look. */
+export function getObjectImpactMaterial(object: { kit?: string; visual: { material: string } }): ImpactMaterial {
+  return BUILDING_KIT_IMPACT_MATERIALS[object.kit as CourseBuildingKit] ?? getImpactMaterial(object.visual.material);
+}
 
 export type AudioWheel = {
   /** 0–1 vertical load: about 0.25 at rest, about 1 on a hard landing. */

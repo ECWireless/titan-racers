@@ -17,7 +17,7 @@ type CourseObject = (typeof document.objects)[number];
 
 test("is the seed its layout builds", () => {
   const seed = readFileSync(
-    path.resolve(__dirname, "../src/game/course/longeron-crossing.v14.json"),
+    path.resolve(__dirname, "../src/game/course/longeron-crossing.v15.json"),
     "utf8",
   );
   // A stale seed means the layout changed without `pnpm course:longeron-crossing`.

@@ -7,6 +7,7 @@ import {
   createCourseTreeMaterials,
   type CourseTreeMaterials,
 } from "../course/course-trees";
+import { KIT_OVERHEAD } from "../course/course-building-kit";
 import { createRenderOnlyApplication } from "../render/render-only-application";
 import { applySceneLook, applyShadowPolicy } from "../render/scene-look";
 import {
@@ -25,12 +26,13 @@ import {
 } from "../course/course-arc";
 import {
   type CourseDocument,
+  isCourseBuildingKit,
   isCourseRoundCylinder,
 } from "../course/course-document";
 import { isCourseHedge } from "../course/course-hedge-geometry";
 import { getCourseElbowCollisionCylinders } from "../course/course-kits";
 import { createCourseSurfaceMaterials } from "../course/course-surface-materials";
-import type { CourseSurfaceImages } from "../course/course-surface-textures";
+import { loadCourseKitImages, type CourseSurfaceImages } from "../course/course-surface-textures";
 import { COURSE_EDITOR_CAMERA_NEAR_CLIP } from "../course/course-visual-policy";
 import {
   type CourseEditorGeometry,
@@ -118,6 +120,7 @@ export class CourseEditorScene {
   private canvas: HTMLCanvasElement;
   private collisionVisible = false;
   private roofsHidden = false;
+  private destroyed = false;
   private currentDocument: CourseDocument;
   private documentEntities = new Map<string, pc.Entity>();
   private readonly editorCamera = new EditorOrbitCamera({
@@ -201,6 +204,7 @@ export class CourseEditorScene {
   }
 
   destroy() {
+    this.destroyed = true;
     this.resizeObserver.disconnect();
     this.pointerCleanup?.();
     this.pointerCleanup = null;
@@ -359,6 +363,10 @@ export class CourseEditorScene {
       );
       if (entity) entity.enabled = !this.roofsHidden;
     });
+    // An overhead kit piece's drawing, which course-trees.ts adds apart.
+    this.trees?.root.children.forEach((child) => {
+      if (child.name.startsWith("course-kit-") && child.name.endsWith(KIT_OVERHEAD)) child.enabled = !this.roofsHidden;
+    });
   }
 
   useCourseSurfaceScans(images: CourseSurfaceImages) {
@@ -370,12 +378,21 @@ export class CourseEditorScene {
       images.leaves,
     );
     this.plantTrees();
+    // Replanting redraws the kit's overhead pieces: hide them again if roofs are hidden.
+    this.showRoofs();
   }
 
   private plantTrees() {
     this.trees?.destroy();
+    const drawsKit = this.currentDocument.objects.some(isCourseBuildingKit);
+    if (drawsKit) {
+      void loadCourseKitImages().then((images) => {
+        if (images && !this.destroyed) this.courseSurfaces.useKitScans(images);
+      });
+    }
     this.trees = addCourseTrees(this.app, this.currentDocument, {
       colliders: false,
+      kit: drawsKit ? this.courseSurfaces.kitMaterials() : undefined,
       materials: this.treeMaterials,
       surfaces: this.materials,
     });
@@ -812,10 +829,10 @@ export class CourseEditorScene {
     this.updateCamera();
   }
 
-  /** Selection boxes for bicycles and the permanent park kit. */
+  /** Selection boxes for bicycles, the permanent park kit, and kit buildings. */
   private pieceBoxes() {
     return this.currentDocument.objects.flatMap((object) => {
-      const entity = object.bicycle || object.park
+      const entity = object.bicycle || object.park || isCourseBuildingKit(object)
         ? this.documentEntities.get(
             selectionKey({ id: object.id, kind: "object" }),
           )
@@ -953,7 +970,10 @@ export class CourseEditorScene {
     } else if (this.tool === "rotate") {
       // Crowd barriers and park pieces turn only about Y.
       const selected = this.selectedObject();
-      const upright = selected?.kit === "crowd-barrier" || Boolean(selected?.park);
+      const upright =
+        selected?.kit === "crowd-barrier" ||
+        Boolean(selected?.park) ||
+        Boolean(selected && isCourseBuildingKit(selected));
       (["x", "z", "f", "xyz"] as const).forEach((shape) =>
         this.rotateGizmo.enableShape(shape, !upright),
       );
@@ -989,10 +1009,11 @@ export class CourseEditorScene {
           : null;
     const cylinder = cylinderAxis !== null;
     // A crowd barrier scales only along its length; a sign keeps its
-    // thickness; an elbow scales only as a whole.
+    // thickness; an elbow scales only as a whole; a turret's Z follows its X.
     const kit = selectedObject?.kit === "crowd-barrier";
     const sign = selectedObject?.sign !== undefined;
     const elbow = selectedObject?.kit === "elbow";
+    const turret = selectedObject?.kit === "turret";
 
     this.scaleGizmo.uniform = cylinder;
     (["x", "y", "z"] as const).forEach((axis, index) =>
@@ -1000,7 +1021,7 @@ export class CourseEditorScene {
         axis,
         kit
           ? axis === "x"
-          : sign
+          : sign || turret
             ? axis !== "z"
             : !elbow && (!cylinder || index === cylinderAxis),
       ),

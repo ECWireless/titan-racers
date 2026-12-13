@@ -481,7 +481,12 @@
           "x": -25,
           "z": -20
         }
-      }
+      },
+      "lane": {
+        "x": 155.9,
+        "z": 70
+      },
+      "setting": "village"
     },
     "id": "enclosure.island-three",
     "mirrorAngle": 53,
@@ -5793,7 +5798,7 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 1.75,
+          "x": 0.45,
           "y": 0.25,
           "z": 0.5
         },
@@ -5821,7 +5826,7 @@
       "id": "ground-14-5-1",
       "transform": {
         "position": {
-          "x": 155.25,
+          "x": 153.95,
           "y": -0.25,
           "z": 54.5
         },
@@ -5834,7 +5839,7 @@
       "visual": {
         "material": "concrete",
         "scale": {
-          "x": 3.5,
+          "x": 0.9,
           "y": 0.5,
           "z": 1
         },
@@ -5901,7 +5906,7 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 6.5,
+          "x": 5.2,
           "y": 0.25,
           "z": 7.5
         },
@@ -5929,7 +5934,7 @@
       "id": "ground-14-6",
       "transform": {
         "position": {
-          "x": 150.5,
+          "x": 149.2,
           "y": -0.25,
           "z": 62.5
         },
@@ -5942,7 +5947,7 @@
       "visual": {
         "material": "concrete",
         "scale": {
-          "x": 13,
+          "x": 10.4,
           "y": 0.5,
           "z": 15
         },
@@ -6279,7 +6284,7 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 0.65,
+          "x": 0.45,
           "y": 0.25,
           "z": 0.5
         },
@@ -6307,7 +6312,7 @@
       "id": "ground-15-5-2",
       "transform": {
         "position": {
-          "x": 157.65,
+          "x": 157.85,
           "y": -0.25,
           "z": 54.5
         },
@@ -6320,7 +6325,7 @@
       "visual": {
         "material": "concrete",
         "scale": {
-          "x": 1.3,
+          "x": 0.9,
           "y": 0.5,
           "z": 1
         },
@@ -6333,7 +6338,7 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 6.5,
+          "x": 6.3,
           "y": 0.25,
           "z": 7.5
         },
@@ -6361,7 +6366,7 @@
       "id": "ground-15-6",
       "transform": {
         "position": {
-          "x": 163.5,
+          "x": 163.7,
           "y": -0.25,
           "z": 62.5
         },
@@ -6374,7 +6379,7 @@
       "visual": {
         "material": "concrete",
         "scale": {
-          "x": 13,
+          "x": 12.6,
           "y": 0.5,
           "z": 15
         },
@@ -6388,7 +6393,7 @@
         "friction": 0.7,
         "halfExtents": {
           "x": 13,
-          "y": 3.2,
+          "y": 2.7,
           "z": 3.6
         },
         "offset": {
@@ -6413,11 +6418,12 @@
       },
       "editable": true,
       "id": "lane-houses-north",
+      "kit": "house-row",
       "label": "Terrace, north side of Market Lane",
       "transform": {
         "position": {
           "x": 83,
-          "y": 3.2,
+          "y": 2.7,
           "z": -7.8
         },
         "rotation": {
@@ -6430,7 +6436,7 @@
         "material": "obstacleBlock",
         "scale": {
           "x": 26,
-          "y": 6.4,
+          "y": 5.4,
           "z": 7.2
         },
         "shape": "box"
@@ -6443,7 +6449,7 @@
         "friction": 0.7,
         "halfExtents": {
           "x": 15,
-          "y": 3.2,
+          "y": 2.7,
           "z": 3.6
         },
         "offset": {
@@ -6468,16 +6474,17 @@
       },
       "editable": true,
       "id": "lane-houses-south",
+      "kit": "house-row",
       "label": "Terrace, south side of Market Lane",
       "transform": {
         "position": {
           "x": 81,
-          "y": 3.2,
+          "y": 2.7,
           "z": 7.8
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 180,
           "z": 0
         }
       },
@@ -6485,7 +6492,7 @@
         "material": "obstacleBlock",
         "scale": {
           "x": 30,
-          "y": 6.4,
+          "y": 5.4,
           "z": 7.2
         },
         "shape": "box"
@@ -6523,7 +6530,8 @@
       },
       "editable": true,
       "id": "lane-stall-north-1",
-      "label": "Stall, crates beneath",
+      "kit": "market-stall",
+      "label": "Market stall",
       "transform": {
         "position": {
           "x": 72.2,
@@ -6537,40 +6545,11 @@
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "obstacleBlock",
         "scale": {
           "x": 2.4,
           "y": 0.78,
           "z": 1.2
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "lane-stall-north-1-canopy",
-      "label": "Stall canopy",
-      "transform": {
-        "position": {
-          "x": 72.2,
-          "y": 2.15,
-          "z": -3.3
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "verge",
-        "scale": {
-          "x": 2.8,
-          "y": 0.1,
-          "z": 1.8
         },
         "shape": "box"
       }
@@ -6607,7 +6586,8 @@
       },
       "editable": true,
       "id": "lane-stall-north-2",
-      "label": "Stall, crates beneath",
+      "kit": "market-stall",
+      "label": "Market stall",
       "transform": {
         "position": {
           "x": 75.2,
@@ -6621,40 +6601,11 @@
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "obstacleBlock",
         "scale": {
           "x": 2.4,
           "y": 0.78,
           "z": 1.2
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "lane-stall-north-2-canopy",
-      "label": "Stall canopy",
-      "transform": {
-        "position": {
-          "x": 75.2,
-          "y": 2.15,
-          "z": -3.3
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "verge",
-        "scale": {
-          "x": 2.8,
-          "y": 0.1,
-          "z": 1.8
         },
         "shape": "box"
       }
@@ -6691,7 +6642,8 @@
       },
       "editable": true,
       "id": "lane-stall-north-3",
-      "label": "Stall, crates beneath",
+      "kit": "market-stall",
+      "label": "Market stall",
       "transform": {
         "position": {
           "x": 78.2,
@@ -6705,40 +6657,11 @@
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "obstacleBlock",
         "scale": {
           "x": 2.4,
           "y": 0.78,
           "z": 1.2
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "lane-stall-north-3-canopy",
-      "label": "Stall canopy",
-      "transform": {
-        "position": {
-          "x": 78.2,
-          "y": 2.15,
-          "z": -3.3
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "verge",
-        "scale": {
-          "x": 2.8,
-          "y": 0.1,
-          "z": 1.8
         },
         "shape": "box"
       }
@@ -6775,7 +6698,8 @@
       },
       "editable": true,
       "id": "lane-stall-north-4",
-      "label": "Stall, crates beneath",
+      "kit": "market-stall",
+      "label": "Market stall",
       "transform": {
         "position": {
           "x": 81.2,
@@ -6789,40 +6713,11 @@
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "obstacleBlock",
         "scale": {
           "x": 2.4,
           "y": 0.78,
           "z": 1.2
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "lane-stall-north-4-canopy",
-      "label": "Stall canopy",
-      "transform": {
-        "position": {
-          "x": 81.2,
-          "y": 2.15,
-          "z": -3.3
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "verge",
-        "scale": {
-          "x": 2.8,
-          "y": 0.1,
-          "z": 1.8
         },
         "shape": "box"
       }
@@ -6859,7 +6754,8 @@
       },
       "editable": true,
       "id": "lane-stall-north-5",
-      "label": "Stall, crates beneath",
+      "kit": "market-stall",
+      "label": "Market stall",
       "transform": {
         "position": {
           "x": 84.2,
@@ -6873,40 +6769,11 @@
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "obstacleBlock",
         "scale": {
           "x": 2.4,
           "y": 0.78,
           "z": 1.2
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "lane-stall-north-5-canopy",
-      "label": "Stall canopy",
-      "transform": {
-        "position": {
-          "x": 84.2,
-          "y": 2.15,
-          "z": -3.3
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "verge",
-        "scale": {
-          "x": 2.8,
-          "y": 0.1,
-          "z": 1.8
         },
         "shape": "box"
       }
@@ -6943,7 +6810,8 @@
       },
       "editable": true,
       "id": "lane-stall-north-6",
-      "label": "Stall, crates beneath",
+      "kit": "market-stall",
+      "label": "Market stall",
       "transform": {
         "position": {
           "x": 87.2,
@@ -6957,40 +6825,11 @@
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "obstacleBlock",
         "scale": {
           "x": 2.4,
           "y": 0.78,
           "z": 1.2
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "lane-stall-north-6-canopy",
-      "label": "Stall canopy",
-      "transform": {
-        "position": {
-          "x": 87.2,
-          "y": 2.15,
-          "z": -3.3
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "verge",
-        "scale": {
-          "x": 2.8,
-          "y": 0.1,
-          "z": 1.8
         },
         "shape": "box"
       }
@@ -7027,7 +6866,8 @@
       },
       "editable": true,
       "id": "lane-stall-north-7",
-      "label": "Stall, crates beneath",
+      "kit": "market-stall",
+      "label": "Market stall",
       "transform": {
         "position": {
           "x": 90.2,
@@ -7041,40 +6881,11 @@
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "obstacleBlock",
         "scale": {
           "x": 2.4,
           "y": 0.78,
           "z": 1.2
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "lane-stall-north-7-canopy",
-      "label": "Stall canopy",
-      "transform": {
-        "position": {
-          "x": 90.2,
-          "y": 2.15,
-          "z": -3.3
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "verge",
-        "scale": {
-          "x": 2.8,
-          "y": 0.1,
-          "z": 1.8
         },
         "shape": "box"
       }
@@ -7111,7 +6922,8 @@
       },
       "editable": true,
       "id": "lane-stall-north-8",
-      "label": "Stall, crates beneath",
+      "kit": "market-stall",
+      "label": "Market stall",
       "transform": {
         "position": {
           "x": 93.2,
@@ -7125,40 +6937,11 @@
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "obstacleBlock",
         "scale": {
           "x": 2.4,
           "y": 0.78,
           "z": 1.2
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "lane-stall-north-8-canopy",
-      "label": "Stall canopy",
-      "transform": {
-        "position": {
-          "x": 93.2,
-          "y": 2.15,
-          "z": -3.3
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "verge",
-        "scale": {
-          "x": 2.8,
-          "y": 0.1,
-          "z": 1.8
         },
         "shape": "box"
       }
@@ -7195,7 +6978,8 @@
       },
       "editable": true,
       "id": "lane-stall-south-1",
-      "label": "Stall, crates beneath",
+      "kit": "market-stall",
+      "label": "Market stall",
       "transform": {
         "position": {
           "x": 72.2,
@@ -7204,45 +6988,16 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 180,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "obstacleBlock",
         "scale": {
           "x": 2.4,
           "y": 0.78,
           "z": 1.2
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "lane-stall-south-1-canopy",
-      "label": "Stall canopy",
-      "transform": {
-        "position": {
-          "x": 72.2,
-          "y": 2.15,
-          "z": 3.3
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "verge",
-        "scale": {
-          "x": 2.8,
-          "y": 0.1,
-          "z": 1.8
         },
         "shape": "box"
       }
@@ -7279,7 +7034,8 @@
       },
       "editable": true,
       "id": "lane-stall-south-2",
-      "label": "Stall, crates beneath",
+      "kit": "market-stall",
+      "label": "Market stall",
       "transform": {
         "position": {
           "x": 75.2,
@@ -7288,45 +7044,16 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 180,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "obstacleBlock",
         "scale": {
           "x": 2.4,
           "y": 0.78,
           "z": 1.2
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "lane-stall-south-2-canopy",
-      "label": "Stall canopy",
-      "transform": {
-        "position": {
-          "x": 75.2,
-          "y": 2.15,
-          "z": 3.3
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "verge",
-        "scale": {
-          "x": 2.8,
-          "y": 0.1,
-          "z": 1.8
         },
         "shape": "box"
       }
@@ -7363,7 +7090,8 @@
       },
       "editable": true,
       "id": "lane-stall-south-3",
-      "label": "Stall, crates beneath",
+      "kit": "market-stall",
+      "label": "Market stall",
       "transform": {
         "position": {
           "x": 78.2,
@@ -7372,45 +7100,16 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 180,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "obstacleBlock",
         "scale": {
           "x": 2.4,
           "y": 0.78,
           "z": 1.2
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "lane-stall-south-3-canopy",
-      "label": "Stall canopy",
-      "transform": {
-        "position": {
-          "x": 78.2,
-          "y": 2.15,
-          "z": 3.3
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "verge",
-        "scale": {
-          "x": 2.8,
-          "y": 0.1,
-          "z": 1.8
         },
         "shape": "box"
       }
@@ -7447,7 +7146,8 @@
       },
       "editable": true,
       "id": "lane-stall-south-4",
-      "label": "Stall, crates beneath",
+      "kit": "market-stall",
+      "label": "Market stall",
       "transform": {
         "position": {
           "x": 81.2,
@@ -7456,45 +7156,16 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 180,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "obstacleBlock",
         "scale": {
           "x": 2.4,
           "y": 0.78,
           "z": 1.2
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "lane-stall-south-4-canopy",
-      "label": "Stall canopy",
-      "transform": {
-        "position": {
-          "x": 81.2,
-          "y": 2.15,
-          "z": 3.3
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "verge",
-        "scale": {
-          "x": 2.8,
-          "y": 0.1,
-          "z": 1.8
         },
         "shape": "box"
       }
@@ -7531,7 +7202,8 @@
       },
       "editable": true,
       "id": "lane-stall-south-5",
-      "label": "Stall, crates beneath",
+      "kit": "market-stall",
+      "label": "Market stall",
       "transform": {
         "position": {
           "x": 84.2,
@@ -7540,45 +7212,16 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 180,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "obstacleBlock",
         "scale": {
           "x": 2.4,
           "y": 0.78,
           "z": 1.2
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "lane-stall-south-5-canopy",
-      "label": "Stall canopy",
-      "transform": {
-        "position": {
-          "x": 84.2,
-          "y": 2.15,
-          "z": 3.3
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "verge",
-        "scale": {
-          "x": 2.8,
-          "y": 0.1,
-          "z": 1.8
         },
         "shape": "box"
       }
@@ -7615,7 +7258,8 @@
       },
       "editable": true,
       "id": "lane-stall-south-6",
-      "label": "Stall, crates beneath",
+      "kit": "market-stall",
+      "label": "Market stall",
       "transform": {
         "position": {
           "x": 87.2,
@@ -7624,45 +7268,16 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 180,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "obstacleBlock",
         "scale": {
           "x": 2.4,
           "y": 0.78,
           "z": 1.2
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "lane-stall-south-6-canopy",
-      "label": "Stall canopy",
-      "transform": {
-        "position": {
-          "x": 87.2,
-          "y": 2.15,
-          "z": 3.3
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "verge",
-        "scale": {
-          "x": 2.8,
-          "y": 0.1,
-          "z": 1.8
         },
         "shape": "box"
       }
@@ -7699,7 +7314,8 @@
       },
       "editable": true,
       "id": "lane-stall-south-7",
-      "label": "Stall, crates beneath",
+      "kit": "market-stall",
+      "label": "Market stall",
       "transform": {
         "position": {
           "x": 90.2,
@@ -7708,45 +7324,16 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 180,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "obstacleBlock",
         "scale": {
           "x": 2.4,
           "y": 0.78,
           "z": 1.2
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "lane-stall-south-7-canopy",
-      "label": "Stall canopy",
-      "transform": {
-        "position": {
-          "x": 90.2,
-          "y": 2.15,
-          "z": 3.3
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "verge",
-        "scale": {
-          "x": 2.8,
-          "y": 0.1,
-          "z": 1.8
         },
         "shape": "box"
       }
@@ -7783,7 +7370,8 @@
       },
       "editable": true,
       "id": "lane-stall-south-8",
-      "label": "Stall, crates beneath",
+      "kit": "market-stall",
+      "label": "Market stall",
       "transform": {
         "position": {
           "x": 93.2,
@@ -7792,45 +7380,16 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 180,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "obstacleBlock",
         "scale": {
           "x": 2.4,
           "y": 0.78,
           "z": 1.2
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "lane-stall-south-8-canopy",
-      "label": "Stall canopy",
-      "transform": {
-        "position": {
-          "x": 93.2,
-          "y": 2.15,
-          "z": 3.3
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "verge",
-        "scale": {
-          "x": 2.8,
-          "y": 0.1,
-          "z": 1.8
         },
         "shape": "box"
       }
@@ -47599,6 +47158,61 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
+          "x": 1.5,
+          "y": 0.25,
+          "z": 8
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "back-street-lane",
+      "label": "The orchard's lane, on from the back street",
+      "transform": {
+        "position": {
+          "x": 155.9,
+          "y": -0.25,
+          "z": 62
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "asphalt",
+        "scale": {
+          "x": 3,
+          "y": 0.5,
+          "z": 16
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "surface",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
           "x": 6.916667,
           "y": 0.25,
           "z": 3.35
@@ -47759,7 +47373,7 @@
       }
     }
   ],
-  "schemaVersion": 14,
+  "schemaVersion": 15,
   "start": {
     "gateHalfExtents": {
       "x": 4.2,

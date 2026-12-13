@@ -17,6 +17,7 @@
  * a cottage's front window, through the house and out of its back doors,
  * north through the neighbors' back yards, and home west along Market Lane.
  */
+import { ORCHARD_LANE_WIDTH } from "../enclosure/habitat-land";
 
 type Vector = { x: number; y: number; z: number };
 
@@ -40,6 +41,7 @@ type BlockoutObject = {
   collision: Record<string, unknown> | null;
   editable: boolean;
   id: string;
+  kit?: "house-row" | "market-stall";
   label?: string;
   loose?: { id: string; version: number };
   overhead?: true;
@@ -73,6 +75,8 @@ type BoxOptions = {
   category?: BlockoutObject["category"];
   /** How hard the solid drags on a kart that rubs along it (0.7 unless given). */
   friction?: number;
+  /** The building of the Old Valley's kit drawn in the box's place. */
+  kit?: "house-row" | "market-stall";
   label?: string;
   /** Its loose type (course-loose-types.ts): a kart knocks it about. */
   loose?: string;
@@ -108,7 +112,7 @@ export function buildLongeronCrossingBlockout() {
     centre: Vector,
     size: Vector,
     rotation: Vector,
-    { attachedTo, category, friction, label, loose, overhead, role = "solid-obstacle", surface }: BoxOptions,
+    { attachedTo, category, friction, kit, label, loose, overhead, role = "solid-obstacle", surface }: BoxOptions,
   ) {
     objects.push({
       ...(attachedTo ? { attachedTo } : {}),
@@ -133,6 +137,7 @@ export function buildLongeronCrossingBlockout() {
         : null,
       editable: true,
       id,
+      ...(kit ? { kit } : {}),
       ...(label ? { label } : {}),
       ...(loose ? { loose: looseType(loose) } : {}),
       ...(overhead ? { overhead: true as const } : {}),
@@ -373,7 +378,35 @@ export function buildLongeronCrossingBlockout() {
   const YARDS: Patch = { x: [ROW.back, ROW.yards], z: [ROW.north, ROW.south] };
   /** Mown grass between the street and the end yard. */
   const VERGE: Patch = { x: [112, ROW.yards], z: [STREET.half, ROW.north] };
-  const LAID: readonly Patch[] = [PLAYGROUND, ...ORCHARD, ...GREEN, FORECOURTS, YARDS, VERGE, LANE_ON, BACK_STREET];
+  const ENCLOSURE = {
+    clearing: {
+      footprint: {
+        max: { x: GROUND.x[1], z: GROUND.z[1] },
+        min: { x: GROUND.x[0], z: GROUND.z[0] },
+      },
+      // A village: its own ground, not a park's lawn, lights its walls.
+      setting: "village" as const,
+      // Its lane carries the back street on south through the orchard to
+      // the valley road.
+      lane: { x: (ROW.yards + STREET.east) / 2, z: GROUND.z[1] },
+    },
+    id: "enclosure.island-three" as const,
+    // Just past noon: the sun's image leans 16° along the valley, away
+    // from the falls (22° off overhead in all, the village being 15.8° up
+    // the valley's side), and its mirror's band reaches the village.
+    mirrorAngle: 53,
+    // The Old Valley, 1.3 km anti-sunward of Falls View Park and 1.1 km
+    // up the valley's side from its centre line; +x is sunward.
+    placement: { axial: 12_200, azimuth: 135.8, heading: -90, height: 0.16 },
+    version: 1 as const,
+  };
+  // The back street runs on south, level, as the orchard's lane to the
+  // ground's edge, where the orchard's grass is graded to meet it.
+  const LANE_OUT: Patch = {
+    x: [ENCLOSURE.clearing.lane.x - ORCHARD_LANE_WIDTH / 2, ENCLOSURE.clearing.lane.x + ORCHARD_LANE_WIDTH / 2],
+    z: [BACK_STREET.z[1], GROUND.z[1]],
+  };
+  const LAID: readonly Patch[] = [PLAYGROUND, ...ORCHARD, ...GREEN, FORECOURTS, YARDS, VERGE, LANE_ON, BACK_STREET, LANE_OUT];
   const CELL = { x: 13, z: 15 };
   for (let column = 0; column * CELL.x < GROUND.x[1] - GROUND.x[0]; column += 1) {
     for (let row = 0; row * CELL.z < GROUND.z[1] - GROUND.z[0]; row += 1) {
@@ -409,26 +442,38 @@ export function buildLongeronCrossingBlockout() {
   const KINK = 30;
   const WEAVE = 26;
 
-  box("lane-houses-north", "obstacleBlock", [KINK_X + 2, LANE_EAST], [0, HOUSE], [-FRONT - 7.2, -FRONT], {
-    label: "Terrace, north side of Market Lane",
-  });
-  box("lane-houses-south", "obstacleBlock", [KINK_X - 2, LANE_EAST], [0, HOUSE], [FRONT, FRONT + 7.2], {
-    label: "Terrace, south side of Market Lane",
-  });
-  // Side stalls, 2.4 m long: a counter with crates stacked beneath, under
-  // a canopy. Their fronts are the lane's edges.
+  // The terraces either side of the start are the kit's house rows: eaves
+  // 5.4 m up, each turned so its front doors open onto the lane.
+  const EAVES = 5.4;
+  const terrace = (id: string, x: Span, z: Span, yaw: number, label: string) =>
+    placed(
+      id,
+      "obstacleBlock",
+      { x: (x[0] + x[1]) / 2, y: EAVES / 2, z: (z[0] + z[1]) / 2 },
+      { x: x[1] - x[0], y: EAVES, z: z[1] - z[0] },
+      { x: 0, y: yaw, z: 0 },
+      { kit: "house-row", label },
+    );
+  terrace("lane-houses-north", [KINK_X + 2, LANE_EAST], [-FRONT - 7.2, -FRONT], 0, "Terrace, north side of Market Lane");
+  terrace("lane-houses-south", [KINK_X - 2, LANE_EAST], [FRONT, FRONT + 7.2], 180, "Terrace, south side of Market Lane");
+  // Side stalls, 2.4 m long: the kit's market stalls, each box its
+  // counter, its awning reaching out over the lane. Their fronts are the
+  // lane's edges, so the north side's face +Z and the south side's turn
+  // 180°.
   const STALL = 2.4;
   const stallCount = Math.floor((LANE_EAST - 1 - (KINK_X + 3)) / (STALL + 0.6));
   for (const [side, sign] of [["north", -1], ["south", 1]] as const) {
     for (let stall = 0; stall < stallCount; stall += 1) {
       const west = KINK_X + 3 + stall * (STALL + 0.6);
-      const id = `lane-stall-${side}-${stall + 1}`;
       const z: Span = sign < 0 ? [-FRONT, -OPEN] : [OPEN, FRONT];
-      box(id, "timber", [west, west + STALL], [0, 0.78], z, { label: "Stall, crates beneath" });
-      box(`${id}-canopy`, "verge", [west - 0.2, west + STALL + 0.2], [2.1, 2.2], [z[0] - (sign < 0 ? 0 : 0.6), z[1] + (sign < 0 ? 0.6 : 0)], {
-        label: "Stall canopy",
-        role: null,
-      });
+      placed(
+        `lane-stall-${side}-${stall + 1}`,
+        "obstacleBlock",
+        { x: west + STALL / 2, y: 0.39, z: (z[0] + z[1]) / 2 },
+        { x: STALL, y: 0.78, z: z[1] - z[0] },
+        { x: 0, y: sign < 0 ? 0 : 180, z: 0 },
+        { kit: "market-stall", label: "Market stall" },
+      );
     }
   }
   box("lane-chalk-line", "line", [LINE_X - 0.05, LINE_X + 0.05], [0, 0.004], [-OPEN, OPEN], {
@@ -2017,6 +2062,7 @@ export function buildLongeronCrossingBlockout() {
   // mown grass between it and the end yard.
   split(LANE_ON).forEach((patch, index) => lay(`lane-east-${index + 1}`, { finish: "asphalt", label: "Market Lane" }, patch));
   split(BACK_STREET).forEach((patch, index) => lay(`back-street-${index + 1}`, { finish: "asphalt", label: "Back street" }, patch));
+  lay("back-street-lane", { finish: "asphalt", label: "The orchard's lane, on from the back street" }, LANE_OUT);
   split(VERGE).forEach((patch, index) => lay(`lane-verge-${index + 1}`, MOWN, patch));
 
   // ------------------------------------------------------------- gates
@@ -2201,26 +2247,10 @@ export function buildLongeronCrossingBlockout() {
   return {
     checkpoints,
     courseId: "longeron-crossing",
-    enclosure: {
-      clearing: {
-        footprint: {
-          max: { x: GROUND.x[1], z: GROUND.z[1] },
-          min: { x: GROUND.x[0], z: GROUND.z[0] },
-        },
-      },
-      id: "enclosure.island-three",
-      // Just past noon: the sun's image leans 16° along the valley, away
-      // from the falls (22° off overhead in all, the village being 15.8° up
-      // the valley's side), and its mirror's band reaches the village.
-      mirrorAngle: 53,
-      // The Old Valley, 1.3 km anti-sunward of Falls View Park and 1.1 km
-      // up the valley's side from its centre line; +x is sunward.
-      placement: { axial: 12_200, azimuth: 135.8, heading: -90, height: 0.16 },
-      version: 1,
-    },
+    enclosure: ENCLOSURE,
     name: "Longeron Crossing",
     objects,
-    schemaVersion: 14,
+    schemaVersion: 15,
     start: {
       // The chalk line on Market Lane, crossed heading west.
       gateHalfExtents: vector(FRONT, 1.5, 0.4),

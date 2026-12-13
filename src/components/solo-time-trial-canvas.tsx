@@ -57,11 +57,11 @@ import {
   getAudioWheel,
   getBodyScrapeLevel,
   getContactObjectId,
-  getImpactMaterial,
   getMotorAudioState,
   getRaceCue,
   ImpactAudioGate,
   LandingAudioDetector,
+  getObjectImpactMaterial,
   PARK_IMPACT_MATERIALS,
   resolveImpactMaterial,
   SILENT_MOTOR,
@@ -111,10 +111,13 @@ import {
   getCourseWaterVolumes,
   isUnderCourseWater,
 } from "@/game/course/course-water";
-import { loadCourseSurfaceImages } from "@/game/course/course-surface-textures";
+import { loadCourseKitImages, loadCourseSurfaceImages } from "@/game/course/course-surface-textures";
+import { getCourseClearingLane } from "@/game/course/course-clearing";
+import { addCourseOrchard, loadCourseOrchardImages } from "@/game/course/course-orchard-scene";
 import {
   type CourseDocument,
   getCourseStartTransform,
+  isCourseBuildingKit,
   ROUGH_COURSE_DOCUMENT,
 } from "@/game/course/course-document";
 import {
@@ -1045,9 +1048,12 @@ export function SoloTimeTrialCanvas({
 
     const initializeScene = async () => {
       // The race waits for the scanned finishes so they never pop in.
-      const [, courseSurfaceImages] = await Promise.all([
+      const drawsKit = COURSE_DOCUMENT.objects.some(isCourseBuildingKit);
+      const [, courseSurfaceImages, orchardImages, kitImages] = await Promise.all([
         loadAmmoPhysics(),
         loadCourseSurfaceImages(),
+        getCourseClearingLane(COURSE_DOCUMENT.enclosure) ? loadCourseOrchardImages() : null,
+        drawsKit ? loadCourseKitImages() : null,
       ]);
       const loadedAt = performance.now();
 
@@ -1164,6 +1170,7 @@ export function SoloTimeTrialCanvas({
       );
       runtime.addCleanup(() => courseSurfaces.destroy());
       if (courseSurfaceImages) courseSurfaces.useScans(courseSurfaceImages);
+      if (kitImages) courseSurfaces.useKitScans(kitImages);
       const courseWater = getCourseWaterVolumes(COURSE_DOCUMENT);
       const obstacleBarrelMaterial = courseSurfaces.materials.obstacleBarrel;
 
@@ -1268,6 +1275,7 @@ export function SoloTimeTrialCanvas({
       const parkLater = countdownHeldRef.current;
       const trees = addCourseTrees(app, COURSE_DOCUMENT, {
         colliders: true,
+        kit: drawsKit ? courseSurfaces.kitMaterials() : undefined,
         materials: treeMaterials,
         parkLater,
         surfaces: courseSurfaces.materials,
@@ -1288,7 +1296,8 @@ export function SoloTimeTrialCanvas({
         if (courseLoose?.movingIds.has(id)) return;
         entity.forEach((node) => {
           const visual = (node as pc.Entity).render ?? (node as pc.Entity).model;
-          if (visual) visual.batchGroupId = courseBatch.id;
+          // A kit building's box keeps only its collision.
+          if (visual?.enabled) visual.batchGroupId = courseBatch.id;
         });
       });
       // Loose things draw in one moving batch per finish, as the kart does,
@@ -1304,16 +1313,32 @@ export function SoloTimeTrialCanvas({
       );
       // The habitat floor around the course, in its clearing, and its
       // fence; the ground and posts batch with the course's finishes.
+      // A village's clearing is an orchard: its grass, lane, and gate are
+      // laid with the clearing; its trees and their shade grow later.
+      const orchard = addCourseOrchard(app, COURSE_DOCUMENT, {
+        grass: courseSurfaces.materials.orchardGrass,
+        images: orchardImages,
+      });
+      if (orchard) {
+        runtime.addCleanup(() => orchard.destroy());
+        // With no loading screen, it stands from the start, as the park does.
+        if (!parkLater) orchard.grow();
+      }
       const clearing = addCourseClearing(app, COURSE_DOCUMENT, {
-        lawn: courseSurfaces.materials.baseLawn,
+        asphalt: courseSurfaces.materials.asphalt,
+        lawn: orchard ? courseSurfaces.materials.orchardGrass : courseSurfaces.materials.baseLawn,
         steel: courseSurfaces.materials.steel,
         surfaceResolver,
+        timber: courseSurfaces.materials.timber,
       });
       if (clearing) {
         runtime.addCleanup(() => clearing.destroy());
         clearing.batched.forEach((entity) => {
           if (entity.render) entity.render.batchGroupId = courseBatch.id;
         });
+        // A village's floor slabs grow with the park; with no loading
+        // screen, they stand from the start, as the park does.
+        if (!parkLater) clearing.grow();
       }
 
       function syncObstacleCollision(
@@ -2463,7 +2488,7 @@ export function SoloTimeTrialCanvas({
         }
         const role = object.collision?.role;
         if (!role) return;
-        const material = getImpactMaterial(object.visual.material);
+        const material = getObjectImpactMaterial(object);
         if (role === "solid-obstacle") {
           solidImpactMaterials.set(object.id, material);
         } else {
@@ -4938,7 +4963,18 @@ export function SoloTimeTrialCanvas({
           const budget = document.hidden
             ? Infinity
             : Math.max(PARK_SLICE_MS, (performance.now() - parkSliceEnded) / 2);
-          const stands = trees.growPark(budget);
+          // The orchard grows alongside it, a step a slice and more in
+          // what the slice has left.
+          const sliceStart = performance.now();
+          const parkStands = trees.growPark(budget);
+          const orchardStands =
+            orchard?.grow(budget - (performance.now() - sliceStart)) ?? true;
+          // Then the village's floor slabs, in what is left: all stand
+          // before the race is ready, as the trunks' colliders do.
+          const stands =
+            parkStands &&
+            orchardStands &&
+            (clearing?.grow(budget - (performance.now() - sliceStart)) ?? true);
           parkSliceEnded = performance.now();
           if (!stands) {
             parkTimer = window.setTimeout(growPark);

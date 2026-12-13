@@ -3,11 +3,16 @@ import { expect, test } from "@playwright/test";
 import {
   COURSE_CLEARING_FENCE,
   COURSE_CLEARING_GROUND,
+  COURSE_CLEARING_VERGE,
+  getClearingFloor,
+  getClearingFootprint,
+  getClearingGround,
   getCourseClearingFence,
   getCourseClearingGround,
 } from "../src/game/course/course-clearing";
 import {
   FALLS_VIEW_PARK_DOCUMENT,
+  LONGERON_CROSSING_DOCUMENT,
   ROUGH_COURSE_DOCUMENT,
 } from "../src/game/course/course-document";
 import { CLEARING_RADIUS } from "../src/game/enclosure/habitat-land";
@@ -150,6 +155,101 @@ test("closes the clearing with a fence standing on the floor", () => {
   for (const x of [footprint.min.x, footprint.max.x]) {
     for (const z of [footprint.min.z, footprint.max.z]) {
       expect(Math.hypot(x, z)).toBeLessThan(COURSE_CLEARING_FENCE.radius - 10);
+    }
+  }
+});
+
+test("grades a village's verge from the course's level to the floor", () => {
+  const village = LONGERON_CROSSING_DOCUMENT.enclosure;
+  const { ground, lift } = getClearingGround(village);
+  const floorAt = getClearingFloor(village).floor;
+  const { a: [a0, a1], s: [s0, s1] } = getClearingFootprint(village)!;
+  const { width } = COURSE_CLEARING_VERGE;
+  // Rays straight out from each side, and fanned out from each corner.
+  const rays: [number, number, number, number][] = [];
+  for (let k = 0; k <= 20; k++) {
+    const a = a0 + ((a1 - a0) * k) / 20;
+    const s = s0 + ((s1 - s0) * k) / 20;
+    rays.push([a, s0, 0, -1], [a, s1, 0, 1], [a0, s, -1, 0], [a1, s, 1, 0]);
+  }
+  for (let k = 0; k <= 8; k++) {
+    const turn = (k / 8) * (Math.PI / 2);
+    const [c, d] = [Math.cos(turn), Math.sin(turn)];
+    rays.push([a1, s1, c, d], [a0, s1, -c, d], [a0, s0, -c, -d], [a1, s0, c, -d]);
+  }
+  let level = 0;
+  let farthest = 0;
+  let rising = 0;
+  for (const [a, s, da, ds] of rays) {
+    // Level with the course's ground at the footprint's edge...
+    level = Math.max(level, Math.abs(ground(a, s).y));
+    // ...on the floor's own curve at the verge's outer end and beyond...
+    for (const d of [width, width + 2]) {
+      const [x, z] = [a + da * d, s + ds * d];
+      farthest = Math.max(farthest, Math.abs(ground(x, z).y - floorAt(x, z).y));
+    }
+    // ...and easing monotonically between.
+    let before = Math.abs(lift(a, s));
+    for (let d = 0.05; d <= width; d += 0.05) {
+      const now = Math.abs(lift(a + da * d, s + ds * d));
+      rising = Math.max(rising, now - before);
+      before = now;
+    }
+  }
+  expect(level).toBeLessThan(1e-9);
+  expect(farthest).toBe(0);
+  expect(rising).toBeLessThanOrEqual(1e-12);
+  // A park's ground is its floor.
+  const park = getClearingGround(enclosure);
+  expect(park.ground(40, -60)).toEqual(floor(40, -60));
+
+  // The drawn grass lies on the grade, and the slabs carry a kart across it
+  // with no step: along lines across each side and a corner, the slabs' tops
+  // never step more than 5 mm off the grade's own rise in 2 cm.
+  const graded = getCourseClearingGround(village)!;
+  const { frame, radius: villageRadius } = getClearingFloor(village);
+  for (let i = 0; i < graded.positions.length; i += 3) {
+    const [x, y, z] = [graded.positions[i]!, graded.positions[i + 1]!, graded.positions[i + 2]!];
+    const a = x * frame.sunward.x + z * frame.sunward.z;
+    const s = villageRadius * Math.asin((x * frame.spinward.x + z * frame.spinward.z) / villageRadius);
+    expect(Math.abs(ground(a, s).y - y)).toBeLessThan(1e-6);
+  }
+  const slabs = graded.pieces.map((piece) => ({ piece, top: along(piece.center, piece.up, piece.halfExtents.y) }));
+  const height = (x: number, z: number) => {
+    let best = -Infinity;
+    const { max, min } = village.clearing!.footprint;
+    if (x >= min.x && x <= max.x && z >= min.z && z <= max.z) best = 0;
+    for (const { piece, top } of slabs) {
+      const y = top.y - (piece.up.x * (x - top.x) + piece.up.z * (z - top.z)) / piece.up.y;
+      const offset = sub({ x, y, z }, top);
+      if (
+        Math.abs(dot(offset, piece.right)) <= piece.halfExtents.x + 1e-4 &&
+        Math.abs(dot(offset, piece.forward)) <= piece.halfExtents.z + 1e-4
+      ) {
+        best = Math.max(best, y);
+      }
+    }
+    return best;
+  };
+  for (const [from, to] of [
+    [[60, s0 + 2], [60, s0 - width - 2]],
+    [[60, s1 - 2], [60, s1 + width + 2]],
+    [[a0 + 2, 10], [a0 - width - 2, 10]],
+    [[a1 - 2, -60], [a1 + width + 2, -60]],
+    [[a1 - 2, s0 + 2], [a1 + 7, s0 - 7]],
+  ] as const) {
+    let previous = NaN;
+    let previousGround = NaN;
+    const steps = Math.round(Math.hypot(to[0] - from[0], to[1] - from[1]) / 0.02);
+    for (let k = 0; k <= steps; k++) {
+      const point = ground(from[0] + ((to[0] - from[0]) * k) / steps, from[1] + ((to[1] - from[1]) * k) / steps);
+      const y = height(point.x, point.z);
+      expect(y, `supported at ${point.x}, ${point.z}`).toBeGreaterThan(-Infinity);
+      if (!Number.isNaN(previous)) {
+        expect(Math.abs(y - previous - (point.y - previousGround)), `at ${point.x}, ${point.z}`).toBeLessThan(0.005);
+      }
+      previous = y;
+      previousGround = point.y;
     }
   }
 });
