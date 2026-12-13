@@ -77,6 +77,9 @@ own editor commands or persistence UI.
   toward the falls, and +z toward the valley's centre line; Market Lane's
   centre line is z 0 and its chalk line is at x 88. Each group of objects
   carries a comment saying who put it there and why.
+- `src/game/enclosure/course-sites.ts` keeps each valley course's
+  enclosure, so the others in its valley show it in their distant view;
+  `tests/course-sites.spec.ts` fails until a site is updated with its seed.
 - `src/game/course/course-clearing.ts` builds the habitat floor of a course's
   clearing from the enclosure model: outside the course's footprint, out to
   the clearing's 220 m edge, strips across the curve at most 10 m wide (their

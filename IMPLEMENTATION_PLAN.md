@@ -401,10 +401,10 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
   - **Site.** A new village on Falls View Park's own valley floor, 1.3 km
     anti-sunward of the park and 1.1 km up the valley's side from its
     centre line (axial 12,200 m, azimuth 135.8°), on level ground at 1 g.
-    Each course shows in the distance from the other. It races just past
-    noon (mirror angle 53°, the first whole degree at which its mirror's
-    band reaches the site), so it has sun shadows where the park has
-    floodlights.
+    Each course shows in the distance from the other. It races in the
+    early afternoon (mirror angle 56°, at which its mirror's band reaches
+    both the village and the park), so it has sun shadows where the park
+    has floodlights.
   - **The valleys.** Each valley has its own character and its own
     radio-control skill
     ([Island Three](docs/island-three.md#the-three-valleys)). All three
@@ -689,9 +689,10 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
     street runs on to meet it. The orchard's grass is graded over 8 m to
     meet the village's ground level on every side, so no edge stands as a
     step. Parks are unchanged.
-  - **Light.** Just past noon, as sited. Pale walls carry the shade;
-    roofed but open places stay on daylight; rooms get their own lamps,
-    on by day, with the house in PR 8.8.
+  - **Light.** Just past noon, as sited (moved to the early afternoon
+    in PR 8.8.1). Pale walls carry the shade; roofed but open places
+    stay on daylight; rooms get their own lamps, on by day, with the
+    house in PR 8.8.
   - **Phone allowances for the whole village:** the first frame inside
     its budget, the race ready inside 1,500 ms, at most 30 more draw
     calls than the boxes drew (an 87 median, 104 at most) and 150,000
@@ -714,13 +715,21 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
     crossbeam. Its light becomes the tunnel's own ceiling lamp, filling
     the gap in the row over the start. The line, the taped grid, and the
     start gate stay, and the park keeps its leaderboard.
-  - **Each course is painted into the other's distant view,** with no
-    draw calls: its clearing on flattened ground, a small top-down picture
-    made from its seed, and a village's lamps at dusk. Buildings in 3D
-    only if a render reads flat.
+  - **Each course shows in the other's distant view,** with no new draw
+    calls. Renders showed that flat paint does not read at 1.7 km, so
+    only what has height or light is shown: the hills lie flat at both
+    sites and low along a vale between them, the park's ring of trees
+    stands in the village's view, and the village's street lamps show as
+    points of light from the park at dusk. A top-down picture of each
+    course was tried and dropped.
+  - **Longeron Crossing's hour moves** from mirror angle 53° to 56°, so
+    its daylight reaches the park and the falls beyond it. Its streets
+    look the same at both.
+  - **A floodlit field moves** out of the village's orchard, which
+    changes every course's view of the valley at dusk.
   - **Rollout:** deploy, reset Falls View Park to its seed from the
-    deployed `main`, and publish it with New leaderboard off. A guest's own best kept on a device is
-    dropped by any republish.
+    deployed `main`, and publish it with New leaderboard off. A guest's
+    own best kept on a device is dropped by any republish.
 - [ ] PR 8.8.2: A trial of modelled objects. Three borrowed objects where
       boxes look worst (a sack, a basket of apples, a ladder) stand fixed
       on Market Lane by the start, each built twice: from the course's

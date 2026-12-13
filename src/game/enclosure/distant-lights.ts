@@ -1,11 +1,13 @@
 import { BRIDGE, bridgeCableHeight } from "./enclosure-structures";
-import { FALLS_LAKE, PARK } from "./habitat-land";
-import { NEUTRAL_WHITE, WARM_WHITE } from "./island-three";
+import { type CourseSite, getValleyPlace } from "./course-sites";
+import { FALLS_LAKE, hash, PARK } from "./habitat-land";
+import { getEnclosureFrame, NEUTRAL_WHITE, WARM_WHITE } from "./island-three";
 
 /**
  * Lights seen across Island Three at dusk, drawn as points: the falls
  * bridge's cable necklace, deck lamps, and tower beacons, and a few floodlit
- * sports fields up the valley sides and across the cylinder. Each instance
+ * sports fields up the valley sides and across the cylinder, and the street
+ * lamps of the valley's other course if it is a village. Each instance
  * is (axial, across, height above the ground, candela toward the viewer)
  * and (linear colour at unit luminance, valley index); the land's own
  * street lamps are drawn by the land shader instead. Fields stand on dry
@@ -23,9 +25,13 @@ const BEACON_CANDELA = 2_000;
 const FIELD_CANDELA = 50_000;
 const LAMP_SPACING = 40;
 
-/** Floodlit fields: valley, axial, across, in metres; four masts on each. */
-const FIELDS = [
-  [1, 12_400, 1_250],
+/**
+ * Floodlit fields: valley, axial, across, in metres; four masts on each.
+ * They stand at least 1,000 m from every course site in their valley
+ * (course-sites.ts), clear of its clearing and the land around it.
+ */
+export const FIELDS = [
+  [1, 11_000, 1_250],
   [1, 14_300, -1_400],
   [1, 11_600, -1_650],
   [0, 11_000, 600],
@@ -102,8 +108,43 @@ function fieldLights(): Light[] {
   );
 }
 
-export function createDistantLights() {
-  const lights = [...bridgeLights(), ...fieldLights()];
+// A village's street lamps, seen from afar: about one to each 30 m square
+// of its footprint, on 5 m posts.
+const VILLAGE_LAMP = { candela: 2_000, height: 5, spacing: 30 };
+
+/**
+ * The street lamps of a village seen from the valley's other course, one
+ * in each cell of its footprint; none for a park. Like every light here,
+ * drawn only while the lamps are on.
+ */
+function villageLights(site: CourseSite): Light[] {
+  const { clearing } = site.enclosure;
+  if (clearing?.setting !== "village") return [];
+  const frame = getEnclosureFrame(site.enclosure);
+  const { across, axial, valley } = getValleyPlace(site.enclosure);
+  const { max, min } = clearing.footprint;
+  const columns = Math.max(1, Math.round((max.x - min.x) / VILLAGE_LAMP.spacing));
+  const rows = Math.max(1, Math.round((max.z - min.z) / VILLAGE_LAMP.spacing));
+  const lights: Light[] = [];
+  for (let cx = 0; cx < columns; cx++) {
+    for (let cz = 0; cz < rows; cz++) {
+      const x = min.x + ((cx + 0.2 + 0.6 * hash(cx + 5, cz)) * (max.x - min.x)) / columns;
+      const z = min.z + ((cz + 0.2 + 0.6 * hash(cx, cz + 11)) * (max.z - min.z)) / rows;
+      lights.push({
+        across: across + x * frame.spinward.x + z * frame.spinward.z,
+        axial: axial + x * frame.sunward.x + z * frame.sunward.z,
+        candela: VILLAGE_LAMP.candela,
+        colour: WARM_WHITE,
+        height: VILLAGE_LAMP.height,
+        valley,
+      });
+    }
+  }
+  return lights;
+}
+
+export function createDistantLights(other: CourseSite | null = null) {
+  const lights = [...bridgeLights(), ...fieldLights(), ...(other ? villageLights(other) : [])];
   return new Float32Array(
     lights.flatMap((light) => [
       light.axial,

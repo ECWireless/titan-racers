@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-import { createDistantLights } from "../src/game/enclosure/distant-lights";
+import { COURSE_SITES, getValleyPlace } from "../src/game/enclosure/course-sites";
+import { createDistantLights, FIELDS } from "../src/game/enclosure/distant-lights";
 import { waterEdge } from "../src/game/enclosure/habitat-land";
 import {
   getEnclosureFrame,
@@ -103,5 +104,13 @@ test("lights the falls bridge and a few floodlit fields clear of water", () => {
   expect(fields).toHaveLength(24);
   for (const [axial, across, , , , , , valley] of fields) {
     expect(waterEdge(axial!, across!, valley! + 1)).toBeGreaterThan(0);
+  }
+  // Each field stands well clear of every course site in its valley.
+  for (const [valley, axial, across] of FIELDS) {
+    for (const { courseId, enclosure } of COURSE_SITES) {
+      const site = getValleyPlace(enclosure);
+      if (site.valley !== valley) continue;
+      expect(Math.hypot(axial - site.axial, across - site.across), courseId).toBeGreaterThanOrEqual(1_000);
+    }
   }
 });
