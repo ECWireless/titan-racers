@@ -674,3 +674,30 @@ rendering), inside the 436 ms budget, and the race was ready after 784 ms
 against 467 ms. After this reading the review dropped a nearness check, so
 the tires are now placed before every physics substep even with nothing
 light near: about 50 Ammo calls a substep, not measured on the phone.
+
+PR 8.7 was measured on the iPhone with one warm two-lap race on Longeron
+Crossing with the Balanced kart on a production build of `main`, then one
+on the branch, in one sitting, each after a reload and neither with a
+ghost. Market Lane's two house rows, its 16 stalls, and the orchard (3,932
+card trees, the lane, the gate, and the graded verge) add four to five
+draws (a 92 median and 108 at most, 51 forward and 53 in shadow, against 87
+and 104, 45 and 52) and leave frame time (17 ms median, p95 18 ms) and
+hitches (none) unchanged. CPU work read 3 ms, p95 4 ms, against 2 ms and
+3 ms: one step of the readout, and what PR 8.5.4's `main` read. The first
+frame took 387 ms against 306 ms (255 against 195 ms building, 132 against
+111 ms rendering), inside the 436 ms budget. The kit's estimate for the
+course is 25,936 triangles of the 150,000 allowed.
+
+The race was ready after 1,196 ms against 630 ms: 566 ms later, where the
+PR had allowed itself 100 ms. Nothing of it shows, because the loading
+screen holds for 2,500 ms and both races were revealed at 2,501–2,502 ms.
+The lead accepted it, and the allowance became a race ready inside
+1,500 ms. An earlier reading of the branch, before the review's fixes and
+after longer on the home screen, was ready after 986 ms. On a desktop
+with software rendering, in one pass, the stage that builds the kit takes
+125–160 ms, the orchard 43–55 ms, and the village's 1,828 ground slabs
+70–82 ms (Falls View Park has 678). If PR 8.8's village needs the time
+back, prepare the orchard while the home screen idles, then cut the ground
+collision into fewer bodies. No room race was measured: the PR changes
+nothing a room exchanges, and the reading PR 8.6.1 left owed moves to
+PR 8.10.
