@@ -37,6 +37,12 @@ export const ORCHARD_LANE_ASPHALT = [0.0932, 0.1122, 0.126] as const;
 /** Hills settle flat around a course, rising fully beyond this range. */
 export const FLAT_AROUND_COURSE = { from: CLEARING_RADIUS + 150, to: CLEARING_RADIUS + 450 };
 /**
+ * Between a valley's two courses the hills keep only this much of their
+ * height within `from` of the line joining them, rising fully beyond `to`,
+ * so each course sees the other over a low vale.
+ */
+export const VALE_BETWEEN_COURSES = { from: 150, keep: 0.25, to: 450 };
+/**
  * Real trees stand within this distance of the course; beyond it the woods'
  * canopy rises as relief instead, fading in over the outer band.
  */

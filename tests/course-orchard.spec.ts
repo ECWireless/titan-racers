@@ -277,30 +277,40 @@ test("leaves a park's light and trees exactly as they were", () => {
   }
 });
 
-test("a village's shell shader differs from a park's only where the orchard replaces it", async () => {
+test("a shell shader carries only its courses' clearings", async () => {
   // The enclosure view imports its tree images, which a node spec cannot
   // load: stand them in before importing it.
   const extensions = (Module as unknown as { _extensions: Record<string, (module: { exports: unknown }) => void> })._extensions;
   for (const extension of [".jpg", ".png"]) {
     extensions[extension] = (module) => (module.exports = { __esModule: true, default: { src: "" } });
   }
-  const { ENCLOSURE_SHELL_PS, SHELL_PARK_CLEARING } = await import("../src/game/enclosure/enclosure-view");
-  const { park, village } = ENCLOSURE_SHELL_PS;
+  const { getEnclosureShellPS } = await import("../src/game/enclosure/enclosure-view");
   const MAIN = "void main(void) {";
-  // The park's clearing, once, and nothing of the orchard.
-  expect(park.split(SHELL_PARK_CLEARING)).toHaveLength(2);
+  // A park with no other course: its own clearing, once, and nothing of
+  // the orchard or another course.
+  const park = getEnclosureShellPS("park", null);
   expect(park.split(MAIN)).toHaveLength(2);
+  expect(park.split("parkClearing(")).toHaveLength(3);
   expect(park).not.toContain("orchard(");
-  // Before main(), the village only adds the orchard's code.
-  const [parkHead, parkBody] = park.split(MAIN) as [string, string];
-  const [villageHead, villageBody] = village.split(MAIN) as [string, string];
-  expect(villageHead.startsWith(parkHead)).toBe(true);
-  expect(villageHead.slice(parkHead.length)).toContain("vec3 orchard(");
-  // Within it, only the park's clearing gives way to the orchard.
-  const [before, after] = parkBody.split(SHELL_PARK_CLEARING) as [string, string];
-  expect(villageBody.startsWith(before)).toBe(true);
-  expect(villageBody.endsWith(after)).toBe(true);
-  const replaced = villageBody.slice(before.length, villageBody.length - after.length);
-  expect(replaced).toContain("albedo = orchard(albedo, offset, pixel, l.road);");
-  expect(replaced).not.toContain("beltCover");
+  expect(park).not.toContain("otherOffset");
+  expect(park).not.toContain("#define OTHER_COURSE");
+  // A village alone paints its orchard in place of the park's clearing.
+  const village = getEnclosureShellPS("village", null);
+  expect(village).toContain("albedo = orchard(albedo, offset, pixel, l.road, uLane, uLaneRoad);");
+  expect(village).not.toContain("parkClearing(");
+  expect(village).not.toContain("#define OTHER_COURSE");
+  for (const own of ["park", "village"] as const) {
+    for (const other of ["park", "village"] as const) {
+      const seen = getEnclosureShellPS(own, other);
+      // The other course adds its ground (OTHER_COURSE), its clearing's
+      // paint, and its lane for a village.
+      expect(seen).toContain("#define OTHER_COURSE");
+      expect(seen.includes("uOtherLane"), `${own} seeing a ${other}`).toBe(other === "village");
+      expect(seen).toContain(
+        other === "park"
+          ? "albedo = parkClearing(albedo, otherOffset, pixel, l, q, seed);"
+          : "albedo = orchard(albedo, otherOffset, pixel, l.road, uOtherLane, uOtherLaneRoad);",
+      );
+    }
+  }
 });

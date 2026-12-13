@@ -672,13 +672,15 @@ const INSTANCE_STRIDE = 8;
 /**
  * Real trees within reach of the course, where the land shader paints them:
  * the belt around its clearing, the woods, and single park trees, each a
- * baked species billboard.
+ * baked species billboard. Given the clearing of the valley's other course
+ * when it is a park, its belt is planted too, after all the rest.
  */
 export function createTreeInstances(
   clearing: { axial: number; across: number },
   seed: number,
   valleyHalfWidth: number,
   lane: ReturnType<typeof getVillageLane> = null,
+  otherPark: { axial: number; across: number } | null = null,
 ) {
   const trees: number[] = [];
   const broadleaves = TREE_SPECIES.map((_, index) => index).filter(
@@ -705,20 +707,22 @@ export function createTreeInstances(
     Math.abs(qy) < valleyHalfWidth - 40;
 
   // The belt, in a jittered 9 m grid. A village's orchard (drawn with its
-  // course) stands in its place.
+  // course) stands in its place. The valley's other park keeps its belt
+  // too, so its ring of trees stands up in the distant view.
   const beltCell = 9;
-  if (!lane) {
+  const belt = (around: { axial: number; across: number }) => {
     for (let cx = -BELT_REACH; cx < BELT_REACH; cx += beltCell) {
       for (let cy = -BELT_REACH; cy < BELT_REACH; cy += beltCell) {
         const dx = cx + beltCell * (0.15 + 0.7 * hash(cx + 41, cy));
         const dy = cy + beltCell * (0.15 + 0.7 * hash(cx, cy + 41));
         if (beltCover(dx, dy) < 0.5) continue;
-        const qx = clearing.axial + dx;
-        const qy = clearing.across + dy;
+        const qx = around.axial + dx;
+        const qy = around.across + dy;
         if (clear(qx, qy, 6)) plant(qx, qy, "belt");
       }
     }
-  }
+  };
+  if (!lane) belt(clearing);
 
   // Beyond a village's orchard, and clear of its lane to the road.
   const offLane = (dx: number, dy: number) => {
@@ -765,6 +769,7 @@ export function createTreeInstances(
       if (inReach(qx, qy) && clear(qx, qy, 0) && unbuilt(qx, qy)) plant(qx, qy, "park");
     }
   }
+  if (otherPark) belt(otherPark);
   return new Float32Array(trees);
 }
 

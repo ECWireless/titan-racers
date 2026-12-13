@@ -92,7 +92,15 @@ own:
   the course the woods and park trees are real trees, 10–24 m tall: three
   broadleaves and a fir, each a billboard baked from a scanned tree that
   turns to face the camera ([tree billboards](visual-identity.md#tree-billboards)).
-  Beyond, the woods' canopy rises 12 m as relief. A village's clearing is
+  Beyond, the woods' canopy rises 12 m as relief. A valley's two courses
+  show in each other's view (each course's site is kept in
+  `src/game/enclosure/course-sites.ts`, pinned to its seed by a test). The
+  hills lie flat around the other course too, and settle to a quarter of
+  their height in a low vale along the line between the two, so each sees
+  the other over it. Only what reads from 1.7 km shows: a park is its lawn
+  and its ring of trees, standing as real trees; a village is its
+  orchard's edge and lane, and at dusk its street lamps as points of
+  light. The course inside is not drawn. A village's clearing is
   an apple orchard in place of the lawn and its ring: long grass and rows
   of apple trees 3.3–4.1 m high out to 262 m, the rows running along a 3 m lane that
   leaves the village, passes the fence at a timber field gate, and runs on
@@ -237,7 +245,9 @@ toward the window darkens the habitat the same way.
 - Brighter lights carry through the dusk haze from kilometres away: the falls
   bridge's necklace of lamps along its main cables, its deck lamps, and red
   beacons on its towers; a few floodlit sports fields up the valley sides
-  and across the cylinder; and the falls themselves, floodlit to about
+  and across the cylinder, each at least 1,000 m from any course in its
+  valley; the street lamps of a village seen from its valley's other
+  course; and the falls themselves, floodlit to about
   300 lux like a landmark (`src/game/enclosure/distant-lights.ts`).
 - A course has at most twelve floodlights, as a lit circuit has: 12 m
   masts with a sports floodlight of about 250,000 cd in neutral

@@ -391,10 +391,11 @@ export function buildLongeronCrossingBlockout() {
       lane: { x: (ROW.yards + STREET.east) / 2, z: GROUND.z[1] },
     },
     id: "enclosure.island-three" as const,
-    // Just past noon: the sun's image leans 16° along the valley, away
-    // from the falls (22° off overhead in all, the village being 15.8° up
-    // the valley's side), and its mirror's band reaches the village.
-    mirrorAngle: 53,
+    // Early afternoon: the sun's image leans 22° along the valley, away
+    // from the falls (27° off overhead in all, the village being 15.8° up
+    // the valley's side), and its mirror's band reaches both the village
+    // and Falls View Park, which it sees 1.7 km away.
+    mirrorAngle: 56,
     // The Old Valley, 1.3 km anti-sunward of Falls View Park and 1.1 km
     // up the valley's side from its centre line; +x is sunward.
     placement: { axial: 12_200, azimuth: 135.8, heading: -90, height: 0.16 },

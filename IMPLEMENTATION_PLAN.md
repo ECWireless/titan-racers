@@ -20,7 +20,7 @@ accepted; the app, README, and durable docs take over from there.
   the Phase 6 closeout, the Phase 6 addendum #71–#76, and #77–#80 with
   Phase 7's integration review).
 - **Now:** Phase 8's second official course, Longeron Crossing; next,
-  PR 8.8, dressing.
+  PR 8.8.2, a trial of modelled objects.
 - **Next:** Phase 9, starting with PR 9.1, Steam Deck.
 
 ## Guiding Decisions
@@ -401,10 +401,10 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
   - **Site.** A new village on Falls View Park's own valley floor, 1.3 km
     anti-sunward of the park and 1.1 km up the valley's side from its
     centre line (axial 12,200 m, azimuth 135.8°), on level ground at 1 g.
-    Each course shows in the distance from the other. It races just past
-    noon (mirror angle 53°, the first whole degree at which its mirror's
-    band reaches the site), so it has sun shadows where the park has
-    floodlights.
+    Each course shows in the distance from the other. It races in the
+    early afternoon (mirror angle 56°, at which its mirror's band reaches
+    both the village and the park), so it has sun shadows where the park
+    has floodlights.
   - **The valleys.** Each valley has its own character and its own
     radio-control skill
     ([Island Three](docs/island-three.md#the-three-valleys)). All three
@@ -689,9 +689,10 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
     street runs on to meet it. The orchard's grass is graded over 8 m to
     meet the village's ground level on every side, so no edge stands as a
     step. Parks are unchanged.
-  - **Light.** Just past noon, as sited. Pale walls carry the shade;
-    roofed but open places stay on daylight; rooms get their own lamps,
-    on by day, with the house in PR 8.8.
+  - **Light.** Just past noon, as sited (moved to the early afternoon
+    in PR 8.8.1). Pale walls carry the shade; roofed but open places
+    stay on daylight; rooms get their own lamps, on by day, with the
+    house in PR 8.8.
   - **Phone allowances for the whole village:** the first frame inside
     its budget, the race ready inside 1,500 ms, at most 30 more draw
     calls than the boxes drew (an 87 median, 104 at most) and 150,000
@@ -701,25 +702,71 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
     rows, its stalls, and the orchard measured 566 ms over, with nothing
     for the player to see, and inside every other allowance
     (`docs/visual-identity.md`).
-- [ ] PR 8.8: Dressing. The village built from the kit, with the youth's
-      borrowed objects; each course painted into the other's distant
-      view; and Falls View Park's timing portal removed (its post, clamp,
-      and crossbeam go, its work light hangs from the ceiling, and the park
-      keeps its leaderboard), so both courses' races look unsanctioned.
-      Market Lane's stalls move off the houses' doors and front steps,
-      where PR 8.7 left them standing. The village holds PR 8.7's phone
-      allowances; if the race ready nears 1,500 ms, prepare the orchard
-      while the home screen idles, then cut the village's ground
-      collision into fewer bodies.
-  - **A trial of modelled objects.** Three borrowed objects where boxes
-    look worst (a sack, a basket of apples, a ladder) are also built by
-    Blender scripts, kept as their source as the CAD parts' are, and
-    compared in the game with their box versions on look, triangles, and
-    draw calls. The better of each stays. A modelled object needs a
-    course object that draws a mesh over a simple collision shape. The
-    kit, the orchard, and kart parts stay built in code and CAD, and no
-    AI model generator is used: they call outside services, cost money,
-    and work against one identity.
+- [ ] PR 8.8: Dressing, debriefed 2026-12-13 as four PRs, so both
+      courses' races look unsanctioned and the village stops being a
+      blockout. Nothing a kart can touch moves to suit the kit: where a box
+      does not fit, the kit widens a limit or gains a variant. The village
+      holds PR 8.7's phone allowances, and modelled objects share the
+      kit's 150,000 triangles; if the race ready nears 1,500 ms, prepare
+      the orchard while the home screen idles, then cut the village's
+      ground collision into fewer bodies.
+- [x] PR 8.8.1: The park's portal and the distant views.
+  - **Falls View Park's timing portal goes:** its post, clamp, and
+    crossbeam. Its light becomes the tunnel's own ceiling lamp, filling
+    the gap in the row over the start. The line, the taped grid, and the
+    start gate stay, and the park keeps its leaderboard.
+  - **Each course shows in the other's distant view,** with no new draw
+    calls. The land paints each clearing (the park's lawn, the village's
+    orchard edge and lane), but renders showed that flat paint does not
+    read at 1.7 km, so height and light carry the view: the hills lie
+    flat at both sites and low along a vale between them, the park's ring
+    of trees stands in the village's view, and the village's street lamps
+    show as points of light from the park at dusk. A top-down picture of
+    each course was tried and dropped.
+  - **Longeron Crossing's hour moves** from mirror angle 53° to 56°, so
+    its daylight reaches the park and the falls beyond it. Its streets
+    look the same at both.
+  - **A floodlit field moves** out of the village's orchard, which
+    changes every course's view of the valley at dusk.
+  - **Rollout:** deploy, reset Falls View Park to its seed from the
+    deployed `main`, and publish it with New leaderboard off. A guest's
+    own best kept on a device is dropped by any republish.
+- [ ] PR 8.8.2: A trial of modelled objects. Three borrowed objects where
+      boxes look worst (a sack, a basket of apples, a ladder) stand fixed
+      on Market Lane by the start, each built twice: from the course's
+      boxes, and by a Blender script, kept as its source as the CAD parts'
+      are. They are compared in the game on look, triangles, and draw
+      calls, and the better of each stays.
+  - A modelled object is one box of its real size, which stays its
+    collision, with a field naming it; the race draws its committed mesh
+    in the box's place, merged into the kit's street blocks (course format
+    16). If no modelled object wins, the object type is deleted.
+  - Blender 5.2 LTS, from blender.org, is a development tool kept outside
+    the repository, as build123d's environment is. The kit, the orchard,
+    and kart parts stay built in code and CAD, and no AI model generator
+    is used: they call outside services, cost money, and work against one
+    identity.
+- [ ] PR 8.8.3: The village, beats 1 to 4 (Market Lane, the back lane, the
+      market hall, the square), built from the kit with the youth's
+      borrowed objects dressed where they stand. Each beat is built,
+      rendered, approved by the feature lead, and committed before the
+      next.
+  - Market Lane's stalls move off the houses' doors and front steps,
+    where PR 8.7 left them standing.
+  - The clock tower keeps its place outside the hall's north-west corner,
+    12 m tall, its dial to the square. Its hand still reads just past
+    noon; decide whether it follows PR 8.8.1's early afternoon.
+  - The youth add a phone propped on an apple crate at the chalk line, and
+    their rags are orange.
+  - Its phone sitting starts with a `main` race on the Balanced kart:
+    PR 8.8.1 read the village's CPU work at a 4 ms median with the
+    Handling kart, against PR 8.7's 3 ms with the Balanced kart.
+- [ ] PR 8.8.4: The village, beats 5 to 8 (the roofs, the way down, the
+      house, the back yards).
+  - The house's rooms become true interiors, drawn as an eye adjusted to
+    them sees them: no sun, daylight from their openings, and three
+    household lamps (the living room, over the kitchen table, the back
+    hall), on by day. The sunroom stays on daylight.
 - [ ] PR 8.9: The back road. An easter egg, built before the course is
       published: knock the orchard's gate open and drive the lane and a
       back road from Longeron Crossing to Falls View Park. The courses

@@ -164,10 +164,10 @@ Materials), and so do course surfaces (see Course Surfaces).
   of two things. The park's infrastructure is permanent, full-size, and built
   to its trade: service roads, mains, doors, lamps and floodlights, road
   markings, and signs.
-  The youth's race kit is portable and improvised: the timing portal and the
-  work light clamped to it, taped grid slots, the battery work lights strung
-  through the culvert, the bicycles they rode there, the plywood kicker and
-  landing deck of their jump, and the steel crowd barriers they fence it
+  The youth's race kit is portable and improvised: taped grid slots, the
+  battery work lights strung through the culvert, the bicycles they rode
+  there, the plywood kicker and landing deck of their jump, and the steel
+  crowd barriers they fence it
   with, and a plywood offcut on a length of timber that kicks karts into
   the air along the levee crest, in plywood, steel, hazard paint, and tape. Every new section
   follows the rule, so the route reads as kids racing through a working
@@ -701,3 +701,32 @@ back, prepare the orchard while the home screen idles, then cut the ground
 collision into fewer bodies. No room race was measured: the PR changes
 nothing a room exchanges, and the reading PR 8.6.1 left owed moves to
 PR 8.10.
+
+PR 8.8.1 was measured on the iPhone in one sitting on a production build
+of the branch, with warm two-lap races and no `main` race: Falls View Park
+once, with the Speed kart and a stored ghost, and Longeron Crossing twice
+with the Handling kart, first with a stored ghost and then, by Race again,
+without one. In each course the other showed in the distance: the
+village's lamps from the park's levee, and the park's ring of trees from
+the village's roofs.
+
+In the park, frame time (17 ms median, p95 19 ms), CPU work (3 ms, p95
+4 ms), and hitches (none) are where earlier readings left them. It drew a
+56 median and 94 at most (90 forward) against PR 7.2.1's 57–58 and 86–89,
+a reading taken before the store room's things came loose. The first
+frame took 438 ms (285 ms building the course and 152 ms rendering it),
+within PR 7.2.1's 437–447 ms, and the race was ready after 1,355 ms.
+
+In the village, the park's ground and its ring of trees add no draws (a 91
+median and 106–110 at most, 51–52 forward and 52–53 in shadow, against
+PR 8.7's 92 and 108) and leave frame time (17 ms median, p95 18–19 ms) and
+hitches (none) unchanged. The first frame took 361 ms (233 ms building,
+128 ms rendering) and the race was ready after 1,138 ms, against PR 8.7's
+387 ms and 1,196 ms. CPU work read a 4 ms median with p95 7 ms beside the
+ghost and 6 ms without it, against PR 8.7's 3 ms and 4 ms with the
+Balanced kart: inside the 5 ms median budget, its cause not pinned down.
+The PR adds no work that runs each frame, and the park's reading did not
+move, so the kart is the likeliest difference. A desktop comparison of the
+village with and without the park in view could not resolve a millisecond
+under software rendering. PR 8.8.3's sitting starts with a `main` race on
+the Balanced kart, which settles it.
