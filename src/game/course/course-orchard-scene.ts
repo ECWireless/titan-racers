@@ -130,10 +130,11 @@ vec3 combineColor(vec3 albedo, vec3 sheenSpecularity, float clearcoatSpecularity
 /**
  * A village's orchard for a race: its trees as one mesh of cards, and its
  * shade on the orchard grass, and its trunks inside the fence, which stop a
- * kart as the course's own trees do. Without its images it has trunks but no
- * cards or shade. Nothing is built until `grow`, which a race calls after
- * its first frame, behind its loading screen, a step or more a call; it
- * returns true once the orchard stands. Null for a course without one.
+ * kart as the course's own trees do. Without its images it has no trees:
+ * no cards, shade, or trunks a kart could hit unseen. Nothing is built
+ * until `grow`, which a race calls after its first frame, behind its
+ * loading screen, a step or more a call; it returns true once the orchard
+ * stands. Null for a course without one.
  */
 export function addCourseOrchard(
   app: pc.AppBase,
@@ -251,7 +252,7 @@ export function addCourseOrchard(
       // One static body for every trunk inside the fence, its children all
       // one cylinder, upright on the floor. Named as the course's trees are,
       // so a hit sounds as wood, and untagged, so the camera looks past.
-      if (!ammo || !app.systems.rigidbody) return;
+      if (!images || !ammo || !app.systems.rigidbody) return;
       const { floor, up } = getClearingFloor(document.enclosure);
       const { height, radius } = COURSE_ORCHARD_TRUNK;
       const entity = new pc.Entity("course-tree-collider-orchard");

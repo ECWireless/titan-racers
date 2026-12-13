@@ -15,10 +15,15 @@ import {
 import {
   COURSE_SCANNED_SURFACES,
   type CourseScannedSurface,
+  type CourseKitImages,
   type CourseSurfaceImages,
 } from "./course-surface-textures";
 import type { CourseVisualMaterial } from "./course-document";
-import { createCourseKitMaterials } from "./course-building-kit-materials";
+import {
+  createCourseKitMaterials,
+  type CourseKitMaterials,
+  type CourseKitScans,
+} from "./course-building-kit-materials";
 import { getCoursePoster, type CoursePosterReference } from "./course-posters";
 import { getCourseSignGlyphs } from "./course-sign";
 import { COURSE_WATER_FLOW_SPEED } from "./course-water";
@@ -723,8 +728,27 @@ export function createCourseSurfaceMaterials(
       return material;
     },
   };
-  // The Old Valley kit's buildings: outdoors only.
-  const kit = createCourseKitMaterials(device);
+  const scanTexture = (name: string, source: HTMLImageElement, format: number) => {
+    const result = new pc.Texture(device, {
+      name,
+      format,
+      mipmaps: true,
+      minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR,
+      magFilter: pc.FILTER_LINEAR,
+      // Anisotropic filtering added little at the chase camera's angle.
+      anisotropy: 1,
+      addressU: pc.ADDRESS_REPEAT,
+      addressV: pc.ADDRESS_REPEAT,
+    });
+    result.setSource(source);
+    scanTextures.push(result);
+    return result;
+  };
+  // The Old Valley kit's buildings (outdoors only), made only for a course
+  // that draws them, and the scans they sample as each arrives.
+  let kit: CourseKitMaterials | undefined;
+  const kitScans: Partial<CourseKitScans> = {};
+  let scansUsed = false;
   let waterSeconds = 0;
   return {
     /** Moves the water's ripples downstream by a frame's time. */
@@ -742,7 +766,14 @@ export function createCourseSurfaceMaterials(
       );
     },
     indoorMaterials,
-    kit,
+    /** The kit's materials, made on first use. */
+    kitMaterials() {
+      if (!kit) {
+        kit = createCourseKitMaterials(device);
+        kit.useScans(kitScans);
+      }
+      return kit;
+    },
     materials,
     posters,
     signs,
@@ -754,27 +785,8 @@ export function createCourseSurfaceMaterials(
      * code-built grain.
      */
     useScans(images: CourseSurfaceImages) {
-      if (scanTextures.length > 0) return;
-      const texture = (
-        name: string,
-        source: HTMLImageElement,
-        format: number,
-      ) => {
-        const result = new pc.Texture(device, {
-          name,
-          format,
-          mipmaps: true,
-          minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR,
-          magFilter: pc.FILTER_LINEAR,
-          // Anisotropic filtering added little at the chase camera's angle.
-          anisotropy: 1,
-          addressU: pc.ADDRESS_REPEAT,
-          addressV: pc.ADDRESS_REPEAT,
-        });
-        result.setSource(source);
-        scanTextures.push(result);
-        return result;
-      };
+      if (scansUsed) return;
+      scansUsed = true;
       const scans = COURSE_SCANNED_SURFACES.map(
         (surface) => [surface, images[surface]] as const,
       );
@@ -782,8 +794,8 @@ export function createCourseSurfaceMaterials(
         scans.map(([surface, image]) => [
           surface,
           {
-            albedo: texture(`course-${surface}-albedo`, image.albedo, pc.PIXELFORMAT_SRGBA8),
-            surface: texture(`course-${surface}-surface`, image.surface, pc.PIXELFORMAT_RGBA8),
+            albedo: scanTexture(`course-${surface}-albedo`, image.albedo, pc.PIXELFORMAT_SRGBA8),
+            surface: scanTexture(`course-${surface}-surface`, image.surface, pc.PIXELFORMAT_RGBA8),
           },
         ]),
       ) as Record<CourseScannedSurface, { albedo: pc.Texture; surface: pc.Texture }>;
@@ -818,15 +830,24 @@ export function createCourseSurfaceMaterials(
         ]);
         material.update();
       }
-      kit.useScans({
+      Object.assign(kitScans, {
         asphalt: textures.asphalt,
-        plaster: textures.plaster,
         smoothConcrete: textures.smoothConcrete,
         wood: textures.wood,
       });
+      kit?.useScans(kitScans);
+    },
+    /** Switches the kit's plaster to its scan; until then it stays flat. */
+    useKitScans(images: CourseKitImages) {
+      if (kitScans.plaster) return;
+      kitScans.plaster = {
+        albedo: scanTexture("course-plaster-albedo", images.plaster.albedo, pc.PIXELFORMAT_SRGBA8),
+        surface: scanTexture("course-plaster-surface", images.plaster.surface, pc.PIXELFORMAT_RGBA8),
+      };
+      kit?.useScans(kitScans);
     },
     destroy() {
-      kit.destroy();
+      kit?.destroy();
       [materials, indoorMaterials].forEach((finishes) =>
         Object.values(finishes ?? {}).forEach((material) => material.destroy()),
       );

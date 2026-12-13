@@ -14,6 +14,7 @@ import {
 import {
   BUNDLED_COURSE_DOCUMENTS,
   type CourseDocument,
+  isCourseBuildingKit,
 } from "@/game/course/course-document";
 import {
   DEFAULT_RACE_COURSE_ID,
@@ -30,7 +31,7 @@ import { withAxisRampTest } from "@/game/course/axis-ramp-test";
 import { prewarmCourseScene } from "@/game/course/course-prewarm";
 import { getCourseClearingLane } from "@/game/course/course-clearing";
 import { loadCourseOrchardImages } from "@/game/course/course-orchard-scene";
-import { loadCourseSurfaceImages } from "@/game/course/course-surface-textures";
+import { loadCourseKitImages, loadCourseSurfaceImages } from "@/game/course/course-surface-textures";
 import { publishedCourseRuntimeSchema } from "@/game/course/course-publication";
 import { useControllerMenuNavigation } from "@/game/input/use-controller-menu-navigation";
 import { racerOnboardingPath } from "@/lib/racer-username";
@@ -539,12 +540,12 @@ export function PlayHome() {
       ?.focus();
   }, [challengeShown, coursesLoading, focusRequest, kartsLoading, mode, step]);
 
-  // A village's orchard trees, decoded once a village is the course to be
-  // raced; a park never downloads them.
+  // A village's orchard trees and its kit's plaster, decoded once a
+  // village is the course to be raced; a park never downloads them.
   useEffect(() => {
-    if (getCourseClearingLane(BUNDLED_COURSE_DOCUMENTS[chosenCourseId].enclosure)) {
-      void loadCourseOrchardImages();
-    }
+    const chosen = BUNDLED_COURSE_DOCUMENTS[chosenCourseId];
+    if (getCourseClearingLane(chosen.enclosure)) void loadCourseOrchardImages();
+    if (chosen.objects.some(isCourseBuildingKit)) void loadCourseKitImages();
   }, [chosenCourseId]);
 
   useEffect(() => {

@@ -32,7 +32,7 @@ import {
 import { isCourseHedge } from "../course/course-hedge-geometry";
 import { getCourseElbowCollisionCylinders } from "../course/course-kits";
 import { createCourseSurfaceMaterials } from "../course/course-surface-materials";
-import type { CourseSurfaceImages } from "../course/course-surface-textures";
+import { loadCourseKitImages, type CourseSurfaceImages } from "../course/course-surface-textures";
 import { COURSE_EDITOR_CAMERA_NEAR_CLIP } from "../course/course-visual-policy";
 import {
   type CourseEditorGeometry,
@@ -120,6 +120,7 @@ export class CourseEditorScene {
   private canvas: HTMLCanvasElement;
   private collisionVisible = false;
   private roofsHidden = false;
+  private destroyed = false;
   private currentDocument: CourseDocument;
   private documentEntities = new Map<string, pc.Entity>();
   private readonly editorCamera = new EditorOrbitCamera({
@@ -203,6 +204,7 @@ export class CourseEditorScene {
   }
 
   destroy() {
+    this.destroyed = true;
     this.resizeObserver.disconnect();
     this.pointerCleanup?.();
     this.pointerCleanup = null;
@@ -376,13 +378,21 @@ export class CourseEditorScene {
       images.leaves,
     );
     this.plantTrees();
+    // Replanting redraws the kit's overhead pieces: hide them again if roofs are hidden.
+    this.showRoofs();
   }
 
   private plantTrees() {
     this.trees?.destroy();
+    const drawsKit = this.currentDocument.objects.some(isCourseBuildingKit);
+    if (drawsKit) {
+      void loadCourseKitImages().then((images) => {
+        if (images && !this.destroyed) this.courseSurfaces.useKitScans(images);
+      });
+    }
     this.trees = addCourseTrees(this.app, this.currentDocument, {
       colliders: false,
-      kit: this.courseSurfaces.kit,
+      kit: drawsKit ? this.courseSurfaces.kitMaterials() : undefined,
       materials: this.treeMaterials,
       surfaces: this.materials,
     });

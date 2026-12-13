@@ -692,7 +692,7 @@ function addDoor(
   });
   // The kick plate: dulled aluminium, 0.18 m tall, the door's paint showing
   // all round it so it reads as a plate and not as a gap under the leaf.
-  box(c, leafFrame, [0.06, DOOR.width - 0.06], [0.04, 0.22], [0, 0.003], coat(KICK_PLATE, 0.45), "udlrf");
+  box(c, leafFrame, [0.06, DOOR.width - 0.06], [0.04, 0.22], [0, 0.01], coat(KICK_PLATE, 0.45), "udlrf");
   // A lever handle on its latch side.
   const handleU = latch > 0 ? DOOR.width - 0.09 : 0.09;
   box(c, leafFrame, [handleU - 0.025, handleU + 0.025], [0.98, 1.1], [0, 0.008], coat(ALUMINIUM, 0.7), "udlrf");
@@ -834,6 +834,20 @@ export function buildHouseRowHouse(
       const u = front ? x1 - x0 : 0;
       addDownpipe(ctx, f, u, front && repaired ? PIPE_NEW : PIPE);
     }
+  }
+}
+
+/** A flat face of a shadow stand-in, fanned from its first corner and wound to face `normal`. */
+export function shadowFace(standIn: KitShadowData, corners: V[], normal: V) {
+  const first = standIn.positions.length / 3;
+  corners.forEach((p) => {
+    standIn.positions.push(...p);
+    standIn.normals.push(...normal);
+  });
+  const facing = dot(cross(sub(corners[1]!, corners[0]!), sub(corners[2]!, corners[0]!)), normal);
+  for (let i = 1; i + 1 < corners.length; i++) {
+    if (facing >= 0) standIn.indices.push(first, first + i, first + i + 1);
+    else standIn.indices.push(first, first + i + 1, first + i);
   }
 }
 
@@ -1041,19 +1055,7 @@ export function buildHouseRowShell(
     box(c, f, [-w - 0.06, w + 0.06], [top + 0.17, top + 0.21], [-w - 0.06, w + 0.06], metal, "udlrfb");
   });
   // The shadow stand-in: the walls, both roof slopes, and the stacks.
-  const shadow = standIn;
-  const quad = (corners: V[], normal: V) => {
-    const first = shadow.positions.length / 3;
-    corners.forEach((p) => {
-      shadow.positions.push(...p);
-      shadow.normals.push(...normal);
-    });
-    const facing = dot(cross(sub(corners[1]!, corners[0]!), sub(corners[2]!, corners[0]!)), normal);
-    for (let i = 1; i + 1 < corners.length; i++) {
-      if (facing >= 0) shadow.indices.push(first, first + i, first + i + 1);
-      else shadow.indices.push(first, first + i + 1, first + i);
-    }
-  };
+  const quad = (corners: V[], normal: V) => shadowFace(standIn, corners, normal);
   const L = length / 2;
   quad([[-L, 0, half], [L, 0, half], [L, soffit, half], [-L, soffit, half]], [0, 0, 1]);
   quad([[-L, 0, -half], [L, 0, -half], [L, soffit, -half], [-L, soffit, -half]], [0, 0, -1]);
@@ -1076,23 +1078,3 @@ export function buildHouseRowShell(
   });
 }
 
-type HouseRowGeometry = {
-  plan: HouseRowPlan;
-  meshes: KitMeshes;
-  colliders: KitCollider[];
-  standIn: KitShadowData;
-};
-
-/** A whole house row from its box's size and a seed (its object's ID). */
-export function buildHouseRow(
-  size: { x: number; y: number; z: number },
-  seed: string,
-): HouseRowGeometry {
-  const plan = planHouseRow(size, seed);
-  const meshes = createEmptyKitMeshes();
-  const colliders: KitCollider[] = [];
-  const standIn = createEmptyKitShadow();
-  plan.houses.forEach((_, index) => buildHouseRowHouse(plan, index, meshes, colliders));
-  buildHouseRowShell(plan, meshes, standIn);
-  return { plan, meshes, colliders, standIn };
-}

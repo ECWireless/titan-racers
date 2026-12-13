@@ -39,6 +39,7 @@ import {
   pick,
   PIPE,
   polygon,
+  shadowFace,
   stream,
   tube,
   UP,
@@ -250,19 +251,6 @@ function lathe(
   }
 }
 
-function shadowFace(standIn: KitShadowData, corners: V[], normal: V) {
-  const first = standIn.positions.length / 3;
-  corners.forEach((p) => {
-    standIn.positions.push(...p);
-    standIn.normals.push(...normal);
-  });
-  const facing = dot(cross(sub(corners[1]!, corners[0]!), sub(corners[2]!, corners[0]!)), normal);
-  for (let i = 1; i + 1 < corners.length; i++) {
-    if (facing >= 0) standIn.indices.push(first, first + i, first + i + 1);
-    else standIn.indices.push(first, first + i + 1, first + i);
-  }
-}
-
 /** A box's walls and top as a stand-in, from y0 to y1. */
 function shadowBox(standIn: KitShadowData, hx: number, hz: number, y0: number, y1: number) {
   shadowFace(standIn, [[-hx, y0, hz], [hx, y0, hz], [hx, y1, hz], [-hx, y1, hz]], [0, 0, 1]);
@@ -323,7 +311,7 @@ function addPlankLeaves(
     const attr = leaf.finish === "painted" ? painted(leaf.color, seed, 0.15) : timber(leaf.color, seed, 0.15);
     polygon(m, [at(leafFrame, 0, base, 0), at(leafFrame, width, base, 0), at(leafFrame, width, height, 0), at(leafFrame, 0, height, 0)], f.n,
       [[base, 0], [base, width], [height, width], [height, 0]], attr);
-    box(c, leafFrame, [0.06, width - 0.06], [0.05, 0.23], [0, 0.003], coat(KICK_PLATE, 0.45), "udlrf");
+    box(c, leafFrame, [0.06, width - 0.06], [0.05, 0.23], [0, 0.01], coat(KICK_PLATE, 0.45), "udlrf");
     // A D-shaped pull handle on two stand-offs.
     const meeting = leaves.length > 1 ? (k === 0 ? width - 0.12 : 0.12) : latch > 0 ? width - 0.12 : 0.12;
     const metal = coat(ALUMINIUM, 0.6);

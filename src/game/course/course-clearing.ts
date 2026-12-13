@@ -174,7 +174,6 @@ export const COURSE_CLEARING_GATE = {
   post: 0.2,
   postHeight: 1.4,
   postSpacing: 3.9,
-  rails: [0.25, 0.47, 0.71, 0.96],
   rail: [0.09, 0.035],
   stile: [0.1, 0.07],
   top: 1.18,
@@ -191,12 +190,23 @@ function getGateSpan(enclosure: CourseDocument["enclosure"]) {
   return { centre, from: centre - half, to: centre + half };
 }
 
+let cachedGround: { key: string; ground: ReturnType<typeof buildClearingGround> } | undefined;
+
 /**
  * The floor of a course's clearing outside its footprint, from the habitat
  * model: the colliding slabs, and the mesh of their tops clipped to the
  * clearing's edge, in course coordinates. Null for a course without one.
+ * Built once per page for the last enclosure asked for (a village's takes
+ * tens of milliseconds), so the home screen can warm it; callers read it
+ * and never change it.
  */
 export function getCourseClearingGround(enclosure: CourseDocument["enclosure"]) {
+  const key = JSON.stringify(enclosure);
+  if (cachedGround?.key !== key) cachedGround = { key, ground: buildClearingGround(enclosure) };
+  return cachedGround.ground;
+}
+
+function buildClearingGround(enclosure: CourseDocument["enclosure"]) {
   if (!enclosure.clearing) return null;
   const { ground: floor, normal } = getClearingGround(enclosure);
   const footprint = getClearingFootprint(enclosure)!;
@@ -597,10 +607,13 @@ function getGateGeometry(
   const stileLength = g.top - g.bottom;
   for (const x of [heel, head]) beam(x, (g.top + g.bottom) / 2, upright, stileLength, g.stile[0], g.stile[1]);
   const railLength = head - heel + g.stile[0];
-  for (const y of [g.bottom + g.rail[0] / 2, ...g.rails]) {
-    beam((heel + head) / 2, y, 0, railLength, g.rail[0], g.rail[1]);
+  // Five rails evenly spaced: the bottom, three between, and the top.
+  const low = g.bottom + g.rail[0] / 2;
+  const high = g.top - g.topRail[0] / 2;
+  for (let k = 0; k < 4; k++) {
+    beam((heel + head) / 2, low + ((high - low) * k) / 4, 0, railLength, g.rail[0], g.rail[1]);
   }
-  beam((heel + head) / 2, g.top - g.topRail[0] / 2, 0, railLength, g.topRail[0], g.topRail[1]);
+  beam((heel + head) / 2, high, 0, railLength, g.topRail[0], g.topRail[1]);
   // The brace, in compression, from the heel's foot to the head's top,
   // bolted across the rails' inner face.
   const rise = g.top - g.bottom - 0.2;

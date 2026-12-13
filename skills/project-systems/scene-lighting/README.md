@@ -60,7 +60,10 @@ phone budget. Art direction and the budget itself live in
   `course-surface-textures.ts` decodes the scans once per page; the home
   screen starts it, the race waits for it before its first frame, and the
   course editor switches to the scans when they arrive. If they fail, those
-  surfaces keep the grain finish. Signs' lettering is plain paint in its
+  surfaces keep the grain finish. The kit's plaster scan, and the kit's
+  materials, load only for a course that draws the kit (the home page once
+  it is chosen, the race, and the editor); without the scan its stucco
+  stays flat. Signs' lettering is plain paint in its
   finish's colour (with the indoor environment indoors), alpha-tested from
   a one-channel letter atlas, one material per finish used; the lettering
   casts no shadow and batches with signs of its finish.
@@ -303,7 +306,11 @@ course editor scenes in `src/game/editor/`, and
   neutral habitat light keeps its gain. Its CPU build counts toward the startup
   budget ([measured](../../../docs/visual-identity.md#baseline)).
 - The course finishes replace the `diffusePS` chunk (scanned finishes and
-  the kit's mineral and window materials also `normalMapPS` and `glossPS`), the wheel finishes `diffusePS`, `glossPS`,
+  the kit's mineral and window materials also `normalMapPS` and `glossPS`;
+  the mineral also `metalnessPS`, the coat `glossPS` and `metalnessPS`,
+  the window `fresnelSchlickPS`), the orchard's cards `normalMapPS`,
+  `opacityPS`, and `combinePS` (a hand copy of the engine's
+  `combineColor`), the wheel finishes `diffusePS`, `glossPS`,
   `metalnessPS`, and the `litUser*` hooks, the cascaded-shadow fade patches
   `shadowCascadesPS` and `lightFunctionLightPS`, and the race's colour
   gain patches `tonemappingNeutralPS`, for chunk version 2.20; the fade and

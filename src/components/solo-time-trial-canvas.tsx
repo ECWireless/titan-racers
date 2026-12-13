@@ -111,12 +111,13 @@ import {
   getCourseWaterVolumes,
   isUnderCourseWater,
 } from "@/game/course/course-water";
-import { loadCourseSurfaceImages } from "@/game/course/course-surface-textures";
+import { loadCourseKitImages, loadCourseSurfaceImages } from "@/game/course/course-surface-textures";
 import { getCourseClearingLane } from "@/game/course/course-clearing";
 import { addCourseOrchard, loadCourseOrchardImages } from "@/game/course/course-orchard-scene";
 import {
   type CourseDocument,
   getCourseStartTransform,
+  isCourseBuildingKit,
   ROUGH_COURSE_DOCUMENT,
 } from "@/game/course/course-document";
 import {
@@ -1047,10 +1048,12 @@ export function SoloTimeTrialCanvas({
 
     const initializeScene = async () => {
       // The race waits for the scanned finishes so they never pop in.
-      const [, courseSurfaceImages, orchardImages] = await Promise.all([
+      const drawsKit = COURSE_DOCUMENT.objects.some(isCourseBuildingKit);
+      const [, courseSurfaceImages, orchardImages, kitImages] = await Promise.all([
         loadAmmoPhysics(),
         loadCourseSurfaceImages(),
         getCourseClearingLane(COURSE_DOCUMENT.enclosure) ? loadCourseOrchardImages() : null,
+        drawsKit ? loadCourseKitImages() : null,
       ]);
       const loadedAt = performance.now();
 
@@ -1167,6 +1170,7 @@ export function SoloTimeTrialCanvas({
       );
       runtime.addCleanup(() => courseSurfaces.destroy());
       if (courseSurfaceImages) courseSurfaces.useScans(courseSurfaceImages);
+      if (kitImages) courseSurfaces.useKitScans(kitImages);
       const courseWater = getCourseWaterVolumes(COURSE_DOCUMENT);
       const obstacleBarrelMaterial = courseSurfaces.materials.obstacleBarrel;
 
@@ -1271,7 +1275,7 @@ export function SoloTimeTrialCanvas({
       const parkLater = countdownHeldRef.current;
       const trees = addCourseTrees(app, COURSE_DOCUMENT, {
         colliders: true,
-        kit: courseSurfaces.kit,
+        kit: drawsKit ? courseSurfaces.kitMaterials() : undefined,
         materials: treeMaterials,
         parkLater,
         surfaces: courseSurfaces.materials,

@@ -627,8 +627,8 @@ void getGlossiness() {
 
 /**
  * The kit's three materials, and the plain one its shadow stand-in casts
- * with. They sample the scans once `useScans` gives them; until then a
- * flat grey stands in. The caller destroys them.
+ * with. They sample the scans once `useScans` gives them; until then (or
+ * for any scan that fails) a flat grey stands in. The caller destroys them.
  */
 export function createCourseKitMaterials(
   device: pc.GraphicsDevice,
@@ -669,15 +669,15 @@ export function createCourseKitMaterials(
   mineral.setParameter("kitScanNormal", [PLASTER.normal, GRIT.normal, CONCRETE.normal, WOOD.normal]);
   mineral.setParameter("kitScanRoughness", [PLASTER.roughness, GRIT.roughness, CONCRETE.roughness, WOOD.roughness]);
   mineral.setParameter("kitTar", KIT_TAR);
-  const bindScans = (scans: CourseKitScans | null) => {
-    mineral.setParameter("kitPlasterAlbedo", scans?.plaster.albedo ?? flatAlbedo);
-    mineral.setParameter("kitPlasterSurface", scans?.plaster.surface ?? flatSurface);
-    mineral.setParameter("kitGritAlbedo", scans?.asphalt.albedo ?? flatAlbedo);
-    mineral.setParameter("kitGritSurface", scans?.asphalt.surface ?? flatSurface);
-    mineral.setParameter("kitConcreteAlbedo", scans?.smoothConcrete.albedo ?? flatAlbedo);
-    mineral.setParameter("kitConcreteSurface", scans?.smoothConcrete.surface ?? flatSurface);
-    mineral.setParameter("kitWoodAlbedo", scans?.wood.albedo ?? flatAlbedo);
-    mineral.setParameter("kitWoodSurface", scans?.wood.surface ?? flatSurface);
+  const bindScans = (scans: Partial<CourseKitScans> | null) => {
+    mineral.setParameter("kitPlasterAlbedo", scans?.plaster?.albedo ?? flatAlbedo);
+    mineral.setParameter("kitPlasterSurface", scans?.plaster?.surface ?? flatSurface);
+    mineral.setParameter("kitGritAlbedo", scans?.asphalt?.albedo ?? flatAlbedo);
+    mineral.setParameter("kitGritSurface", scans?.asphalt?.surface ?? flatSurface);
+    mineral.setParameter("kitConcreteAlbedo", scans?.smoothConcrete?.albedo ?? flatAlbedo);
+    mineral.setParameter("kitConcreteSurface", scans?.smoothConcrete?.surface ?? flatSurface);
+    mineral.setParameter("kitWoodAlbedo", scans?.wood?.albedo ?? flatAlbedo);
+    mineral.setParameter("kitWoodSurface", scans?.wood?.surface ?? flatSurface);
   };
   bindScans(null);
   mineral.update();
@@ -720,8 +720,8 @@ export function createCourseKitMaterials(
     mineral,
     shadow,
     window,
-    /** Switches the mineral finishes to their scans. */
-    useScans(scans: CourseKitScans) {
+    /** Switches the mineral finishes to the scans given; the rest stay flat. */
+    useScans(scans: Partial<CourseKitScans>) {
       bindScans(scans);
       mineral.update();
     },

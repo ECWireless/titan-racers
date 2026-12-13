@@ -110,8 +110,8 @@ own editor commands or persistence UI.
   trees' cards (one mesh; drawn as `scene-lighting` describes), the lane's
   asphalt strip over the floor, and the grass's shade image.
   `course-orchard-scene.ts` draws them: the cards, shade, and trunk colliders
-  (one static body for the trunks inside the fence, all one shared cylinder,
-  built even without the images) grow after the first frame with the park;
+  (one static body for the trunks inside the fence, all one shared cylinder;
+  without the images, none of the three, so no kart hits an unseen trunk) grow after the first frame with the park;
   the lane and gate batch with the clearing. Its images
   load only for a village: the home page fetches them once a village is the
   chosen course, the race page otherwise. Longeron Crossing's back street
@@ -198,8 +198,9 @@ own editor commands or persistence UI.
 - `tests/course-orchard.spec.ts` owns the orchard and the lane: rows on
   their spacing, clear of the footprint, lane, headland, and fence; the
   trunk count; the cards' winding; the lane's path through the gate and its
-  flat start; the lane's validation; and pins on a park's light, trees,
-  and land shader.
+  flat start, as wide as the laid lane; the lane's validation; pins on a
+  park's light and trees; and the shell shader, a park's the base and a
+  village's changed only where the orchard replaces it.
 - `tests/course-detail.spec.ts` owns the generated details: crowd-barrier
   frames, bevels, handwheels, elbows and their collision against the pipe
   drawn, sign lettering, and timber grain.
@@ -390,7 +391,8 @@ piece's limits, one table for every piece (`COURSE_BUILDING_KIT_LIMITS`,
 a turret's x = z) that validation and the specs both read; a course's
 pieces together stay under `COURSE_BUILDING_KIT_TRIANGLE_LIMIT` (150,000), each
 counted by `estimateCourseBuildingKitTriangles`, which the kit spec holds
-above each piece's costliest plan at its limits. A piece is nothing else: not indoors, overhead (but a
+above each piece's costliest plan at its limits and above what the planner
+plans. A piece is nothing else: not indoors, overhead (but a
 hall's roof), a lamp, planting, a park piece, door, loose thing, part, or
 sign, nor a hedge, water, line, hazard, or timber. The race hides the box
 and draws the building (`course-building-kit.ts`, which also keeps

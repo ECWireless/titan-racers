@@ -6,11 +6,12 @@ import {
   LONGERON_CROSSING_DOCUMENT,
   type CourseBuildingKit,
 } from "../src/game/course/course-document";
-import { getCourseKitGeometry, getCourseStallAwnings } from "../src/game/course/course-building-kit";
+import { getCourseStallAwnings, growCourseKitGeometry } from "../src/game/course/course-building-kit";
 import {
-  buildHouseRow,
   buildHouseRowHouse,
+  buildHouseRowShell,
   createEmptyKitMeshes,
+  createEmptyKitShadow,
   DOOR,
   KIT_DIAL_SUN,
   KIT_GILT,
@@ -18,6 +19,7 @@ import {
   KIT_FINISHES,
   KIT_GRID,
   planHouseRow,
+  type KitCollider,
   type KitMeshData,
   type KitMeshes,
 } from "../src/game/course/course-building-kit-geometry";
@@ -46,6 +48,17 @@ const LANE_TRIANGLES = 25_000;
 const HOUSE_TRIANGLES = 1_500;
 const STAND_IN_TRIANGLES = 100;
 const ROW = { x: 30, y: 5.4, z: 7.2 };
+
+/** A whole house row from its box's size and a seed, as the course grows it house by house. */
+function buildHouseRow(size: { x: number; y: number; z: number }, seed: string) {
+  const plan = planHouseRow(size, seed);
+  const meshes = createEmptyKitMeshes();
+  const colliders: KitCollider[] = [];
+  const standIn = createEmptyKitShadow();
+  plan.houses.forEach((_, index) => buildHouseRowHouse(plan, index, meshes, colliders));
+  buildHouseRowShell(plan, meshes, standIn);
+  return { plan, meshes, colliders, standIn };
+}
 
 const triangles = (meshes: KitMeshes) =>
   KIT_FINISHES.reduce((sum, finish) => sum + meshes[finish].indices.length / 3, 0);
@@ -204,7 +217,7 @@ test("at the smallest size allowed, every window sits inside its wall", () => {
 });
 
 test("rows stand in the course turned by their yaw: the south row's steps face the lane", () => {
-  const kit = getCourseKitGeometry(LONGERON_CROSSING_DOCUMENT);
+  const kit = growCourseKitGeometry(LONGERON_CROSSING_DOCUMENT, Infinity)!;
   for (const id of ["lane-houses-north", "lane-houses-south"]) {
     const object = LONGERON_CROSSING_DOCUMENT.objects.find((each) => each.id === id)!;
     const steps = kit.colliders.filter((collider) => collider.id === id);
@@ -220,7 +233,7 @@ test("rows stand in the course turned by their yaw: the south row's steps face t
 });
 
 test("Market Lane's rows and stalls keep to the triangle budget, in at most two blocks", () => {
-  const kit = getCourseKitGeometry(LONGERON_CROSSING_DOCUMENT);
+  const kit = growCourseKitGeometry(LONGERON_CROSSING_DOCUMENT, Infinity)!;
   const lane = kit.blocks.reduce((sum, block) => sum + triangles(block.meshes), 0);
   const standIn = kit.standIn.indices.length / 3;
   const rows = LONGERON_CROSSING_DOCUMENT.objects.filter((object) => object.kit === "house-row");
@@ -316,9 +329,10 @@ const PIECES: Array<{
     build: (size, id) => buildMarketStall(planMarketStall(size, id)),
     worst: (size, id) => {
       // Scalloped, four humps, either support, and the counter's length
-      // filled at the closest spacing: four display crates (the most a
-      // plan shows) of four kinds in turn, as a plan steps through them,
-      // then sacks open or closed, or crates.
+      // filled at the closest spacing: two to four display crates (or two
+      // sacks' places shown, when a plan has no crates), their kinds
+      // stepping by one or two from any first, then sacks open or closed,
+      // or crates.
       const plans = [];
       const rests = [
         { kind: "sack" as const, open: null },
@@ -327,22 +341,29 @@ const PIECES: Array<{
         { kind: "crate" as const, open: null },
       ];
       for (const supports of ["trestles", "crates"] as const) {
-        for (const [first] of KIT_PRODUCE.entries()) {
-          for (const rest of rests) {
-            const plan = planMarketStall(size, id, "stripes");
-            plan.scalloped = true;
-            plan.supports = supports;
-            plan.humps = Array.from({ length: 4 }, (_, k) => ({ u: 0.2 + k * 0.2, w: 0.5, height: 0.15, radius: 0.3 }));
-            plan.goods = [];
-            for (let u = 0.1; u < size.x - 0.5; ) {
-              const { kind, open } = plan.goods.length < 4 ? { kind: "display" as const, open: null } : rest;
-              const width = kind === "sack" ? 0.42 : 0.52;
-              if (u + width > size.x - 0.08) break;
-              const produce = KIT_PRODUCE[(first + plan.goods.length) % KIT_PRODUCE.length]!;
-              plan.goods.push({ kind, u0: u, u1: u + width, produce, tall: true, open, tone: 1 });
-              u += width + 0.03;
+        for (const [shownWidth, most] of [[0.52, 4], [0.42, 2]] as const) {
+          for (let shown = 2; shown <= most; shown++) {
+            for (const step of [1, 2]) {
+              for (const [first] of KIT_PRODUCE.entries()) {
+                for (const rest of rests) {
+                  const plan = planMarketStall(size, id, "stripes");
+                  plan.scalloped = true;
+                  plan.supports = supports;
+                  plan.humps = Array.from({ length: 4 }, (_, k) => ({ u: 0.2 + k * 0.2, w: 0.5, height: 0.15, radius: 0.3 }));
+                  plan.goods = [];
+                  for (let u = 0.1; u < size.x - 0.5; ) {
+                    const display = plan.goods.length < shown;
+                    const { kind, open } = display ? { kind: "display" as const, open: null } : rest;
+                    const width = display ? shownWidth : kind === "sack" ? 0.42 : 0.52;
+                    if (u + width > size.x - 0.08) break;
+                    const produce = KIT_PRODUCE[(first + plan.goods.length * step) % KIT_PRODUCE.length]!;
+                    plan.goods.push({ kind, u0: u, u1: u + width, produce, tall: true, open, tone: 1 });
+                    u += width + 0.03;
+                  }
+                  plans.push(buildMarketStall(plan));
+                }
+              }
             }
-            plans.push(buildMarketStall(plan));
           }
         }
       }
@@ -409,6 +430,8 @@ test("each smaller piece keeps under its triangle limit, and its costliest plans
       const width = Math.min(x.max, x.min + k * 0.1);
       return { x: width, y: y.max, z: piece.kit === "turret" ? width : z.max };
     });
+    // A stall's estimate is tightest just where another sack fits along its counter.
+    if (piece.kit === "market-stall") steps.push(...[1.95, 2.4, 2.85, 3.3].map((width): Size => ({ x: width, y: y.max, z: z.max })));
     for (const size of [...cornersOf(piece.kit), ...steps]) {
       const estimate = estimateCourseBuildingKitTriangles(piece.kit, size);
       const worst = Math.max(...piece.worst(size, piece.kit).map((each) => triangles(each.meshes)));
@@ -517,7 +540,7 @@ test("a turret's one hand stands just past upright, clockwise as you face it, on
 });
 
 /** Triangles wound against, or square to, any of their corners' normals; triangles with no area have no winding. */
-function misWound(mesh: KitMeshData) {
+function misWound(mesh: Pick<KitMeshData, "positions" | "normals" | "indices">) {
   const { positions: p, normals: n, indices } = mesh;
   const corner = (i: number) => [p[3 * i]!, p[3 * i + 1]!, p[3 * i + 2]!];
   let count = 0;
@@ -543,14 +566,16 @@ test("a turret's every triangle faces the way its normals do, at sizes where flo
   }
 });
 
-test("every other piece's triangles face the way their normals do too", () => {
+test("every other piece's triangles face the way their normals do too, its shadow stand-in's as well", () => {
   for (const id of ["a", "b", "c"]) {
-    const built: Array<[string, KitMeshes]> = [
-      ["house row", buildHouseRow(ROW, `row-${id}`).meshes],
-      ...PIECES.map((piece): [string, KitMeshes] => [piece.kit, piece.build(piece.size, `${piece.kit}-${id}`).meshes]),
+    const built: Array<[string, KitPiece]> = [
+      ["house row", buildHouseRow(ROW, `row-${id}`)],
+      ...PIECES.map((piece): [string, KitPiece] => [piece.kit, piece.build(piece.size, `${piece.kit}-${id}`)]),
     ];
-    for (const [kit, meshes] of built) {
+    for (const [kit, { meshes, standIn }] of built) {
       for (const finish of KIT_FINISHES) expect(misWound(meshes[finish]), `${kit} ${finish} ${id}`).toBe(0);
+      // The shadow pass culls back faces.
+      expect(misWound(standIn), `${kit} stand-in ${id}`).toBe(0);
     }
   }
 });

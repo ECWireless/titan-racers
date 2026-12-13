@@ -232,15 +232,16 @@ export function getCourseOrchardLane(enclosure: CourseDocument["enclosure"]): Co
     const t = Math.min(section * LANE_SECTION, lane.toEdge);
     const centre = lane.at(t);
     for (const side of [-1, 1]) {
+      // It starts level with the village's own lane, and as wide, at the
+      // footprint's edge, where the verge is graded to meet it.
+      const start = Math.min(1, t / LANE_SECTION);
       // Smooth, over a few metres, so the edges curve rather than zigzag.
-      const wander = 0.1 * (valueNoise(t / 3.5 + side * 17.3, side * 5.1) - 0.5);
+      const wander = 0.1 * (valueNoise(t / 3.5 + side * 17.3, side * 5.1) - 0.5) * start;
       const offset = side * (lane.width / 2 + wander);
       const a = centre.a + n.a * offset;
       const s = centre.s + n.s * offset;
       const normal = up(a, s);
-      // It starts level with the village's own lane, at the footprint's
-      // edge, where the verge is graded to meet it.
-      const lift = LANE_LIFT * Math.min(1, t / LANE_SECTION);
+      const lift = LANE_LIFT * start;
       const point = add(ground(a, s), normal, lift);
       geometry.positions.push(point.x, point.y, point.z);
       geometry.normals.push(normal.x, normal.y, normal.z);
@@ -302,6 +303,9 @@ export function getCourseOrchardShade(
       }
     }
   }
-  return Uint8Array.from(light, (value) => Math.round(value * 255));
+  // A plain loop: Uint8Array.from's mapping callback is many times slower.
+  const bytes = new Uint8Array(light.length);
+  for (let i = 0; i < light.length; i++) bytes[i] = Math.round(light[i]! * 255);
+  return bytes;
 }
 

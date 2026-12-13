@@ -703,6 +703,8 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
       view; and Falls View Park's timing portal removed (its post, clamp,
       and crossbeam go, its work light hangs from the ceiling, and the park
       keeps its leaderboard), so both courses' races look unsanctioned.
+      Market Lane's stalls move off the houses' doors and front steps,
+      where PR 8.7 left them standing.
 - [ ] PR 8.9: The back road. An easter egg, built before the course is
       published: knock the orchard's gate open and drive the lane and a
       back road from Longeron Crossing to Falls View Park. The courses
@@ -710,7 +712,9 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
       minutes in a kart. It needs ground to drive on beyond a clearing's
       fence, real verges where the land beside the road is only painted,
       a gate that swings when hit, and the far course's objects loaded on
-      the way, all inside the phone budget.
+      the way, all inside the phone budget. Until then the lane inside
+      the fence drives as grass, and the gate sounds as the steel fence
+      behind it.
 - [ ] PR 8.10: Publish and close. Thumbnail, publication, leaderboard, and
       the phase's integration review.
 - [ ] PR 8.11: Automated course QA. On request ("run QA on a course for

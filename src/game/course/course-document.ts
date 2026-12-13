@@ -272,7 +272,7 @@ export function estimateCourseBuildingKitTriangles(
     case "lean-to":
       return 450 + 125 * size.x;
     case "market-stall":
-      return 150 + 185 * size.x;
+      return 220 + 190 * size.x;
   }
 }
 export function countCourseLamps(

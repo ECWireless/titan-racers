@@ -91,19 +91,11 @@ let cached:
   | undefined;
 
 /**
- * A course's kit buildings in place, merged by material and street block,
- * with their shadow stand-ins and colliders: course-trees.ts draws them.
- * Built once per page for the last document asked for, and shared by the
- * editor and the race; callers read it and never change it.
- */
-export function getCourseKitGeometry(document: CourseDocument) {
-  return growCourseKitGeometry(document, Infinity)!;
-}
-
-/**
- * Builds more of a course's kit buildings, a house or piece at a time for up to
- * `budgetMs`, and returns them once every one stands: null until then.
- * Only the last document asked for keeps its progress.
+ * Builds more of a course's kit buildings in place, merged by material and
+ * street block, with their shadow stand-ins and colliders (course-trees.ts
+ * draws them), a house or piece at a time for up to `budgetMs`, and returns
+ * them once every one stands: null until then. Only the last document asked
+ * for keeps its progress; callers read the result and never change it.
  */
 export function growCourseKitGeometry(document: CourseDocument, budgetMs: number) {
   if (cached?.document !== document) {

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import Module from "node:module";
 
 import { expect, test } from "@playwright/test";
 
@@ -176,6 +176,12 @@ test("runs the lane from the village's back street, square out, through the gate
   expect(flat.transform.position.x).toBeCloseTo(lane.start.a, 9);
   expect(strip.positions[1]!).toBeCloseTo(0, 4);
   expect(strip.positions[4]!).toBeCloseTo(0, 4);
+  // And exactly as wide: its worn edges wander only once it leaves the street.
+  const edges = [0, 3]
+    .map((i) => strip.positions[i]! * frame.sunward.x + strip.positions[i + 2]! * frame.sunward.z)
+    .sort((p, q) => p - q);
+  expect(edges[0]!).toBeCloseTo(flat.transform.position.x - halfExtents.x, 6);
+  expect(edges[1]!).toBeCloseTo(flat.transform.position.x + halfExtents.x, 6);
   // It is cut into the yard, not laid over it: paving beneath a lane is
   // drawn over it from far up the lane.
   const span = (object: (typeof village.objects)[number], axis: "x" | "z") => {
@@ -232,8 +238,8 @@ test("validates a lane: a village's only, on a footprint edge clear of its corne
   expect(courseDocumentSchema.safeParse(withClearing({ lane: undefined })).success).toBe(true);
 });
 
-// Pinned from before the orchard: a park's light, its trees beyond the
-// clearing, and the land shader's park source stay exactly as they were.
+// Pinned from before the orchard: a park's light and its trees beyond the
+// clearing stay exactly as they were.
 const PARKS = [
   {
     atlas: "8f95e2ad979383a2",
@@ -249,7 +255,7 @@ const PARKS = [
   },
 ];
 
-test("leaves a park's light, trees, and land exactly as they were", () => {
+test("leaves a park's light and trees exactly as they were", () => {
   for (const park of PARKS) {
     const parkEnclosure = park.document.enclosure;
     expect(getCourseOrchardTrees(parkEnclosure)).toEqual([]);
@@ -269,13 +275,32 @@ test("leaves a park's light, trees, and land exactly as they were", () => {
     expect(instances.length / 8).toBe(park.trees.count);
     expect(sha(instances)).toBe(park.trees.hash);
   }
-  // The shell's park shader, from the course's clearing GLSL to the end of
-  // its fragment source, byte for byte; a village's is made from it by
-  // replacement.
-  const view = readFileSync("src/game/enclosure/enclosure-view.ts", "utf8");
-  const from = view.indexOf("const COURSE_GLSL = /* glsl */ `");
-  const shell = view.indexOf("const SHELL_PS = /* glsl */ `");
-  const to = view.indexOf("\n`;\n", shell) + 4;
-  expect(sha(view.slice(from, to))).toBe("4c3a3d651dc27128");
-  expect(sha(readFileSync("src/game/enclosure/habitat-glsl.ts", "utf8"))).toBe("d86569ea17bb726f");
+});
+
+test("a village's shell shader differs from a park's only where the orchard replaces it", async () => {
+  // The enclosure view imports its tree images, which a node spec cannot
+  // load: stand them in before importing it.
+  const extensions = (Module as unknown as { _extensions: Record<string, (module: { exports: unknown }) => void> })._extensions;
+  for (const extension of [".jpg", ".png"]) {
+    extensions[extension] = (module) => (module.exports = { __esModule: true, default: { src: "" } });
+  }
+  const { ENCLOSURE_SHELL_PS, SHELL_PARK_CLEARING } = await import("../src/game/enclosure/enclosure-view");
+  const { park, village } = ENCLOSURE_SHELL_PS;
+  const MAIN = "void main(void) {";
+  // The park's clearing, once, and nothing of the orchard.
+  expect(park.split(SHELL_PARK_CLEARING)).toHaveLength(2);
+  expect(park.split(MAIN)).toHaveLength(2);
+  expect(park).not.toContain("orchard(");
+  // Before main(), the village only adds the orchard's code.
+  const [parkHead, parkBody] = park.split(MAIN) as [string, string];
+  const [villageHead, villageBody] = village.split(MAIN) as [string, string];
+  expect(villageHead.startsWith(parkHead)).toBe(true);
+  expect(villageHead.slice(parkHead.length)).toContain("vec3 orchard(");
+  // Within it, only the park's clearing gives way to the orchard.
+  const [before, after] = parkBody.split(SHELL_PARK_CLEARING) as [string, string];
+  expect(villageBody.startsWith(before)).toBe(true);
+  expect(villageBody.endsWith(after)).toBe(true);
+  const replaced = villageBody.slice(before.length, villageBody.length - after.length);
+  expect(replaced).toContain("albedo = orchard(albedo, offset, pixel, l.road);");
+  expect(replaced).not.toContain("beltCover");
 });

@@ -483,7 +483,7 @@ void main(void) {
 // where its course's own trees stand on them and they read as their shade,
 // and the lane on to the valley road. The race draws the clearing itself.
 // The park's clearing and belt in SHELL_PS, which the village's replaces.
-const SHELL_PARK_CLEARING = `    // The course sits in a mown clearing, ringed by a belt of trees except
+export const SHELL_PARK_CLEARING = `    // The course sits in a mown clearing, ringed by a belt of trees except
     // where water or the road crosses it.
     vec2 offset = fromClearing(c.x, c.y);
     float pixel = max(f.x, f.y);
@@ -530,8 +530,8 @@ vec3 orchard(vec3 albedo, vec2 offset, float pixel, float road) {
   return mix(albedo, asphalt, lane);
 }
 `;
-if (!SHELL_PS.includes(SHELL_PARK_CLEARING)) {
-  throw new Error("The shell's park clearing has changed; update the village's");
+if (SHELL_PS.split(SHELL_PARK_CLEARING).length !== 2) {
+  throw new Error("The shell's park clearing is not found exactly once; update the village's");
 }
 if (SHELL_PS.split("void main(void) {").length !== 2) {
   throw new Error("The shell's main() has changed; update where the village's orchard goes");
@@ -547,6 +547,8 @@ const SHELL_VILLAGE_PS = SHELL_PS.replace(
     albedo = orchard(albedo, offset, pixel, l.road);
 `,
 );
+/** The shell's fragment source: a park's is the base, a village's made from it. */
+export const ENCLOSURE_SHELL_PS = { park: SHELL_PS, village: SHELL_VILLAGE_PS } as const;
 
 const WINDOW_PS = /* glsl */ `
 
@@ -968,7 +970,7 @@ export function createEnclosureView(
   const shellMaterial = createMaterial(
     lane ? "shell-village" : "shell",
     SHELL_VS,
-    lane ? SHELL_VILLAGE_PS : SHELL_PS,
+    lane ? ENCLOSURE_SHELL_PS.village : ENCLOSURE_SHELL_PS.park,
     constants,
     {
       attributes: { vertex_relief: pc.SEMANTIC_ATTR8 },
