@@ -26,8 +26,8 @@ import {
 } from "../course/course-arc";
 import {
   type CourseDocument,
-  isCourseBuildingKit,
   isCourseRoundCylinder,
+  isDrawnByCourseKit,
 } from "../course/course-document";
 import { isCourseHedge } from "../course/course-hedge-geometry";
 import { getCourseElbowCollisionCylinders } from "../course/course-kits";
@@ -38,6 +38,7 @@ import {
   type CourseEditorGeometry,
   type CourseEditorSelection,
   type CourseEditorSelections,
+  getCourseEditorTransformRule,
   getSelectionGeometry,
   updateObjectSelectionPositions,
   updateSelectionGeometry,
@@ -384,7 +385,7 @@ export class CourseEditorScene {
 
   private plantTrees() {
     this.trees?.destroy();
-    const drawsKit = this.currentDocument.objects.some(isCourseBuildingKit);
+    const drawsKit = this.currentDocument.objects.some(isDrawnByCourseKit);
     if (drawsKit) {
       void loadCourseKitImages().then((images) => {
         if (images && !this.destroyed) this.courseSurfaces.useKitScans(images);
@@ -829,10 +830,10 @@ export class CourseEditorScene {
     this.updateCamera();
   }
 
-  /** Selection boxes for bicycles, the permanent park kit, and kit buildings. */
+  /** Selection boxes for bicycles, the permanent park kit, and what the kit draws. */
   private pieceBoxes() {
     return this.currentDocument.objects.flatMap((object) => {
-      const entity = object.bicycle || object.park || isCourseBuildingKit(object)
+      const entity = object.bicycle || object.park || isDrawnByCourseKit(object)
         ? this.documentEntities.get(
             selectionKey({ id: object.id, kind: "object" }),
           )
@@ -968,12 +969,9 @@ export class CourseEditorScene {
     } else if (this.selections.length > 1) {
       return;
     } else if (this.tool === "rotate") {
-      // Crowd barriers and park pieces turn only about Y.
-      const selected = this.selectedObject();
-      const upright =
-        selected?.kit === "crowd-barrier" ||
-        Boolean(selected?.park) ||
-        Boolean(selected && isCourseBuildingKit(selected));
+      // What stands upright (a crowd barrier, a park piece, a kit building,
+      // a standing modelled object) turns only about Y.
+      const upright = getCourseEditorTransformRule(this.selectedObject() ?? undefined).turns.length === 1;
       (["x", "z", "f", "xyz"] as const).forEach((shape) =>
         this.rotateGizmo.enableShape(shape, !upright),
       );
@@ -981,10 +979,11 @@ export class CourseEditorScene {
     } else if (
       this.primarySelection.kind !== "start" &&
       // Arcs resize by their dimensions in the inspector instead, and a
-      // bicycle or park piece keeps its real size.
+      // bicycle, park piece, or modelled object keeps its real size.
       this.selectedObject()?.visual.shape !== "arc" &&
       !this.selectedObject()?.bicycle &&
-      !this.selectedObject()?.park
+      !this.selectedObject()?.park &&
+      !this.selectedObject()?.model
     ) {
       this.configureScaleGizmo();
       this.scaleGizmo.attach(entities);

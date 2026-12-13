@@ -10,11 +10,12 @@ import { getApprovedSurfaceMaterial } from "../kart/kart-material-registry";
 import { COURSE_ARC_MAXIMUM_WIDTH_RATIO } from "./course-arc";
 import { getCourseDoorType } from "./course-door-types";
 import { getCourseLooseType } from "./course-loose-types";
+import { COURSE_MODELS, type CourseModel } from "./course-models";
 import { getCoursePoster } from "./course-posters";
-import fallsViewParkDocumentJson from "./falls-view-park.v15.json";
+import fallsViewParkDocumentJson from "./falls-view-park.v16.json";
 import type { OfficialCourseId } from "./course-ids";
-import longeronCrossingDocumentJson from "./longeron-crossing.v15.json";
-import roughCourseDocumentJson from "./rough-course.v15.json";
+import longeronCrossingDocumentJson from "./longeron-crossing.v16.json";
+import roughCourseDocumentJson from "./rough-course.v16.json";
 
 export const courseIdSchema = z
   .string()
@@ -1599,78 +1600,153 @@ export function isCourseBuildingKit(object: { kit?: string }) {
   return (COURSE_BUILDING_KITS as readonly string[]).includes(object.kit ?? "");
 }
 
-export const courseDocumentSchema = courseDocumentV15BaseSchema.superRefine(
+/** Whether the kit draws an object in its box's place: a kit building, or a modelled object. */
+export function isDrawnByCourseKit(object: { kit?: string; model?: string }) {
+  return isCourseBuildingKit(object) || object.model !== undefined;
+}
+
+/** A standard outdoor box colliding as that solid box, that is nothing else. */
+function isPlainSolidBox({
+  visual,
+  collision,
+  ...object
+}: z.infer<typeof courseDocumentV15BaseSchema>["objects"][number]) {
+  return (
+    visual.shape === "box" &&
+    object.availability === "standard" &&
+    collision?.shape === "box" &&
+    collision.role === "solid-obstacle" &&
+    (["x", "y", "z"] as const).every(
+      (axis) =>
+        Math.abs(collision.halfExtents[axis] - visual.scale[axis] / 2) <= 1e-6 &&
+        collision.offset.position[axis] === 0 &&
+        collision.offset.rotation[axis] === 0,
+    ) &&
+    !object.indoors &&
+    !object.lamp &&
+    !object.planting &&
+    !object.bicycle &&
+    !object.door &&
+    !object.park &&
+    !object.loose &&
+    object.attachedTo === undefined &&
+    object.sign === undefined &&
+    !object.poster &&
+    !["hedge", "water", "line", "hazard", "timber"].includes(visual.material)
+  );
+}
+
+/**
+ * Version fifteen's rules. The kit's estimated triangles, with the given
+ * others (version sixteen's modelled objects), stay under the kit's limit.
+ */
+function validateCourseObjectsV15(
+  document: Omit<z.infer<typeof courseDocumentV15BaseSchema>, "schemaVersion">,
+  context: z.RefinementCtx,
+  otherTriangles = 0,
+) {
+  // The earlier rules read no kit that version fifteen adds.
+  validateCourseObjectsV14(
+    document as unknown as Parameters<typeof validateCourseObjectsV14>[0],
+    context,
+  );
+  let triangles = otherTriangles;
+  document.objects.forEach((object, index) => {
+    if (!isCourseBuildingKit(object)) return;
+    const kit = object.kit as CourseBuildingKit;
+    const { visual } = object;
+    if (visual.shape === "box") triangles += estimateCourseBuildingKitTriangles(kit, visual.scale);
+    if (
+      visual.shape !== "box" ||
+      !isPlainSolidBox(object) ||
+      !isUpright(object.transform.rotation) ||
+      // A hall's roof alone may stand overhead.
+      (object.overhead && kit !== "hall")
+    ) {
+      context.addIssue({
+        code: "custom",
+        message:
+          "A building of the kit is a standard, upright outdoor box, colliding as that solid box, that is nothing else: not loose, a door, lamp, sign, or park piece, and not overhead unless it is a hall's roof",
+        path: ["objects", index, "kit"],
+      });
+      return;
+    }
+    const limits = COURSE_BUILDING_KIT_LIMITS[kit];
+    const range = (axis: "x" | "y" | "z") => `${limits[axis].min}–${limits[axis].max} m`;
+    if (
+      (["x", "y", "z"] as const).some(
+        (axis) =>
+          visual.scale[axis] < limits[axis].min - 1e-6 ||
+          visual.scale[axis] > limits[axis].max + 1e-6,
+      ) ||
+      (kit === "turret" && Math.abs(visual.scale.x - visual.scale.z) > 1e-6)
+    ) {
+      context.addIssue({
+        code: "custom",
+        message: `${limits.name}'s box is its ${limits.axes} (${range("x")}, ${range("y")}, ${range("z")})${kit === "turret" ? ", square in plan" : ""}`,
+        path: ["objects", index, "visual", "scale"],
+      });
+    }
+  });
+  if (triangles > COURSE_BUILDING_KIT_TRIANGLE_LIMIT) {
+    context.addIssue({
+      code: "custom",
+      message: `A course's kit buildings and modelled objects are drawn in at most ${COURSE_BUILDING_KIT_TRIANGLE_LIMIT.toLocaleString("en-US")} triangles in all, by their estimates`,
+      path: ["objects"],
+    });
+  }
+}
+
+const courseDocumentV15Schema = courseDocumentV15BaseSchema.superRefine(
+  (document, context) => validateCourseObjectsV15(document, context),
+);
+
+// Version sixteen adds modelled objects: `model: "sack"` (or an apple
+// basket or a ladder) marks an outdoor box of the model's real size as that
+// object (course-models.ts): upright if its model only stands, at any
+// rotation otherwise. A race and the editor
+// draw its committed mesh in the box's place, with the kit; the box keeps
+// its collision, which is the box itself, solid.
+const courseDocumentV16BaseSchema = courseDocumentV15BaseSchema.extend({
+  schemaVersion: z.literal(16),
+  objects: courseDocumentV15BaseSchema.shape.objects.element
+    .extend({
+      model: z.enum(Object.keys(COURSE_MODELS) as [CourseModel, ...CourseModel[]]).optional(),
+    })
+    .array()
+    .min(1)
+    .max(5_000),
+});
+
+export const courseDocumentSchema = courseDocumentV16BaseSchema.superRefine(
   (document, context) => {
-    // The earlier rules read no kit that version fifteen adds.
-    validateCourseObjectsV14(
-      document as unknown as Parameters<typeof validateCourseObjectsV14>[0],
-      context,
+    // A modelled object's mesh counts toward the kit's triangles.
+    const modelTriangles = document.objects.reduce(
+      (sum, object) => sum + (object.model ? COURSE_MODELS[object.model].triangles : 0),
+      0,
     );
-    let triangles = 0;
+    // The earlier rules read no model that version sixteen adds.
+    validateCourseObjectsV15(document, context, modelTriangles);
     document.objects.forEach((object, index) => {
-      if (!isCourseBuildingKit(object)) return;
-      const kit = object.kit as CourseBuildingKit;
-      const { visual, collision } = object;
-      if (visual.shape === "box") triangles += estimateCourseBuildingKitTriangles(kit, visual.scale);
+      if (!object.model) return;
+      const { size, standing } = COURSE_MODELS[object.model];
+      const { visual } = object;
       if (
         visual.shape !== "box" ||
-        object.availability !== "standard" ||
-        !isUpright(object.transform.rotation) ||
-        !collision ||
-        collision.shape !== "box" ||
-        collision.role !== "solid-obstacle" ||
-        (["x", "y", "z"] as const).some(
-          (axis) =>
-            Math.abs(collision.halfExtents[axis] - visual.scale[axis] / 2) > 1e-6 ||
-            collision.offset.position[axis] !== 0 ||
-            collision.offset.rotation[axis] !== 0,
-        ) ||
-        object.indoors ||
-        // A hall's roof alone may stand overhead.
-        (object.overhead && kit !== "hall") ||
-        object.lamp ||
-        object.planting ||
-        object.bicycle ||
-        object.door ||
-        object.park ||
-        object.loose ||
-        object.attachedTo !== undefined ||
-        object.sign !== undefined ||
-        object.poster ||
-        ["hedge", "water", "line", "hazard", "timber"].includes(visual.material)
+        visual.bevel ||
+        !isPlainSolidBox(object) ||
+        (standing && !isUpright(object.transform.rotation)) ||
+        object.overhead ||
+        object.kit ||
+        (["x", "y", "z"] as const).some((axis) => Math.abs(visual.scale[axis] - size[axis]) > 1e-6)
       ) {
         context.addIssue({
           code: "custom",
-          message:
-            "A building of the kit is a standard, upright outdoor box, colliding as that solid box, that is nothing else: not loose, a door, lamp, sign, or park piece, and not overhead unless it is a hall's roof",
-          path: ["objects", index, "kit"],
-        });
-        return;
-      }
-      const limits = COURSE_BUILDING_KIT_LIMITS[kit];
-      const range = (axis: "x" | "y" | "z") => `${limits[axis].min}–${limits[axis].max} m`;
-      if (
-        (["x", "y", "z"] as const).some(
-          (axis) =>
-            visual.scale[axis] < limits[axis].min - 1e-6 ||
-            visual.scale[axis] > limits[axis].max + 1e-6,
-        ) ||
-        (kit === "turret" && Math.abs(visual.scale.x - visual.scale.z) > 1e-6)
-      ) {
-        context.addIssue({
-          code: "custom",
-          message: `${limits.name}'s box is its ${limits.axes} (${range("x")}, ${range("y")}, ${range("z")})${kit === "turret" ? ", square in plan" : ""}`,
-          path: ["objects", index, "visual", "scale"],
+          message: `A modelled object is a standard outdoor box of its model's size (${size.x} × ${size.y} × ${size.z} m)${standing ? ", upright" : ""}, colliding as that solid box, that is nothing else: not bevelled, a kit piece, loose, a door, lamp, sign, or park piece, and not overhead`,
+          path: ["objects", index, "model"],
         });
       }
     });
-    if (triangles > COURSE_BUILDING_KIT_TRIANGLE_LIMIT) {
-      context.addIssue({
-        code: "custom",
-        message: `A course's kit buildings are drawn in at most ${COURSE_BUILDING_KIT_TRIANGLE_LIMIT.toLocaleString("en-US")} triangles in all, by their estimates`,
-        path: ["objects"],
-      });
-    }
   },
 );
 
@@ -2074,7 +2150,7 @@ export function parseCourseDocument(input: unknown): CourseDocument {
     });
   }
 
-  // Version thirteen upgrades unchanged, and fourteen too.
+  // Version thirteen upgrades unchanged, and fourteen and fifteen too.
   if (hasSchemaVersion(input, 13)) {
     return parseCourseDocument({
       ...courseDocumentV13Schema.parse(input),
@@ -2086,6 +2162,13 @@ export function parseCourseDocument(input: unknown): CourseDocument {
     return parseCourseDocument({
       ...courseDocumentV14Schema.parse(input),
       schemaVersion: 15,
+    });
+  }
+
+  if (hasSchemaVersion(input, 15)) {
+    return parseCourseDocument({
+      ...courseDocumentV15Schema.parse(input),
+      schemaVersion: 16,
     });
   }
 

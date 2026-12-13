@@ -1,0 +1,59 @@
+// The modelled objects' meshes, decoded from their files' whole numbers into
+// the kit's mesh data, once per model, about the box's centre in its own
+// frame (blender/ writes them; see course-models.ts).
+import {
+  createEmptyKitMeshes,
+  type KitMeshes,
+  type KitShadowData,
+} from "./course-building-kit-geometry";
+import type { CourseModel } from "./course-models";
+import appleBasketJson from "./model-meshes/apple-basket.json";
+import ladderJson from "./model-meshes/ladder.json";
+import sackJson from "./model-meshes/sack.json";
+
+type EncodedMesh = { positions: number[]; normals: number[]; colors: number[]; uvs: number[]; uvs1: number[]; indices: number[] };
+type ModelMeshFile = {
+  model: string;
+  size: number[];
+  triangles: number;
+  pieces: { mineral?: EncodedMesh; coat?: EncodedMesh };
+  standIn: { positions: number[]; normals: number[]; indices: number[] };
+};
+
+const COURSE_MODEL_MESH_FILES: Record<CourseModel, ModelMeshFile> = {
+  sack: sackJson,
+  "apple-basket": appleBasketJson,
+  ladder: ladderJson,
+};
+
+const decoded = new Map<CourseModel, { meshes: KitMeshes; standIn: KitShadowData }>();
+
+/** A model's mesh in metres, by kit finish, with its shadow stand-in; callers never change it. */
+export function getCourseModelMesh(model: CourseModel) {
+  let mesh = decoded.get(model);
+  if (!mesh) {
+    const file = COURSE_MODEL_MESH_FILES[model];
+    const meshes = createEmptyKitMeshes();
+    for (const finish of ["mineral", "coat"] as const) {
+      const source = file.pieces[finish];
+      if (!source) continue;
+      const target = meshes[finish];
+      target.positions = source.positions.map((value) => value / 10_000);
+      target.normals = source.normals.map((value) => value / 1_000);
+      target.colors = source.colors.map((value) => value / 1_000);
+      target.uvs = source.uvs.map((value) => value / 10_000);
+      target.uvs1 = source.uvs1.map((value, i) => (i % 2 === 0 ? value : value / 10_000));
+      target.indices = source.indices.slice();
+    }
+    mesh = {
+      meshes,
+      standIn: {
+        positions: file.standIn.positions.map((value) => value / 10_000),
+        normals: file.standIn.normals.map((value) => value / 1_000),
+        indices: file.standIn.indices.slice(),
+      },
+    };
+    decoded.set(model, mesh);
+  }
+  return mesh;
+}

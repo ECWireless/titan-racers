@@ -2,6 +2,7 @@ import { ZodError } from "zod";
 
 import type { CourseArc } from "../course/course-arc";
 import { getCrowdBarrierCollisionBox } from "../course/course-kits";
+import { COURSE_MODELS } from "../course/course-models";
 import {
   COURSE_CHECKPOINT_LIMIT,
   COURSE_LAMP_LIMIT,
@@ -1032,6 +1033,16 @@ export function getCourseEditorTransformRule(object: CourseObject | undefined) {
       turns: ["y"] as const,
     };
   }
+  if (object?.model) {
+    const { standing } = COURSE_MODELS[object.model];
+    return {
+      note: standing
+        ? "A modelled object stands upright at its real size."
+        : "A modelled object keeps its real size.",
+      scales: [] as const,
+      turns: standing ? (["y"] as const) : turns,
+    };
+  }
   if (object?.park) {
     return {
       note: "A park piece stands upright at its real size.",
@@ -1081,8 +1092,8 @@ export function scaleSelectionUniformly(
   });
 }
 
-// What a scale can change: not the start, which has no size, nor a bicycle
-// or a park piece, which keep their real size.
+// What a scale can change: not the start, which has no size, nor a bicycle,
+// a park piece, or a modelled object, which keep their real size.
 function getScalableGeometry(
   document: CourseDocument,
   selection: CourseEditorSelection,
@@ -1090,7 +1101,7 @@ function getScalableGeometry(
   const realSize =
     selection.kind === "object" &&
     document.objects.some(
-      ({ bicycle, id, park }) => (bicycle || park) && id === selection.id,
+      ({ bicycle, id, model, park }) => (bicycle || park || model) && id === selection.id,
     );
   return selection.kind === "start" || realSize
     ? null

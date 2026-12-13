@@ -14,7 +14,7 @@ import {
 import {
   BUNDLED_COURSE_DOCUMENTS,
   type CourseDocument,
-  isCourseBuildingKit,
+  isDrawnByCourseKit,
 } from "@/game/course/course-document";
 import {
   DEFAULT_RACE_COURSE_ID,
@@ -545,7 +545,7 @@ export function PlayHome() {
   useEffect(() => {
     const chosen = BUNDLED_COURSE_DOCUMENTS[chosenCourseId];
     if (getCourseClearingLane(chosen.enclosure)) void loadCourseOrchardImages();
-    if (chosen.objects.some(isCourseBuildingKit)) void loadCourseKitImages();
+    if (chosen.objects.some(isDrawnByCourseKit)) void loadCourseKitImages();
   }, [chosenCourseId]);
 
   useEffect(() => {

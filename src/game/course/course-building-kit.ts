@@ -1,5 +1,5 @@
 import {
-  isCourseBuildingKit,
+  isDrawnByCourseKit,
   rotateByEulerAngles,
   type CourseDocument,
 } from "./course-document";
@@ -10,6 +10,7 @@ import {
   createEmptyKitShadow,
   KIT_FINISHES,
   planHouseRow,
+  stream,
   type KitCollider,
   type KitMeshes,
   type KitShadowData,
@@ -28,6 +29,7 @@ import {
   planWorkshop,
   type KitAwning,
 } from "./course-building-kit-pieces";
+import { getCourseModelMesh } from "./course-model-meshes";
 
 type V = [number, number, number];
 
@@ -50,8 +52,12 @@ export type CourseKitGeometry = {
 };
 
 type Built = { meshes: KitMeshes; colliders: KitCollider[]; standIn: KitShadowData };
-/** A piece of building work: a house of a row, a row's shell, or a whole smaller piece. */
-type Unit = { object: CourseDocument["objects"][number]; build: () => Built };
+/**
+ * A piece of building work: a house of a row, a row's shell, or a whole
+ * smaller piece; or a modelled object, placed about its box's centre by
+ * the object's full rotation.
+ */
+type Unit = { object: CourseDocument["objects"][number]; build: () => Built; turned?: true };
 
 /** Stalls nearer than this are neighbours, whose awnings differ. */
 const STALL_NEIGHBOUR = 4;
@@ -91,15 +97,16 @@ let cached:
   | undefined;
 
 /**
- * Builds more of a course's kit buildings in place, merged by material and
- * street block, with their shadow stand-ins and colliders (course-trees.ts
- * draws them), a house or piece at a time for up to `budgetMs`, and returns
- * them once every one stands: null until then. Only the last document asked
- * for keeps its progress; callers read the result and never change it.
+ * Builds more of a course's kit buildings and modelled objects in place,
+ * merged by material and street block, with their shadow stand-ins and
+ * colliders (course-trees.ts draws them), a house or piece at a time for up
+ * to `budgetMs`, and returns them once every one stands: null until then.
+ * Only the last document asked for keeps its progress; callers read the
+ * result and never change it.
  */
 export function growCourseKitGeometry(document: CourseDocument, budgetMs: number) {
   if (cached?.document !== document) {
-    const objects = document.objects.filter(isCourseBuildingKit);
+    const objects = document.objects.filter(isDrawnByCourseKit);
     const key = JSON.stringify(objects);
     if (cached?.key === key) {
       cached.document = document;
@@ -109,6 +116,24 @@ export function growCourseKitGeometry(document: CourseDocument, budgetMs: number
       for (const object of objects) {
         if (object.visual.shape !== "box") continue;
         const size = object.visual.scale;
+        const model = object.model;
+        if (model) {
+          units.push({
+            object,
+            turned: true,
+            build: () => {
+              const { meshes, standIn } = getCourseModelMesh(model);
+              // Each placed object adds its own seed to its mineral finish's code.
+              const seed = Math.min(stream(object.id, "seed")(), 0.998);
+              const mineral = {
+                ...meshes.mineral,
+                uvs1: meshes.mineral.uvs1.map((value, i) => (i % 2 === 0 ? value + seed : value)),
+              };
+              return { meshes: { ...meshes, mineral }, standIn, colliders: [] };
+            },
+          });
+          continue;
+        }
         const piece = (build: () => { meshes: KitMeshes; standIn: KitShadowData }) =>
           units.push({ object, build: () => ({ ...build(), colliders: [] }) });
         switch (object.kit) {
@@ -172,25 +197,37 @@ export function growCourseKitGeometry(document: CourseDocument, budgetMs: number
   return cached.built === units.length ? geometry : null;
 }
 
-function addUnit(geometry: CourseKitGeometry, { object, build }: Unit) {
+function addUnit(geometry: CourseKitGeometry, { object, build, turned }: Unit) {
   const { meshes, colliders, standIn } = build();
   // The editor can express an upright yaw as (180, 180 - y, 180).
   const right = rotateByEulerAngles(object.transform.rotation, { x: 1, y: 0, z: 0 });
   const angle = Math.atan2(-right.z, right.x);
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
-  const { x, z } = object.transform.position;
-  const base = object.transform.position.y - (object.visual.shape === "box" ? object.visual.scale.y / 2 : 0);
-  const place = (px: number, py: number, pz: number): V => [
-    px * cos + pz * sin + x,
-    py + base,
-    -px * sin + pz * cos + z,
-  ];
-  const turn = (nx: number, ny: number, nz: number): V => [
-    nx * cos + nz * sin,
-    ny,
-    -nx * sin + nz * cos,
-  ];
+  const { x, y, z } = object.transform.position;
+  const base = y - (object.visual.shape === "box" ? object.visual.scale.y / 2 : 0);
+  const rotation = object.transform.rotation;
+  const rotate = (px: number, py: number, pz: number) => {
+    const p = rotateByEulerAngles(rotation, { x: px, y: py, z: pz });
+    return [p.x, p.y, p.z] as V;
+  };
+  const place = turned
+    ? (px: number, py: number, pz: number): V => {
+        const p = rotate(px, py, pz);
+        return [p[0] + x, p[1] + y, p[2] + z];
+      }
+    : (px: number, py: number, pz: number): V => [
+        px * cos + pz * sin + x,
+        py + base,
+        -px * sin + pz * cos + z,
+      ];
+  const turn = turned
+    ? rotate
+    : (nx: number, ny: number, nz: number): V => [
+        nx * cos + nz * sin,
+        ny,
+        -nx * sin + nz * cos,
+      ];
   // An overhead piece (a hall's roof) draws apart, so the editor can hide it with the roofs.
   const key = `${Math.floor(x / KIT_BLOCK + 0.5)}:${Math.floor(z / KIT_BLOCK + 0.5)}${object.overhead ? KIT_OVERHEAD : ""}`;
   let block = geometry.blocks.find((candidate) => candidate.key === key);

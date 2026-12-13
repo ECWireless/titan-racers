@@ -18,7 +18,7 @@ const [park, village] = COURSE_SITES as [(typeof COURSE_SITES)[number], (typeof 
 
 test("keeps each course's site as its seed places it", () => {
   const seeds = ["falls-view-park", "longeron-crossing"].map((courseId) =>
-    JSON.parse(readFileSync(`src/game/course/${courseId}.v15.json`, "utf8")),
+    JSON.parse(readFileSync(`src/game/course/${courseId}.v16.json`, "utf8")),
   );
   expect(COURSE_SITES).toEqual(seeds.map(({ courseId, enclosure }) => ({ courseId, enclosure })));
 });

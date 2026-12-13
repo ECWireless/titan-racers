@@ -1,4 +1,5 @@
 import type { CourseBuildingKit, CourseObject } from "../course/course-document";
+import type { CourseModel } from "../course/course-models";
 
 /**
  * Turns kart state into sound parameters. Pure and presentation only: it reads
@@ -220,9 +221,27 @@ export const BUILDING_KIT_IMPACT_MATERIALS: Record<CourseBuildingKit, ImpactMate
   "market-stall": "wood",
 };
 
-/** What a course object sounds like when hit: a kit building by its piece, anything else by its look. */
-export function getObjectImpactMaterial(object: { kit?: string; visual: { material: string } }): ImpactMaterial {
-  return BUILDING_KIT_IMPACT_MATERIALS[object.kit as CourseBuildingKit] ?? getImpactMaterial(object.visual.material);
+/** What a kart hits of a modelled object: a sack's cloth, or a basket's or ladder's timber. */
+const MODEL_IMPACT_MATERIALS: Record<CourseModel, ImpactMaterial> = {
+  sack: "soft",
+  "apple-basket": "wood",
+  ladder: "wood",
+};
+
+/**
+ * What a course object sounds like when hit: a kit building by its piece, a
+ * modelled object by its model, anything else by its look.
+ */
+export function getObjectImpactMaterial(object: {
+  kit?: string;
+  model?: CourseModel;
+  visual: { material: string };
+}): ImpactMaterial {
+  return (
+    BUILDING_KIT_IMPACT_MATERIALS[object.kit as CourseBuildingKit] ??
+    (object.model ? MODEL_IMPACT_MATERIALS[object.model] : undefined) ??
+    getImpactMaterial(object.visual.material)
+  );
 }
 
 export type AudioWheel = {

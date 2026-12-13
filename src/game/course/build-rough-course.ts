@@ -8,7 +8,7 @@ import type {
   CourseObject,
   CourseVisualMaterial,
 } from "./course-document";
-import { isCourseBuildingKit, ROUGH_COURSE_DOCUMENT } from "./course-document";
+import { isDrawnByCourseKit, ROUGH_COURSE_DOCUMENT } from "./course-document";
 import {
   type CourseArc,
   createCourseArcGeometry,
@@ -259,8 +259,8 @@ export function buildRoughCourse(
         // keeps their unseen selection boxes.
         if (object.bicycle || object.park) entity.enabled = false;
         // A building of the kit draws with them too, but keeps its box's
-        // collision: only its box's visual goes.
-        if (isCourseBuildingKit(object)) {
+        // collision: only its box's visual goes. So does a modelled object.
+        if (isDrawnByCourseKit(object)) {
           const visual = entity.render ?? entity.model;
           if (visual) visual.enabled = false;
         }
