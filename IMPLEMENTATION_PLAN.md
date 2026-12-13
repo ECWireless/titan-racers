@@ -20,7 +20,7 @@ accepted; the app, README, and durable docs take over from there.
   the Phase 6 closeout, the Phase 6 addendum #71–#76, and #77–#80 with
   Phase 7's integration review).
 - **Now:** Phase 8's second official course, Longeron Crossing; next,
-  PR 8.8, dressing.
+  PR 8.8.1, the park's portal and the distant views.
 - **Next:** Phase 9, starting with PR 9.1, Steam Deck.
 
 ## Guiding Decisions
@@ -701,25 +701,58 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
     rows, its stalls, and the orchard measured 566 ms over, with nothing
     for the player to see, and inside every other allowance
     (`docs/visual-identity.md`).
-- [ ] PR 8.8: Dressing. The village built from the kit, with the youth's
-      borrowed objects; each course painted into the other's distant
-      view; and Falls View Park's timing portal removed (its post, clamp,
-      and crossbeam go, its work light hangs from the ceiling, and the park
-      keeps its leaderboard), so both courses' races look unsanctioned.
-      Market Lane's stalls move off the houses' doors and front steps,
-      where PR 8.7 left them standing. The village holds PR 8.7's phone
-      allowances; if the race ready nears 1,500 ms, prepare the orchard
-      while the home screen idles, then cut the village's ground
-      collision into fewer bodies.
-  - **A trial of modelled objects.** Three borrowed objects where boxes
-    look worst (a sack, a basket of apples, a ladder) are also built by
-    Blender scripts, kept as their source as the CAD parts' are, and
-    compared in the game with their box versions on look, triangles, and
-    draw calls. The better of each stays. A modelled object needs a
-    course object that draws a mesh over a simple collision shape. The
-    kit, the orchard, and kart parts stay built in code and CAD, and no
-    AI model generator is used: they call outside services, cost money,
-    and work against one identity.
+- [ ] PR 8.8: Dressing, debriefed 2026-12-13 as four PRs, so both
+      courses' races look unsanctioned and the village stops being a
+      blockout. Nothing a kart can touch moves to suit the kit: where a box
+      does not fit, the kit widens a limit or gains a variant. The village
+      holds PR 8.7's phone allowances, and modelled objects share the
+      kit's 150,000 triangles; if the race ready nears 1,500 ms, prepare
+      the orchard while the home screen idles, then cut the village's
+      ground collision into fewer bodies.
+- [ ] PR 8.8.1: The park's portal and the distant views.
+  - **Falls View Park's timing portal goes:** its post, clamp, and
+    crossbeam. Its light becomes the tunnel's own ceiling lamp, filling
+    the gap in the row over the start. The line, the taped grid, and the
+    start gate stay, and the park keeps its leaderboard.
+  - **Each course is painted into the other's distant view,** with no
+    draw calls: its clearing on flattened ground, a small top-down picture
+    made from its seed, and a village's lamps at dusk. Buildings in 3D
+    only if a render reads flat.
+  - **Rollout:** deploy, reset Falls View Park to its seed from the
+    deployed `main`, and publish it with New leaderboard off. A guest's own best kept on a device is
+    dropped by any republish.
+- [ ] PR 8.8.2: A trial of modelled objects. Three borrowed objects where
+      boxes look worst (a sack, a basket of apples, a ladder) stand fixed
+      on Market Lane by the start, each built twice: from the course's
+      boxes, and by a Blender script, kept as its source as the CAD parts'
+      are. They are compared in the game on look, triangles, and draw
+      calls, and the better of each stays.
+  - A modelled object is one box of its real size, which stays its
+    collision, with a field naming it; the race draws its committed mesh
+    in the box's place, merged into the kit's street blocks (course format
+    16). If no modelled object wins, the object type is deleted.
+  - Blender 5.2 LTS, from blender.org, is a development tool kept outside
+    the repository, as build123d's environment is. The kit, the orchard,
+    and kart parts stay built in code and CAD, and no AI model generator
+    is used: they call outside services, cost money, and work against one
+    identity.
+- [ ] PR 8.8.3: The village, beats 1 to 4 (Market Lane, the back lane, the
+      market hall, the square), built from the kit with the youth's
+      borrowed objects dressed where they stand. Each beat is built,
+      rendered, approved by the feature lead, and committed before the
+      next.
+  - Market Lane's stalls move off the houses' doors and front steps,
+    where PR 8.7 left them standing.
+  - The clock tower keeps its place outside the hall's north-west corner,
+    12 m tall, its dial to the square.
+  - The youth add a phone propped on an apple crate at the chalk line, and
+    their rags are orange.
+- [ ] PR 8.8.4: The village, beats 5 to 8 (the roofs, the way down, the
+      house, the back yards).
+  - The house's rooms become true interiors, drawn as an eye adjusted to
+    them sees them: no sun, daylight from their openings, and three
+    household lamps (the living room, over the kitchen table, the back
+    hall), on by day. The sunroom stays on daylight.
 - [ ] PR 8.9: The back road. An easter egg, built before the course is
       published: knock the orchard's gate open and drive the lane and a
       back road from Longeron Crossing to Falls View Park. The courses

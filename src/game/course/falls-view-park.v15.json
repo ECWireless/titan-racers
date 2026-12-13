@@ -12245,6 +12245,37 @@
       "category": "feature",
       "collision": null,
       "editable": true,
+      "id": "tunnel-lamp-14",
+      "indoors": true,
+      "lamp": "tunnel",
+      "transform": {
+        "position": {
+          "x": 30,
+          "y": 3.54,
+          "z": -45
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "bevel": 0.01,
+        "material": "steel",
+        "scale": {
+          "x": 1.2,
+          "y": 0.12,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
       "id": "tunnel-lamp-3",
       "indoors": true,
       "lamp": "tunnel",
@@ -44128,175 +44159,6 @@
           "x": 0.18,
           "y": 0.002,
           "z": 4.5
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "obstacle",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 0.12,
-          "y": 1.425,
-          "z": 0.12
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "solid-obstacle",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.standard-course",
-          "version": 1
-        }
-      },
-      "editable": true,
-      "id": "timing-portal-left-post",
-      "indoors": true,
-      "transform": {
-        "position": {
-          "x": 30,
-          "y": 1.575,
-          "z": -47.37
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "steel",
-        "scale": {
-          "x": 0.24,
-          "y": 2.85,
-          "z": 0.24
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "feature",
-      "collision": null,
-      "editable": true,
-      "id": "timing-portal-wall-clamp",
-      "indoors": true,
-      "transform": {
-        "position": {
-          "x": 30,
-          "y": 3.02,
-          "z": -42.765
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "steel",
-        "scale": {
-          "x": 0.36,
-          "y": 0.46,
-          "z": 0.03
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "feature",
-      "collision": null,
-      "editable": true,
-      "id": "timing-portal-work-light",
-      "indoors": true,
-      "lamp": "tunnel",
-      "transform": {
-        "position": {
-          "x": 30,
-          "y": 2.81,
-          "z": -45
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "steel",
-        "scale": {
-          "x": 0.3,
-          "y": 0.14,
-          "z": 0.22
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "obstacle",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 0.16,
-          "y": 0.16,
-          "z": 2.37
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "solid-obstacle",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.standard-course",
-          "version": 1
-        }
-      },
-      "editable": true,
-      "id": "timing-portal-crossbeam",
-      "indoors": true,
-      "transform": {
-        "position": {
-          "x": 30,
-          "y": 3.04,
-          "z": -45.12
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "hazard",
-        "scale": {
-          "x": 0.32,
-          "y": 0.32,
-          "z": 4.74
         },
         "shape": "box"
       }
