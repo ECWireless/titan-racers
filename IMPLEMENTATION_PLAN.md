@@ -711,6 +711,15 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
       allowances; if the race ready nears 1,500 ms, prepare the orchard
       while the home screen idles, then cut the village's ground
       collision into fewer bodies.
+  - **A trial of modelled objects.** Three borrowed objects where boxes
+    look worst (a sack, a basket of apples, a ladder) are also built by
+    Blender scripts, kept as their source as the CAD parts' are, and
+    compared in the game with their box versions on look, triangles, and
+    draw calls. The better of each stays. A modelled object needs a
+    course object that draws a mesh over a simple collision shape. The
+    kit, the orchard, and kart parts stay built in code and CAD, and no
+    AI model generator is used: they call outside services, cost money,
+    and work against one identity.
 - [ ] PR 8.9: The back road. An easter egg, built before the course is
       published: knock the orchard's gate open and drive the lane and a
       back road from Longeron Crossing to Falls View Park. The courses
@@ -735,6 +744,16 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
       View Park browser tests that fail locally (the storm drain and berm
       climb, and the levee kicker) and the Speed Kart's nose-dive off
       Longeron Crossing's kicker.
+  - **No rented GPU.** Performance counts only on the reference iPhone,
+    and the driver, the physics, and the counts need no graphics. Renders
+    first try the development machine's built-in graphics in place of
+    software rendering; a GPU is rented by the hour only if that falls
+    short.
+  - **Two trials, each kept only if it proves useful:** a MuJoCo copy of
+    a kart as a second opinion on the ramp spin and the nose-dive, and
+    Gemini Hydrogen, through Antigravity, reviewing one recorded lap,
+    read-only. DeepMind's robotics plugin for Antigravity is not used: it
+    is for robot arms.
 
 **Done when:** the second course is published, races two laps solo and in a
 room, has its own leaderboard, and holds the phone budget.
