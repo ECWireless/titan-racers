@@ -333,6 +333,11 @@ never burns, so nothing structural is timber or plastic.
   row. The kit is six pieces: the house row, the workshop, the hall's roof
   (its posts are the course's own), the turret, the lean-to, and the market
   stall.
+- **The turret is the village's clock.** A board-and-batten shaft of oiled
+  larch, a clock stage, and a louvred belfry under a tiled cap. Its dials
+  are painted as a signwriter paints one: a pale day half and a dark night
+  half, a gilt sun, gilt hour marks, and one gilt hand. Gilt is used
+  nowhere else.
 - **Orchard.** A village stands in apple orchard, not a park: unmown
   grass, straight rows, a tarred lane, and a five-bar timber gate in the
   fence. Its grass is graded to meet the village's paving level, as the
@@ -358,6 +363,7 @@ Its palette extends the site's:
 | Flag | `#a89f90` | Paving flags and kerbs (about 35%). |
 | Sage | `#70806a` | The second door colour, beside Steel. |
 | Timber | `#b08347` | Oiled hardwood, silvering toward Muted. |
+| Gilt | `#c9a24a` | Gold leaf on the turret clock's dials only. |
 
 ## Phone Performance Budget
 

@@ -1,7 +1,9 @@
 import * as pc from "playcanvas";
 
 import {
+  KIT_DIAL_SUN,
   KIT_FELT_LAP,
+  KIT_GILT,
   KIT_STEEL,
   KIT_TAR,
   KIT_TAR_BAND,
@@ -31,12 +33,14 @@ const GRIT = { metres: 0.55, normal: 0.6, roughness: 0.612 };
 const CONCRETE = { metres: 1, normal: 0.5, roughness: 0.627 };
 // The course's own sawn timber scan, as course-surface-materials.ts lays it.
 const WOOD = { metres: 0.6, normal: 0.6, roughness: 0.405, tint: 0.15 };
+/** How metal gold leaf is: nearly wholly. */
+const GILT_METAL = 0.85;
 
 /** A number as a GLSL float literal. */
 const float = (value: number) => (Number.isInteger(value) ? `${value}.0` : `${value}`);
 
 // Finishes by code (KIT_MINERAL_CODE): 1 stucco, 2 tar tiles, 3 plain
-// tar, 4 concrete, 5 felt, 6 timber, 7 cloth.
+// tar, 4 concrete, 5 felt, 6 timber, 7 cloth, 8 the turret clock's dial.
 const MINERAL_ALBEDO = `
 uniform sampler2D kitPlasterAlbedo;
 uniform sampler2D kitPlasterSurface;
@@ -59,6 +63,8 @@ vec4 kitSurface;
 float kitRelief;
 float kitRoughnessMean;
 float kitGloss;
+// Gilt on the turret's dial is gold leaf: metal.
+float kitMetal;
 
 float kitHash(vec2 p) {
     p = fract(p * vec2(0.1031, 0.1030));
@@ -78,6 +84,15 @@ float kitLine(float d, float halfWidth, float pixel, float mean) {
     float cover = 1.0 - smoothstep(halfWidth - pixel, halfWidth + pixel, d);
     return mix(cover, mean, smoothstep(halfWidth, halfWidth * 4.0, pixel));
 }
+// A band from \`low\` to \`high\`, averaged over a pixel \`foot\` wide: crisp
+// close to, and its true mean where it is thinner than the pixel.
+float kitBand(float x, float low, float high, float foot) {
+    return clamp((x - low) / foot + 0.5, 0.0, 1.0) - clamp((x - high) / foot + 0.5, 0.0, 1.0);
+}
+// A pixel's width along \`d\`, from how the surface's coordinates change across it.
+float kitFoot(vec2 d, vec2 dx, vec2 dy) {
+    return max(abs(dot(d, dx)) + abs(dot(d, dy)), 1.0e-5);
+}
 vec3 kitVertexColor() {
     #ifdef STD_DIFFUSE_VERTEX
     return vVertexColor.rgb;
@@ -88,6 +103,7 @@ vec3 kitVertexColor() {
 
 void getAlbedo() {
     kitCode = floor(vUv1.x + 0.0005);
+    kitMetal = 0.0;
     // Interpolation leaves the seed a hair off constant across a face, and
     // a hash would magnify that pixel to pixel: round it first.
     kitSeed = floor((vUv1.x - kitCode) * 4096.0 + 0.5) / 4096.0;
@@ -211,7 +227,7 @@ void getAlbedo() {
             wood *= 1.0 - mix(0.28, 0.45, slats) * joint;
         }
         dAlbedo = wood;
-    } else {
+    } else if (kitCode < 7.5) {
         // Cloth: matte canvas, its tooth from the plaster scan at a fine
         // scale, sun-faded in broad patches; Ice stripes, apples, or jars'
         // lids where UV1 y says so.
@@ -309,6 +325,88 @@ void getAlbedo() {
             kitGloss = 0.3;
         }
         dAlbedo = cloth * mix(1.0, brightness, 0.25) * (1.0 + (kitNoise(uv * 0.8 + kitSeed * 23.0) - 0.5) * 0.1);
+    } else {
+        // The turret clock's dial, as a signwriter paints it on boards: a
+        // twenty-four hour face, noon at the top, Ice by day over Tar by
+        // night. uv is the disc's own, −1 to 1. Every edge is averaged over
+        // its pixel, so the fine rings settle to their mean far off.
+        vec2 dx = dFdx(uv);
+        vec2 dy = dFdy(uv);
+        float r = length(uv);
+        vec2 radial = uv / max(r, 1.0e-3);
+        float footR = kitFoot(radial, dx, dy);
+        float footY = kitFoot(vec2(0.0, 1.0), dx, dy);
+        float foot = max(kitFoot(vec2(1.0, 0.0), dx, dy), footY);
+        vec3 gilt = vec3(${KIT_GILT.map((value) => value.toFixed(4)).join(", ")});
+        float day = clamp(uv.y / footY + 0.5, 0.0, 1.0);
+        // The chapter ring, between two fine rings.
+        float marks = kitBand(r, 0.8, 0.813, footR) + kitBand(r, 0.943, 0.956, footR);
+        // A baton at every hour, longer, wider, and tapered at the quarters.
+        const float HOUR = 0.2617994;
+        float angle = atan(uv.x, uv.y);
+        float hour = floor(angle / HOUR + 0.5);
+        vec2 along = vec2(sin(hour * HOUR), cos(hour * HOUR));
+        vec2 across = vec2(along.y, -along.x);
+        vec2 q = vec2(dot(uv, across), dot(uv, along));
+        bool quarter = abs(fract(hour / 6.0 + 0.5) - 0.5) < 0.01;
+        vec2 span = quarter ? vec2(0.74, 0.928) : vec2(0.832, 0.924);
+        float halfWidth = quarter ? mix(0.015, 0.031, clamp((q.y - span.x) / (span.y - span.x), 0.0, 1.0)) : 0.0145;
+        float baton = kitBand(q.x, -halfWidth, halfWidth, kitFoot(across, dx, dy)) * kitBand(q.y, span.x, span.y, kitFoot(along, dx, dy));
+        marks = max(marks, baton);
+        // The batons at dawn and dusk lie along the halves' edge: all gilt.
+        float gold = abs(along.y) < 0.01 ? baton : 0.0;
+        // A dot at every half hour.
+        float halfHour = (floor(angle / HOUR) + 0.5) * HOUR;
+        float dotAt = length(uv - 0.878 * vec2(sin(halfHour), cos(halfHour)));
+        marks = max(marks, clamp((0.0115 - dotAt) / foot + 0.5, 0.0, 1.0) * min(1.0, 0.0004 / (foot * foot)));
+        // Noon's sun: a disc and twelve short tapered rays, set high enough
+        // that the hand, just past noon, passes it with a clear gap.
+        const vec3 SUN = vec3(${float(KIT_DIAL_SUN.at)}, ${float(KIT_DIAL_SUN.disc)}, ${float(KIT_DIAL_SUN.reach)});
+        vec2 sunAt = uv - vec2(0.0, SUN.x);
+        float sunR = length(sunAt);
+        gold = max(gold, clamp((SUN.y - sunR) / foot + 0.5, 0.0, 1.0));
+        float ray = abs(fract(atan(sunAt.x, sunAt.y) / 6.2831853 * 12.0 + 0.5) - 0.5) * 0.5235988 * sunR;
+        float rayFoot = SUN.y + 0.009;
+        float rays = clamp((0.012 * (1.0 - (sunR - rayFoot) / (SUN.z - rayFoot)) - ray) / foot + 0.5, 0.0, 1.0);
+        rays = mix(rays, 0.28, smoothstep(0.012, 0.03, foot));
+        gold = max(gold, rays * kitBand(sunR, rayFoot, SUN.z, foot));
+        // Midnight's crescent moon, the sun's match below.
+        vec2 moonAt = uv + vec2(0.0, SUN.x);
+        float moon = max(length(moonAt) - SUN.z, SUN.z * 0.83 - length(moonAt - SUN.z * vec2(0.42, 0.2)));
+        gold = max(gold, clamp(-moon / foot + 0.5, 0.0, 1.0));
+        // The gilt band where day meets night, about 3 cm, as a signwriter
+        // lines it; once it is thinner than a few pixels it fades, as the
+        // fine rings do, leaving the halves' own soft edge.
+        float band = kitBand(uv.y, -0.019, 0.019, footY) * kitBand(r, -1.0, 0.8, footR);
+        gold = max(gold, band * (1.0 - smoothstep(0.012, 0.04, footY)));
+        // Old paint over the boards' grain: the Ice creamed and mottled.
+        vec2 grainAt = uv.yx * 0.72 * kitScanScale.w;
+        kitSurface = texture2D(kitWoodSurface, grainAt);
+        float brightness = dot(texture2D(kitWoodAlbedo, grainAt).rgb * 4.0, vec3(0.2126, 0.7152, 0.0722));
+        float mottle = kitNoise(uv * 2.3 + kitSeed * 37.0) * 0.65 + kitNoise(uv * 7.0 + kitSeed * 11.0) * 0.35;
+        vec3 ice = tint * mix(vec3(0.97, 0.96, 0.93), vec3(0.88, 0.84, 0.74), clamp(mottle * 0.6 + 0.3 * r * r * r, 0.0, 1.0));
+        vec3 night = kitTar * mix(0.62, 0.95, mottle);
+        vec3 paint = mix(night, ice, day);
+        paint = mix(paint, mix(gilt, kitTar * 0.35, day), marks);
+        paint = mix(paint, gilt * mix(1.0, 0.82, day), gold);
+        paint *= mix(1.0, brightness, 0.06);
+        // Soft shade in under the bezel, which stands 5.5 cm proud of the
+        // plate: a narrow crescent below its top, as open sky is cut off
+        // there, and under the hand, whose blade stands 1.3 cm off it.
+        float under = smoothstep(0.9, 1.03, length(uv + vec2(0.0, 0.04)));
+        paint *= (1.0 - 0.28 * under) * (1.0 - 0.12 * smoothstep(0.94, 1.0, r));
+        vec2 handUp = vec2(sin(vUv1.y), cos(vUv1.y));
+        vec2 below = uv + vec2(0.0, 0.03);
+        float handAt = length(below - handUp * clamp(dot(below, handUp), -0.2, 0.84));
+        float boss = 1.0 - smoothstep(0.07, 0.15, length(below));
+        paint *= 1.0 - 0.26 * max(boss, 1.0 - smoothstep(0.008, 0.052, handAt));
+        dAlbedo = paint;
+        kitRelief = kitScanNormal.w * 0.2;
+        kitRoughnessMean = kitScanRoughness.w;
+        // The gilt is leaf, so it shows the sky even in shade.
+        float leaf = max(gold, marks * (1.0 - day));
+        kitMetal = leaf * ${float(GILT_METAL)};
+        kitGloss = mix(0.26, 0.7, leaf);
     }
 }
 `;
@@ -320,6 +418,20 @@ void getNormal() {
     vec2 slope = (kitSurface.rg * 2.0 - 1.0) * kitRelief;
     if (kitCode < 1.5) slope.y = -slope.y;
     dNormalW = normalize(dTBN * vec3(slope, 1.0));
+}
+`;
+
+// Only the dial's gilt is metal.
+const MINERAL_METALNESS = `
+void getMetalness() {
+    dMetalness = kitMetal;
+}
+`;
+
+// Coated parts are metal where UV1 x says so: the turret clock's gilt.
+const COAT_METALNESS = `
+void getMetalness() {
+    dMetalness = step(0.5, vUv1.x) * ${float(GILT_METAL)};
 }
 `;
 
@@ -552,6 +664,7 @@ export function createCourseKitMaterials(
   mineral.shaderChunks.glsl.set("diffusePS", MINERAL_ALBEDO);
   mineral.shaderChunks.glsl.set("normalMapPS", MINERAL_NORMAL);
   mineral.shaderChunks.glsl.set("glossPS", MINERAL_GLOSS);
+  mineral.shaderChunks.glsl.set("metalnessPS", MINERAL_METALNESS);
   mineral.setParameter("kitScanScale", [1 / PLASTER.metres, 1 / GRIT.metres, 1 / CONCRETE.metres, 1 / WOOD.metres]);
   mineral.setParameter("kitScanNormal", [PLASTER.normal, GRIT.normal, CONCRETE.normal, WOOD.normal]);
   mineral.setParameter("kitScanRoughness", [PLASTER.roughness, GRIT.roughness, CONCRETE.roughness, WOOD.roughness]);
@@ -576,7 +689,9 @@ export function createCourseKitMaterials(
   coat.metalness = 0;
   coat.gloss = 0.4;
   coat.shaderChunks.version = "2.20";
+  (coat as pc.StandardMaterial & { forceUv1: boolean }).forceUv1 = true;
   coat.shaderChunks.glsl.set("glossPS", COAT_GLOSS);
+  coat.shaderChunks.glsl.set("metalnessPS", COAT_METALNESS);
   coat.update();
 
   const window = new pc.StandardMaterial();

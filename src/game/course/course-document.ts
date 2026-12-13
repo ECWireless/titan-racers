@@ -268,7 +268,7 @@ export function estimateCourseBuildingKitTriangles(
     case "hall":
       return 100 + 8 * (Math.ceil(size.x / 2.4) + Math.ceil(size.z / 2.4));
     case "turret":
-      return 700;
+      return 2_900;
     case "lean-to":
       return 450 + 125 * size.x;
     case "market-stall":

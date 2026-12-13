@@ -11,10 +11,14 @@ import {
   buildHouseRow,
   buildHouseRowHouse,
   createEmptyKitMeshes,
+  DOOR,
+  KIT_DIAL_SUN,
+  KIT_GILT,
   KIT_MINERAL_CODE,
   KIT_FINISHES,
   KIT_GRID,
   planHouseRow,
+  type KitMeshData,
   type KitMeshes,
 } from "../src/game/course/course-building-kit-geometry";
 import {
@@ -30,6 +34,9 @@ import {
   planMarketStall,
   planTurret,
   planWorkshop,
+  TURRET_HAND,
+  TURRET_HAND_ANGLE,
+  TURRET_STRING,
   type KitPiece,
   type LeanToFrontThing,
 } from "../src/game/course/course-building-kit-pieces";
@@ -279,7 +286,7 @@ const PIECES: Array<{
   { kit: "hall", size: { x: 15.4, y: 0.15, z: 10.6 }, limit: 3_000,
     build: (size, id) => buildHall(planHall(size, id)),
     worst: (size, id) => [buildHall(planHall(size, id))] },
-  { kit: "turret", size: { x: 2.6, y: 13, z: 2.6 }, limit: 2_500,
+  { kit: "turret", size: { x: 2.6, y: 13, z: 2.6 }, limit: 3_000,
     build: (size, id) => buildTurret(planTurret(size, id)),
     worst: (size, id) => [buildTurret(planTurret(size, id))] },
   { kit: "lean-to", size: { x: 4.8, y: 2.7, z: 3.6 }, limit: 3_000,
@@ -418,6 +425,158 @@ test("each smaller piece keeps under its triangle limit, and its costliest plans
     console.log(
       `${piece.kit} at ${piece.size.x} × ${piece.size.y} × ${piece.size.z} m: ${triangles(built.meshes)} triangles, stand-in ${built.standIn.indices.length / 3}; worst/estimate ${report.join(", ")}`,
     );
+  }
+});
+
+/** Turrets from the shortest to the tallest, at the narrowest and the widest. */
+const TURRETS = [2.4, 2.6, 3].flatMap((x) => [7, 10, 13].map((y): Size => ({ x, y, z: x })));
+
+test("a turret's dial is centred in its stage, clear of the plinth, the string courses, the posts, and the door", () => {
+  for (const size of TURRETS) {
+    const at = JSON.stringify(size);
+    const plan = planTurret(size, "turret");
+    const { shaft, strings, clock, dial, bezel, belfry, soffit } = plan.stages;
+    expect(clock, at).toBeCloseTo((strings[0] + TURRET_STRING + strings[1]) / 2, 6);
+    expect(clock - bezel - (strings[0] + TURRET_STRING), at).toBeGreaterThan(0.05);
+    expect(strings[1] - (clock + bezel), at).toBeGreaterThan(0.05);
+    expect(shaft - bezel, at).toBeGreaterThan(0.15);
+    expect(strings[0], at).toBeGreaterThan(DOOR.height);
+    expect(soffit - belfry, at).toBeGreaterThanOrEqual(0.8 - 1e-6);
+    // About 60% of the shaft's width where there is room, and a good size even where there is not.
+    if (size.y >= 10) expect(dial / shaft, at).toBeCloseTo(0.6, 6);
+    expect(dial, at).toBeGreaterThan(0.5);
+    // As built, on the front and the back.
+    const { positions, uvs1 } = buildTurret(plan).meshes.mineral;
+    for (const face of [1, -1]) {
+      const xs: number[] = [];
+      const ys: number[] = [];
+      for (let i = 0; i < positions.length; i += 3) {
+        if (Math.floor(uvs1[(i / 3) * 2]!) !== KIT_MINERAL_CODE.dial || positions[i + 2]! * face < 0) continue;
+        xs.push(positions[i]!);
+        ys.push(positions[i + 1]!);
+        // The painted hand's shadow lies under the real hand.
+        expect(uvs1[(i / 3) * 2 + 1], at).toBeCloseTo(TURRET_HAND_ANGLE, 6);
+      }
+      expect((Math.min(...xs) + Math.max(...xs)) / 2, at).toBeCloseTo(0, 6);
+      expect((Math.min(...ys) + Math.max(...ys)) / 2, at).toBeCloseTo(clock, 6);
+      expect((Math.max(...ys) - Math.min(...ys)) / 2, at).toBeCloseTo(dial, 6);
+    }
+  }
+});
+
+test("a turret's one hand stands just past upright, clockwise as you face it, on both dials and clear of them", () => {
+  expect((TURRET_HAND_ANGLE * 180) / Math.PI).toBeGreaterThanOrEqual(11);
+  expect((TURRET_HAND_ANGLE * 180) / Math.PI).toBeLessThanOrEqual(14);
+  // It passes the painted sun with a gap at least as wide as its blade there.
+  const [sin, cos] = [Math.sin(TURRET_HAND_ANGLE), Math.cos(TURRET_HAND_ANGLE)];
+  const outline = [1, -1].flatMap((side) => TURRET_HAND.map(([along, half]): [number, number] => [sin * along + cos * side * half, cos * along - sin * side * half]));
+  let gap = Infinity;
+  for (let k = 0; k + 1 < outline.length; k++) {
+    if (k + 1 === TURRET_HAND.length) continue;
+    const [a, b] = [outline[k]!, outline[k + 1]!];
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    const t = Math.max(0, Math.min(1, ((0 - a[0]) * dx + (KIT_DIAL_SUN.at - a[1]) * dy) / (dx * dx + dy * dy)));
+    gap = Math.min(gap, Math.hypot(a[0] + t * dx, a[1] + t * dy - KIT_DIAL_SUN.at) - KIT_DIAL_SUN.reach);
+  }
+  const passing = KIT_DIAL_SUN.at / cos;
+  const index = TURRET_HAND.findIndex(([along]) => along > passing);
+  const [[a0, h0], [a1, h1]] = [TURRET_HAND[index - 1]!, TURRET_HAND[index]!];
+  expect(gap).toBeGreaterThanOrEqual(2 * (h0 + ((h1 - h0) * (passing - a0)) / (a1 - a0)));
+  for (const size of TURRETS) {
+    const plan = planTurret(size, "turret");
+    const { shaft, clock, dial } = plan.stages;
+    const built = buildTurret(plan).meshes;
+    const { positions, colors } = built.coat;
+    for (const face of [1, -1]) {
+      // The dial plate, off the boards.
+      let plate = 0;
+      for (let i = 0; i < built.mineral.positions.length; i += 3) {
+        if (Math.floor(built.mineral.uvs1[(i / 3) * 2]!) !== KIT_MINERAL_CODE.dial || built.mineral.positions[i + 2]! * face < 0) continue;
+        plate = built.mineral.positions[i + 2]! * face - shaft;
+      }
+      let tip = { reach: 0, x: 0, y: 0 };
+      let blade = Infinity;
+      for (let i = 0; i < positions.length; i += 3) {
+        const color = colors.slice((i / 3) * 4, (i / 3) * 4 + 3);
+        if (color.some((value, k) => value !== KIT_GILT[k]) || positions[i + 2]! * face < 0) continue;
+        // Facing the back's dial, your right is the turret's −x.
+        const [x, y] = [positions[i]! * face, positions[i + 1]! - clock];
+        const reach = Math.hypot(x, y);
+        if (reach > tip.reach) tip = { reach, x, y };
+        // The blade, beyond its hub's boss.
+        if (reach > 0.2 * dial) blade = Math.min(blade, positions[i + 2]! * face - shaft - plate);
+      }
+      expect(Math.atan2(tip.x, tip.y), JSON.stringify(size)).toBeCloseTo(TURRET_HAND_ANGLE, 6);
+      // Its tip reaches into the chapter ring, its blade a centimetre and more in front of the plate.
+      expect(tip.reach / dial).toBeGreaterThan(0.813);
+      expect(tip.reach / dial).toBeLessThan(0.943);
+      expect(plate).toBeGreaterThan(0.02);
+      expect(blade).toBeGreaterThan(0.01);
+    }
+  }
+});
+
+/** Triangles wound against, or square to, any of their corners' normals; triangles with no area have no winding. */
+function misWound(mesh: KitMeshData) {
+  const { positions: p, normals: n, indices } = mesh;
+  const corner = (i: number) => [p[3 * i]!, p[3 * i + 1]!, p[3 * i + 2]!];
+  let count = 0;
+  for (let t = 0; t < indices.length; t += 3) {
+    const [a, b, c] = [indices[t]!, indices[t + 1]!, indices[t + 2]!].map(corner) as [number[], number[], number[]];
+    const [u, v] = [[0, 1, 2].map((k) => b[k]! - a[k]!), [0, 1, 2].map((k) => c[k]! - a[k]!)];
+    const w = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!];
+    const length = Math.hypot(...w);
+    if (length < 1e-9) continue;
+    const square = [0, 1, 2].some((k) => {
+      const i = indices[t + k]!;
+      return (w[0]! * n[3 * i]! + w[1]! * n[3 * i + 1]! + w[2]! * n[3 * i + 2]!) / length < 0.05;
+    });
+    if (square) count++;
+  }
+  return count;
+}
+
+test("a turret's every triangle faces the way its normals do, at sizes where float noise once turned its tiles' lips", () => {
+  for (const size of [...TURRETS, { x: 2.45, y: 9.8, z: 2.45 }, { x: 2.84, y: 8.9, z: 2.84 }, { x: 2.99, y: 10.1, z: 2.99 }]) {
+    const { meshes } = buildTurret(planTurret(size, "turret"));
+    for (const finish of KIT_FINISHES) expect(misWound(meshes[finish]), `${finish} ${JSON.stringify(size)}`).toBe(0);
+  }
+});
+
+test("every other piece's triangles face the way their normals do too", () => {
+  for (const id of ["a", "b", "c"]) {
+    const built: Array<[string, KitMeshes]> = [
+      ["house row", buildHouseRow(ROW, `row-${id}`).meshes],
+      ...PIECES.map((piece): [string, KitMeshes] => [piece.kit, piece.build(piece.size, `${piece.kit}-${id}`).meshes]),
+    ];
+    for (const [kit, meshes] of built) {
+      for (const finish of KIT_FINISHES) expect(misWound(meshes[finish]), `${kit} ${finish} ${id}`).toBe(0);
+    }
+  }
+});
+
+test("a turret keeps inside its box but its cap, whose eaves overhang the boards by a quarter of a metre", () => {
+  for (const size of TURRETS) {
+    const plan = planTurret(size, "turret");
+    const { shaft, soffit } = plan.stages;
+    const { meshes } = buildTurret(plan);
+    let [low, high, body, eaves] = [Infinity, 0, 0, 0];
+    for (const finish of KIT_FINISHES) {
+      const { positions } = meshes[finish];
+      for (let i = 0; i < positions.length; i += 3) {
+        const out = Math.max(Math.abs(positions[i]!), Math.abs(positions[i + 2]!));
+        const y = positions[i + 1]!;
+        low = Math.min(low, y);
+        high = Math.max(high, y);
+        if (y < soffit - 0.05) body = Math.max(body, out);
+        eaves = Math.max(eaves, out);
+      }
+    }
+    expect(low, JSON.stringify(size)).toBeGreaterThanOrEqual(-1e-6);
+    expect(high, JSON.stringify(size)).toBeCloseTo(size.y, 6);
+    expect(body, JSON.stringify(size)).toBeLessThanOrEqual(size.x / 2 + 1e-6);
+    expect(eaves - shaft).toBeGreaterThan(0.24);
+    expect(eaves - shaft).toBeLessThan(0.33);
   }
 });
 

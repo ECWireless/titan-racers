@@ -112,7 +112,8 @@ phone budget. Art direction and the budget itself live in
   ([course data](../course-data/README.md) owns their geometry) in
   `course-building-kit-materials.ts`'s three materials, at most three draws
   per street block: **mineral** (stucco, tar tiles and felt, concrete,
-  timber over the course's wood scan, and matte cloth, told apart by a
+  timber over the course's wood scan, matte cloth, and the turret clock's
+  painted dial, drawn from its disc's own coordinates, told apart by a
   finish code in UV1, tinted per vertex, soft shadowing in vertex alpha),
   **coat** (gloss per vertex in alpha), and **window** (bars over
   glass, the cloth behind it, and a room behind that, all found along the

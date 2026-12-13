@@ -28,8 +28,10 @@ import {
   grid,
   KICK_PLATE,
   KIT_CLOTH,
+  KIT_GILT,
   KIT_MINERAL_CODE,
   KIT_TAR,
+  KIT_TILE,
   LEAF,
   linear,
   mineral,
@@ -173,8 +175,17 @@ type Axes = { o: V; x: V; y: V; z: V };
 const dir = (ax: Axes, [x, y, z]: V): V => add(add(mul(ax.x, x), mul(ax.y, y)), mul(ax.z, z));
 const place = (ax: Axes, p: V): V => add(ax.o, dir(ax, p));
 
-/** A box on a local frame; faces as `box` names them (u d l r f b). */
-function axesBox(mesh: KitMeshData, ax: Axes, [x0, x1]: UV, [y0, y1]: UV, [z0, z1]: UV, attr: Attr, faces: string) {
+/** A box on a local frame; faces as `box` names them (u d l r f b), `alpha` by face and corner. */
+function axesBox(
+  mesh: KitMeshData,
+  ax: Axes,
+  [x0, x1]: UV,
+  [y0, y1]: UV,
+  [z0, z1]: UV,
+  attr: Attr,
+  faces: string,
+  alpha?: (face: string, corner: number) => number,
+) {
   const q = (x: number, y: number, z: number) => place(ax, [x, y, z]);
   const quads: Array<[string, V[], V]> = [
     ["u", [q(x0, y1, z0), q(x1, y1, z0), q(x1, y1, z1), q(x0, y1, z1)], ax.y],
@@ -188,7 +199,8 @@ function axesBox(mesh: KitMeshData, ax: Axes, [x0, x1]: UV, [y0, y1]: UV, [z0, z
     if (!faces.includes(face)) continue;
     const along = face === "l" || face === "r" ? [z0, z1] : [x0, x1];
     const up = face === "u" || face === "d" ? [z0, z1] : [y0, y1];
-    polygon(mesh, corners, normal, [[along[0]!, up[0]!], [along[1]!, up[0]!], [along[1]!, up[1]!], [along[0]!, up[1]!]], attr);
+    polygon(mesh, corners, normal, [[along[0]!, up[0]!], [along[1]!, up[0]!], [along[1]!, up[1]!], [along[0]!, up[1]!]], attr,
+      alpha && [0, 1, 2, 3].map((corner) => alpha(face, corner)));
   }
 }
 
@@ -196,7 +208,9 @@ function axesBox(mesh: KitMeshData, ax: Axes, [x0, x1]: UV, [y0, y1]: UV, [z0, z
  * A round thing turned about its local y: `profile` is [radius, height]
  * from the bottom up, a radius of 0 closing it in a point. Normals come
  * from the profile, so a few sides still shade round. `shape` may push
- * each ring's points out (a slumped sack); `uv` maps around and up.
+ * each ring's points out (a slumped sack); `uv` maps around and up, or
+ * with `around`, in metres round that radius and along the profile.
+ * `alphas` softly shade each ring.
  */
 function lathe(
   mesh: KitMeshData,
@@ -204,21 +218,25 @@ function lathe(
   profile: UV[],
   sides: number,
   attr: Attr,
-  { phase = 0, shape, planar = false }: { phase?: number; shape?: (angle: number, y: number) => V; planar?: boolean } = {},
+  { phase = 0, shape, planar = false, around, alphas }:
+    { phase?: number; shape?: (angle: number, y: number) => V; planar?: boolean; around?: number; alphas?: number[] } = {},
 ) {
+  let along = 0;
   const rings: number[][] = profile.map(([r, y], i) => {
     const [pr, py] = profile[Math.max(0, i - 1)]!;
     const [nr, ny] = profile[Math.min(profile.length - 1, i + 1)]!;
     const slope = unit([ny - py, -(nr - pr), 0]);
     const count = r < 1e-6 ? 1 : sides;
-    return Array.from({ length: count + (count > 1 ? 1 : 0) }, (_, k) => {
+    const ring = Array.from({ length: count + (count > 1 ? 1 : 0) }, (_, k) => {
       const angle = phase + (k / sides) * Math.PI * 2;
       const radial: V = [Math.cos(angle), 0, Math.sin(angle)];
       const local: V = add([radial[0] * r, y, radial[2] * r], shape ? shape(angle, y) : [0, 0, 0]);
       const normal = r < 1e-6 ? [0, Math.sign(y - py || 1), 0] as V : unit([radial[0] * slope[0], slope[1], radial[2] * slope[0]]);
-      const uv: UV = planar ? [local[0], local[2]] : [(k / sides) * 1.1, y];
-      return vertex(mesh, place(ax, local), unit(dir(ax, normal)), uv, attr);
+      const uv: UV = planar ? [local[0], local[2]] : around === undefined ? [(k / sides) * 1.1, y] : [(angle - phase) * around, along];
+      return vertex(mesh, place(ax, local), unit(dir(ax, normal)), uv, attr, alphas?.[i]);
     });
+    if (i + 1 < profile.length) along += Math.hypot(profile[i + 1]![0] - r, profile[i + 1]![1] - y);
+    return ring;
   });
   for (let i = 0; i + 1 < rings.length; i++) {
     const a = rings[i]!;
@@ -560,38 +578,111 @@ export function buildHall(plan: HallPlan): KitPiece {
 
 // ---------------------------------------------------------------- turret
 const PLINTH = 0.6;
-const FINIAL = 0.45;
-const CAP_PITCH = (50 * Math.PI) / 180;
-const CAP_OVERHANG = 0.15;
-const BELFRY = 1.6;
-const DIAL = 0.8;
-/** The clock's face stands this far off the boards. */
-const FACE = 0.08;
+/** The plinth's top edge is cut back this much. */
+const CHAMFER = 0.05;
+const FINIAL = 0.5;
+const CAP_PITCH = (48 * Math.PI) / 180;
+const CAP_TAN = Math.tan(CAP_PITCH);
+/** The boards stand this far inside the box, so all that is proud of them keeps within it but the cap. */
+const SHAFT_INSET = 0.1;
+/** The tiles' edge and the fascia behind it, past the boards. */
+const CAP_OVERHANG = 0.25;
+const CAP_FASCIA = 0.21;
+/** The soffit hangs this far below the tiles' edge. */
+const CAP_SOFFIT = 0.1;
+const POST = { size: 0.14, proud: 0.03 };
+/** A string course's height, and its section: [proud of the boards, up from its foot]. */
+export const TURRET_STRING = 0.12;
+const STRING_SECTION: UV[] = [[0, 0], [0.045, 0], [0.08, 0.03], [0.08, 0.075], [0, TURRET_STRING]];
+/** The string at the clock stage's foot runs clear over the door's head. */
+const STRING_FOOT = DOOR.height + 0.05;
+const BELFRY = { min: 0.8, max: 1.4 };
+const LOUVRE_FRAME = 0.08;
+const LOUVRE_TILT = (35 * Math.PI) / 180;
+/** Board and batten: wide boards, upright, a batten over each joint, laid out from the face's middle. */
+const BOARD = 0.2;
+const BATTEN = { width: 0.05, proud: 0.02 };
+/** Battens keep this clear of the corner posts. */
+const BATTEN_END = POST.size - POST.proud + 0.055;
+/** The door's casing (jambs and a head), and the drip board over it: [proud, up]. */
+const CASING = { width: 0.07, proud: 0.025, head: 0.08 };
+const DRIP: UV[] = [[0, 0], [0.055, 0], [0.055, 0.02], [0, 0.045]];
+/**
+ * The slit light that lights the clock's weights: its opening, its frame
+ * (how wide and how proud), its recess, and the board it needs clear above
+ * and below its frame.
+ */
+const SLIT = { width: 0.24, height: 0.7, frame: 0.04, proud: 0.03, depth: 0.1, clear: 0.4 };
+/** The slit's sill, [proud, up] from the opening's foot: level in the recess, then sloped to shed water. */
+const SILL: UV[] = [[0, -0.05], [0.06, -0.05], [0.06, -0.02], [0, 0], [-SLIT.depth, 0]];
+/** Soft shadowing reaches this far down under a string course or the eaves. */
+const UNDER = 0.3;
+/** The dial's plate and its bezel's front, off the boards. */
+const DIAL_PLATE = 0.025;
+const BEZEL = { width: 0.1, proud: 0.08 };
+/** The clock's one hand, clockwise of upright as you face the dial: just past noon, clear of the sun. */
+export const TURRET_HAND_ANGLE = (13.5 * Math.PI) / 180;
+const CLOCK_SIDES = 32;
+const SIDES = ["front", "right", "back", "left"] as const;
+type Side = (typeof SIDES)[number];
+/**
+ * Oiled larch, kept oiled: honey in the sun (about #b98a4e as the race
+ * draws it), warmer and paler than the hall's silvering timber.
+ */
+const LARCH = linear("#c4a67e");
 
+/** A turret's stages, by their heights in metres from its foot. */
+export type TurretStages = {
+  /** The boards' half width. */
+  shaft: number;
+  /** The feet of the string courses, below the clock stage and below the belfry. */
+  strings: [number, number];
+  /** The dial's centre and radius, and its bezel's outer radius. */
+  clock: number;
+  dial: number;
+  bezel: number;
+  /** The belfry's foot and its soffit; the cap's tiles' edge and their point. */
+  belfry: number;
+  soffit: number;
+  capFoot: number;
+  apex: number;
+};
 export type TurretPlan = {
   id: string;
   size: Size;
   wood: V;
   door: 1 | -1;
   doorPaint: V;
-  /** The dial's centre: 2.6 m below the belfry's foot, but clear of the plinth. */
-  clock: number;
+  stages: TurretStages;
   seed: number;
 };
 
-/** A turret's heights: its shaft's half width, the cap's foot and rise, and the belfry's foot. */
-function turretLevels(size: Size) {
-  const half = size.x / 2;
-  const shaft = half - CAP_OVERHANG;
-  const rise = half * Math.tan(CAP_PITCH);
-  const capFoot = size.y - FINIAL - rise;
-  return { half, shaft, rise, capFoot, belfry: capFoot - BELFRY };
+/**
+ * A turret's stages, from its cap down: the belfry, the clock stage (half
+ * as tall again as its dial), and the shaft in what is left. A short
+ * turret shortens its belfry first, then its clock stage and dial, so the
+ * lower string course always clears the door.
+ */
+function turretStages(size: Size): TurretStages {
+  const shaft = size.x / 2 - SHAFT_INSET;
+  const apex = size.y - FINIAL;
+  const capFoot = apex - (shaft + CAP_OVERHANG) * CAP_TAN;
+  const soffit = capFoot - CAP_SOFFIT;
+  const fullDial = 0.3 * 2 * shaft;
+  const fullStage = 1.5 * 2 * fullDial;
+  const room = soffit - STRING_FOOT - 2 * TURRET_STRING;
+  const belfryHeight = Math.max(BELFRY.min, Math.min(BELFRY.max, room - fullStage));
+  const stage = Math.min(fullStage, room - belfryHeight);
+  const belfry = soffit - belfryHeight;
+  const upper = belfry - TURRET_STRING;
+  const clock = upper - stage / 2;
+  const dial = Math.min(fullDial, stage / 2 - BEZEL.width - 0.06);
+  return { shaft, strings: [upper - stage - TURRET_STRING, upper], clock, dial, bezel: dial + BEZEL.width, belfry, soffit, capFoot, apex };
 }
 
 export function planTurret(size: Size, id: string): TurretPlan {
   const next = stream(id, "timber");
-  const wood = weathered(next, 0.3);
-  const levels = turretLevels(size);
+  const wood = mul(mix(LARCH, SILVER, 0.05 + next() * 0.1), 0.95 + next() * 0.08);
   const paint = stream(id, "door");
   return {
     id,
@@ -599,158 +690,368 @@ export function planTurret(size: Size, id: string): TurretPlan {
     wood,
     door: paint() < 0.5 ? -1 : 1,
     doorPaint: agePaint(PAINT.sage, paint(), paint()),
-    clock: Math.max(levels.belfry - 2.6, PLINTH + 0.2 + DIAL),
+    stages: turretStages(size),
     seed: pieceSeed(id),
   };
+}
+
+/**
+ * A section ([out from `half`, up from `foot`]) run round a square, mitred
+ * at its corners, its grain along it; with `gap`, cut for that width in the
+ * middle of one side.
+ */
+function moulding(mesh: KitMeshData, half: number, foot: number, section: UV[], attr: Attr, alphas: number[], gap?: { side: Side; width: number }) {
+  // From a side's left end, `x` from its middle, kept on it.
+  const along = (h: number, x: number) => h + Math.max(-h, Math.min(h, x));
+  for (const side of SIDES) {
+    const spans = side === gap?.side ? [[-Infinity, -gap.width / 2], [gap.width / 2, Infinity]] : [[-Infinity, Infinity]];
+    for (let k = 0; k + 1 < section.length; k++) {
+      const [w0, v0] = section[k]!;
+      const [w1, v1] = section[k + 1]!;
+      const a = walls(half + w0, half + w0)[side];
+      const b = walls(half + w1, half + w1)[side];
+      const normal = unit(add(mul(a.n, v1 - v0), mul(UP, w0 - w1)));
+      const rise = Math.hypot(w1 - w0, v1 - v0);
+      for (const [x0, x1] of spans) {
+        const [a0, a1, b0, b1] = [along(half + w0, x0!), along(half + w0, x1!), along(half + w1, x0!), along(half + w1, x1!)];
+        polygon(mesh, [at(a, a0, foot + v0, 0), at(a, a1, foot + v0, 0), at(b, b1, foot + v1, 0), at(b, b0, foot + v1, 0)], normal,
+          [[a0 - w0, k], [a1 - w0, k], [b1 - w1, k + rise], [b0 - w1, k + rise]], attr, [alphas[k]!, alphas[k]!, alphas[k + 1]!, alphas[k + 1]!]);
+      }
+    }
+  }
+}
+
+/** A stage's soft shadowing by height, and the heights where it bends. */
+type Shading = { alpha: (v: number) => number; bends: number[] };
+
+/**
+ * Soft shadowing on a stage of the tower from `v0` to `v1`: from `foot` at
+ * its foot rising evenly to full, then down to `deep` in under whatever
+ * stands proud above it.
+ */
+function stageShading(v0: number, v1: number, foot: number, deep: number): Shading {
+  const top = Math.max(v0, v1 - UNDER);
+  return {
+    alpha: (v) => (v > top ? 1 + ((deep - 1) * (v - top)) / UNDER : foot + ((1 - foot) * (v - v0)) / Math.max(top - v0, 1e-6)),
+    bends: [top],
+  };
+}
+
+/** Spans of [v0, v1] left after taking away `cuts`. */
+function spansBetween(v0: number, v1: number, cuts: UV[]): UV[] {
+  let spans: UV[] = [[v0, v1]];
+  for (const [c0, c1] of cuts) spans = spans.flatMap(([a, b]): UV[] => [[a, Math.min(b, c0)], [Math.max(a, c1), b]]).filter(([a, b]) => b - a > 0.02);
+  return spans;
 }
 
 export function buildTurret(plan: TurretPlan): KitPiece {
   const meshes = createEmptyKitMeshes();
   const standIn = createEmptyKitShadow();
   const { size, seed, wood } = plan;
+  const { shaft: s, strings, clock, bezel, belfry, soffit, capFoot, apex } = plan.stages;
   const m = meshes.mineral;
   const c = meshes.coat;
-  const { half, shaft: s, rise, capFoot, belfry } = turretLevels(size);
-  const plinth = half - 0.05;
-  const ctx: RowContext = { meshes, colliders: [], soffit: capFoot };
+  const plinth = size.x / 2;
+  const ctx: RowContext = { meshes, colliders: [], soffit };
   const shaftFrames = walls(s, s);
-  const plinthFrames = walls(plinth, plinth);
   const concrete = mineral(KIT_MINERAL_CODE.concrete, CONCRETE, seed);
-  const shaftBoards = timber(wood, seed, 0.15);
+  const shaftBoards = timber(wood, seed, BOARD);
   const doorSide = plan.door > 0 ? "right" : "left";
   const door = { u0: s - DOOR.width / 2, u1: s + DOOR.width / 2 };
-  // The plinth, cut for the door; its top a narrow ledge round the shaft.
-  for (const side of ["front", "right", "back", "left"] as const) {
-    const f = plinthFrames[side];
-    const d = side === doorSide ? { u0: door.u0 + (plinth - s), u1: door.u1 + (plinth - s) } : null;
-    const spans: Array<[number, number]> = d ? [[0, d.u0], [d.u1, 2 * plinth]] : [[0, 2 * plinth]];
-    for (const [u0, u1] of spans) {
-      polygon(m, [at(f, u0, 0, 0), at(f, u1, 0, 0), at(f, u1, PLINTH, 0), at(f, u0, PLINTH, 0)], f.n,
-        [[u0, 0], [u1, 0], [u1, PLINTH], [u0, PLINTH]], concrete, [0.85, 0.85, 1, 1]);
+
+  // The plinth, cut for the door, its top edge chamfered; the door's way
+  // through it, and its threshold.
+  moulding(m, s, 0, [[plinth - s, 0], [plinth - s, PLINTH - CHAMFER], [plinth - s - CHAMFER, PLINTH], [0, PLINTH]], concrete, [0.8, 1, 1, 1],
+    { side: doorSide, width: DOOR.width });
+  {
+    const f = shaftFrames[doorSide];
+    const out = plinth - s;
+    for (const [u, n] of [[door.u0, f.t], [door.u1, mul(f.t, -1)]] as Array<[number, V]>) {
+      const section: UV[] = [[0, 0], [out, 0], [out, PLINTH - CHAMFER], [out - CHAMFER, PLINTH], [0, PLINTH]];
+      polygon(m, section.map(([w, v]) => at(f, u, v, w)), n, section, concrete, [0.7, 0.8, 0.95, 1, 0.9]);
     }
-    if (d) {
-      for (const [u, n] of [[d.u0, mul(f.t, 1)], [d.u1, mul(f.t, -1)]] as Array<[number, V]>) {
-        polygon(m, [at(f, u, 0, 0), at(f, u, 0, -0.1), at(f, u, PLINTH, -0.1), at(f, u, PLINTH, 0)], n,
-          [[0, 0], [0.1, 0], [0.1, PLINTH], [0, PLINTH]], concrete, [0.8, 0.8, 0.9, 0.9]);
+    box(m, f, [door.u0, door.u1], [0, 0.02], [0.02, out], concrete, "uf");
+  }
+
+  // An upright strip on a face, `w` proud of the boards, its grain up and
+  // its joints on the battens' lines, softly shaded by its stage.
+  const strip = (f: Frame, u0: number, u1: number, w: number, v0: number, v1: number, shading: Shading, attr: Attr) => {
+    const vs = [v0, ...shading.bends.filter((v) => v > v0 + 0.05 && v < v1 - 0.05), v1];
+    for (let i = 0; i + 1 < vs.length; i++) {
+      const [a, b] = [vs[i]!, vs[i + 1]!];
+      const [fa, fb] = [shading.alpha(a), shading.alpha(b)];
+      polygon(m, [at(f, u0, a, w), at(f, u1, a, w), at(f, u1, b, w), at(f, u0, b, w)], f.n,
+        [[a, u0 - s], [a, u1 - s], [b, u1 - s], [b, u0 - s]], attr, [fa, fa, fb, fb]);
+    }
+  };
+  // A batten from v0 to v1: its face shaded as the boards are, its sides a
+  // little darker in the corners they make with the boards (and, being
+  // narrow, one quad each, shaded as the face is below its top bend).
+  const battenTimber = timber(mul(wood, 0.84), seed);
+  const batten = (f: Frame, u: number, v0: number, v1: number, shading: Shading) => {
+    const [u0, u1] = [u - BATTEN.width / 2, u + BATTEN.width / 2];
+    strip(f, u0, u1, BATTEN.proud, v0, v1, shading, battenTimber);
+    const bend = shading.bends.find((v) => v > v0 + 0.05 && v < v1 - 0.05);
+    const [fa, fb] = [shading.alpha(v0) * 0.7, shading.alpha(bend ?? v1) * 0.7];
+    for (const [x, n] of [[u0, mul(f.t, -1)], [u1, f.t]] as Array<[number, V]>) {
+      polygon(m, [at(f, x, v0, 0), at(f, x, v0, BATTEN.proud), at(f, x, v1, BATTEN.proud), at(f, x, v1, 0)], n,
+        [[v0, 0], [v0, BATTEN.proud], [v1, BATTEN.proud], [v1, 0]], battenTimber, [fa, fa, fb, fb]);
+    }
+  };
+  // The battens' lines, from the face's middle out to clear of the posts.
+  const lines: number[] = [];
+  for (let j = -Math.floor((s - BATTEN_END) / BOARD + 1e-6); j * BOARD <= s - BATTEN_END + 1e-6; j++) lines.push(s + j * BOARD);
+
+  // The door's casing: jambs and, where there is room under the string
+  // course, a head with a drip board over it; else the string course is its head.
+  const casingTimber = timber(mul(wood, 0.88), seed);
+  const headed = strings[0] - DOOR.height > CASING.head + DRIP[3]![1] + 0.05;
+  const doorTop = headed ? DOOR.height + CASING.head + DRIP[3]![1] : strings[0];
+  // The slit light, midway between the door's head and the string course, where there is room.
+  const slitAt = (DOOR.height + CASING.head + DRIP[3]![1] + strings[0]) / 2;
+  const slit = strings[0] - (DOOR.height + CASING.head + DRIP[3]![1]) >= SLIT.height + SLIT.frame - SILL[0]![1] + 2 * SLIT.clear
+    ? { u0: s - SLIT.width / 2, u1: s + SLIT.width / 2, v0: slitAt - SLIT.height / 2, v1: slitAt + SLIT.height / 2 }
+    : null;
+  const frameTimber = timber(mul(wood, 0.88), seed);
+
+  const shaftShading = stageShading(PLINTH, strings[0], 0.8, 0.55);
+  const clockShading = stageShading(strings[0] + TURRET_STRING, strings[1], 1, 0.55);
+  const belfryShading = stageShading(belfry, soffit, 1, 0.45);
+  for (const side of SIDES) {
+    const f = shaftFrames[side];
+    const v0 = PLINTH;
+    const v1 = strings[0];
+    // The shaft's boards, cut for the door or the slit light, and its battens.
+    const cuts: Array<{ u0: number; u1: number; v1: number; v0: number }> = [];
+    if (side === doorSide) {
+      strip(f, 0, door.u0, 0, v0, v1, shaftShading, shaftBoards);
+      strip(f, door.u1, 2 * s, 0, v0, v1, shaftShading, shaftBoards);
+      strip(f, door.u0, door.u1, 0, DOOR.height, v1, shaftShading, shaftBoards);
+      addPlankLeaves(ctx, f, door.u0, door.u1, DOOR.height, [{ color: plan.doorPaint, finish: "painted" }], seed, plan.door);
+      const jambTop = headed ? DOOR.height : v1;
+      for (const [a, b] of [[door.u0 - CASING.width, door.u0], [door.u1, door.u1 + CASING.width]]) {
+        box(m, f, [a!, b!], [PLINTH, jambTop], [0, CASING.proud], casingTimber, "lrf", (face) => (face === "f" ? 1 : 0.75));
+      }
+      if (headed) {
+        box(m, f, [door.u0 - CASING.width, door.u1 + CASING.width], [DOOR.height, DOOR.height + CASING.head], [0, CASING.proud], casingTimber, "dlrf",
+          (face) => (face === "d" ? 0.6 : 0.95));
+        extrude(m, f, door.u0 - CASING.width - 0.02, door.u1 + CASING.width + 0.02, DOOR.height + CASING.head, DRIP, casingTimber, [0.55, 0.9, 1, 1]);
+      }
+      cuts.push({ u0: door.u0 - CASING.width, u1: door.u1 + CASING.width, v0: 0, v1: doorTop });
+    } else if (slit && (side === "front" || side === "back")) {
+      const { u0, u1 } = slit;
+      strip(f, 0, u0, 0, v0, v1, shaftShading, shaftBoards);
+      strip(f, u1, 2 * s, 0, v0, v1, shaftShading, shaftBoards);
+      strip(f, u0, u1, 0, v0, slit.v0, shaftShading, shaftBoards);
+      strip(f, u0, u1, 0, slit.v1, v1, shaftShading, shaftBoards);
+      addSlit(m, c, f, slit, frameTimber);
+      cuts.push({ u0: u0 - SLIT.frame, u1: u1 + SLIT.frame, v0: slit.v0 + SILL[0]![1], v1: slit.v1 + SLIT.frame });
+    } else {
+      strip(f, 0, 2 * s, 0, v0, v1, shaftShading, shaftBoards);
+    }
+    for (const u of lines) {
+      const across = cuts.filter((cut) => cut.u0 < u + BATTEN.width / 2 && cut.u1 > u - BATTEN.width / 2).map((cut): UV => [cut.v0, cut.v1]);
+      for (const [a, b] of spansBetween(v0, v1, across)) batten(f, u, a, b, shaftShading);
+    }
+    // The clock stage, its battens stopping in under the bezel.
+    strip(f, 0, 2 * s, 0, strings[0] + TURRET_STRING, strings[1], clockShading, shaftBoards);
+    const clocked = side === "front" || side === "back";
+    for (const u of lines) {
+      const reach = Math.abs(u - s) + BATTEN.width / 2;
+      const ring = bezel - 0.012;
+      const half = clocked && reach < ring ? Math.sqrt(ring * ring - reach * reach) : 0;
+      for (const [a, b] of spansBetween(strings[0] + TURRET_STRING, strings[1], half > 0 ? [[clock - half, clock + half]] : [])) {
+        batten(f, u, a, b, clockShading);
       }
     }
-    // The ledge: from the plinth's edge in to the shaft's face.
-    const g = shaftFrames[side];
-    const ledge = (a: number, b: number) => {
-      const ga = Math.max(0, Math.min(2 * s, a - (plinth - s)));
-      const gb = Math.max(0, Math.min(2 * s, b - (plinth - s)));
-      polygon(m, [at(f, a, PLINTH, 0), at(f, b, PLINTH, 0), at(g, gb, PLINTH, 0), at(g, ga, PLINTH, 0)], UP,
-        [[a, 0], [b, 0], [b, 0.1], [a, 0.1]], concrete);
-    };
-    for (const [u0, u1] of spans) ledge(u0, u1);
   }
-  // The boarded shaft up to the belfry, the door cut in one side.
-  for (const side of ["front", "right", "back", "left"] as const) {
-    const f = shaftFrames[side];
-    const width = 2 * s;
-    if (side === doorSide) {
-      boards(m, f, { u0: 0, u1: door.u0, v0: PLINTH, v1: belfry }, shaftBoards, "up");
-      boards(m, f, { u0: door.u1, u1: width, v0: PLINTH, v1: belfry }, shaftBoards, "up");
-      boards(m, f, { u0: door.u0, u1: door.u1, v0: DOOR.height, v1: belfry }, shaftBoards, "up");
-      addPlankLeaves(ctx, f, door.u0, door.u1, DOOR.height, [{ color: plan.doorPaint, finish: "painted" }], seed, plan.door);
-    } else {
-      boards(m, f, { u0: 0, u1: width, v0: PLINTH, v1: belfry }, shaftBoards, "up");
-    }
-  }
-  // Real corner posts, from the plinth to the cap.
-  const post = timber(mul(wood, 0.9), seed);
+  // Corner posts, a little proud of the boards, from the plinth to the soffit.
+  const post = timber(mul(wood, 0.8), seed);
+  const corner = s + POST.proud - POST.size / 2;
   for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-    beam(m, [sx! * s, PLINTH, sz! * s], [sx! * s, capFoot + 0.1, sz! * s], [0, 0, 1], 0.14, 0.14, post);
+    beam(m, [sx! * corner, PLINTH, sz! * corner], [sx! * corner, soffit, sz! * corner], [0, 0, 1], POST.size, POST.size, post);
   }
-  // The belfry: a rail at its foot, louvre slats across each face, and the
-  // dark inside behind them.
-  const rail = timber(mul(wood, 0.92), seed);
+  // The two string courses, their tops sloped to shed water.
+  const string = timber(mul(wood, 0.88), seed);
+  for (const foot of strings) moulding(m, s, foot, STRING_SECTION, string, [0.5, 0.6, 0.85, 1, 1]);
+
+  // The belfry: on each face a framed opening of real louvre slats, each
+  // sloping down and out and overlapping the next, over the dark inside.
+  const opening = { u0: 0.4 * s, u1: 1.6 * s, v0: belfry + LOUVRE_FRAME, v1: soffit - LOUVRE_FRAME };
+  const frame = timber(mul(wood, 0.88), seed);
   const slat = timber(mul(wood, 0.95), seed);
-  const slatBack = timber(mul(wood, 0.95), seed, 0, 0.45);
-  const open = { v0: belfry + 0.14, v1: capFoot - 0.04 };
-  const slats = 5;
-  for (const side of ["front", "right", "back", "left"] as const) {
+  const slats = Math.max(5, Math.min(7, Math.round((opening.v1 - opening.v0) / 0.15)));
+  const pitch = (opening.v1 - opening.v0) / slats;
+  // Each slat rises a third more than the pitch, so no level line of sight passes between them.
+  const slatDepth = (1.33 * pitch) / Math.tan(LOUVRE_TILT);
+  const inside = -(slatDepth + 0.03);
+  for (const side of SIDES) {
     const f = shaftFrames[side];
-    box(m, f, [0.07, 2 * s - 0.07], [belfry, open.v0], [0, 0.05], rail, "udf");
-    const step = (open.v1 - open.v0) / slats;
+    const { u0, u1, v0, v1 } = opening;
+    const F = LOUVRE_FRAME;
+    // Down behind the string course, whose top slopes away under the frame.
+    const foot = belfry - 0.06;
+    strip(f, 0, u0, 0, belfry, soffit, belfryShading, shaftBoards);
+    strip(f, u1, 2 * s, 0, belfry, soffit, belfryShading, shaftBoards);
+    box(m, f, [u0 - F, u0], [foot, v1 + F], [inside, 0.04], frame, "lrf", (face) => (face === "r" ? 0.6 : 0.95));
+    box(m, f, [u1, u1 + F], [foot, v1 + F], [inside, 0.04], frame, "lrf", (face) => (face === "l" ? 0.6 : 0.95));
+    box(m, f, [u0, u1], [v1, v1 + F], [inside, 0.035], frame, "df", (face) => (face === "d" ? 0.4 : 0.9));
+    box(m, f, [u0, u1], [foot, v0], [inside, 0.055], frame, "udlrf", (face) => (face === "d" ? 0.5 : 0.95));
+    polygon(c, [at(f, u0, v0, inside), at(f, u1, v0, inside), at(f, u1, v1, inside), at(f, u0, v1, inside)], f.n, [[0, 0], [1, 0], [1, 1], [0, 1]], coat(DARK, 0.05));
+    // Along a slat's slope, inward and up, and out of its upper face.
+    const z = add(mul(f.n, Math.cos(LOUVRE_TILT)), mul(UP, -Math.sin(LOUVRE_TILT)));
+    const y = add(mul(f.n, Math.sin(LOUVRE_TILT)), mul(UP, Math.cos(LOUVRE_TILT)));
+    const length = slatDepth / Math.cos(LOUVRE_TILT);
     for (let k = 0; k < slats; k++) {
-      const v = open.v0 + k * step;
-      // Gaps between the slats show the dark inside from below.
-      const corners = [at(f, 0.07, v + step * 0.2, 0.03), at(f, 2 * s - 0.07, v + step * 0.2, 0.03), at(f, 2 * s - 0.07, v + step * 0.85, -0.12), at(f, 0.07, v + step * 0.85, -0.12)];
-      const tilt = unit(add(f.n, mul(UP, 1.1)));
-      const uvs: UV[] = [[0.07, 0], [2 * s - 0.07, 0], [2 * s - 0.07, 0.2], [0.07, 0.2]];
-      polygon(m, corners, tilt, uvs, slat);
-      polygon(m, corners, mul(tilt, -1), uvs, slatBack);
+      const ax: Axes = { o: at(f, 0, v0 + k * pitch, 0.015), x: f.t, y, z };
+      // Dark in under the slat above, light at the front edge: each face's
+      // first two corners lie at the back.
+      axesBox(m, ax, [u0, u1], [0, 0.036], [-length, 0], slat, "udf", (face, corner) =>
+        face === "f" ? 1 : face === "d" ? (corner < 2 ? 0.15 : 0.5) : corner < 2 ? 0.2 : 0.95);
     }
   }
-  const core = s - 0.32;
-  box(c, { o: [0, 0, 0], t: [1, 0, 0], n: [0, 0, 1] }, [-core, core], [belfry, capFoot + 0.2], [-core, core], coat(DARK, 0.1), "ulrfb");
-  polygon(c, [[-s, belfry + 0.01, -s], [s, belfry + 0.01, -s], [s, belfry + 0.01, s], [-s, belfry + 0.01, s]], UP,
-    [[0, 0], [1, 0], [1, 1], [0, 1]], coat(DARK, 0.1));
-  // The cap: four faces of tar tiles to the finial, their rows level, with
-  // a dark soffit under its overhang and a tar strip down each hip.
-  const apex: V = [0, capFoot + rise, 0];
-  const slope = Math.hypot(half, rise);
-  for (const side of ["front", "right", "back", "left"] as const) {
-    const f = walls(half, half)[side];
-    const a = at(f, 0, capFoot, 0);
-    const b = at(f, 2 * half, capFoot, 0);
+
+  // The cap: rows of tar tiles with real lips, over a timber fascia and a
+  // boarded soffit, a roll down each hip.
+  const eave = s + CAP_OVERHANG;
+  const fascia = s + CAP_FASCIA;
+  const slope = eave / Math.cos(CAP_PITCH);
+  const rows = Math.ceil(slope / KIT_TILE.row);
+  const lip = 0.014;
+  for (const side of SIDES) {
+    const f = walls(eave, eave)[side];
     const n = unit(add(mul(f.n, Math.sin(CAP_PITCH)), mul(UP, Math.cos(CAP_PITCH))));
-    polygon(m, [a, b, apex], n, [[0, 0], [2 * half, 0], [half, slope]], tar(seed, 1, KIT_MINERAL_CODE.tiles), [1, 1, 1]);
-    const g = shaftFrames[side];
-    polygon(c, [a, b, at(g, 2 * s, capFoot + CAP_OVERHANG * Math.tan(CAP_PITCH), 0), at(g, 0, capFoot + CAP_OVERHANG * Math.tan(CAP_PITCH), 0)], mul(UP, -1),
-      [[0, 0], [1, 0], [1, 1], [0, 1]], coat(linear("#3a3e43"), 0.2));
-    polygon(m, [a, b, add(b, [0, -0.05, 0]), add(a, [0, -0.05, 0])], f.n, [[0, 0], [2 * half, 0], [2 * half, 0.05], [0, 0.05]], tar(seed, 0.85));
-    beam(m, add(a, [0, 0.02, 0]), add(apex, [0, 0.02, 0]), UP, 0.07, 0.04, tar(seed, 0.9), "wWd");
-  }
-  // The finial: a short post and its knob.
-  const lead = coat(linear("#5d6166"), 0.4);
-  box(c, { o: [0, 0, 0], t: [1, 0, 0], n: [0, 0, 1] }, [-0.035, 0.035], [apex[1] - 0.05, size.y - 0.11], [-0.035, 0.035], lead, "lrfb");
-  tube(c, [0, size.y - 0.12, 0], [0, size.y, 0], 0.07, 0.02, 6, lead);
-  // The clock on the front and back: Ice above, Tar below, one Steel hand
-  // just past upright, in a dark rim.
-  for (const side of ["front", "back"] as const) {
-    const f = shaftFrames[side];
-    const center = at(f, s, plan.clock, 0);
-    const right = f.t;
-    const point = (angle: number, r: number, w: number): V =>
-      add(add(add(center, mul(right, Math.cos(angle) * r)), mul(UP, Math.sin(angle) * r)), mul(f.n, w));
-    const segments = 12;
-    const semicircle = (from: number, color: V) => {
-      const corners = Array.from({ length: segments + 1 }, (_, k) => point(from + (k / segments) * Math.PI, DIAL, FACE));
-      polygon(c, corners, f.n, corners.map(() => [0, 0] as UV), coat(color, 0.3));
-    };
-    // The face stands 8 cm off the boards in its rim, the hand 4 cm off the face.
-    semicircle(0, ICE);
-    semicircle(Math.PI, mul(KIT_TAR, 0.8));
-    const rim = coat(mul(KIT_TAR, 0.6), 0.35);
-    for (let k = 0; k < 2 * segments; k++) {
-      const a0 = (k / (2 * segments)) * Math.PI * 2;
-      const a1 = ((k + 1) / (2 * segments)) * Math.PI * 2;
-      // The rim's front, standing proud of the face, its outer side down to
-      // the boards, and its inner lip down to the face.
-      polygon(c, [point(a0, DIAL, FACE + 0.02), point(a1, DIAL, FACE + 0.02), point(a1, DIAL + 0.07, FACE + 0.02), point(a0, DIAL + 0.07, FACE + 0.02)], f.n, [[0, 0], [1, 0], [1, 1], [0, 1]], rim);
-      const out = add(mul(right, Math.cos((a0 + a1) / 2)), mul(UP, Math.sin((a0 + a1) / 2)));
-      polygon(c, [point(a0, DIAL + 0.07, 0), point(a1, DIAL + 0.07, 0), point(a1, DIAL + 0.07, FACE + 0.02), point(a0, DIAL + 0.07, FACE + 0.02)], out, [[0, 0], [1, 0], [1, 1], [0, 1]], rim);
-      polygon(c, [point(a0, DIAL, FACE), point(a1, DIAL, FACE), point(a1, DIAL, FACE + 0.02), point(a0, DIAL, FACE + 0.02)], mul(out, -1), [[0, 0], [1, 0], [1, 1], [0, 1]], coat(mul(KIT_TAR, 0.45), 0.3));
+    const downSlope = unit(add(mul(f.n, Math.cos(CAP_PITCH)), mul(UP, -Math.sin(CAP_PITCH))));
+    // A point on the slope, `along` from its left and `up` it, `proud` of it.
+    const on = (along: number, up: number, proud: number) =>
+      add(at(f, along, capFoot + up * Math.sin(CAP_PITCH), -up * Math.cos(CAP_PITCH)), mul(n, proud));
+    for (let row = 0; row < rows; row++) {
+      const v0 = row * KIT_TILE.row;
+      const v1 = Math.min(slope, v0 + KIT_TILE.row);
+      const [in0, in1] = [v0 * Math.cos(CAP_PITCH), v1 * Math.cos(CAP_PITCH)];
+      const low: UV[] = [[in0, v0], [2 * eave - in0, v0]];
+      const high: UV[] = v1 < slope - 1e-6 ? [[2 * eave - in1, v1], [in1, v1]] : [[eave, slope]];
+      const uvs = [...low, ...high].map(([u, v]): UV => [u, v === v1 ? v - 1e-3 : v + 1e-3]);
+      polygon(m, [...low.map(([u, v]) => on(u, v, lip)), ...high.map(([u, v]) => on(u, v, 0))], n, uvs, tar(seed, 1, KIT_MINERAL_CODE.tiles));
+      // The row's lip, facing down the slope, shaded half toward the sky.
+      const foot = row === 0 ? -0.02 : 0;
+      const lipNormal = unit(add(downSlope, n));
+      polygon(m, [...low.map(([u, v]) => on(u, v, foot)), ...[...low].reverse().map(([u, v]) => on(u, v, lip))], downSlope,
+        [[0, 0], [1, 0], [1, 0.02], [0, 0.02]], tar(seed, 0.82), undefined, [lipNormal, lipNormal, lipNormal, lipNormal]);
     }
-    // About ten degrees clockwise as you face the dial.
-    const angle = Math.PI / 2 - (10 * Math.PI) / 180;
-    const dir = add(mul(right, Math.cos(angle)), mul(UP, Math.sin(angle)));
-    const across = add(mul(right, Math.sin(angle)), mul(UP, -Math.cos(angle)));
-    const hand = coat(PAINT.steel, 0.45);
-    const tip = add(add(center, mul(dir, DIAL * 0.72)), mul(f.n, FACE + 0.04));
-    const tail = add(add(center, mul(dir, -0.12)), mul(f.n, FACE + 0.04));
-    polygon(c, [add(tail, mul(across, -0.03)), add(tail, mul(across, 0.03)), add(tip, mul(across, 0.012)), add(tip, mul(across, -0.012))], f.n, [[0, 0], [1, 0], [1, 1], [0, 1]], hand);
-    box(c, { o: add(center, mul(f.n, FACE)), t: right, n: f.n }, [-0.04, 0.04], [-0.04, 0.04], [0, 0.06], hand, "udlrf");
+    // The hip's roll, from just past the eave's corner, closed there, to the finial's foot.
+    const foot = at(f, -0.02, capFoot, 0.02);
+    const top: V = [0, apex + 0.02, 0];
+    tube(m, foot, top, 0.045, 0.038, 6, tar(seed, 0.9));
+    const down = unit(sub(foot, top));
+    const x = unit(cross(down, UP));
+    const y = cross(x, down);
+    const end = [0, 1, 2, 3, 4, 5].map((k): UV => [Math.cos((k * Math.PI) / 3) * 0.045, Math.sin((k * Math.PI) / 3) * 0.045]);
+    polygon(m, end.map(([a, b]) => add(foot, add(mul(x, a), mul(y, b)))), down, end, tar(seed, 0.9));
   }
+  const hem = capFoot - 0.01;
+  moulding(m, fascia, soffit - 0.03, [[-0.03, 0.03], [-0.03, 0], [0, 0], [0, hem - soffit + 0.03], [CAP_OVERHANG - CAP_FASCIA, hem - soffit + 0.03]], timber(mul(wood, 0.9), seed), [0.6, 0.7, 0.8, 1, 0.5]);
+  for (const side of SIDES) {
+    const f = walls(fascia, fascia)[side];
+    const depth = fascia - s;
+    polygon(m, [at(f, 0, soffit, 0), at(f, 2 * fascia, soffit, 0), at(f, 2 * fascia - depth, soffit, -depth), at(f, depth, soffit, -depth)], mul(UP, -1),
+      [[0, 0], [2 * fascia, 0], [2 * fascia - depth, depth], [depth, depth]], timber(mul(wood, 1.05), seed, 0.105), [0.7, 0.7, 0.45, 0.45]);
+  }
+  // The finial, turned: a collar, a short post, a ball, and a spike.
+  const lead = coat(linear("#5d6166"), 0.4);
+  lathe(c, { o: [0, apex, 0], x: [1, 0, 0], y: UP, z: [0, 0, 1] }, [
+    [0.1, -0.07], [0.04, 0.05], [0.036, 0.14], [0.075, 0.185], [0.085, 0.235], [0.055, 0.285], [0.018, 0.33], [0, FINIAL],
+  ], 8, lead);
+
+  addClock(meshes, shaftFrames.front, plan);
+  addClock(meshes, shaftFrames.back, plan);
+
   // The stand-in: the shaft and the cap.
   shadowBox(standIn, s, s, 0, capFoot);
-  for (const side of ["front", "right", "back", "left"] as const) {
-    const f = walls(half, half)[side];
-    shadowFace(standIn, [at(f, 0, capFoot, 0), at(f, 2 * half, capFoot, 0), apex], unit(add(f.n, UP)));
+  for (const side of SIDES) {
+    const f = walls(eave, eave)[side];
+    shadowFace(standIn, [at(f, 0, capFoot, 0), at(f, 2 * eave, capFoot, 0), [0, apex, 0]], unit(add(f.n, UP)));
   }
   return { meshes, standIn };
+}
+
+/** A section ([proud, up] from v `foot`) run along a face from u0 to u1, its grain along it and its ends closed. */
+function extrude(mesh: KitMeshData, f: Frame, u0: number, u1: number, foot: number, section: UV[], attr: Attr, alphas: number[]) {
+  let along = 0;
+  for (let k = 0; k + 1 < section.length; k++) {
+    const [w0, v0] = section[k]!;
+    const [w1, v1] = section[k + 1]!;
+    const rise = Math.hypot(w1 - w0, v1 - v0);
+    polygon(mesh, [at(f, u0, foot + v0, w0), at(f, u1, foot + v0, w0), at(f, u1, foot + v1, w1), at(f, u0, foot + v1, w1)],
+      unit(add(mul(f.n, v1 - v0), mul(UP, w0 - w1))), [[u0, along], [u1, along], [u1, along + rise], [u0, along + rise]], attr,
+      [alphas[k]!, alphas[k]!, alphas[k + 1]!, alphas[k + 1]!]);
+    along += rise;
+  }
+  for (const [u, n] of [[u0, mul(f.t, -1)], [u1, f.t]] as Array<[number, V]>) {
+    polygon(mesh, section.map(([w, v]) => at(f, u, foot + v, w)), n, section, attr, alphas);
+  }
+}
+
+/**
+ * The slit light in the shaft: a timber frame standing proud round a
+ * narrow opening, a sill sloped to shed water, and a dark recess behind,
+ * its reveals in shadow.
+ */
+function addSlit(m: KitMeshData, c: KitMeshData, f: Frame, { u0, u1, v0, v1 }: Rect, attr: Attr) {
+  const { frame: F, proud: P, depth: D } = SLIT;
+  box(m, f, [u0 - F, u0], [v0, v1], [-D, P], attr, "lrf", (face) => (face === "r" ? 0.5 : 0.95));
+  box(m, f, [u1, u1 + F], [v0, v1], [-D, P], attr, "lrf", (face) => (face === "l" ? 0.5 : 0.95));
+  box(m, f, [u0 - F, u1 + F], [v1, v1 + F], [-D, P], attr, "udlrf", (face) => (face === "d" ? 0.4 : 0.95));
+  extrude(m, f, u0 - F, u1 + F, v0, SILL, attr, [0.6, 0.9, 1, 0.75, 0.5]);
+  polygon(c, [at(f, u0, v0, -D), at(f, u1, v0, -D), at(f, u1, v1, -D), at(f, u0, v1, -D)], f.n, [[0, 0], [1, 0], [1, 1], [0, 1]], coat(DARK, 0.05));
+}
+
+/** Down a hand from its tail to its tip: how far from the hub, and its half width, in the dial's radius. */
+export const TURRET_HAND: UV[] = [[-0.21, 0.018], [0, 0.034], [0.64, 0.016], [0.69, 0.018], [0.73, 0.05], [0.77, 0.042], [0.885, 0]];
+/** Gilt, as the coat draws it: a warm gold leaf, metal (UV1 x). */
+const GILT: Attr = { color: KIT_GILT, alpha: 0.7, uv1: [1, 0] };
+
+/**
+ * A clock on a face of the shaft: a turned timber bezel, the painted dial
+ * set back inside it (the shader paints it: KIT_MINERAL_CODE.dial), and one
+ * gilt hand clear of the dial.
+ */
+function addClock({ mineral: m, coat: c }: KitMeshes, f: Frame, { stages, wood, seed }: TurretPlan) {
+  const { shaft, clock, dial: R } = stages;
+  const point = (angle: number, r: number, w: number): V => at(f, shaft + Math.sin(angle) * r, clock + Math.cos(angle) * r, w);
+  // The dial's plate, its edge meeting the foot of the bezel's chamfer.
+  const ring = Array.from({ length: CLOCK_SIDES }, (_, k) => (k / CLOCK_SIDES) * Math.PI * 2);
+  polygon(m, ring.map((angle) => point(angle, R, DIAL_PLATE)), f.n, ring.map((angle): UV => [Math.sin(angle), Math.cos(angle)]),
+    mineral(KIT_MINERAL_CODE.dial, ICE, seed, TURRET_HAND_ANGLE));
+  // The bezel, turned: from the boards over its front and down to the dial.
+  const axes = (o: V): Axes => ({ o, x: f.t, y: f.n, z: cross(f.t, f.n) });
+  const W = BEZEL.width;
+  lathe(m, axes(at(f, shaft, clock, 0)), [[R + W, 0], [R + W, BEZEL.proud - 0.018], [R + W - 0.018, BEZEL.proud], [R + 0.04, BEZEL.proud], [R, DIAL_PLATE]],
+    CLOCK_SIDES, timber(mul(wood, 0.7), seed), { around: R + W / 2, alphas: [0.45, 0.9, 1, 1, 0.55] });
+  // The hand: a blade with a ridge down its middle, its edges square.
+  const [edge, ridge] = [0.05, 0.066];
+  const on = (along: number, across: number, w: number): V => {
+    const [sin, cos] = [Math.sin(TURRET_HAND_ANGLE), Math.cos(TURRET_HAND_ANGLE)];
+    return at(f, shaft + (sin * along + cos * across) * R, clock + (cos * along - sin * across) * R, w);
+  };
+  const face = (corners: V[], facing: V) => {
+    const n = unit(cross(sub(corners[1]!, corners[0]!), sub(corners[2]!, corners[0]!)));
+    polygon(c, corners, dot(n, facing) < 0 ? mul(n, -1) : n, corners.map((): UV => [0, 0]), GILT);
+  };
+  for (let k = 0; k + 1 < TURRET_HAND.length; k++) {
+    const [a, ha] = TURRET_HAND[k]!;
+    const [b, hb] = TURRET_HAND[k + 1]!;
+    for (const side of [-1, 1]) {
+      const outward = sub(on(0, side, 0), on(0, 0, 0));
+      const [p, q] = [on(a, side * ha, edge), on(b, side * hb, edge)];
+      const tip = hb === 0;
+      face(tip ? [on(a, 0, ridge), q, p] : [on(a, 0, ridge), on(b, 0, ridge), q, p], f.n);
+      face([p, q, on(b, side * hb, edge - 0.012), on(a, side * ha, edge - 0.012)], outward);
+    }
+  }
+  // Its domed boss on the arbor, and the counterweight's small disc.
+  lathe(c, axes(at(f, shaft, clock, 0)), [[0.035, DIAL_PLATE], [0.078 * R, 0.044], [0.085 * R, 0.06], [0.05 * R, 0.08], [0, 0.089]], 10, GILT);
+  lathe(c, axes(on(-0.23, 0, 0)), [[0.05 * R, edge - 0.012], [0.055 * R, 0.062], [0, 0.069]], 8, GILT);
 }
 
 // --------------------------------------------------------------- lean-to

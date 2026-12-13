@@ -64,6 +64,11 @@ export const KIT_MINERAL_CODE = {
   timber: 6,
   /** Matte cloth; UV1 y its pattern (see KIT_CLOTH). */
   cloth: 7,
+  /**
+   * The turret clock's painted dial: Ice (the tint) over Tar. UV0 runs −1
+   * to 1 across the disc, v up; UV1 y its hand's angle in radians.
+   */
+  dial: 8,
 } as const;
 
 /** Felt strips are this wide; the shader draws their laps. */
@@ -131,6 +136,13 @@ export const WASH = ["#dad0bc", "#d3c6ab", "#e4ddd0", "#c9c4b8"].map(linear);
 /** Tar and Steel, linear; the kit's materials read them too. */
 export const KIT_TAR = linear("#50555c");
 const TAR = KIT_TAR;
+/** Gilding, on the turret's clock. */
+export const KIT_GILT = linear("#c9a24a");
+/**
+ * The turret dial's sun, in the dial's radius: its centre above the hub,
+ * its disc, and the reach of its rays. The midnight moon matches it below.
+ */
+export const KIT_DIAL_SUN = { at: 0.62, disc: 0.046, reach: 0.082 };
 export const CONCRETE = linear("#a9a395");
 export const PAINT = { steel: linear("#34404a"), sage: linear("#70806a") };
 export const KIT_STEEL = PAINT.steel;
