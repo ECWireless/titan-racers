@@ -1036,9 +1036,7 @@ export function getCourseEditorTransformRule(object: CourseObject | undefined) {
   if (object?.model) {
     const { standing } = COURSE_MODELS[object.model];
     return {
-      note: standing
-        ? "A modelled object stands upright at its real size."
-        : "A modelled object keeps its real size.",
+      note: "A modelled object keeps its real size.",
       scales: [] as const,
       turns: standing ? (["y"] as const) : turns,
     };

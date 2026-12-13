@@ -5,6 +5,7 @@ import { expect, test } from "@playwright/test";
 
 import {
   LONGERON_CROSSING_DOCUMENT,
+  rotateByEulerAngles,
   serializeCourseDocument,
 } from "../src/game/course/course-document";
 import { getCourseLooseBodies } from "../src/game/course/course-loose-objects";
@@ -110,4 +111,30 @@ test("lets 53 things come loose, each one body however many parts it has", () =>
     const radius = pot.collision?.shape === "cylinder" ? pot.collision.radius : 0;
     expect(Boolean(pot.loose), pot.id).toBe(radius <= 0.18);
   }
+});
+
+test("the ladder leans on the wall from the ground, through neither", () => {
+  const object = document.objects.find(({ id }: CourseObject) => id === "lane-ladder")!;
+  if (object.visual.shape !== "box") throw new Error("ladder");
+  const { position, rotation } = object.transform;
+  const { x, y, z } = object.visual.scale;
+  const wall = -4.2;
+  const corners = [-1, 1].flatMap((sx) =>
+    [-1, 1].flatMap((sy) =>
+      [-1, 1].map((sz) => {
+        const p = rotateByEulerAngles(rotation, { x: (sx * x) / 2, y: (sy * y) / 2, z: (sz * z) / 2 });
+        return { y: position.y + p.y, z: position.z + p.z };
+      }),
+    ),
+  );
+  const lowest = Math.min(...corners.map((corner) => corner.y));
+  const nearest = Math.min(...corners.map((corner) => corner.z));
+  expect(lowest).toBeGreaterThanOrEqual(-1e-6);
+  expect(lowest).toBeLessThan(0.002);
+  expect(nearest).toBeGreaterThanOrEqual(wall - 1e-6);
+  expect(nearest).toBeLessThan(wall + 0.002);
+  // Leaning 75° to the ground, toward the wall.
+  const up = rotateByEulerAngles(rotation, { x: 0, y: 1, z: 0 });
+  expect((Math.asin(up.y) * 180) / Math.PI).toBeCloseTo(75, 6);
+  expect(up.z).toBeLessThan(0);
 });

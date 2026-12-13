@@ -9,19 +9,18 @@ from mathutils import Vector
 from ._kit import layers
 
 
-def loft(bm, rings, uv, closed=True, cap_start=False, cap_end=False):
-    """Quads through `rings` (lists of points, each the same length). `uv(i, j)`
-    gives ring i's point j its UV in metres; on a closed ring j runs to
-    len(ring) for the seam's far side. Caps are single faces. Returns the
+def loft(bm, rings, uv, cap_start=False, cap_end=False):
+    """Quads through closed `rings` (lists of points, each the same length).
+    `uv(i, j)` gives ring i's point j its UV in meters; j runs to len(ring)
+    for the seam's far side. Caps are single faces. Returns the
     faces made. Faces face outward when each ring runs counter-clockwise seen
     from ahead (looking back along the direction the rings advance)."""
     uv_layer, _ = layers(bm)
     count = len(rings[0])
     verts = [[bm.verts.new(p) for p in ring] for ring in rings]
     faces = []
-    span = count if closed else count - 1
     for i in range(len(rings) - 1):
-        for j in range(span):
+        for j in range(count):
             k = (j + 1) % count
             quad = [verts[i][j], verts[i][k], verts[i + 1][k], verts[i + 1][j]]
             f = bm.faces.new(quad)
@@ -52,9 +51,9 @@ def frame(axis: Vector, hint: Vector = Vector((0, 0, 1))):
     return u, v
 
 
-def tube(bm, path, radius, sides, uv_scale=1.0, cap_start=False, cap_end=False, hint=Vector((0, 0, 1)), phase=0.0):
+def tube(bm, path, radius, sides, cap_start=False, cap_end=False, hint=Vector((0, 0, 1)), phase=0.0):
     """A round tube along a polyline, `radius` a number or a list per point.
-    UV u runs along it in metres, v around."""
+    UV u runs along it in meters, v around."""
     radii = radius if isinstance(radius, (list, tuple)) else [radius] * len(path)
     rings = []
     lengths = [0.0]
@@ -77,7 +76,7 @@ def tube(bm, path, radius, sides, uv_scale=1.0, cap_start=False, cap_end=False, 
     return loft(
         bm,
         rings,
-        lambda i, j: (lengths[i] * uv_scale, 2 * math.pi * mean * j / sides),
+        lambda i, j: (lengths[i], 2 * math.pi * mean * j / sides),
         cap_start=cap_start,
         cap_end=cap_end,
     )

@@ -18,6 +18,7 @@
  * north through the neighbors' back yards, and home west along Market Lane.
  */
 import { ORCHARD_LANE_WIDTH } from "../enclosure/habitat-land";
+import { COURSE_MODELS, type CourseModel } from "./course-models";
 
 type Vector = { x: number; y: number; z: number };
 
@@ -44,7 +45,7 @@ type BlockoutObject = {
   kit?: "house-row" | "market-stall";
   label?: string;
   loose?: { id: string; version: number };
-  model?: "sack" | "apple-basket" | "ladder";
+  model?: CourseModel;
   overhead?: true;
   park?: "ornamental-tree" | "shade-tree";
   transform: { position: Vector; rotation: Vector };
@@ -488,13 +489,13 @@ export function buildLongeronCrossingBlockout() {
   // door). Each is one box of its real size, drawn as its model, its front
   // to the lane.
   // A filled sack, its back 5 cm off the wall, turned 8°.
-  const SACK = { x: 0.5, y: 0.7, z: 0.4 };
+  const SACK = COURSE_MODELS.sack.size;
   placed("lane-sack", "kerb", vector(94.72, SACK.y / 2, -FRONT + 0.05 + SACK.z / 2), SACK, vector(0, 8, 0), {
     label: "Sack",
     model: "sack",
   });
   // A round bushel basket heaped with apples, its back 7 cm off the wall.
-  const BASKET = { x: 0.46, y: 0.38, z: 0.46 };
+  const BASKET = COURSE_MODELS["apple-basket"].size;
   placed("lane-apple-basket", "kerb", vector(95.24, BASKET.y / 2, -FRONT + 0.07 + BASKET.z / 2), BASKET, ZERO, {
     label: "Basket of apples",
     model: "apple-basket",
@@ -502,7 +503,7 @@ export function buildLongeronCrossingBlockout() {
   // A ten-rung ladder leaning on the wall at 75° to the ground: its foot's
   // back edge on the ground, its top's back edge on the wall. Its local +y
   // leans 15° toward the wall (-z), its front (+z) toward the lane.
-  const LADDER = { x: 0.42, y: 3, z: 0.1 };
+  const LADDER = COURSE_MODELS.ladder.size;
   const LEAN = radians(15);
   placed(
     "lane-ladder",

@@ -54,14 +54,14 @@ shadowing reaches.
   darkening the color on `coat`, whose alpha is its gloss. `_kit.set_shade`
   adds shadowing the bake cannot see, such as a split's dark line.
 - It then cuts every face no camera can see: a face stays if some point
-  outside the object's box, at least `camera_low` (0.1 m) above its ground
-  and no nearer than `near` (0.15 m), has a clear line to it. That leaves a
-  standing object no underside, and the bake has shaded its foot by the
-  ground, so its entry in `COURSE_MODELS` must say `standing: true`, which
-  keeps it upright in the course. An object the course tilts sets
-  `cull=False` and `ground=False`, as the ladder does. Hidden geometry
-  still shadows and hides in the bake and the cut, so an unseen filler (a
-  heap, a floor) costs nothing unless it shows.
+  outside the object's box, on any side and no nearer than 0.15 m, has a
+  clear line to it (`cull=False` keeps every face). Hidden geometry still
+  shadows and hides in the bake and the cut, so an unseen filler (a heap,
+  a floor) costs nothing unless it shows.
+- An object baked with a ground has its foot shaded for standing, so its
+  entry in `COURSE_MODELS` says `standing: true`, which keeps it upright
+  in the course. An object the course tilts sets `ground=False`, as the
+  ladder does.
 
 A module whose name starts with an underscore is shared code, not an object:
 `_kit.py` (finishes, the bake, the cut, and packing the file) and

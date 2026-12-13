@@ -27,13 +27,13 @@ sys.path.insert(0, str(ROOT))
 from objects import _kit  # noqa: E402
 
 
-def make(module_name: str):
-    """Builds, bakes, and cuts an object, and packs its mesh file's data."""
+def build(module_name: str):
+    """Builds, bakes, and cuts an object, and packs and checks its mesh file."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     module = importlib.import_module(f"objects.{module_name}")
     model: _kit.Model = module.build()
-    ground = _kit.bake_ao(model)
-    _kit.cull_hidden(model, ground)
+    _kit.bake_ao(model)
+    _kit.cull_hidden(model)
     half_height = model.size[1] / 2
     for part in model.parts:
         if part.finish.piece not in ("mineral", "coat"):
@@ -44,19 +44,6 @@ def make(module_name: str):
         if parts:
             pieces[piece] = _kit.pack_piece(parts, half_height)
     stand_in = _kit.pack_stand_in(model.stand_in, half_height)
-    data = {
-        "model": model.name,
-        "size": list(model.size),
-        "triangles": sum(len(p["indices"]) // 3 for p in pieces.values()),
-        "pieces": pieces,
-        "standIn": stand_in,
-    }
-    return model, data
-
-
-def build(module_name: str):
-    model, data = make(module_name)
-    pieces, stand_in = data["pieces"], data["standIn"]
     triangles = sum(len(p["indices"]) // 3 for p in pieces.values())
     stand_in_triangles = len(stand_in["indices"]) // 3
     if triangles > model.cap:
@@ -70,6 +57,7 @@ def build(module_name: str):
         for i, c in enumerate(positions):
             if abs(c) > half[i % 3]:
                 raise ValueError(f"{model.name}: {label} vertex {i // 3} outside its box ({positions[i - i % 3:i - i % 3 + 3]})")
+    data = {"model": model.name, "size": list(model.size), "triangles": triangles, "pieces": pieces, "standIn": stand_in}
     text = json.dumps(data, separators=(",", ":")) + "\n"
     return OUT / f"{model.name}.json", text, triangles, stand_in_triangles
 

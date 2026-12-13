@@ -2,11 +2,8 @@
 import { expect, test } from "@playwright/test";
 
 import { growCourseKitGeometry } from "../src/game/course/course-building-kit";
-import {
-  LONGERON_CROSSING_DOCUMENT,
-  rotateByEulerAngles,
-  type CourseDocument,
-} from "../src/game/course/course-document";
+import { LONGERON_CROSSING_DOCUMENT, rotateByEulerAngles } from "../src/game/course/course-document";
+import { getCourseModelMesh } from "../src/game/course/course-model-meshes";
 import { COURSE_MODELS, type CourseModel } from "../src/game/course/course-models";
 import appleBasket from "../src/game/course/model-meshes/apple-basket.json";
 import ladder from "../src/game/course/model-meshes/ladder.json";
@@ -14,8 +11,14 @@ import sack from "../src/game/course/model-meshes/sack.json";
 
 const FILES = { sack, "apple-basket": appleBasket, ladder };
 const NAMES = Object.keys(COURSE_MODELS) as CourseModel[];
-const modelled = (name: CourseModel) =>
-  LONGERON_CROSSING_DOCUMENT.objects.find((object) => object.id === `lane-${name}`)!;
+// One object of a model, alone in a course, tilted on every axis.
+const POSITION = { x: 12, y: 3, z: -7 };
+const ROTATION = { x: 30, y: 45, z: 10 };
+const grow = (name: CourseModel, id: string = name) => {
+  const object = LONGERON_CROSSING_DOCUMENT.objects.find(({ model }) => model === name)!;
+  const placed = { ...object, id, transform: { position: POSITION, rotation: ROTATION } };
+  return growCourseKitGeometry({ ...LONGERON_CROSSING_DOCUMENT, objects: [placed] }, Infinity)!;
+};
 
 test("each model's box and triangles match its mesh file", () => {
   for (const name of NAMES) {
@@ -29,66 +32,70 @@ test("each model's box and triangles match its mesh file", () => {
   }
 });
 
-test("each placed mesh lies inside its placed box, its triangles facing the way their normals do", () => {
+test("each mesh keeps inside its box, its triangles facing the way their normals do", () => {
   for (const name of NAMES) {
-    const object = modelled(name);
-    if (object.visual.shape !== "box") throw new Error(name);
-    const document: CourseDocument = { ...LONGERON_CROSSING_DOCUMENT, objects: [object] };
-    const kit = growCourseKitGeometry(document, Infinity)!;
-    const axes = (["x", "y", "z"] as const).map((axis) =>
-      rotateByEulerAngles(object.transform.rotation, { x: 0, y: 0, z: 0, [axis]: 1 }),
-    );
-    const { position } = object.transform;
-    const half = [object.visual.scale.x / 2, object.visual.scale.y / 2, object.visual.scale.z / 2];
-    const meshes = [...kit.blocks.flatMap((block) => Object.values(block.meshes)), kit.standIn];
-    let vertices = 0;
-    for (const { positions, normals, indices } of meshes) {
+    const { meshes, standIn } = getCourseModelMesh(name);
+    const { size } = COURSE_MODELS[name];
+    const half = [size.x / 2, size.y / 2, size.z / 2];
+    for (const { positions, normals, indices } of [meshes.mineral, meshes.coat, standIn]) {
+      const outside = positions.filter((value, i) => Math.abs(value) > half[i % 3]! + 1e-9);
+      expect(outside, name).toEqual([]);
       // A back face is culled, in the race and in the shadow pass.
+      let turned = 0;
       for (let t = 0; t < indices.length; t += 3) {
         const corners = [indices[t]!, indices[t + 1]!, indices[t + 2]!];
         const [a, b, c] = corners.map((i) => [positions[3 * i]!, positions[3 * i + 1]!, positions[3 * i + 2]!]);
         const [u, v] = [[0, 1, 2].map((k) => b![k]! - a![k]!), [0, 1, 2].map((k) => c![k]! - a![k]!)];
         const face = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!];
-        expect(Math.hypot(...face), `${name} triangle ${t / 3}`).toBeGreaterThan(0);
         const along = corners.reduce((sum, i) => sum + face[0]! * normals[3 * i]! + face[1]! * normals[3 * i + 1]! + face[2]! * normals[3 * i + 2]!, 0);
-        expect(along, `${name} triangle ${t / 3}`).toBeGreaterThan(0);
+        if (!(along > 0)) turned += 1;
       }
-      for (let i = 0; i < positions.length; i += 3) {
-        const d = { x: positions[i]! - position.x, y: positions[i + 1]! - position.y, z: positions[i + 2]! - position.z };
-        axes.forEach((axis, a) => {
-          const local = d.x * axis.x + d.y * axis.y + d.z * axis.z;
-          expect(Math.abs(local), `${name} axis ${a}`).toBeLessThanOrEqual(half[a]! + 1e-4);
-        });
-        vertices += 1;
-      }
+      expect(turned, name).toBe(0);
     }
-    expect(vertices, name).toBeGreaterThan(0);
-    expect(kit.colliders, name).toEqual([]);
   }
 });
 
-test("the ladder leans on the wall from the ground, through neither", () => {
-  const object = modelled("ladder");
-  if (object.visual.shape !== "box") throw new Error("ladder");
-  const { position, rotation } = object.transform;
-  const { x, y, z } = object.visual.scale;
-  const wall = -4.2;
-  const corners = [-1, 1].flatMap((sx) =>
-    [-1, 1].flatMap((sy) =>
-      [-1, 1].map((sz) => {
-        const p = rotateByEulerAngles(rotation, { x: (sx * x) / 2, y: (sy * y) / 2, z: (sz * z) / 2 });
-        return { y: position.y + p.y, z: position.z + p.z };
-      }),
-    ),
-  );
-  const lowest = Math.min(...corners.map((corner) => corner.y));
-  const nearest = Math.min(...corners.map((corner) => corner.z));
-  expect(lowest).toBeGreaterThanOrEqual(-1e-6);
-  expect(lowest).toBeLessThan(0.002);
-  expect(nearest).toBeGreaterThanOrEqual(wall - 1e-6);
-  expect(nearest).toBeLessThan(wall + 0.002);
-  // Leaning 75° to the ground, toward the wall.
-  const up = rotateByEulerAngles(rotation, { x: 0, y: 1, z: 0 });
-  expect((Math.asin(up.y) * 180) / Math.PI).toBeCloseTo(75, 6);
-  expect(up.z).toBeLessThan(0);
+test("a placed object's mesh is its model's, turned and moved as its box is", () => {
+  for (const name of NAMES) {
+    const source = getCourseModelMesh(name);
+    const kit = grow(name);
+    expect(kit.blocks, name).toHaveLength(1);
+    expect(kit.colliders, name).toEqual([]);
+    const drawn = kit.blocks[0]!.meshes;
+    let worst = 0;
+    for (const [local, world] of [
+      [source.meshes.mineral, drawn.mineral],
+      [source.meshes.coat, drawn.coat],
+      [source.standIn, kit.standIn],
+    ] as const) {
+      expect(world.positions.length, name).toBe(local.positions.length);
+      for (let i = 0; i < local.positions.length; i += 3) {
+        const at = (values: ArrayLike<number>) => ({ x: values[i]!, y: values[i + 1]!, z: values[i + 2]! });
+        const [p, n] = [rotateByEulerAngles(ROTATION, at(local.positions)), rotateByEulerAngles(ROTATION, at(local.normals))];
+        const [wp, wn] = [at(world.positions), at(world.normals)];
+        for (const axis of ["x", "y", "z"] as const) {
+          worst = Math.max(worst, Math.abs(wp[axis] - POSITION[axis] - p[axis]), Math.abs(wn[axis] - n[axis]));
+        }
+      }
+    }
+    expect(worst, name).toBeLessThan(1e-4);
+  }
+});
+
+test("each placed object adds its own seed to its mineral finish's code, and to nothing else", () => {
+  // The basket has both finishes.
+  const source = getCourseModelMesh("apple-basket").meshes;
+  const before = structuredClone(source);
+  const [one, other] = ["one", "other"].map((id) => grow("apple-basket", id).blocks[0]!.meshes);
+  const seeds = (uvs1: ArrayLike<number>) =>
+    new Set(Array.from(source.mineral.uvs1, (value, i) => (i % 2 === 0 ? uvs1[i]! - value : 0)).filter((_, i) => i % 2 === 0));
+  const [seed] = seeds(one!.mineral.uvs1);
+  expect(seeds(one!.mineral.uvs1).size).toBe(1);
+  expect(seed).toBeGreaterThan(0);
+  expect(seed).toBeLessThan(1);
+  expect(seeds(other!.mineral.uvs1)).not.toEqual(seeds(one!.mineral.uvs1));
+  expect(source.coat.uvs1.length).toBeGreaterThan(0);
+  expect(Array.from(one!.coat.uvs1)).toEqual(Array.from(source.coat.uvs1));
+  // The model's own mesh is never changed.
+  expect(source).toEqual(before);
 });

@@ -740,10 +740,10 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
     collision, with a field naming it (course format 16). The race draws
     its committed mesh in the box's place, merged into the kit's street
     blocks, and its triangles count toward the kit's 150,000. A sack and
-    a basket only stand upright, because their meshes have no underside;
-    the ladder turns any way.
-  - **What the trial measured,** modelled against boxes: the sack is 463
-    triangles against 324, the basket 1,574 against 10,400 (a course
+    a basket only stand upright, because their feet are shaded by what
+    they stand on; the ladder turns any way.
+  - **What the trial measured,** modelled against boxes: the sack is 479
+    triangles against 324, the basket 1,725 against 10,400 (a course
     sphere is 512 triangles, and each apple was one), and the ladder 620
     against 824. Each modelled object is one object in the course, where
     the boxes took 4, 22, and 12. The frame drew in 90 calls against 93.
@@ -759,6 +759,10 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
     read a format 16 course until it reloads: it falls back to its
     bundled course, so its solo races are unranked and it sits out a
     room's race, as at every format change.
+  - **Left as it is:** where a modelled object cannot be indoors,
+    overhead, or tilted, the editor still offers the control and refuses
+    it without a word, as it does for the kit's buildings and park
+    pieces.
 - [ ] PR 8.8.3: The village, beats 1 to 4 (Market Lane, the back lane, the
       market hall, the square), built from the kit with the youth's
       borrowed objects dressed where they stand. Each beat is built,

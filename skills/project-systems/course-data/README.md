@@ -177,13 +177,10 @@ own editor commands or persistence UI.
   (`COURSE_MODELS`): each one's box in metres, its mesh's triangles, and
   whether it only stands upright. It has no PlayCanvas and no mesh import,
   so the document module reads it. `course-model-meshes.ts` decodes each
-  committed mesh file (`model-meshes/<name>.json`, integers written by the
-  Blender scripts in [`blender/`](../../../blender/README.md)) once, and
+  committed mesh file (`model-meshes/<name>.json`, written by the Blender
+  scripts in [`blender/`](../../../blender/README.md)) once, and
   `course-building-kit.ts` merges each placed object into the kit's
-  blocks, turned as its box is. `tests/course-models.spec.ts` holds the
-  table equal to the files, each placed mesh inside its placed box, every
-  triangle facing the way its normals do, and the ladder leaning on its
-  wall from the ground, through neither.
+  blocks, turned as its box is (`tests/course-models.spec.ts`).
 - `src/game/course/course-water.ts` finds a document's water boxes and their
   flow, and tells the race when a kart's centre of mass is under water, so
   it is drowned and recovered.
@@ -418,8 +415,8 @@ turret staying square. Version-fourteen documents upgrade unchanged.
 Version sixteen adds modelled objects: `model: "sack"`, `"apple-basket"`,
 or `"ladder"` (`COURSE_MODELS`) marks a standard outdoor box of exactly
 its model's size as that object, colliding as that solid box, its collider
-matching it. A sack and a basket only stand upright, at any yaw, because
-their meshes have no underside; a ladder takes any rotation. A modelled
+matching it. A model marked `standing` (a sack, a basket) only stands
+upright, at any yaw; a ladder takes any rotation. A modelled
 object is nothing else: not a kit piece, bevelled, overhead, loose, a
 door, lamp, sign, or park piece. Its mesh's triangles count toward
 `COURSE_BUILDING_KIT_TRIANGLE_LIMIT` with the kit's pieces. The race hides

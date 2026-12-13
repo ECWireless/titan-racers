@@ -20,12 +20,11 @@ from ._shapes import loft, tube
 
 NAME = "apple-basket"
 SIZE = (0.46, 0.38, 0.46)  # the game's x, y, z (m)
-CAP = 1600
+CAP = 1750
 
 # A half-bushel basket: staves of split ash, splayed from foot to rim.
 FOOT_RADIUS = 0.128
 RIM_RADIUS = 0.202  # the staves' outer face at the rim's foot
-HEIGHT = 0.300  # to the top of the rim
 STAVES = 16
 STAVE_WIDTH = 0.050  # at the rim, where they splay apart
 STAVE_THICKNESS = 0.003
@@ -56,8 +55,8 @@ def wall_radius(z: float) -> float:
     return FOOT_RADIUS + (RIM_RADIUS - FOOT_RADIUS) * min(z, RIM[0]) / RIM[0]
 
 
-def ring_points(radius: float, z: float, count: int = STAVES, phase: float = 0.0):
-    return [Vector((math.cos(phase + 2 * math.pi * j / count) * radius, math.sin(phase + 2 * math.pi * j / count) * radius, z)) for j in range(count)]
+def ring_points(radius: float, z: float, count: int = STAVES):
+    return [Vector((math.cos(2 * math.pi * j / count) * radius, math.sin(2 * math.pi * j / count) * radius, z)) for j in range(count)]
 
 
 def build_staves():
@@ -82,15 +81,24 @@ def build_staves():
     return _kit.to_object(bm, "staves", smooth=15.0)
 
 
-def band(bm, z0, z1, proud, top=True):
+def build_base():
+    """The basket's underside, seen when it stands on a counter's edge."""
+    bm = _kit.new_bmesh()
+    uv_layer, _ = _kit.layers(bm)
+    face = bm.faces.new([bm.verts.new(p) for p in reversed(ring_points(FOOT_RADIUS, 0.0))])
+    for loop in face.loops:
+        loop[uv_layer].uv = (loop.vert.co.x, loop.vert.co.y)
+    _kit.paint(bm, STAVE_WOOD)
+    return _kit.to_object(bm, "base", smooth=False)
+
+
+def band(bm, z0, z1, proud):
     """A bent band round the staves: its outer face, and its edges."""
     r0, r1 = wall_radius(z0), wall_radius(z1)
     # Its lower edge is closed onto the staves (and cut where unseen).
     rings = [ring_points(r0, z0), ring_points(r0 + proud, z0), ring_points(r1 + proud, z1), ring_points(r1, z1)]
-    if not top:
-        rings = rings[:-1]
     girth = 2 * math.pi * RIM_RADIUS
-    loft(bm, rings, lambda i, j: (girth * j / STAVES, i * 0.01), closed=True)
+    loft(bm, rings, lambda i, j: (girth * j / STAVES, i * 0.01))
 
 
 def build_bands():
@@ -190,7 +198,6 @@ def settle(rng) -> list[tuple[Vector, float]]:
 def apple_shape(bm, centre: Vector, r: float, axis: Vector, spin: float):
     """A slightly squat apple, dimpled at its stalk and its eye. Returns its
     faces and the stalk's foot."""
-    uv_layer, _ = _kit.layers(bm)
     up = axis.normalized()
     side = up.cross(Vector((0.3, 0.7, 0.1))).normalized()
     fwd = up.cross(side)
@@ -316,6 +323,7 @@ def build() -> _kit.Model:
             _kit.Part(apples, _kit.coat(GLOSS), shadow_floor=0.3),
             _kit.Part(stalks, _kit.coat(0.1), shadow_floor=0.5),
             _kit.Part(build_heap(), _kit.cloth(_kit.CLOTH_APPLES + round(RED_SHARE * 100))),
+            _kit.Part(build_base(), _kit.slatted(STAVE_WIDTH)),
         ],
         stand_in=build_stand_in(),
         ao_distance=0.1,

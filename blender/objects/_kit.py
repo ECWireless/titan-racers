@@ -9,7 +9,7 @@ ground (z = 0), centred on x and y, their front toward Blender's -Y.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 import bmesh
 import bpy
@@ -104,15 +104,10 @@ class Model:
     parts: list[Part]
     stand_in: bmesh.types.BMesh
     ao_distance: float
+    # Whether the bake shades its foot by the ground it stands on.
     ground: bool = True
-    # Where it may be seen from: any camera outside its box, at least
-    # `camera_low` off the ground and up to straight overhead (karts in the
-    # air, cameras on roofs), and as near as `near`. `cull` False keeps
-    # every face.
+    # Whether the export cuts the faces no camera can see.
     cull: bool = True
-    camera_low: float = 0.1
-    near: float = 0.15
-    occluders: list[bpy.types.Object] = field(default_factory=list)
 
 
 def new_bmesh():
@@ -186,11 +181,10 @@ def bake_ao(model: Model):
     if scene.world is None:
         scene.world = bpy.data.worlds.new("world")
     scene.world.light_settings.distance = model.ao_distance
-    ground = None
     if model.ground:
         bm = bmesh.new()
         bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=2.0)
-        ground = to_object(bm, "ground", smooth=False)
+        to_object(bm, "ground", smooth=False)
     bpy.ops.object.select_all(action="DESELECT")
     for part in model.parts:
         mesh = part.object.data
@@ -201,11 +195,12 @@ def bake_ao(model: Model):
     result = bpy.ops.object.bake(type="AO", target="VERTEX_COLORS")
     if result != {"FINISHED"}:
         raise RuntimeError(f"{model.name}: AO bake failed: {result}")
-    return ground
 
 
 # -------------------------------------------------------------- the cull
 VIEW_DIRECTIONS = 1600
+# A camera comes no nearer a face than this (m).
+NEAR = 0.15
 
 
 def view_directions(count: int = VIEW_DIRECTIONS) -> list[Vector]:
@@ -220,11 +215,10 @@ def view_directions(count: int = VIEW_DIRECTIONS) -> list[Vector]:
     return out
 
 
-def camera_reach(model: Model, p: Vector, d: Vector) -> float | None:
+def camera_reach(model: Model, p: Vector, d: Vector) -> float:
     """How far along d from p the ray must stay clear for a camera to see p:
-    the nearest point on it outside the object's box and at least `near`
-    from p. None if no camera can stand on the ray (it falls below
-    `camera_low` first)."""
+    to the nearest point on it outside the object's box and at least `NEAR`
+    from p."""
     sx, sy, sz = model.size  # the game's x, y, z: Blender's x, z, y
     lo = (-sx / 2, -sz / 2, 0.0)
     hi = (sx / 2, sz / 2, sy)
@@ -234,23 +228,18 @@ def camera_reach(model: Model, p: Vector, d: Vector) -> float | None:
             exit_at = min(exit_at, (hi[axis] - p[axis]) / d[axis])
         elif d[axis] < -1e-9:
             exit_at = min(exit_at, (lo[axis] - p[axis]) / d[axis])
-    reach = max(0.0, exit_at, model.near)
-    if d.z < 0 and p.z + d.z * reach < model.camera_low:
-        return None
-    return reach
+    return max(exit_at, NEAR)
 
 
-def cull_hidden(model: Model, ground):
+def cull_hidden(model: Model):
     """Deletes every face no camera can see: from no point of it is there a
-    clear line to anywhere a camera may be (outside the box, on or above
-    `camera_low`, at least `near` away)."""
+    clear line to anywhere a camera may be (outside the box on any side,
+    at least `NEAR` away). The object may stand on a counter or a crate, so
+    a camera may look up at it from below."""
     if not model.cull:
         return
-    occluders = [p.object for p in model.parts] + model.occluders
-    if ground is not None:
-        occluders.append(ground)
     verts, polys = [], []
-    for ob in occluders:
+    for ob in (p.object for p in model.parts):
         base = len(verts)
         verts += [v.co.copy() for v in ob.data.vertices]
         polys += [[base + i for i in p.vertices] for p in ob.data.polygons]
@@ -277,10 +266,7 @@ def cull_hidden(model: Model, ground):
                     continue
                 for p in samples:
                     origin = p + n * 0.0004 + d * 0.0004
-                    reach = camera_reach(model, origin, d)
-                    if reach is None:
-                        continue
-                    if tree.ray_cast(origin, d, reach)[0] is None:
+                    if tree.ray_cast(origin, d, camera_reach(model, origin, d))[0] is None:
                         seen = True
                         break
                 if seen:

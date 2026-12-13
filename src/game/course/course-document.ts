@@ -1704,9 +1704,9 @@ const courseDocumentV15Schema = courseDocumentV15BaseSchema.superRefine(
 // Version sixteen adds modelled objects: `model: "sack"` (or an apple
 // basket or a ladder) marks an outdoor box of the model's real size as that
 // object (course-models.ts): upright if its model only stands, at any
-// rotation otherwise. A race and the editor
-// draw its committed mesh in the box's place, with the kit; the box keeps
-// its collision, which is the box itself, solid.
+// rotation otherwise. A race and the editor draw its committed mesh in the
+// box's place, with the kit; the box keeps its collision, which is the box
+// itself, solid.
 const courseDocumentV16BaseSchema = courseDocumentV15BaseSchema.extend({
   schemaVersion: z.literal(16),
   objects: courseDocumentV15BaseSchema.shape.objects.element

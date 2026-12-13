@@ -242,7 +242,6 @@ test("Market Lane's rows, stalls, and modelled objects keep to the triangle budg
   // The modelled objects by the start each cast by a stand-in of at most 160 triangles.
   const models = LONGERON_CROSSING_DOCUMENT.objects.filter((object) => object.model);
   expect(stalls).toHaveLength(16);
-  expect(models).toHaveLength(3);
   expect(lane).toBeLessThan(LANE_TRIANGLES);
   expect(standIn).toBeLessThan(STAND_IN_TRIANGLES * rows.length + 20 * stalls.length + 160 * models.length);
   // The lane's east end falls in the next street block: at most five draws.

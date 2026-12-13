@@ -2137,20 +2137,9 @@ test("validates the kit's smaller pieces in v15: their sizes, collision, and the
 });
 
 test("validates modelled objects in v16, and version fifteen upgrades unchanged", () => {
-  const index = (id: string) =>
-    LONGERON_CROSSING_DOCUMENT.objects.findIndex((object) => object.id === id);
-  for (const [id, model] of [
-    ["lane-sack", "sack"],
-    ["lane-apple-basket", "apple-basket"],
-    ["lane-ladder", "ladder"],
-  ] as const) {
-    const object = LONGERON_CROSSING_DOCUMENT.objects[index(id)]!;
-    expect(object.model, id).toBe(model);
-    // Its box is its model's size, and its collision.
-    expect(object.visual.shape === "box" && object.visual.scale, id).toEqual(COURSE_MODELS[model].size);
-    expect(object.collision?.shape, id).toBe("box");
-  }
-  const sack = index("lane-sack");
+  const index = (model: string) =>
+    LONGERON_CROSSING_DOCUMENT.objects.findIndex((object) => object.model === model);
+  const sack = index("sack");
   const issuePaths = (edit: (object: CourseObject) => void, objects: CourseObject[] = []) => {
     const document = structuredClone(LONGERON_CROSSING_DOCUMENT);
     edit(document.objects[sack]!);
@@ -2161,7 +2150,7 @@ test("validates modelled objects in v16, and version fifteen upgrades unchanged"
   // A sack only stands, turned any way about Y; a ladder leans any way.
   expect(issuePaths((object) => (object.transform.rotation = { x: 180, y: 45, z: 180 }))).toBeUndefined();
   const leaning = structuredClone(LONGERON_CROSSING_DOCUMENT);
-  leaning.objects[index("lane-ladder")]!.transform.rotation = { x: 30, y: 45, z: 10 };
+  leaning.objects[index("ladder")]!.transform.rotation = { x: 30, y: 45, z: 10 };
   expect(courseDocumentSchema.safeParse(leaning).success).toBe(true);
   // A standard outdoor box of its model's size, colliding as that box, and nothing else.
   for (const edit of [
