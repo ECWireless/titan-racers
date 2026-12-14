@@ -564,11 +564,6 @@ export function addCourseTrees(
       layer.addShadowCasters([meshInstance]);
       standIn = { layer, meshInstance };
     }
-    if (colliders) {
-      geometry.colliders.forEach((box, index) =>
-        addCollider(`${box.id}-collision-${index + 1}`, box, true),
-      );
-    }
   };
   const growPark = (budgetMs: number) => {
     if (parkStands && kitStands) return true;

@@ -221,11 +221,27 @@ export const BUILDING_KIT_IMPACT_MATERIALS: Record<CourseBuildingKit, ImpactMate
   "market-stall": "wood",
 };
 
-/** What a kart hits of a modelled object: a sack's cloth, or a basket's or ladder's timber. */
+/**
+ * What a kart hits of a modelled object: a sack's cloth, the timber of a
+ * basket, ladder, or crate, a phone's metal and glass, or the market
+ * cross's concrete.
+ */
 const MODEL_IMPACT_MATERIALS: Record<CourseModel, ImpactMaterial> = {
   sack: "soft",
+  "sack-apples": "soft",
+  "sack-grain": "soft",
+  "sack-tied": "soft",
   "apple-basket": "wood",
   ladder: "wood",
+  "apple-crate": "wood",
+  "crate-bottles": "wood",
+  "crate-empty": "wood",
+  "crate-green-apples": "wood",
+  "crate-jars": "wood",
+  "crate-pears": "wood",
+  "crate-red-apples": "wood",
+  phone: "metal",
+  "market-cross": "concrete",
 };
 
 /**

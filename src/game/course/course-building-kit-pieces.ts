@@ -28,12 +28,14 @@ import {
   grid,
   KICK_PLATE,
   KIT_CLOTH,
+  KIT_FINISHES,
   KIT_GILT,
   KIT_MINERAL_CODE,
   KIT_TAR,
   KIT_TILE,
   LEAF,
   linear,
+  mergeKitMeshes,
   mineral,
   PAINT,
   pick,
@@ -54,6 +56,8 @@ import {
   type Rect,
   type RowContext,
 } from "./course-building-kit-geometry";
+import { getCourseModelMesh } from "./course-model-meshes";
+import { COURSE_MODELS, MARKET_STALL_GOODS, type CourseModel } from "./course-models";
 
 type V = [number, number, number];
 type UV = [number, number];
@@ -68,7 +72,6 @@ const SILVER = linear("#9c9a93");
 const ICE = linear("#f7f2e8");
 const RUST = linear("#bd482d");
 const DARK = linear("#1d1f21");
-const SACKING = linear("#958a76");
 
 const mix = (a: V, b: V, t: number): V => [0, 1, 2].map((k) => a[k]! + (b[k]! - a[k]!) * t) as V;
 
@@ -208,10 +211,9 @@ function axesBox(
 /**
  * A round thing turned about its local y: `profile` is [radius, height]
  * from the bottom up, a radius of 0 closing it in a point. Normals come
- * from the profile, so a few sides still shade round. `shape` may push
- * each ring's points out (a slumped sack); `uv` maps around and up, or
- * with `around`, in metres round that radius and along the profile.
- * `alphas` softly shade each ring.
+ * from the profile, so a few sides still shade round. `uv` maps around
+ * and up, or with `around`, in metres round that radius and along the
+ * profile. `alphas` softly shade each ring.
  */
 function lathe(
   mesh: KitMeshData,
@@ -219,8 +221,7 @@ function lathe(
   profile: UV[],
   sides: number,
   attr: Attr,
-  { phase = 0, shape, planar = false, around, alphas }:
-    { phase?: number; shape?: (angle: number, y: number) => V; planar?: boolean; around?: number; alphas?: number[] } = {},
+  { around, alphas }: { around?: number; alphas?: number[] } = {},
 ) {
   let along = 0;
   const rings: number[][] = profile.map(([r, y], i) => {
@@ -229,11 +230,11 @@ function lathe(
     const slope = unit([ny - py, -(nr - pr), 0]);
     const count = r < 1e-6 ? 1 : sides;
     const ring = Array.from({ length: count + (count > 1 ? 1 : 0) }, (_, k) => {
-      const angle = phase + (k / sides) * Math.PI * 2;
+      const angle = (k / sides) * Math.PI * 2;
       const radial: V = [Math.cos(angle), 0, Math.sin(angle)];
-      const local: V = add([radial[0] * r, y, radial[2] * r], shape ? shape(angle, y) : [0, 0, 0]);
+      const local: V = [radial[0] * r, y, radial[2] * r];
       const normal = r < 1e-6 ? [0, Math.sign(y - py || 1), 0] as V : unit([radial[0] * slope[0], slope[1], radial[2] * slope[0]]);
-      const uv: UV = planar ? [local[0], local[2]] : around === undefined ? [(k / sides) * 1.1, y] : [(angle - phase) * around, along];
+      const uv: UV = around === undefined ? [(k / sides) * 1.1, y] : [angle * around, along];
       return vertex(mesh, place(ax, local), unit(dir(ax, normal)), uv, attr, alphas?.[i]);
     });
     if (i + 1 < profile.length) along += Math.hypot(profile[i + 1]![0] - r, profile[i + 1]![1] - y);
@@ -336,7 +337,7 @@ function planLeaf(next: () => number): Leaf {
 const BAY = 2.4;
 const CAPPING = 0.15;
 const CAPPING_PROUD = 0.03;
-/** Every finished piece's stand-in, colliders aside. */
+/** Every finished piece: its meshes and its shadow stand-in. */
 export type KitPiece = { meshes: KitMeshes; standIn: KitShadowData };
 
 export type WorkshopPlan = {
@@ -435,7 +436,7 @@ export function buildWorkshop(plan: WorkshopPlan): KitPiece {
   const hx = size.x / 2;
   const hz = size.z / 2;
   const top = size.y - CAPPING;
-  const ctx: RowContext = { meshes, colliders: [], soffit: top };
+  const ctx: RowContext = { meshes, soffit: top };
   const shade = cappedShade(top);
   const frames = walls(hx, hz);
   const stucco = mineral(KIT_MINERAL_CODE.stucco, color, seed);
@@ -740,7 +741,7 @@ export function buildTurret(plan: TurretPlan): KitPiece {
   const m = meshes.mineral;
   const c = meshes.coat;
   const plinth = size.x / 2;
-  const ctx: RowContext = { meshes, colliders: [], soffit };
+  const ctx: RowContext = { meshes, soffit };
   const shaftFrames = walls(s, s);
   const concrete = mineral(KIT_MINERAL_CODE.concrete, CONCRETE, seed);
   const shaftBoards = timber(wood, seed, BOARD);
@@ -1319,20 +1320,35 @@ const STALL_POST = 0.07;
 const BACK_RAIL = 2.3;
 const FRONT_RAIL = 2.0;
 const AWNING_REACH = 0.6;
+/**
+ * A stall longer than this stands on a middle pair of posts too, its rails
+ * and awning spanning two bays, and its counter on a bearer between them.
+ */
+const STALL_BAY = 3.6;
+const stallBays = (size: Size) => (size.x > STALL_BAY + 1e-6 ? 2 : 1);
+/**
+ * A crate is turned up to this about upright (radians), so copies do not
+ * read as clones: its corners swing out under 0.015 m, within the goods'
+ * gaps and their room at the ends.
+ */
+const STALL_CRATE_TURN = (3 * Math.PI) / 180;
+/** A display crate tilts this far toward the lane, its back on a block. */
+const STALL_CRATE_TILT = (24 * Math.PI) / 180;
 
 /** What a display crate holds: an orchard valley's own. */
 export const KIT_PRODUCE = ["red-apples", "pears", "jars", "green-apples", "bottles"] as const;
 export type KitProduce = (typeof KIT_PRODUCE)[number];
 /**
- * Beneath the counter: display crates tilted to the lane on a prop, plain
- * crates (one, or two stacked), and sacks, a third of them open.
+ * Beneath the counter: display crates tilted to the lane on a block, plain
+ * crates (one, or two stacked), each a modelled crate in a 0.52 m place,
+ * and modelled sacks in a 0.42 m place, a third of them open.
  */
 export type StallGood = {
   kind: "display" | "crate" | "sack";
   u0: number;
   u1: number;
   produce: KitProduce;
-  /** A plain crate stacked two high; a sack the taller. */
+  /** A plain crate stacked two high. */
   tall: boolean;
   /** A sack open, its rim rolled down: apples or grain showing. */
   open: "apples" | "grain" | null;
@@ -1376,27 +1392,44 @@ export function planMarketStall(size: Size, id: string, awning?: KitAwning): Mar
     radius: 0.2 + nextHump() * 0.18,
   }));
   // Beneath: crates and sacks along the counter, to its front; two to
-  // four of the crates (or sacks' places, if crates are short) display
-  // their produce to the lane, the kinds stepping along the stall from one
-  // set by the awning, so neighbours (whose awnings differ) start apart.
+  // four of the crates display their produce to the lane, the kinds
+  // stepping along the stall from one set by the awning, so neighbours
+  // (whose awnings differ) start apart.
   const nextGood = stream(id, "goods");
   const goods: StallGood[] = [];
-  let u = 0.1;
+  // A long stall's middle front post, which the goods stand either side of.
+  const post = stallBays(size) > 1 ? size.x / 2 : null;
+  // Each good stands in a place of its model's width (MARKET_STALL_GOODS).
+  const { crate: STALL_CRATE, sack: STALL_SACK, gap: STALL_GOODS_GAP } = MARKET_STALL_GOODS;
+  const end = size.x - MARKET_STALL_GOODS.end;
+  let u: number = MARKET_STALL_GOODS.start;
+  let crates = 0;
   while (u < size.x - 0.5) {
-    const kind: StallGood["kind"] = nextGood() < 0.3 ? "sack" : "crate";
-    const width = kind === "sack" ? 0.42 : 0.52;
-    if (u + width > size.x - 0.08) break;
+    let kind: StallGood["kind"] = nextGood() < 0.3 ? "sack" : "crate";
+    // Two crates at least, to display: a sack gives way to a crate where
+    // the room left after it, at the widest gaps (0.11 m), might not hold
+    // the crates still owed.
+    const owed = Math.max(0, 2 - crates);
+    const room = end - (u + STALL_SACK + 0.11) - (post !== null && u < post ? 2 * STALL_POST : 0);
+    if (kind === "sack" && room < owed * (STALL_CRATE + 0.11)) kind = "crate";
+    const width = kind === "sack" ? STALL_SACK : STALL_CRATE;
+    if (u + width > end) break;
+    if (post !== null && u < post + STALL_POST && u + width > post - STALL_POST) {
+      u = post + STALL_POST;
+      continue;
+    }
     const draw = nextGood();
+    if (kind === "crate") crates++;
     goods.push({
       kind,
       u0: u,
       u1: u + width,
       produce: "red-apples",
-      tall: nextGood() < 0.4,
+      tall: nextGood() < 0.4 && kind === "crate",
       open: kind === "sack" && draw < 0.34 ? (draw < 0.17 ? "apples" : "grain") : null,
       tone: 0.88 + nextGood() * 0.24,
     });
-    u += width + 0.03 + nextGood() * 0.08;
+    u += width + STALL_GOODS_GAP + nextGood() * 0.08;
   }
   const target = 2 + Math.floor(nextGood() * 3);
   const picks = goods
@@ -1405,7 +1438,6 @@ export function planMarketStall(size: Size, id: string, awning?: KitAwning): Mar
     .sort((a, b) => a.key - b.key)
     .slice(0, target)
     .map(({ good }) => good);
-  for (const good of goods) if (picks.length < Math.min(2, goods.length) && good.kind === "sack") picks.push(good);
   const first = KIT_AWNINGS.indexOf(chosen);
   const step = nextGood() < 0.5 ? 1 : 2;
   let shown = 0;
@@ -1433,163 +1465,56 @@ export function planMarketStall(size: Size, id: string, awning?: KitAwning): Mar
   };
 }
 
-/** Produce colours, linear: an orchard valley's fruit, glass, and lids. */
-const PRODUCE_COLOR = {
-  red: linear("#8e1e16"),
-  green: linear("#78a832"),
-  pear: linear("#b8a640"),
-  amber: linear("#a8641a"),
-  jam: linear("#5a1218"),
-  lid: linear("#d9d2bd"),
-  bottle: linear("#1f3d22"),
-  grain: linear("#cdb98a"),
-} as const;
-/** An apple's profile in its radius, open below where it sits in the heap. */
-const APPLE: UV[] = [[0.95, -0.35], [0.88, 0.38], [0, 0.66]];
-const DISPLAY = { height: 0.24, depth: 0.36, tilt: (24 * Math.PI) / 180 };
-
 /**
- * A display crate, tilted to the lane on a block under its back, its
- * front top edge at the counter's front: fruit heaped above its rim (one
- * lumpy mound the shader fills with fruit, a few real ones on top), or a
- * drawn row of jars or bottles with real ones along the near edge.
+ * A modelled good (course-models.ts) under the counter, from its own
+ * stream: centred across its place at `x`, its foot at `y`, tilted `tilt`
+ * toward the lane about its front foot, turned up to `turn` either way
+ * about upright (a crate a few degrees) and mirrored about half the time,
+ * then set back so its foremost point, its heap's included, is at `front`;
+ * or, given `center`, with its center that far behind `front` (a sack, no
+ * wider than its place whatever its turn); with its own seed for its
+ * detail. Returns its frame on the floor, along its turn, and where under
+ * that frame its back's foot stands, and how high.
  */
-function addDisplayCrate(meshes: KitMeshes, xa: number, xb: number, front: number, good: StallGood, crate: Attr, next: () => number, seed: number) {
-  const m = meshes.mineral;
-  const c = meshes.coat;
-  const { height: H, depth: D, tilt } = DISPLAY;
-  const ax: Axes = {
-    o: [xa, 0, front - H * Math.sin(tilt)],
-    x: [1, 0, 0],
-    y: [0, Math.cos(tilt), Math.sin(tilt)],
-    z: [0, -Math.sin(tilt), Math.cos(tilt)],
+function addStallGood(
+  meshes: KitMeshes,
+  model: CourseModel,
+  x: number,
+  y: number,
+  front: number,
+  next: () => number,
+  { tilt = 0, turn: most = STALL_CRATE_TURN, center }: { tilt?: number; turn?: number; center?: number } = {},
+) {
+  const source = getCourseModelMesh(model).meshes;
+  const seed = Math.min(next(), 0.998);
+  const turn = (next() * 2 - 1) * most;
+  const mirror = next() < 0.5;
+  const { y: height, z: depth } = COURSE_MODELS[model].size;
+  const [cosT, sinT, cosA, sinA] = [Math.cos(tilt), Math.sin(tilt), Math.cos(turn), Math.sin(turn)];
+  // Tilted about its front foot, then centred over the floor.
+  const tilted = (px: number, py: number, pz: number): V => {
+    const [ty, tz] = [py + height / 2, pz - depth / 2];
+    return [px, ty * cosT - tz * sinT, ty * sinT + tz * cosT];
   };
-  const w = xb - xa;
-  axesBox(m, ax, [0, w], [0, H], [-D, 0], crate, "flr");
-  // Its rim's inner faces, front and sides, and the block it leans on.
-  const inner = slatted(mul(crate.color, 0.6), seed, 0.1);
-  const t = 0.012;
-  polygon(m, ([[t, H - 0.06, -t], [w - t, H - 0.06, -t], [w - t, H, -t], [t, H, -t]] as V[]).map((p) => place(ax, p)), mul(ax.z, -1),
-    [[0, 0], [1, 0], [1, 0.06], [0, 0.06]], inner);
-  axesBox(m, ax, [0, w], [H - 0.001, H], [-t, 0], crate, "u");
-  const prop = D * Math.sin(tilt);
-  const blockZ = ax.o[2] - D * Math.cos(tilt);
-  box(m, { o: [0, 0, 0], t: [1, 0, 0], n: [0, 0, 1] }, [xa + 0.04, xb - 0.04], [0, prop], [blockZ - 0.02, blockZ + 0.1],
-    timber(mul(crate.color, 0.75), seed), "f");
-  const produce = good.produce;
-  if (produce === "jars" || produce === "bottles") {
-    const bottles = produce === "bottles";
-    const glass = bottles ? PRODUCE_COLOR.bottle : next() < 0.5 ? PRODUCE_COLOR.amber : PRODUCE_COLOR.jam;
-    // The drawn row behind, seen side-on as the lane sees it: glass, lids
-    // or caps, dark crate between; its top level with the real ones'.
-    const foot = bottles ? H - 0.08 : H - 0.06;
-    const tall = bottles ? 0.17 : 0.13;
-    const lit = unit(add(ax.z, mul(ax.y, 0.6)));
-    polygon(m, ([[t, foot, -0.15], [w - t, foot, -0.15], [w - t, foot + tall, -0.15], [t, foot + tall, -0.15]] as V[]).map((p) => place(ax, p)), ax.z,
-      [[0, 0], [w, 0], [w, tall], [0, tall]], cloth(glass, seed, KIT_CLOTH.jars + (bottles ? 3 : 2)), undefined, [lit, lit, lit, lit]);
-    const count = bottles ? 2 : 3;
-    for (let k = 0; k < count; k++) {
-      const u = 0.05 + (k + 0.5) * ((w - 0.1) / count) + (next() - 0.5) * 0.015;
-      // Standing up out of the crate, so their glass shows above its rim.
-      const at: Axes = { ...ax, o: place(ax, [u, H - (bottles ? 0.035 : 0.02), -0.085 - next() * 0.015]) };
-      const tint = mul(glass, 0.9 + next() * 0.2);
-      if (bottles) {
-        const phase = next();
-        lathe(c, at, [[0.032, 0], [0.029, 0.065], [0.012, 0.105]], 6, coat(tint, 0.7), { phase });
-        lathe(c, at, [[0.015, 0.105], [0, 0.125]], 6, coat(ICE, 0.4), { phase });
-      } else {
-        // The lid a low cone, seen from the lane on the crate's tilt.
-        const phase = next();
-        lathe(c, at, [[0.035, 0], [0.035, 0.078]], 6, coat(tint, 0.65), { phase });
-        lathe(c, at, [[0.037, 0.078], [0, 0.088]], 6, coat(PRODUCE_COLOR.lid, 0.35), { phase });
-      }
+  const middle = -depth / 2 * cosT;
+  const turned = ([px, py, pz]: V): V => [px * cosA + (pz - middle) * sinA, py, -px * sinA + (pz - middle) * cosA];
+  let foremost = -Infinity;
+  const sx = mirror ? -1 : 1;
+  for (const finish of center === undefined ? KIT_FINISHES : []) {
+    const { positions } = source[finish];
+    for (let i = 0; i < positions.length; i += 3) {
+      foremost = Math.max(foremost, turned(tilted(sx * positions[i]!, positions[i + 1]!, positions[i + 2]!))[2]);
     }
-    return;
   }
-  // The heap: a lumpy mound from just under the rim to well above it.
-  const fruit = produce === "pears" ? PRODUCE_COLOR.pear : produce === "green-apples" ? PRODUCE_COLOR.green : PRODUCE_COLOR.red;
-  const pattern = produce === "pears" ? KIT_CLOTH.pears : KIT_CLOTH.apples + (produce === "red-apples" ? 92 : 6);
-  const lumps = Array.from({ length: 3 }, () => ({ u: 0.2 + next() * 0.6, v: 0.25 + next() * 0.5, phase: next() * 6 }));
-  const mound = (u: number, v: number) => {
-    const edge = Math.sin(Math.PI * u) * Math.sin(Math.PI * v);
-    let lump = 0;
-    for (const each of lumps) lump += 0.015 * Math.exp(-((u - each.u) ** 2 + (v - each.v) ** 2) * 30);
-    return H - 0.035 + (0.09 * Math.sqrt(edge) + lump) * edge ** 0.3;
-  };
-  const columns = 4;
-  const rows = 3;
-  const point = (i: number, j: number): V => {
-    const u = i / (columns - 1);
-    const v = j / (rows - 1);
-    return place(ax, [t + u * (w - 2 * t), mound(u, v), -D + t + v * (D - 2 * t)]);
-  };
-  sheet(m, columns, rows, point, (i, j) => [(i / (columns - 1)) * w, (j / (rows - 1)) * D], cloth(mul(fruit, 0.45), seed, pattern), ax.y);
-  // A few real ones on top, breaking its outline.
-  // Pears, rounder for their extra ring, two to apples' three.
-  const count = produce === "pears" ? 2 : 3;
-  for (let k = 0; k < count; k++) {
-    const u = 0.15 + (k + next() * 0.6) / count * 0.7;
-    const v = 0.4 + next() * 0.4;
-    const radius = produce === "pears" ? 0.033 : 0.037 + next() * 0.006;
-    const at: Axes = {
-      o: place(ax, [t + u * (w - 2 * t), mound(u, v) + radius * 0.25, -D + t + v * (D - 2 * t)]),
-      x: [1, 0, 0],
-      y: unit(add([0, 1, 0], [(next() - 0.5) * 0.6, 0, (next() - 0.5) * 0.6])),
-      z: [0, 0, 1],
-    };
-    at.x = unit(cross(at.y, at.z));
-    at.z = cross(at.x, at.y);
-    const tint = coat(mul(fruit, 0.85 + next() * 0.3), produce === "pears" ? 0.3 : 0.45);
-    const profile: UV[] = produce === "pears"
-      ? [[0.95, -0.3], [0.78, 0.35], [0.4, 0.82], [0, 1.0]]
-      : APPLE;
-    lathe(c, at, profile.map(([r, y]) => [r * radius, y * radius]), 5, tint, { phase: next() * 6 });
-  }
-}
-
-const SACKING_DARK = linear("#6e604c");
-
-/**
- * A burlap sack, slumped: widest near the ground, rounded shoulders, a
- * gathered neck tied with cord and a tuft above it; or open, its rim
- * rolled down and apples or grain showing.
- */
-function addSack(meshes: KitMeshes, base: V, good: StallGood, next: () => number, seed: number) {
-  const m = meshes.mineral;
-  const tall = good.tall ? 1.12 : 1;
-  const burlap = cloth(mul(SACKING, good.tone), seed, KIT_CLOTH.burlap);
-  const lean = (next() - 0.5) * 0.08;
-  const turn = next() * 6;
-  const ax: Axes = { o: base, x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
-  const shape = (angle: number, y: number): V => {
-    const k = Math.min(1, y / 0.4);
-    const bulge = 1 + 0.06 * Math.sin(angle * 2 + turn) * (1 - k);
-    return [Math.cos(angle) * (bulge - 1) * 0.18 + lean * k * k, 0, Math.sin(angle) * (bulge - 1) * 0.18];
-  };
-  const s = (profile: UV[]) => profile.map(([r, y]): UV => [r, y * tall]);
-  if (!good.open) {
-    lathe(m, ax, s([[0.17, 0], [0.2, 0.07], [0.165, 0.26], [0.07, 0.355], [0.032, 0.4], [0.062, 0.455], [0, 0.46]]), 6, burlap,
-      { phase: turn, shape });
-    // The cord round the neck.
-    const neck: V = [base[0] + lean, base[1] + 0.395 * tall, base[2]];
-    tube(m, add(neck, [0, -0.012, 0]), add(neck, [0, 0.012, 0]), 0.04, 0.038, 5, cloth(SACKING_DARK, seed));
-    return;
-  }
-  lathe(m, ax, s([[0.17, 0], [0.2, 0.07], [0.18, 0.27], [0.205, 0.3], [0.222, 0.265]]), 6, burlap, { phase: turn, shape });
-  // What it holds, domed above the rolled rim.
-  const top: Axes = { ...ax, o: add(base, [lean * 0.45, 0, 0]) };
-  if (good.open === "apples") {
-    lathe(m, top, s([[0.18, 0.27], [0.13, 0.31], [0, 0.325]]), 6, cloth(mul(PRODUCE_COLOR.red, 0.45), seed, KIT_CLOTH.apples + 85), { planar: true });
-    for (let k = 0; k < 1; k++) {
-      const a = next() * 6;
-      const at: Axes = { ...ax, o: add(top.o, [Math.cos(a) * 0.07, 0.315 * tall, Math.sin(a) * 0.07]) };
-      const radius = 0.037;
-      lathe(meshes.coat, at, APPLE.map(([r, y]): UV => [r * radius, y * radius]), 5,
-        coat(mul(PRODUCE_COLOR.red, 0.9 + next() * 0.2), 0.45), { phase: a });
-    }
-  } else {
-    lathe(m, top, s([[0.18, 0.27], [0.12, 0.315], [0, 0.33]]), 6, cloth(PRODUCE_COLOR.grain, seed, KIT_CLOTH.grain), { planar: true });
-  }
+  // Untilted, its center turns in place: the frame's origin.
+  const z = front - (center ?? foremost);
+  mergeKitMeshes(meshes, source, (px, py, pz) => add(turned(tilted(px, py, pz)), [x, y, z]),
+    (nx, ny, nz) => {
+      const [ty, tz] = [ny * cosT - nz * sinT, ny * sinT + nz * cosT];
+      return [nx * cosA + tz * sinA, ty, -nx * sinA + tz * cosA];
+    }, { seed, mirror });
+  const floor: Frame = { o: [x, y, z], t: [cosA, 0, -sinA], n: [sinA, 0, cosA] };
+  return { floor, back: -depth * cosT - middle, lift: depth * sinT };
 }
 
 export function buildMarketStall(plan: MarketStallPlan): KitPiece {
@@ -1616,6 +1541,14 @@ export function buildMarketStall(plan: MarketStallPlan): KitPiece {
     const b: V = [sx * (hx - p), FRONT_RAIL - 0.12, hz - p + lean * 0.94];
     beam(m, a, b, [1, 0, 0], 0.045, 0.045, frame, "wWd");
   }
+  // A long stall's middle posts, under the middle of its rails, and a
+  // bearer between them under the middle of its counter.
+  const bays = stallBays(size);
+  if (bays > 1) {
+    beam(m, [0, 0, -hz + p], [0, BACK_RAIL, -hz + p], [0, 0, 1], STALL_POST, STALL_POST, frame, "wWdD");
+    beam(m, [0, 0, hz - p], [0, FRONT_RAIL, hz - p + lean], [1, 0, 0], STALL_POST, STALL_POST, frame, "wWdD");
+    beam(m, [0, H - 0.1, -hz + p], [0, H - 0.1, hz - p], UP, 0.04, 0.06, frame, "wWD");
+  }
   beam(m, add(backTop(-1), [-0.03, -0.04, 0]), add(backTop(1), [0.03, -0.04, 0]), UP, 0.06, 0.07, frame, "wWdD");
   beam(m, add(frontTop(-1), [-0.03, -0.04, 0]), add(frontTop(1), [0.03, -0.04, 0]), UP, 0.06, 0.07, frame, "wWdD");
   // The awning: from the back rail down to the front rail, sagging between,
@@ -1632,7 +1565,8 @@ export function buildMarketStall(plan: MarketStallPlan): KitPiece {
   const ys = [BACK_RAIL, (BACK_RAIL + FRONT_RAIL) / 2, FRONT_RAIL, FRONT_RAIL - AWNING_REACH * 0.42];
   const awningPoint = (i: number, j: number): V => {
     const x = -hx - 0.02 + (i / (columns - 1)) * (size.x + 0.04);
-    const across = Math.sin((i / (columns - 1)) * Math.PI);
+    // Each bay's cloth sags on its own between its posts.
+    const across = Math.abs(Math.sin((i / (columns - 1)) * Math.PI * bays));
     const sagAt = j === 1 ? plan.sag : j === 3 ? plan.sag * 0.7 : 0;
     return [x, ys[j]! + 0.005 - sagAt * (0.4 + 0.6 * across) - (j === 3 ? 0.025 * across : 0), zs[j]!];
   };
@@ -1641,7 +1575,7 @@ export function buildMarketStall(plan: MarketStallPlan): KitPiece {
   const drop = 0.17;
   const edge = (x: number): V => {
     const t = (x + hx + 0.02) / (size.x + 0.04);
-    const across = Math.sin(t * Math.PI);
+    const across = Math.abs(Math.sin(t * Math.PI * bays));
     return [x, ys[3]! + 0.005 - plan.sag * 0.7 * (0.4 + 0.6 * across) - 0.025 * across, zEdge];
   };
   const valance = cloth(mul(awningColor, 0.97), seed, awningPattern);
@@ -1739,38 +1673,25 @@ export function buildMarketStall(plan: MarketStallPlan): KitPiece {
     }
   }
   // Beneath, to the front: display crates, plain crates, and sacks.
-  const crateWood = mix(HARDWOOD, SILVER, 0.5);
   for (const [index, good] of plan.goods.entries()) {
     const xa = -hx + good.u0;
     const xb = -hx + good.u1;
     const next = stream(plan.id, `good-${index}`);
     if (good.kind === "sack") {
-      addSack(meshes, [(xa + xb) / 2, 0, front - 0.21], good, next, seed);
+      // Its sack, open on apples or grain or tied, turned any way about
+      // upright (it has no front), centered in its place, 0.21 m back.
+      addStallGood(meshes, good.open ? `sack-${good.open}` : "sack-tied", (xa + xb) / 2, 0, front, next, { turn: Math.PI, center: 0.21 });
       continue;
     }
-    const crate = slatted(mul(crateWood, good.tone), seed, 0.1);
     if (good.kind === "display") {
-      addDisplayCrate(meshes, xa, xb, front, good, crate, next, seed);
+      // Its produce's crate, tilted to the lane on a block under its back.
+      const { floor, back, lift } = addStallGood(meshes, `crate-${good.produce}`, (xa + xb) / 2, 0, front, next, { tilt: STALL_CRATE_TILT });
+      box(m, floor, [-(xb - xa) / 2 + 0.04, (xb - xa) / 2 - 0.04], [0, lift], [back - 0.02, back + 0.1], timber(mul(mix(HARDWOOD, SILVER, 0.5), good.tone * 0.75), seed), "f");
       continue;
     }
-    const height = 0.3;
-    const z1 = front;
-    const z0 = z1 - 0.38;
-    const f: Frame = { o: [0, 0, 0], t: [1, 0, 0], n: [0, 0, 1] };
     const stack = good.tall ? 2 : 1;
-    for (let k = 0; k < stack; k++) {
-      box(m, f, [xa, xb], [k * height, (k + 1) * height], [z0, z1], crate, k === stack - 1 && good.tall ? "uflr" : "flr");
-    }
-    if (!good.tall) {
-      // An empty crate: its floor and the rim's inner face.
-      const floor = 0.03;
-      polygon(m, [[xa, floor, z0], [xb, floor, z0], [xb, floor, z1], [xa, floor, z1]], UP,
-        [[xa, z0], [xb, z0], [xb, z1], [xa, z1]], slatted(mul(crateWood, good.tone * 0.55), seed, 0.1));
-      polygon(m, [[xa, floor, z1 - 0.012], [xb, floor, z1 - 0.012], [xb, height, z1 - 0.012], [xa, height, z1 - 0.012]], [0, 0, -1],
-        [[0, floor], [xb - xa, floor], [xb - xa, height], [0, height]], slatted(mul(crateWood, good.tone * 0.6), seed, 0.1));
-      polygon(m, [[xa, height, z1], [xb, height, z1], [xb, height, z1 - 0.012], [xa, height, z1 - 0.012]], UP,
-        [[0, 0], [xb - xa, 0], [xb - xa, 0.012], [0, 0.012]], crate);
-    }
+    const crate = COURSE_MODELS["crate-empty"].size.y;
+    for (let k = 0; k < stack; k++) addStallGood(meshes, "crate-empty", (xa + xb) / 2, k * crate, front, next);
   }
   // The stand-in: the awning as one sloped quad, and the counter's box.
   shadowFace(standIn, [[-hx, BACK_RAIL, zBack], [hx, BACK_RAIL, zBack], [hx, ys[3]!, zEdge], [-hx, ys[3]!, zEdge]], unit([0, 1, (BACK_RAIL - ys[3]!) / (zEdge - zBack)]));

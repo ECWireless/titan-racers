@@ -48,7 +48,9 @@ import {
   isCourseWater,
 } from "./course-water";
 import {
+  COURSE_FLAG_SIZE,
   drawsCourseAsphaltUnlayered,
+  drawsCourseFlags,
   drawsCourseGrassUnlayered,
   drawsCourseTopFaceOnly,
 } from "./course-visual-policy";
@@ -70,6 +72,8 @@ export type RoughCourseMaterials = Record<
   orchardGrass: pc.StandardMaterial;
   // Solid asphalt decks, which draw with no layer bias.
   baseAsphalt: pc.StandardMaterial;
+  // A village's paved ground, as precast flags (drawsCourseFlags).
+  flags: pc.StandardMaterial;
 };
 
 export type CourseTopFaceMeshes = Record<"box" | "cylinder", pc.Mesh>;
@@ -197,6 +201,7 @@ export function buildRoughCourse(
   const stagedEntities: pc.Entity[] = [];
   const objects = selectCourseObjectsForBuild(document, includeCollisionFixtures);
   const surfaceResolver = new CourseSurfaceResolver(objects);
+  const village = document.enclosure.clearing?.setting === "village";
 
   try {
     objects.forEach(
@@ -206,12 +211,10 @@ export function buildRoughCourse(
         const indoors = finishes !== materials;
         const lettered = object.sign !== undefined && signs !== undefined;
         const printed = object.poster !== undefined && posters !== undefined;
-        const generated = createCourseObjectMesh(
-          app.graphicsDevice,
-          object,
-          signs,
-          printed,
-        );
+        const flags = drawsCourseFlags(object, village);
+        const generated = flags
+          ? createCourseFlagsMesh(app.graphicsDevice, object)
+          : createCourseObjectMesh(app.graphicsDevice, object, signs, printed);
         let entity: pc.Entity;
         try {
           entity = createEntity(
@@ -220,6 +223,8 @@ export function buildRoughCourse(
               ? posters.material(object.poster!, indoors)
               : lettered
               ? signs.material(projection.visual.material, indoors)
+              : flags
+              ? finishes.flags
               : drawsCourseGrassUnlayered(object)
                 ? projection.visual.material === "lawn"
                   ? finishes.baseLawn
@@ -499,6 +504,86 @@ function createCourseObjectMesh(
   // A hedge draws its dark core; course-trees.ts covers it in boughs.
   if (isCourseHedge(object)) return solid(createCourseHedgeCoreGeometry(visual.scale));
   return undefined;
+}
+
+// A unit box's faces: each outward normal, then two edges whose cross
+// product it is, so its triangles wind outward.
+const BOX_FACES = [
+  [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+  [[-1, 0, 0], [0, 0, 1], [0, 1, 0]],
+  [[0, 1, 0], [0, 0, 1], [1, 0, 0]],
+  [[0, -1, 0], [1, 0, 0], [0, 0, 1]],
+  [[0, 0, 1], [1, 0, 0], [0, 1, 0]],
+  [[0, 0, -1], [0, 1, 0], [1, 0, 0]],
+] as const;
+
+type Vector3 = { x: number; y: number; z: number };
+
+/**
+ * A flagged box, unit-sized for its entity to scale: the whole box, or a
+ * thin layer's top face (`strip`). Its first UVs are the flags' own
+ * coordinates in meters, along the rows and across them, anchored to the
+ * world so neighboring pieces stay continuous; its second, the rows'
+ * direction on the ground (world x, z). A solid slab's rows run along its
+ * own x, so a cut grid of ground stays one pavement; a strip's along its
+ * longer side, with whole flags at its edge, as a footway is laid.
+ */
+export function getCourseFlagsGeometry(
+  transform: { position: Vector3; rotation: Vector3 },
+  scale: Vector3,
+  strip: boolean,
+) {
+  const yaw = (transform.rotation.y * Math.PI) / 180;
+  const cos = Math.cos(yaw);
+  const sin = Math.sin(yaw);
+  // A turn about y takes the object's +x to (cos, -sin) and +z to (sin, cos).
+  const rows = strip && scale.z > scale.x ? { x: sin, z: cos } : { x: cos, z: -sin };
+  const flagAt = (x: number, z: number) => {
+    const worldX = transform.position.x + x * scale.x * cos + z * scale.z * sin;
+    const worldZ = transform.position.z - x * scale.x * sin + z * scale.z * cos;
+    return [worldX * rows.x + worldZ * rows.z, worldZ * rows.x - worldX * rows.z];
+  };
+  let offset = 0;
+  if (strip) {
+    const edge = Math.min(
+      ...[[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]].map(([x, z]) => flagAt(x!, z!)[1]!),
+    );
+    offset = (((-edge) % COURSE_FLAG_SIZE) + COURSE_FLAG_SIZE) % COURSE_FLAG_SIZE;
+  }
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const rowUvs: number[] = [];
+  const indices: number[] = [];
+  for (const [normal, a, b] of strip ? [BOX_FACES[2]] : BOX_FACES) {
+    const base = positions.length / 3;
+    for (const [sa, sb] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
+      const corner = [0, 1, 2].map((axis) => (normal[axis]! + sa * a[axis]! + sb * b[axis]!) / 2);
+      positions.push(...corner);
+      normals.push(...normal);
+      const [along, across] = flagAt(corner[0]!, corner[2]!);
+      uvs.push(along!, across! + offset);
+      rowUvs.push(rows.x, rows.z);
+    }
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+  return { indices, normals, positions, rowUvs, uvs };
+}
+
+/** A flagged object's mesh; its mesh instance frees it on destroy. */
+function createCourseFlagsMesh(device: pc.GraphicsDevice, object: CourseObject): CourseObjectMesh {
+  if (object.visual.shape !== "box") throw new Error("Flags are laid on boxes");
+  const strip = drawsCourseTopFaceOnly(object);
+  const geometry = getCourseFlagsGeometry(object.transform, object.visual.scale, strip);
+  const mesh = new pc.Mesh(device);
+  mesh.setPositions(geometry.positions);
+  mesh.setNormals(geometry.normals);
+  mesh.setUvs(0, geometry.uvs);
+  mesh.setUvs(1, geometry.rowUvs);
+  mesh.setIndices(geometry.indices);
+  mesh.update();
+  // A slab casts as its primitive would; a thin layer's face does not.
+  return { castShadows: !strip, mesh };
 }
 
 // The engine primitives' streams (positions, normals, two UV sets), so the

@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { expect, test } from "@playwright/test";
 
+import { planHouseRow } from "../src/game/course/course-building-kit-geometry";
 import {
   LONGERON_CROSSING_DOCUMENT,
   rotateByEulerAngles,
@@ -137,4 +138,27 @@ test("the ladder leans on the wall from the ground, through neither", () => {
   const up = rotateByEulerAngles(rotation, { x: 0, y: 1, z: 0 });
   expect((Math.asin(up.y) * 180) / Math.PI).toBeCloseTo(75, 6);
   expect(up.z).toBeLessThan(0);
+});
+
+test("the sprint's stalls stand between the terraces' front doors, each at least 0.7 m clear of a door's centre", () => {
+  for (const side of ["north", "south"] as const) {
+    const row = `lane-houses-${side}`;
+    const terrace = document.objects.find(({ id }: CourseObject) => id === row)!;
+    if (terrace.visual.shape !== "box") throw new Error(row);
+    const { position, rotation } = terrace.transform;
+    // The row's local +x runs east, or west once it is turned 180°.
+    const east = Math.round(Math.cos((rotation.y * Math.PI) / 180));
+    const doors = planHouseRow(terrace.visual.scale, row).houses.map(
+      (house) => position.x + east * (house.start + house.front.door.u),
+    );
+    const stalls = document.objects.filter(({ id }: CourseObject) => id.startsWith(`lane-stall-${side}-`));
+    expect(stalls).toHaveLength(5);
+    for (const stall of stalls) {
+      if (stall.visual.shape !== "box") throw new Error(stall.id);
+      const half = stall.visual.scale.x / 2;
+      for (const door of doors) {
+        expect(Math.abs(door - stall.transform.position.x) - half, `${stall.id}, door at x ${door.toFixed(2)}`).toBeGreaterThanOrEqual(0.7);
+      }
+    }
+  }
 });

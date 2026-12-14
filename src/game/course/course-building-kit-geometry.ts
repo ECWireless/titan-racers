@@ -41,7 +41,6 @@ export type KitMeshData = {
 export const KIT_FINISHES = ["mineral", "coat", "window"] as const;
 export type KitFinish = (typeof KIT_FINISHES)[number];
 export type KitMeshes = Record<KitFinish, KitMeshData>;
-export type KitCollider = { center: V; halfExtents: V };
 export type KitShadowData = { positions: number[]; normals: number[]; indices: number[] };
 
 /** The mineral finishes, by UV1's whole part (course-building-kit-materials.ts). */
@@ -76,9 +75,9 @@ export const KIT_FELT_LAP = 1.2;
 /**
  * Cloth patterns, in UV1 y as pattern × 1000 + its value: Ice stripes (the
  * value their width in centimetres, across UV0 u), apples in a crate (the
- * value the red ones' percentage), or jars' lids.
+ * value the red ones' percentage), pears, a sack's burlap, or grain.
  */
-export const KIT_CLOTH = { plain: 0, stripes: 1000, apples: 2000, jars: 3000, pears: 4000, burlap: 5000, grain: 6000 } as const;
+export const KIT_CLOTH = { plain: 0, stripes: 1000, apples: 2000, pears: 4000, burlap: 5000, grain: 6000 } as const;
 
 const emptyKitMesh = (): KitMeshData => ({
   positions: [],
@@ -91,6 +90,44 @@ const emptyKitMesh = (): KitMeshData => ({
 export const createEmptyKitShadow = (): KitShadowData => ({ positions: [], normals: [], indices: [] });
 export function createEmptyKitMeshes(): KitMeshes {
   return { mineral: emptyKitMesh(), coat: emptyKitMesh(), window: emptyKitMesh() };
+}
+
+type Move = (x: number, y: number, z: number) => V;
+/**
+ * Adds `source`'s points, normals, and triangles to `target`'s, each point
+ * moved by `place` and each normal by `turn`. With `mirror`, each is first
+ * reflected across its own x, its triangles wound back the other way so
+ * they still face out.
+ */
+export function mergeKitShadow(target: KitShadowData, source: KitShadowData, place: Move, turn: Move, mirror = false) {
+  const first = target.positions.length / 3;
+  const { positions, normals, indices } = source;
+  const sx = mirror ? -1 : 1;
+  for (let i = 0; i < positions.length; i += 3) {
+    target.positions.push(...place(sx * positions[i]!, positions[i + 1]!, positions[i + 2]!));
+    target.normals.push(...turn(sx * normals[i]!, normals[i + 1]!, normals[i + 2]!));
+  }
+  for (let i = 0; i < indices.length; i += 3) {
+    const [a, b, c] = [indices[i]!, indices[i + 1]!, indices[i + 2]!];
+    if (mirror) target.indices.push(first + a, first + c, first + b);
+    else target.indices.push(first + a, first + b, first + c);
+  }
+}
+
+/**
+ * Adds `source`'s meshes to `target`'s, finish by finish, moved (and
+ * mirrored) as mergeKitShadow moves them; `seed` (under 1) is added to the
+ * mineral finish's UV1 x, a modelled object's own seed for its detail.
+ */
+export function mergeKitMeshes(target: KitMeshes, source: KitMeshes, place: Move, turn: Move, { seed = 0, mirror = false } = {}) {
+  for (const finish of KIT_FINISHES) {
+    const from = source[finish];
+    const to = target[finish];
+    mergeKitShadow(to, from, place, turn, mirror);
+    for (const value of from.colors) to.colors.push(value);
+    for (const value of from.uvs) to.uvs.push(value);
+    from.uvs1.forEach((value, i) => to.uvs1.push(finish === "mineral" && i % 2 === 0 ? value + seed : value));
+  }
 }
 
 // ------------------------------------------------------------------ sizes
@@ -113,7 +150,8 @@ const TILE_WIDTH = KIT_TILE.width;
 /** How far a row of tiles stands proud at its lower edge. */
 const TILE_LIP = 0.016;
 export const DOOR = { width: 0.9, height: 2.1 };
-const STEP = { height: 0.15, depth: 0.3, width: 1.1 };
+/** A front door's concrete step, set into its doorway: its tread is the reveal's depth. */
+const STEP = { height: 0.15, depth: 0.3 };
 export const WINDOW = { width: 0.9, height: 1.35, sill: 0.9, upstairs: 3.3 };
 /** A pane sits this far back in its opening. */
 const REVEAL = 0.09;
@@ -543,7 +581,6 @@ export function tube(
 // --------------------------------------------------------------- the row
 export type RowContext = {
   meshes: KitMeshes;
-  colliders: KitCollider[];
   soffit: number;
 };
 
@@ -613,7 +650,12 @@ export function agePaint(paint: V, toneDraw: number, ageDraw: number): V {
   return [0, 1, 2].map((k) => (paint[k]! + (grey - paint[k]!) * fade) * tone) as V;
 }
 
-/** A door in its opening: lining, architrave, panelled leaf, kick plate, handle, and step. */
+/**
+ * A door in its opening: lining, architrave, panelled leaf, kick plate,
+ * handle, and a front door's step. A front door stands back at the rear of
+ * its step's tread, in a stucco reveal, so the step's front is flush with
+ * the wall and nothing stands out from the wall at the wall's foot.
+ */
 function addDoor(
   ctx: RowContext,
   f: Frame,
@@ -622,6 +664,7 @@ function addDoor(
   paint: V,
   newPaint: V | null,
   front: boolean,
+  wall: V,
   seed: number,
   latch: 1 | -1,
 ) {
@@ -629,20 +672,35 @@ function addDoor(
   const u0 = center - DOOR.width / 2;
   const u1 = center + DOOR.width / 2;
   const top = base + DOOR.height;
-  // The lining of the opening, painted with the door.
+  // How far back the leaf stands, and the stucco reveal in front of its lining.
+  const deep = front ? STEP.depth : LEAF;
+  const reveal = deep - LEAF;
+  if (reveal > 0) {
+    const stucco = mineral(KIT_MINERAL_CODE.stucco, wall, seed);
+    const [shallow, inner] = [0.9, 0.62];
+    polygon(m, [at(f, u0, base, 0), at(f, u0, base, -reveal), at(f, u0, top, -reveal), at(f, u0, top, 0)], f.t,
+      [[u0, base], [u0 + reveal, base], [u0 + reveal, top], [u0, top]], stucco, [shallow, inner, inner, shallow]);
+    polygon(m, [at(f, u1, base, 0), at(f, u1, base, -reveal), at(f, u1, top, -reveal), at(f, u1, top, 0)], mul(f.t, -1),
+      [[u1, base], [u1 - reveal, base], [u1 - reveal, top], [u1, top]], stucco, [shallow, inner, inner, shallow]);
+    polygon(m, [at(f, u0, top, 0), at(f, u1, top, 0), at(f, u1, top, -reveal), at(f, u0, top, -reveal)], mul(UP, -1),
+      [[u0, top], [u1, top], [u1, top + reveal], [u0, top + reveal]], stucco, [shallow * 0.9, shallow * 0.9, inner * 0.9, inner * 0.9]);
+  }
+  // The lining of the opening round the leaf, painted with the door.
   const lining = coat(mul(paint, 0.8), 0.4);
-  polygon(c, [at(f, u0, base, 0), at(f, u0, base, -LEAF), at(f, u0, top, -LEAF), at(f, u0, top, 0)], f.t,
+  polygon(c, [at(f, u0, base, -reveal), at(f, u0, base, -deep), at(f, u0, top, -deep), at(f, u0, top, -reveal)], f.t,
     [[0, 0], [1, 0], [1, 1], [0, 1]], lining);
-  polygon(c, [at(f, u1, base, 0), at(f, u1, base, -LEAF), at(f, u1, top, -LEAF), at(f, u1, top, 0)], mul(f.t, -1),
+  polygon(c, [at(f, u1, base, -reveal), at(f, u1, base, -deep), at(f, u1, top, -deep), at(f, u1, top, -reveal)], mul(f.t, -1),
     [[0, 0], [1, 0], [1, 1], [0, 1]], lining);
-  polygon(c, [at(f, u0, top, 0), at(f, u1, top, 0), at(f, u1, top, -LEAF), at(f, u0, top, -LEAF)], mul(UP, -1),
+  polygon(c, [at(f, u0, top, -reveal), at(f, u1, top, -reveal), at(f, u1, top, -deep), at(f, u0, top, -deep)], mul(UP, -1),
     [[0, 0], [1, 0], [1, 1], [0, 1]], lining);
   // A plain architrave round it, a little proud of the wall.
   const frame = coat(mul(paint, 0.92), 0.45);
   const trim = 0.06;
   const proud = 0.025;
-  box(c, f, [u0 - trim, u0], [base, top + trim], [0, proud], frame, "ulrf");
-  box(c, f, [u1, u1 + trim], [base, top + trim], [0, proud], frame, "ulrf");
+  // A front door's legs stop level with its threshold, their feet drawn.
+  const legs = front ? "udlrf" : "ulrf";
+  box(c, f, [u0 - trim, u0], [base, top + trim], [0, proud], frame, legs);
+  box(c, f, [u1, u1 + trim], [base, top + trim], [0, proud], frame, legs);
   box(c, f, [u0, u1], [top, top + trim], [0, proud], frame, "udf");
   // The leaf: stiles and rails round four recessed panels, its lower half
   // repainted on a door with a newer bottom panel.
@@ -652,7 +710,7 @@ function addDoor(
     [stile, stile + panelWidth],
     [2 * stile + panelWidth, DOOR.width - stile],
   ];
-  const leafFrame: Frame = { o: at(f, u0, base, -LEAF), t: f.t, n: f.n };
+  const leafFrame: Frame = { o: at(f, u0, base, -deep), t: f.t, n: f.n };
   const rows: Array<[number, number, number, number]> = [
     // [leaf from, leaf to, panel from, panel to]
     [0, 1.06, 0.32, 0.98],
@@ -701,27 +759,13 @@ function addDoor(
   box(c, leafFrame, [handleU - 0.01, handleU + 0.01], [1.03, 1.05], [0.008, 0.04], coat(ALUMINIUM, 0.7), "udlr");
   const concrete = mineral(KIT_MINERAL_CODE.concrete, CONCRETE, seed);
   if (front) {
-    // One concrete step, its top the threshold.
-    const s0 = center - STEP.width / 2;
-    const s1 = center + STEP.width / 2;
-    box(m, f, [s0, s1], [0, STEP.height], [-LEAF, STEP.depth], concrete, "ulrf",
-      (face) => (face === "u" ? 0.95 : 0.85));
-    ctx.colliders.push(frameBox(f, [s0, s1], [0, STEP.height], [0, STEP.depth]));
+    // One concrete step filling the doorway's foot, its top the threshold
+    // and its front the wall's face.
+    box(m, f, [u0, u1], [0, STEP.height], [-deep, 0], concrete, "uf",
+      (face) => (face === "u" ? 0.9 : 0.85));
   } else {
     box(m, f, [u0 - 0.04, u1 + 0.04], [0, base], [-LEAF, 0.02], concrete, "ulrf");
   }
-}
-
-/** A box on a front or back wall's frame as a collider in the row's frame. */
-function frameBox(f: Frame, u: [number, number], v: [number, number], w: [number, number]): KitCollider {
-  const center = at(f, (u[0] + u[1]) / 2, (v[0] + v[1]) / 2, (w[0] + w[1]) / 2);
-  const along = Math.abs(f.t[0]) > 0.5;
-  const halfU = (u[1] - u[0]) / 2;
-  const halfW = (w[1] - w[0]) / 2;
-  return {
-    center,
-    halfExtents: along ? [halfU, (v[1] - v[0]) / 2, halfW] : [halfW, (v[1] - v[0]) / 2, halfU],
-  };
 }
 
 /** A plain enamel lamp on a bracket above the door, `lift` up from its 3 m; unlit for now. */
@@ -780,14 +824,9 @@ export function addVent(ctx: RowContext, f: Frame, u: number) {
  * One house: its front and back walls, their doors and windows, its lamp,
  * vent, and the downpipe on its right-hand shared wall, front and back.
  */
-export function buildHouseRowHouse(
-  plan: HouseRowPlan,
-  index: number,
-  meshes: KitMeshes,
-  colliders: KitCollider[],
-) {
+export function buildHouseRowHouse(plan: HouseRowPlan, index: number, meshes: KitMeshes) {
   const house = plan.houses[index]!;
-  const ctx: RowContext = { meshes, colliders, soffit: plan.eaves - SOFFIT_DROP };
+  const ctx: RowContext = { meshes, soffit: plan.eaves - SOFFIT_DROP };
   const { depth } = plan;
   const soffit = ctx.soffit;
   const shade = wallShade(soffit);
@@ -804,7 +843,8 @@ export function buildHouseRowHouse(
     const offset = front ? house.start - x0 : x1 - (house.start + house.width);
     const plan_ = house[side];
     const doorBase = front ? STEP.height : 0.03;
-    const door = { u0: offset + plan_.door.u - DOOR.width / 2, u1: offset + plan_.door.u + DOOR.width / 2, v0: doorBase, v1: doorBase + DOOR.height };
+    // A front door's opening runs down to the ground, its step filling its foot.
+    const door = { u0: offset + plan_.door.u - DOOR.width / 2, u1: offset + plan_.door.u + DOOR.width / 2, v0: front ? 0 : doorBase, v1: doorBase + DOOR.height };
     const windows = [
       ...plan_.ground.map((u) => ({ u: offset + u, v: WINDOW.sill })),
       ...plan_.upstairs.map((u) => ({ u: offset + u, v: WINDOW.upstairs })),
@@ -822,7 +862,7 @@ export function buildHouseRowHouse(
       ? (plan_.door.paint === "steel" ? mul(fresh, 1.16) : ([fresh[0] * 1.08, fresh[1] * 1.14, fresh[2] * 1.02] as V))
       : null;
     const latch = plan_.door.u < house.width / 2 ? 1 : -1;
-    addDoor(ctx, f, offset + plan_.door.u, doorBase, paint, newPaint, front, house.seed, latch);
+    addDoor(ctx, f, offset + plan_.door.u, doorBase, paint, newPaint, front, house.color, house.seed, latch);
     if (front) {
       if (house.lamp) addLamp(ctx, f, offset + plan_.door.u);
       addVent(ctx, f, offset + house.vent);
@@ -985,7 +1025,7 @@ export function buildHouseRowShell(
   }
   // Gable walls: stucco with the tar band, its top under the verges, and
   // about half with one small nine-pane window high in the gable.
-  const ctx: RowContext = { meshes, colliders: [], soffit };
+  const ctx: RowContext = { meshes, soffit };
   const shade = wallShade(soffit);
   const gableTop = soffit + half * TAN;
   ([0, 1] as const).forEach((end) => {
@@ -1054,10 +1094,13 @@ export function buildHouseRowShell(
     }
     box(c, f, [-w - 0.06, w + 0.06], [top + 0.17, top + 0.21], [-w - 0.06, w + 0.06], metal, "udlrfb");
   });
-  // The shadow stand-in: the walls, both roof slopes, and the stacks.
+  // The shadow stand-in: the walls, both roof slopes, and the stacks. Its
+  // front wall stands back in line with the front doors, which are set
+  // into the wall that deep, so it never shades a door from the sun.
   const quad = (corners: V[], normal: V) => shadowFace(standIn, corners, normal);
   const L = length / 2;
-  quad([[-L, 0, half], [L, 0, half], [L, soffit, half], [-L, soffit, half]], [0, 0, 1]);
+  const doors = half - STEP.depth;
+  quad([[-L, 0, doors], [L, 0, doors], [L, soffit, doors], [-L, soffit, doors]], [0, 0, 1]);
   quad([[-L, 0, -half], [L, 0, -half], [L, soffit, -half], [-L, soffit, -half]], [0, 0, -1]);
   for (const sign of [-1, 1]) {
     quad([[sign * L, 0, -half], [sign * L, 0, half], [sign * L, soffit, half], [sign * L, gableTop, 0], [sign * L, soffit, -half]], [sign, 0, 0]);

@@ -6,6 +6,7 @@ import type {
 } from "./build-rough-course";
 import {
   COURSE_ASPHALT_COLOR,
+  COURSE_FLAG_SIZE,
   COURSE_LAWN_COLOR,
   COURSE_TURF_COLOR,
   getCourseSurfaceLayerDepthBias,
@@ -390,6 +391,107 @@ void getNormal() {
 }
 `;
 
+// A village's precast paving flags, 0.6 m square, in rows offset by half a
+// flag, over the smooth concrete scan. The mesh's first UVs are the flags'
+// coordinates in meters (x along the rows, y across them) and its second
+// the rows' direction on the ground (build-rough-course.ts). Each flag takes
+// its own tone, and about one in twelve is a paler replacement; joints are
+// 8 mm, darker, and the arrises either side lean into them. Joints and
+// arrises are box-filtered over the pixel's footprint and fade into the
+// flags' mean once a joint is thinner than a pixel, and flag tones once a
+// flag is a few pixels long, so the far field reads as calm paving. The
+// constants keep the paving's mean at the finish's color. Faces turned up
+// only.
+const FLAG = {
+  arris: 0.005,
+  // How much darker a joint is.
+  dark: 0.35,
+  joint: 0.008,
+  // A replacement's brightness over its neighbors'.
+  pale: 1.12,
+  replaced: 11 / 12,
+  size: COURSE_FLAG_SIZE,
+  // The arris's slope.
+  slope: 0.5,
+  // Each flag's tone, either side of its mean.
+  spread: 0.06,
+};
+const FLAG_JOINT_SHARE = FLAG.joint / FLAG.size;
+const FLAG_MEAN_TONE =
+  1 / (1 - FLAG.dark * (2 * FLAG_JOINT_SHARE - FLAG_JOINT_SHARE ** 2));
+const FLAG_BASE_TONE = (FLAG_MEAN_TONE * 12) / (11 + FLAG.pale);
+const glsl = (value: number) => value.toFixed(6);
+const FLAGS_SURFACE_ALBEDO = `
+uniform vec3 material_diffuse;
+uniform sampler2D courseGrain;
+uniform vec3 courseFinish;
+uniform sampler2D courseScanAlbedo;
+uniform sampler2D courseScanSurface;
+uniform vec4 courseScan;
+vec4 courseScanSample;
+// The arrises' slope toward the nearest joints, along and across the rows.
+vec2 courseFlagTilt;
+float courseFlagHash(vec2 id) {
+    vec3 p = fract(id.xyx * 0.1031);
+    p += dot(p, p.yzx + 33.33);
+    return fract((p.x + p.y) * p.z);
+}
+void getAlbedo() {
+    vec2 flag = {STD_DIFFUSE_TEXTURE_UV};
+    vec2 uv = flag * courseScan.x;
+    vec3 ratio = texture2D(courseScanAlbedo, uv).rgb * 4.0;
+    courseScanSample = texture2D(courseScanSurface, uv);
+    float broad = texture2D(courseGrain, mat2(0.8, -0.6, 0.6, 0.8) * vPositionW.xz / 48.0).g;
+    float brightness = dot(ratio, vec3(0.2126, 0.7152, 0.0722));
+    vec3 tint = mix(vec3(1.0), ratio / max(brightness, 0.002), courseScan.z);
+    // Stretcher bond: each row is offset by half a flag.
+    vec2 cell = flag / ${glsl(FLAG.size)};
+    float row = floor(cell.y);
+    cell.x += 0.5 * mod(row, 2.0);
+    vec2 id = vec2(floor(cell.x), row);
+    vec2 within = cell - id;
+    // Distance to the nearest joint's center line, in meters.
+    vec2 edge = (0.5 - abs(within - 0.5)) * ${glsl(FLAG.size)};
+    // The pixel's footprint in meters, along and across the rows.
+    vec2 footprint = max(fwidth(flag), vec2(0.00001));
+    vec2 reach = 0.5 * footprint;
+    vec2 visible = 1.0 - smoothstep(vec2(${glsl(FLAG.joint)}), vec2(${glsl(3 * FLAG.joint)}), footprint);
+    // The share of the pixel each joint, and each pair of arrises, covers.
+    vec2 joint = max(min(edge + reach, vec2(${glsl(FLAG.joint / 2)}))
+        - max(edge - reach, vec2(${glsl(-FLAG.joint / 2)})), 0.0) / footprint;
+    vec2 arris = max(min(edge + reach, vec2(${glsl(FLAG.joint / 2 + FLAG.arris)}))
+        - max(edge - reach, vec2(${glsl(-FLAG.joint / 2 - FLAG.arris)})), 0.0) / footprint - joint;
+    joint = mix(vec2(${glsl(FLAG_JOINT_SHARE)}), joint, visible);
+    float covered = joint.x + joint.y - joint.x * joint.y;
+    float face = smoothstep(0.8, 0.95, dVertexNormalW.y);
+    courseFlagTilt = sign(within - 0.5) * arris * visible * ${glsl(FLAG.slope)} * face;
+    float tone = courseFlagHash(id);
+    tone = tone < ${glsl(FLAG.replaced)}
+        ? 1.0 + (tone / ${glsl(FLAG.replaced)} - 0.5) * ${glsl(FLAG.spread)}
+        : ${glsl(FLAG.pale)};
+    tone = mix(tone * ${glsl(FLAG_BASE_TONE)}, ${glsl(FLAG_MEAN_TONE)},
+        smoothstep(${glsl(FLAG.size / 4)}, ${glsl(FLAG.size / 2)}, max(footprint.x, footprint.y)));
+    float flags = mix(1.0, tone * (1.0 - ${glsl(FLAG.dark)} * covered), face);
+    dAlbedo = material_diffuse * brightness * tint * flags * (1.0 + (broad - 0.5) * courseFinish.y);
+}
+`;
+
+// The scan's relief (x along the rows, the image's up toward falling y, as
+// the top-down finishes lay it) and the arrises' lean, turned onto the
+// ground by the rows' direction.
+const FLAGS_SURFACE_NORMAL = `
+void getNormal() {
+    vec2 scan = (courseScanSample.rg * 2.0 - 1.0) * courseScan.y;
+    vec2 slope = vec2(scan.x, -scan.y) + courseFlagTilt;
+    float up = sqrt(max(0.0, 1.0 - dot(slope, slope)));
+    vec2 rows = {STD_DIFFUSEDETAIL_TEXTURE_UV};
+    vec3 n = dVertexNormalW;
+    dNormalW = n.y > 0.9
+        ? normalize(vec3(rows.x, 0.0, rows.y) * slope.x + vec3(-rows.y, 0.0, rows.x) * slope.y + n * up)
+        : n;
+}
+`;
+
 // Each finish keeps its tuned gloss on average; the scan's roughness only
 // varies it, because scanned roughness levels differ between sources.
 const SCANNED_SURFACE_GLOSS = `
@@ -404,6 +506,7 @@ type ScannedFinish =
   | "asphalt"
   | "castConcrete"
   | "concrete"
+  | "flags"
   | "gravel"
   | "kerb"
   | "lawn"
@@ -425,8 +528,8 @@ const SCANNED_SURFACES: Record<
   ScannedFinish,
   ScanLayer & {
     // How the scan is laid: from above, along each axis, along a timber
-    // piece's grain, or as road paint.
-    projection: "grain" | "paint" | "top" | "triplanar";
+    // piece's grain, as road paint, or as paving flags.
+    projection: "flags" | "grain" | "paint" | "top" | "triplanar";
     tint: number;
     // A triplanar finish's faces turned up or down: their own scan, keeping
     // its whole variation; without one, a softened share of the sides'.
@@ -442,6 +545,8 @@ const SCANNED_SURFACES: Record<
   // A coarse broom finish, its ridges about 2 cm apart, brushed across the
   // nursery's lanes.
   concrete: { image: "concrete", projection: "top", metres: 2, normal: 0.6, tint: 0.12, roughness: 0.608 },
+  // Precast flags' smooth pressed faces, laid along each piece's rows.
+  flags: { image: "smoothConcrete", projection: "flags", metres: 1, normal: 0.5, tint: 0.12, roughness: 0.627 },
   // Rounded river pebbles a few centimetres across, on a 0.5 m scan; their
   // mixed greys keep more of the scan's hue.
   gravel: { image: "gravel", projection: "top", metres: 0.5, normal: 1, tint: 0.35, roughness: 0.56 },
@@ -481,6 +586,7 @@ const SCANNED_SURFACES: Record<
 };
 
 const SCANNED_CHUNKS = {
+  flags: { diffusePS: FLAGS_SURFACE_ALBEDO, normalMapPS: FLAGS_SURFACE_NORMAL },
   grain: { diffusePS: GRAIN_SURFACE_ALBEDO, normalMapPS: GRAIN_SURFACE_NORMAL },
   paint: { diffusePS: PAINT_SURFACE_ALBEDO, normalMapPS: SCANNED_SURFACE_NORMAL },
   top: { diffusePS: SCANNED_SURFACE_ALBEDO, normalMapPS: SCANNED_SURFACE_NORMAL },
@@ -583,6 +689,16 @@ export function createCourseSurfaceMaterials(
   const turf = () => hex(COURSE_TURF_COLOR);
   // Uncut lawn has stronger broad patches and no stripes.
   const lawn = () => hex(COURSE_LAWN_COLOR);
+  // The flags' maps are never sampled: they give the shader the mesh's two
+  // UV sets (the flags' coordinates and their rows' direction).
+  const flags = () => {
+    const material = finish(hex("#a89f90"), 0.16, [0.3, 0.2, 0], "verge", "flags");
+    material.diffuseMap = grain;
+    material.diffuseDetailMap = grain;
+    material.diffuseDetailMapUv = 1;
+    material.update();
+    return material;
+  };
   const createFinishes = (): RoughCourseMaterials => ({
     asphalt: finish(new pc.Color(...COURSE_ASPHALT_COLOR), 0.18, [0.65, 0.28, 0], "asphalt", "asphalt"),
     baseAsphalt: finish(new pc.Color(...COURSE_ASPHALT_COLOR), 0.18, [0.65, 0.28, 0], undefined, "asphalt"),
@@ -616,6 +732,9 @@ export function createCourseSurfaceMaterials(
     concrete: finish(hex("#8e8d88"), 0.16, [0.3, 0.2, 0], "verge", "concrete"),
     // The stream's bed of clean river gravel, under the water.
     gravel: finish(hex(GRAVEL_COLOR), 0.2, [0.2, 0.1, 0], undefined, "gravel"),
+    // A village's footways and squares, in precast flags (Flag, about 35%),
+    // edging the road from beneath as the plain paving does.
+    flags: flags(),
     water: water(),
   });
   const materials = createFinishes();
@@ -780,9 +899,9 @@ export function createCourseSurfaceMaterials(
     topFaces,
     /**
      * Switches the scanned finishes (asphalt, cast and brushed concrete,
-     * kerbs, gravel, turf, lawn, soil, steel, timber, and road paint) to
-     * their scans. Until then (or if the scans never load) they keep the
-     * code-built grain.
+     * kerbs, paving flags, gravel, turf, lawn, soil, steel, timber, and
+     * road paint) to their scans. Until then (or if the scans never load)
+     * they keep the code-built grain.
      */
     useScans(images: CourseSurfaceImages) {
       if (scansUsed) return;

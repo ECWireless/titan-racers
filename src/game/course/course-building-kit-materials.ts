@@ -229,8 +229,8 @@ void getAlbedo() {
         dAlbedo = wood;
     } else if (kitCode < 7.5) {
         // Cloth: matte canvas, its tooth from the plaster scan at a fine
-        // scale, sun-faded in broad patches; Ice stripes, apples, or jars'
-        // lids where UV1 y says so.
+        // scale, sun-faded in broad patches; Ice stripes, apples, pears,
+        // burlap, or grain where UV1 y says so.
         vec2 at = uv * 2.6;
         vec3 ratio = texture2D(kitPlasterAlbedo, at).rgb * 4.0;
         kitSurface = texture2D(kitPlasterSurface, at);
@@ -253,27 +253,6 @@ void getAlbedo() {
                 float speck = kitHash(floor(uv / 0.006));
                 cloth *= mix(0.85 + 0.3 * speck, 1.0, smoothstep(0.003, 0.009, max(pixel.x, pixel.y)));
             }
-        } else if (pattern > 2.5 && pattern < 3.5 && value > 1.5) {
-            // Jars or bottles side-on, packed in a row: round glass (the
-            // tint) with a highlight, pale lids or Ice caps, the dark crate
-            // between; their mean far off. v is metres up from the row's foot.
-            bool bottles = value > 2.5;
-            float size = bottles ? 0.068 : 0.075;
-            float cell = floor(uv.x / size);
-            float dx = (fract(uv.x / size) - 0.5) * size + (kitHash(vec2(cell, kitSeed * 7.0)) - 0.5) * 0.006;
-            float top = bottles ? 0.17 : 0.13;
-            float shoulder = top - 0.06;
-            float hw = bottles ? mix(0.03, 0.012, smoothstep(shoulder, shoulder + 0.03, uv.y)) : 0.034;
-            float inside = (1.0 - smoothstep(hw - pixel.x, hw + pixel.x, abs(dx))) * (1.0 - smoothstep(top - pixel.y, top + pixel.y, uv.y));
-            float roundness = sqrt(max(0.0, 1.0 - (dx * dx) / (hw * hw)));
-            float shine = 1.0 - smoothstep(0.0, 0.006 + pixel.x, abs(dx + hw * 0.45));
-            vec3 glass = tint * (0.5 + 0.5 * roundness) + vec3(0.22) * shine;
-            float band = bottles ? 0.02 : 0.022;
-            vec3 cap = bottles ? vec3(0.62, 0.7, 0.72) : vec3(0.68, 0.64, 0.52);
-            vec3 thing = mix(glass, cap * (0.75 + 0.25 * roundness), smoothstep(top - band - pixel.y, top - band + pixel.y, uv.y));
-            vec3 mean = mix(vec3(0.03), mix(tint, cap, 0.2), 0.7);
-            cloth = mix(mix(vec3(0.03, 0.025, 0.02), thing, inside), mean, smoothstep(0.01, 0.03, pixel.x));
-            kitGloss = 0.4;
         } else if (pattern > 0.5 && pattern < 1.5) {
             float width = value / 100.0;
             float d = abs(fract(uv.x / (2.0 * width)) - 0.5) * 2.0 * width;
@@ -282,10 +261,10 @@ void getAlbedo() {
             cloth = mix(cloth, vec3(0.88, 0.85, 0.8), stripe);
         } else if (pattern > 1.5) {
             // Round things in a crate, packed: apples red or yellow-green,
-            // or jars' lids, with shadow between; their mean where too small.
-            // Pears in taller cells, narrowing to their stalks.
+            // with shadow between; their mean where too small. Pears in
+            // taller cells, narrowing to their stalks.
             bool pears = pattern > 3.5;
-            float size = pattern < 2.5 ? 0.075 : pears ? 0.07 : 0.085;
+            float size = pears ? 0.07 : 0.075;
             vec2 cell = uv / (pears ? vec2(size, size * 1.35) : vec2(size));
             vec2 id = floor(cell);
             vec2 jitter = (vec2(kitHash(id + 3.1), kitHash(id + 7.7)) - 0.5) * 0.25;
@@ -302,24 +281,12 @@ void getAlbedo() {
                 float shine = 1.0 - smoothstep(r * 0.08, r * 0.45, length(off - vec2(-0.2, 0.0) * r));
                 thing *= 0.55 + 0.45 * dome + 0.2 * shine;
                 mean = vec3(0.46, 0.43, 0.11) * 0.6;
-            } else if (pattern < 2.5) {
+            } else {
                 float red = step(kitHash(id * 1.7 + kitSeed * 31.0), value / 100.0);
                 thing = mix(vec3(0.26, 0.48, 0.07), vec3(0.42, 0.05, 0.03), red);
                 float shine = 1.0 - smoothstep(r * 0.08, r * 0.45, length(off - vec2(-0.2, 0.3) * r));
                 thing *= 0.55 + 0.45 * dome + 0.25 * shine;
                 mean = mix(vec3(0.26, 0.48, 0.07), vec3(0.42, 0.05, 0.03), value / 100.0) * 0.6;
-            } else {
-                // Jars' pale lids over their glass (the tint), or bottles'
-                // Ice caps on dark green shoulders.
-                float rim = smoothstep(r * 0.7, r * 0.8, d);
-                if (value > 0.5) {
-                    float cap = 1.0 - smoothstep(r * 0.32 - pixel.x, r * 0.32 + pixel.x, d);
-                    thing = mix(vec3(0.05, 0.12, 0.06) * (0.6 + 0.8 * dome), vec3(0.62, 0.7, 0.72), cap);
-                    mean = vec3(0.08, 0.14, 0.09);
-                } else {
-                    thing = mix(vec3(0.68, 0.64, 0.52) * (0.85 + 0.15 * dome), tint, rim);
-                    mean = mix(vec3(0.68, 0.64, 0.52), tint, 0.4);
-                }
             }
             cloth = mix(mix(tint * 0.3, thing, cover), mean, smoothstep(r * 0.3, r * 0.8, pixel.x));
             kitGloss = 0.3;

@@ -3,10 +3,12 @@ import type { Application, Entity } from "playcanvas";
 
 import {
   buildRoughCourse,
+  getCourseFlagsGeometry,
   projectCourseObject,
   type RoughCourseMaterials,
   selectCourseObjectsForBuild,
 } from "../src/game/course/build-rough-course";
+import { COURSE_FLAG_SIZE } from "../src/game/course/course-visual-policy";
 import {
   FALLS_VIEW_PARK_DOCUMENT,
   ROUGH_COURSE_DOCUMENT,
@@ -232,4 +234,38 @@ test("attaches staged entities only after the complete batch succeeds", () => {
     built.map((object) => `create:${object.id}`),
   );
   expect(events.some((event) => event.startsWith("destroy:"))).toBe(false);
+});
+
+test("lays flags along the world on slabs and along a turned footway's length", () => {
+  // A ground slab long in z keeps the world's rows, so a cut grid stays one
+  // pavement: its flags' coordinates are world x and z.
+  const slab = getCourseFlagsGeometry(
+    { position: { x: 10, y: -0.25, z: 4 }, rotation: { x: 0, y: 0, z: 0 } },
+    { x: 3, y: 0.5, z: 9 },
+    false,
+  );
+  expect(slab.indices).toHaveLength(36);
+  expect(slab.rowUvs[0]).toBeCloseTo(1);
+  expect(slab.rowUvs[1]).toBeCloseTo(0);
+  for (let vertex = 0; vertex < slab.positions.length / 3; vertex++) {
+    expect(slab.uvs[vertex * 2]).toBeCloseTo(10 + slab.positions[vertex * 3]! * 3);
+    expect(slab.uvs[vertex * 2 + 1]).toBeCloseTo(4 + slab.positions[vertex * 3 + 2]! * 9);
+  }
+  // A 1.5 m footway, 20 m long in its local z, turned 30°: one face, its rows
+  // along its length, and whole flags from its edge.
+  const footway = getCourseFlagsGeometry(
+    { position: { x: 60, y: 0.002, z: -7.3 }, rotation: { x: 0, y: 30, z: 0 } },
+    { x: 1.5, y: 0.004, z: 20 },
+    true,
+  );
+  expect(footway.indices).toHaveLength(6);
+  const turn = (30 * Math.PI) / 180;
+  expect(footway.rowUvs[0]).toBeCloseTo(Math.sin(turn));
+  expect(footway.rowUvs[1]).toBeCloseTo(Math.cos(turn));
+  const along = [0, 1, 2, 3].map((vertex) => footway.uvs[vertex * 2]!);
+  const across = [0, 1, 2, 3].map((vertex) => footway.uvs[vertex * 2 + 1]!);
+  expect(Math.max(...along) - Math.min(...along)).toBeCloseTo(20);
+  expect(Math.max(...across) - Math.min(...across)).toBeCloseTo(1.5);
+  const edge = Math.min(...across) / COURSE_FLAG_SIZE;
+  expect(edge - Math.round(edge)).toBeCloseTo(0);
 });

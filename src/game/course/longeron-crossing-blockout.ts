@@ -462,41 +462,44 @@ export function buildLongeronCrossingBlockout() {
     );
   terrace("lane-houses-north", [KINK_X + 2, LANE_EAST], [-FRONT - 7.2, -FRONT], 0, "Terrace, north side of Market Lane");
   terrace("lane-houses-south", [KINK_X - 2, LANE_EAST], [FRONT, FRONT + 7.2], 180, "Terrace, south side of Market Lane");
-  // Side stalls, 2.4 m long: the kit's market stalls, each box its
-  // counter, its awning reaching out over the lane. Their fronts are the
-  // lane's edges, so the north side's face +Z and the south side's turn
-  // 180°.
-  const STALL = 2.4;
-  const stallCount = Math.floor((LANE_EAST - 1 - (KINK_X + 3)) / (STALL + 0.6));
+  // Side stalls: the kit's market stalls, each box its counter, its awning
+  // reaching out over the lane. Their fronts are the lane's edges, so the
+  // north side's face +Z and the south side's turn 180°. Each stands
+  // between the terraces' front doors, by x from west to east.
+  // Every span clears every front door by at least 0.75 m from its centre.
+  const STALLS = {
+    north: [[71, 73.25], [74.75, 78.05], [79.55, 81.8], [85.55, 87.65], [88.35, 90.2]],
+    south: [[72.9, 76.05], [79.8, 81.9], [83.6, 87.2], [88.95, 91.3], [91.7, 94.05]],
+  } as const satisfies Record<string, readonly Span[]>;
   for (const [side, sign] of [["north", -1], ["south", 1]] as const) {
-    for (let stall = 0; stall < stallCount; stall += 1) {
-      const west = KINK_X + 3 + stall * (STALL + 0.6);
+    STALLS[side].forEach(([west, east], stall) => {
       const z: Span = sign < 0 ? [-FRONT, -OPEN] : [OPEN, FRONT];
       placed(
         `lane-stall-${side}-${stall + 1}`,
         "obstacleBlock",
-        { x: west + STALL / 2, y: 0.39, z: (z[0] + z[1]) / 2 },
-        { x: STALL, y: 0.78, z: z[1] - z[0] },
+        { x: (west + east) / 2, y: 0.39, z: (z[0] + z[1]) / 2 },
+        { x: east - west, y: 0.78, z: z[1] - z[0] },
         { x: 0, y: sign < 0 ? 0 : 180, z: 0 },
         { kit: "market-stall", label: "Market stall" },
       );
-    }
+    });
   }
 
   // The youth borrowed a sack, a basket of apples, and a ladder for the
   // race and left them by the start, against the north terrace's front wall
   // between the last stall and its east end (a window and bare wall, no
   // door). Each is one box of its real size, drawn as its model, its front
-  // to the lane.
+  // to the lane. The basket stands under the ladder and the sack beside
+  // it, so no pocket is left between the ladder and the wall.
   // A filled sack, its back 5 cm off the wall, turned 8°.
   const SACK = COURSE_MODELS.sack.size;
-  placed("lane-sack", "kerb", vector(94.72, SACK.y / 2, -FRONT + 0.05 + SACK.z / 2), SACK, vector(0, 8, 0), {
+  placed("lane-sack", "kerb", vector(95.2, SACK.y / 2, -FRONT + 0.05 + SACK.z / 2), SACK, vector(0, 8, 0), {
     label: "Sack",
     model: "sack",
   });
   // A round bushel basket heaped with apples, its back 7 cm off the wall.
   const BASKET = COURSE_MODELS["apple-basket"].size;
-  placed("lane-apple-basket", "kerb", vector(95.24, BASKET.y / 2, -FRONT + 0.07 + BASKET.z / 2), BASKET, ZERO, {
+  placed("lane-apple-basket", "kerb", vector(95.7, BASKET.y / 2, -FRONT + 0.07 + BASKET.z / 2), BASKET, ZERO, {
     label: "Basket of apples",
     model: "apple-basket",
   });
@@ -521,6 +524,19 @@ export function buildLongeronCrossingBlockout() {
   box("lane-chalk-line", "line", [LINE_X - 0.05, LINE_X + 0.05], [0, 0.004], [-OPEN, OPEN], {
     label: "Chalk start line",
     role: null,
+  });
+  // The youth's timing: a phone standing on an apple crate at the chalk
+  // line, between two stalls on the north side, the crate's front in line
+  // with the stalls' and the phone's toward the lane.
+  const APPLE_CRATE = COURSE_MODELS["apple-crate"].size;
+  placed("lane-phone-crate", "kerb", vector(LINE_X, APPLE_CRATE.y / 2, -OPEN - APPLE_CRATE.z / 2), APPLE_CRATE, ZERO, {
+    label: "Apple crate",
+    model: "apple-crate",
+  });
+  const PHONE = COURSE_MODELS.phone.size;
+  placed("lane-phone", "kerb", vector(LINE_X, APPLE_CRATE.y + PHONE.y / 2, -OPEN - APPLE_CRATE.z / 2), PHONE, ZERO, {
+    label: "Phone timing the race",
+    model: "phone",
   });
 
   // The weave, in the kinked lane's own frame: `along` it from the kink,
@@ -551,45 +567,83 @@ export function buildLongeronCrossingBlockout() {
       options,
     );
   };
-  laneBox("weave-houses-north", "obstacleBlock", [3, WEAVE], [0, HOUSE], [-FRONT - 7.2, -FRONT], {
-    label: "Terrace, north side of the weave",
-  });
-  laneBox("weave-houses-south", "obstacleBlock", [0, WEAVE], [0, HOUSE], [FRONT, FRONT + 7.2], {
-    label: "Terrace, south side of the weave",
-  });
-  // Stalls set end-on, stacked with crates beneath: 8 m apart, each reaching
-  // just past the middle, so there is no straight line through.
+  // The weave's terraces are the kit's house rows too, their front doors
+  // toward its lane: the north row's local +Z is the lane's `across`, so
+  // it turns with the lane, and the south row turns 180° further. The
+  // south row starts at the south terrace's west corner, its end closed
+  // against the terrace's side: begun any nearer the kink, its corner
+  // would stand out of the terrace's front, in the lane.
+  const weaveRow = (id: string, along: Span, across: Span, yaw: number, label: string) => {
+    const centre = laneAt((along[0] + along[1]) / 2, (across[0] + across[1]) / 2);
+    placed(
+      id,
+      "obstacleBlock",
+      { x: centre.x, y: EAVES / 2, z: centre.z },
+      { x: along[1] - along[0], y: EAVES, z: across[1] - across[0] },
+      { x: 0, y: yaw, z: 0 },
+      { kit: "house-row", label },
+    );
+  };
+  weaveRow("weave-houses-north", [3, WEAVE], [-FRONT - 7.2, -FRONT], KINK, "Terrace, north side of the weave");
+  weaveRow("weave-houses-south", [4.75, WEAVE], [FRONT, FRONT + 7.2], KINK + 180, "Terrace, south side of the weave");
+  // Stalls set end-on, 8 m apart, each reaching just past the middle, so
+  // there is no straight line through: the kit's market stalls, 4.4 m long
+  // across the lane, each turned so its front (local +Z) meets the karts
+  // coming along the lane from the kink.
   [4, 12, 20].forEach((along, index) => {
     const north = index % 2 === 0;
-    laneBox(
+    const centre = laneAt(along, north ? (-FRONT + 0.2) / 2 : (FRONT - 0.2) / 2);
+    placed(
       `weave-stall-${index + 1}`,
-      "timber",
-      [along - 0.6, along + 0.6],
-      [0, 0.9],
-      north ? [-FRONT, 0.2] : [-0.2, FRONT],
-      { label: "Stall set end-on, crates beneath" },
-    );
-    laneBox(
-      `weave-stall-${index + 1}-canopy`,
-      "verge",
-      [along - 0.9, along + 0.9],
-      [2.1, 2.2],
-      north ? [-FRONT, 0.5] : [-0.5, FRONT],
-      { label: "Stall canopy", role: null },
+      "obstacleBlock",
+      { x: centre.x, y: 0.45, z: centre.z },
+      { x: FRONT + 0.2, y: 0.9, z: 1.2 },
+      { x: 0, y: KINK + 90, z: 0 },
+      { kit: "market-stall", label: "Market stall, set end-on" },
     );
   });
   // The market cross, in the wedge the kink leaves on its outside, with a
-  // yard wall closing the wedge behind it.
+  // yard wall closing the wedge behind it. The cross is modelled, steps
+  // and all, in a box whose foot is the steps' 1.8 m square.
   box("market-cross-wall", "kerb", [KINK_X - 8, KINK_X + 2.2], [0, 1.4], [-FRONT - 3.6, -FRONT - 2.8], {
     label: "Yard wall behind the market cross",
   });
-  box("market-cross-steps", "kerb", [KINK_X - 0.6, KINK_X + 1.2], [0, 0.45], [-FRONT - 2.2, -FRONT - 0.4], {
-    label: "Market cross: steps",
-  });
-  post("market-cross", "kerb", { x: KINK_X + 0.3, z: -FRONT - 1.3 }, 0.18, 3.2, {
+  const CROSS = COURSE_MODELS["market-cross"].size;
+  placed("market-cross", "kerb", vector(KINK_X + 0.3, CROSS.y / 2, -FRONT - 1.3), CROSS, ZERO, {
     label: "Market cross",
-    round: true,
+    model: "market-cross",
   });
+  // Behind the wall, out of the karts' reach, a walled garden: two apple
+  // trees, each turned its own way, on mown grass laid over the ground.
+  box("market-garden-grass", "lawn", [KINK_X - 9, KINK_X + 2], [0, 0.004], [GROUND.z[0], -FRONT - 3.6], {
+    label: "Garden grass",
+    role: null,
+  });
+  park("market-garden-tree-1", "ornamental-tree", { x: 62.5, z: -11.2 }, 137);
+  park("market-garden-tree-2", "ornamental-tree", { x: 66.8, z: -10.6 }, 248);
+
+  // Flush flagged footways in front of the houses: paint on the asphalt,
+  // 4 mm thick, each flagged along its own length. The paved wedge round
+  // the market cross runs under the wall and the weave's north row, seven
+  // whole rows of flags deep from the sprint's edge, so its rows carry on
+  // the north footway's; where a footway of the weave crosses it at the
+  // kink, the footway lies 4 mm higher, which a far camera still tells
+  // apart, so the two never flicker.
+  const FOOTWAY = { label: "Flagged footway", role: null } as const;
+  const flush: Span = [0, 0.004];
+  const over: Span = [0, 0.008];
+  box("lane-footway-north", "concrete", [KINK_X + 2, STREET.west], flush, [-FRONT, -OPEN], FOOTWAY);
+  box("lane-footway-south", "concrete", [KINK_X - 2, STREET.west], flush, [OPEN, FRONT], FOOTWAY);
+  box("market-cross-paving", "concrete", [KINK_X - 8, KINK_X + 2], flush, [-OPEN - 4.2, -OPEN], FOOTWAY);
+  /** Along the weave, where a line `across` it meets the sprint's north edge. */
+  const meetsSprint = (across: number) => (-OPEN - across * Math.cos(kink)) / Math.sin(kink);
+  // The north footway from the kink, where the two lanes' edges meet; and
+  // the wedge's corner beside the row's end, which the paving square to
+  // the sprint leaves.
+  laneBox("weave-footway-north", "concrete", [meetsSprint(-OPEN), WEAVE], over, [-FRONT, -OPEN], FOOTWAY);
+  laneBox("weave-footway-corner", "concrete", [meetsSprint(-FRONT), 3.2], over, [-FRONT - 1.05, -FRONT], FOOTWAY);
+  // The south footway from under the south terrace's west corner.
+  laneBox("weave-footway-south", "concrete", [4, WEAVE], flush, [OPEN, FRONT], FOOTWAY);
 
   // ------------------------------------------------------------- 2 The back lane
   // The back lane behind the yards: through a covered archway under the

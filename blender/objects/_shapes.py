@@ -6,6 +6,7 @@ import math
 
 from mathutils import Vector
 
+from . import _kit
 from ._kit import layers
 
 
@@ -80,3 +81,51 @@ def tube(bm, path, radius, sides, cap_start=False, cap_end=False, hint=Vector((0
         cap_start=cap_start,
         cap_end=cap_end,
     )
+
+
+def sack_shadow(profile):
+    """Closed eight-sided shadow through (height, radius, offset) sections."""
+
+    bm = _kit.new_bmesh()
+    rings = [[(x + r * math.cos(j * math.pi / 4), r * 0.94 * math.sin(j * math.pi / 4), z)
+              for j in range(8)] for z, r, x in profile]
+    loft(bm, rings, lambda i, j: (0, 0), cap_start=True, cap_end=True)
+    return bm
+
+
+def sack_cloth(rings, target, color):
+    """Keep the folds where cloth bunches, simplify the taut panels."""
+
+    bm = _kit.new_bmesh()
+    lengths = [0]
+    sides = len(rings[0])
+    for a, b in zip(rings, rings[1:]):
+        lengths.append(lengths[-1] + sum((p - q).length for p, q in zip(a, b)) / sides)
+    loft(bm, rings, lambda i, j: (1.16 * j / sides, lengths[i]), cap_start=True, cap_end=True)
+    _kit.paint(bm, color)
+    ob = _kit.to_object(bm, "sacking")
+    decimate = ob.modifiers.new("folds", "DECIMATE")
+    decimate.ratio = target / sum(len(f.vertices) - 2 for f in ob.data.polygons)
+    decimate.use_collapse_triangulate = True
+    _kit.apply_modifiers(ob)
+    for v in ob.data.vertices:
+        v.co.z = max(0, v.co.z)
+    return _kit.Part(ob, _kit.cloth(_kit.CLOTH_BURLAP))
+
+
+def rolled_sack(profile, lean, phase, target, color):
+    """Each course of cloth has a height, radius and share of the lip's sag.
+    A diagonal tuck doubles the fabric back at the foot under the load."""
+    rings = []
+    for z, r, sag in profile:
+        ring = []
+        for j in range(40):
+            a = math.tau * j / 40
+            t = a + phase
+            crease = z - 0.096 - 0.043 * math.sin(2 * t + 0.4)
+            tuck = 0.019 * math.exp(-(crease / 0.023) ** 2) * (0.6 + 0.4 * math.cos(3 * t))
+            radius = r - tuck + 0.009 * math.sin(3 * t + 9 * z) + 0.006 * math.sin(5 * t - 12 * z)
+            lip = 0.018 * math.sin(t) + 0.011 * math.sin(3 * a - phase) + 0.005 * math.cos(6 * t)
+            ring.append(Vector((lean * z + radius * math.cos(a), 0.94 * radius * math.sin(a), z + sag * lip)))
+        rings.append(ring)
+    return sack_cloth(rings, target, color)

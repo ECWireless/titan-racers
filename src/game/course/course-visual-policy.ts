@@ -84,6 +84,42 @@ export function drawsCourseTopFaceOnly(object: {
   );
 }
 
+/** The side of a precast paving flag, in meters. */
+export const COURSE_FLAG_SIZE = 0.6;
+
+/**
+ * Whether a village's paved ground draws as precast flags: a level, plain
+ * concrete box outdoors that stands on the ground or in it, solid or a thin
+ * layer. A park's concrete, a floor raised inside a building, and tilted,
+ * bevelled, lettered, or kit pieces keep the plain finish.
+ */
+export function drawsCourseFlags(
+  object: {
+    indoors?: true;
+    kit?: string;
+    poster?: unknown;
+    sign?: unknown;
+    transform: { position: { y: number }; rotation: { x: number; z: number } };
+    visual: { bevel?: number; material: CourseVisualMaterial; scale?: { y: number }; shape: string };
+  },
+  village: boolean,
+) {
+  return (
+    village &&
+    object.visual.material === "concrete" &&
+    object.visual.shape === "box" &&
+    object.visual.scale !== undefined &&
+    object.transform.position.y - object.visual.scale.y / 2 <= 0.001 &&
+    !object.visual.bevel &&
+    !object.indoors &&
+    object.kit === undefined &&
+    object.sign === undefined &&
+    object.poster === undefined &&
+    object.transform.rotation.x === 0 &&
+    object.transform.rotation.z === 0
+  );
+}
+
 /**
  * Whether grass draws with no layer bias: the base ground beneath every
  * layer, and solid earthworks such as a berm. The bias only orders thin

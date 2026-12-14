@@ -6504,7 +6504,7 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 1.2,
+          "x": 1.125,
           "y": 0.39,
           "z": 0.6
         },
@@ -6534,7 +6534,7 @@
       "label": "Market stall",
       "transform": {
         "position": {
-          "x": 72.2,
+          "x": 72.125,
           "y": 0.39,
           "z": -3.6
         },
@@ -6547,7 +6547,7 @@
       "visual": {
         "material": "obstacleBlock",
         "scale": {
-          "x": 2.4,
+          "x": 2.25,
           "y": 0.78,
           "z": 1.2
         },
@@ -6560,7 +6560,7 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 1.2,
+          "x": 1.65,
           "y": 0.39,
           "z": 0.6
         },
@@ -6590,7 +6590,7 @@
       "label": "Market stall",
       "transform": {
         "position": {
-          "x": 75.2,
+          "x": 76.4,
           "y": 0.39,
           "z": -3.6
         },
@@ -6603,7 +6603,7 @@
       "visual": {
         "material": "obstacleBlock",
         "scale": {
-          "x": 2.4,
+          "x": 3.3,
           "y": 0.78,
           "z": 1.2
         },
@@ -6616,7 +6616,7 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 1.2,
+          "x": 1.125,
           "y": 0.39,
           "z": 0.6
         },
@@ -6646,7 +6646,7 @@
       "label": "Market stall",
       "transform": {
         "position": {
-          "x": 78.2,
+          "x": 80.675,
           "y": 0.39,
           "z": -3.6
         },
@@ -6659,7 +6659,7 @@
       "visual": {
         "material": "obstacleBlock",
         "scale": {
-          "x": 2.4,
+          "x": 2.25,
           "y": 0.78,
           "z": 1.2
         },
@@ -6672,7 +6672,7 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 1.2,
+          "x": 1.05,
           "y": 0.39,
           "z": 0.6
         },
@@ -6702,7 +6702,7 @@
       "label": "Market stall",
       "transform": {
         "position": {
-          "x": 81.2,
+          "x": 86.6,
           "y": 0.39,
           "z": -3.6
         },
@@ -6715,7 +6715,7 @@
       "visual": {
         "material": "obstacleBlock",
         "scale": {
-          "x": 2.4,
+          "x": 2.1,
           "y": 0.78,
           "z": 1.2
         },
@@ -6728,7 +6728,7 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 1.2,
+          "x": 0.925,
           "y": 0.39,
           "z": 0.6
         },
@@ -6758,7 +6758,7 @@
       "label": "Market stall",
       "transform": {
         "position": {
-          "x": 84.2,
+          "x": 89.275,
           "y": 0.39,
           "z": -3.6
         },
@@ -6771,7 +6771,7 @@
       "visual": {
         "material": "obstacleBlock",
         "scale": {
-          "x": 2.4,
+          "x": 1.85,
           "y": 0.78,
           "z": 1.2
         },
@@ -6784,175 +6784,7 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 1.2,
-          "y": 0.39,
-          "z": 0.6
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "solid-obstacle",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.standard-course",
-          "version": 1
-        }
-      },
-      "editable": true,
-      "id": "lane-stall-north-6",
-      "kit": "market-stall",
-      "label": "Market stall",
-      "transform": {
-        "position": {
-          "x": 87.2,
-          "y": 0.39,
-          "z": -3.6
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "obstacleBlock",
-        "scale": {
-          "x": 2.4,
-          "y": 0.78,
-          "z": 1.2
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "obstacle",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 1.2,
-          "y": 0.39,
-          "z": 0.6
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "solid-obstacle",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.standard-course",
-          "version": 1
-        }
-      },
-      "editable": true,
-      "id": "lane-stall-north-7",
-      "kit": "market-stall",
-      "label": "Market stall",
-      "transform": {
-        "position": {
-          "x": 90.2,
-          "y": 0.39,
-          "z": -3.6
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "obstacleBlock",
-        "scale": {
-          "x": 2.4,
-          "y": 0.78,
-          "z": 1.2
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "obstacle",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 1.2,
-          "y": 0.39,
-          "z": 0.6
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "solid-obstacle",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.standard-course",
-          "version": 1
-        }
-      },
-      "editable": true,
-      "id": "lane-stall-north-8",
-      "kit": "market-stall",
-      "label": "Market stall",
-      "transform": {
-        "position": {
-          "x": 93.2,
-          "y": 0.39,
-          "z": -3.6
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "obstacleBlock",
-        "scale": {
-          "x": 2.4,
-          "y": 0.78,
-          "z": 1.2
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "obstacle",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 1.2,
+          "x": 1.575,
           "y": 0.39,
           "z": 0.6
         },
@@ -6982,7 +6814,7 @@
       "label": "Market stall",
       "transform": {
         "position": {
-          "x": 72.2,
+          "x": 74.475,
           "y": 0.39,
           "z": 3.6
         },
@@ -6995,7 +6827,7 @@
       "visual": {
         "material": "obstacleBlock",
         "scale": {
-          "x": 2.4,
+          "x": 3.15,
           "y": 0.78,
           "z": 1.2
         },
@@ -7008,7 +6840,7 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 1.2,
+          "x": 1.05,
           "y": 0.39,
           "z": 0.6
         },
@@ -7038,7 +6870,7 @@
       "label": "Market stall",
       "transform": {
         "position": {
-          "x": 75.2,
+          "x": 80.85,
           "y": 0.39,
           "z": 3.6
         },
@@ -7051,7 +6883,7 @@
       "visual": {
         "material": "obstacleBlock",
         "scale": {
-          "x": 2.4,
+          "x": 2.1,
           "y": 0.78,
           "z": 1.2
         },
@@ -7064,7 +6896,7 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 1.2,
+          "x": 1.8,
           "y": 0.39,
           "z": 0.6
         },
@@ -7094,7 +6926,7 @@
       "label": "Market stall",
       "transform": {
         "position": {
-          "x": 78.2,
+          "x": 85.4,
           "y": 0.39,
           "z": 3.6
         },
@@ -7107,7 +6939,7 @@
       "visual": {
         "material": "obstacleBlock",
         "scale": {
-          "x": 2.4,
+          "x": 3.6,
           "y": 0.78,
           "z": 1.2
         },
@@ -7120,7 +6952,7 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 1.2,
+          "x": 1.175,
           "y": 0.39,
           "z": 0.6
         },
@@ -7150,7 +6982,7 @@
       "label": "Market stall",
       "transform": {
         "position": {
-          "x": 81.2,
+          "x": 90.125,
           "y": 0.39,
           "z": 3.6
         },
@@ -7163,7 +6995,7 @@
       "visual": {
         "material": "obstacleBlock",
         "scale": {
-          "x": 2.4,
+          "x": 2.35,
           "y": 0.78,
           "z": 1.2
         },
@@ -7176,7 +7008,7 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 1.2,
+          "x": 1.175,
           "y": 0.39,
           "z": 0.6
         },
@@ -7206,7 +7038,7 @@
       "label": "Market stall",
       "transform": {
         "position": {
-          "x": 84.2,
+          "x": 92.875,
           "y": 0.39,
           "z": 3.6
         },
@@ -7219,175 +7051,7 @@
       "visual": {
         "material": "obstacleBlock",
         "scale": {
-          "x": 2.4,
-          "y": 0.78,
-          "z": 1.2
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "obstacle",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 1.2,
-          "y": 0.39,
-          "z": 0.6
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "solid-obstacle",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.standard-course",
-          "version": 1
-        }
-      },
-      "editable": true,
-      "id": "lane-stall-south-6",
-      "kit": "market-stall",
-      "label": "Market stall",
-      "transform": {
-        "position": {
-          "x": 87.2,
-          "y": 0.39,
-          "z": 3.6
-        },
-        "rotation": {
-          "x": 0,
-          "y": 180,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "obstacleBlock",
-        "scale": {
-          "x": 2.4,
-          "y": 0.78,
-          "z": 1.2
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "obstacle",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 1.2,
-          "y": 0.39,
-          "z": 0.6
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "solid-obstacle",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.standard-course",
-          "version": 1
-        }
-      },
-      "editable": true,
-      "id": "lane-stall-south-7",
-      "kit": "market-stall",
-      "label": "Market stall",
-      "transform": {
-        "position": {
-          "x": 90.2,
-          "y": 0.39,
-          "z": 3.6
-        },
-        "rotation": {
-          "x": 0,
-          "y": 180,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "obstacleBlock",
-        "scale": {
-          "x": 2.4,
-          "y": 0.78,
-          "z": 1.2
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "obstacle",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 1.2,
-          "y": 0.39,
-          "z": 0.6
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "solid-obstacle",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.standard-course",
-          "version": 1
-        }
-      },
-      "editable": true,
-      "id": "lane-stall-south-8",
-      "kit": "market-stall",
-      "label": "Market stall",
-      "transform": {
-        "position": {
-          "x": 93.2,
-          "y": 0.39,
-          "z": 3.6
-        },
-        "rotation": {
-          "x": 0,
-          "y": 180,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "obstacleBlock",
-        "scale": {
-          "x": 2.4,
+          "x": 2.35,
           "y": 0.78,
           "z": 1.2
         },
@@ -7430,7 +7094,7 @@
       "model": "sack",
       "transform": {
         "position": {
-          "x": 94.72,
+          "x": 95.2,
           "y": 0.35,
           "z": -3.95
         },
@@ -7486,7 +7150,7 @@
       "model": "apple-basket",
       "transform": {
         "position": {
-          "x": 95.24,
+          "x": 95.7,
           "y": 0.19,
           "z": -3.9
         },
@@ -7597,8 +7261,120 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
+          "x": 0.26,
+          "y": 0.15,
+          "z": 0.18
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "lane-phone-crate",
+      "label": "Apple crate",
+      "model": "apple-crate",
+      "transform": {
+        "position": {
+          "x": 88,
+          "y": 0.15,
+          "z": -3.18
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.52,
+          "y": 0.3,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.08,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "lane-phone",
+      "label": "Phone timing the race",
+      "model": "phone",
+      "transform": {
+        "position": {
+          "x": 88,
+          "y": 0.38,
+          "z": -3.18
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.1,
+          "y": 0.16,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
           "x": 11.5,
-          "y": 3.2,
+          "y": 2.7,
           "z": 3.6
         },
         "offset": {
@@ -7623,11 +7399,12 @@
       },
       "editable": true,
       "id": "weave-houses-north",
+      "kit": "house-row",
       "label": "Terrace, north side of the weave",
       "transform": {
         "position": {
           "x": 51.542632,
-          "y": 3.2,
+          "y": 2.7,
           "z": 0.495002
         },
         "rotation": {
@@ -7640,7 +7417,7 @@
         "material": "obstacleBlock",
         "scale": {
           "x": 23,
-          "y": 6.4,
+          "y": 5.4,
           "z": 7.2
         },
         "shape": "box"
@@ -7652,8 +7429,8 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 13,
-          "y": 3.2,
+          "x": 10.625,
+          "y": 2.7,
           "z": 3.6
         },
         "offset": {
@@ -7678,24 +7455,25 @@
       },
       "editable": true,
       "id": "weave-houses-south",
+      "kit": "house-row",
       "label": "Terrace, south side of the weave",
       "transform": {
         "position": {
-          "x": 60.64167,
-          "y": 3.2,
-          "z": 13.254998
+          "x": 58.584859,
+          "y": 2.7,
+          "z": 14.442498
         },
         "rotation": {
           "x": 0,
-          "y": 30,
+          "y": 210,
           "z": 0
         }
       },
       "visual": {
         "material": "obstacleBlock",
         "scale": {
-          "x": 26,
-          "y": 6.4,
+          "x": 21.25,
+          "y": 5.4,
           "z": 7.2
         },
         "shape": "box"
@@ -7707,9 +7485,9 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 0.6,
+          "x": 2.2,
           "y": 0.45,
-          "z": 2.2
+          "z": 0.6
         },
         "offset": {
           "position": {
@@ -7733,7 +7511,8 @@
       },
       "editable": true,
       "id": "weave-stall-1",
-      "label": "Stall set end-on, crates beneath",
+      "kit": "market-stall",
+      "label": "Market stall, set end-on",
       "transform": {
         "position": {
           "x": 63.535898,
@@ -7742,45 +7521,16 @@
         },
         "rotation": {
           "x": 0,
-          "y": 30,
+          "y": 120,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "obstacleBlock",
         "scale": {
-          "x": 1.2,
+          "x": 4.4,
           "y": 0.9,
-          "z": 4.4
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "weave-stall-1-canopy",
-      "label": "Stall canopy",
-      "transform": {
-        "position": {
-          "x": 63.610898,
-          "y": 2.15,
-          "z": 0.397853
-        },
-        "rotation": {
-          "x": 0,
-          "y": 30,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "verge",
-        "scale": {
-          "x": 1.8,
-          "y": 0.1,
-          "z": 4.7
+          "z": 1.2
         },
         "shape": "box"
       }
@@ -7791,9 +7541,9 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 0.6,
+          "x": 2.2,
           "y": 0.45,
-          "z": 2.2
+          "z": 0.6
         },
         "offset": {
           "position": {
@@ -7817,7 +7567,8 @@
       },
       "editable": true,
       "id": "weave-stall-2",
-      "label": "Stall set end-on, crates beneath",
+      "kit": "market-stall",
+      "label": "Market stall, set end-on",
       "transform": {
         "position": {
           "x": 58.607695,
@@ -7826,45 +7577,16 @@
         },
         "rotation": {
           "x": 0,
-          "y": 30,
+          "y": 120,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "obstacleBlock",
         "scale": {
-          "x": 1.2,
+          "x": 4.4,
           "y": 0.9,
-          "z": 4.4
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "weave-stall-2-canopy",
-      "label": "Stall canopy",
-      "transform": {
-        "position": {
-          "x": 58.532695,
-          "y": 2.15,
-          "z": 7.602147
-        },
-        "rotation": {
-          "x": 0,
-          "y": 30,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "verge",
-        "scale": {
-          "x": 1.8,
-          "y": 0.1,
-          "z": 4.7
+          "z": 1.2
         },
         "shape": "box"
       }
@@ -7875,9 +7597,9 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 0.6,
+          "x": 2.2,
           "y": 0.45,
-          "z": 2.2
+          "z": 0.6
         },
         "offset": {
           "position": {
@@ -7901,7 +7623,8 @@
       },
       "editable": true,
       "id": "weave-stall-3",
-      "label": "Stall set end-on, crates beneath",
+      "kit": "market-stall",
+      "label": "Market stall, set end-on",
       "transform": {
         "position": {
           "x": 49.679492,
@@ -7910,45 +7633,16 @@
         },
         "rotation": {
           "x": 0,
-          "y": 30,
+          "y": 120,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "obstacleBlock",
         "scale": {
-          "x": 1.2,
+          "x": 4.4,
           "y": 0.9,
-          "z": 4.4
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "weave-stall-3-canopy",
-      "label": "Stall canopy",
-      "transform": {
-        "position": {
-          "x": 49.754492,
-          "y": 2.15,
-          "z": 8.397853
-        },
-        "rotation": {
-          "x": 0,
-          "y": 30,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "verge",
-        "scale": {
-          "x": 1.8,
-          "y": 0.1,
-          "z": 4.7
+          "z": 1.2
         },
         "shape": "box"
       }
@@ -8015,7 +7709,7 @@
         "friction": 0.7,
         "halfExtents": {
           "x": 0.9,
-          "y": 0.225,
+          "y": 1.6,
           "z": 0.9
         },
         "offset": {
@@ -8039,61 +7733,9 @@
         }
       },
       "editable": true,
-      "id": "market-cross-steps",
-      "label": "Market cross: steps",
-      "transform": {
-        "position": {
-          "x": 68.3,
-          "y": 0.225,
-          "z": -5.5
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "kerb",
-        "scale": {
-          "x": 1.8,
-          "y": 0.45,
-          "z": 1.8
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "obstacle",
-      "collision": {
-        "axis": 1,
-        "friction": 0.7,
-        "height": 3.2,
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "radius": 0.18,
-        "restitution": 0,
-        "role": "solid-obstacle",
-        "shape": "cylinder",
-        "surfaceMaterial": {
-          "id": "surface.standard-course",
-          "version": 1
-        }
-      },
-      "editable": true,
       "id": "market-cross",
       "label": "Market cross",
+      "model": "market-cross",
       "transform": {
         "position": {
           "x": 68.3,
@@ -8109,11 +7751,272 @@
       "visual": {
         "material": "kerb",
         "scale": {
-          "x": 0.36,
+          "x": 1.8,
           "y": 3.2,
-          "z": 0.36
+          "z": 1.8
         },
-        "shape": "cylinder"
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "market-garden-grass",
+      "label": "Garden grass",
+      "transform": {
+        "position": {
+          "x": 64.5,
+          "y": 0.002,
+          "z": -13.9
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "lawn",
+        "scale": {
+          "x": 11,
+          "y": 0.004,
+          "z": 12.2
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "market-garden-tree-1",
+      "park": "ornamental-tree",
+      "transform": {
+        "position": {
+          "x": 62.5,
+          "y": 2.4,
+          "z": -11.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 137,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 3.8,
+          "y": 4.8,
+          "z": 3.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "market-garden-tree-2",
+      "park": "ornamental-tree",
+      "transform": {
+        "position": {
+          "x": 66.8,
+          "y": 2.4,
+          "z": -10.6
+        },
+        "rotation": {
+          "x": 0,
+          "y": 248,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 3.8,
+          "y": 4.8,
+          "z": 3.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "lane-footway-north",
+      "label": "Flagged footway",
+      "transform": {
+        "position": {
+          "x": 83.3,
+          "y": 0.002,
+          "z": -3.6
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "concrete",
+        "scale": {
+          "x": 26.6,
+          "y": 0.004,
+          "z": 1.2
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "lane-footway-south",
+      "label": "Flagged footway",
+      "transform": {
+        "position": {
+          "x": 81.3,
+          "y": 0.002,
+          "z": 3.6
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "concrete",
+        "scale": {
+          "x": 30.6,
+          "y": 0.004,
+          "z": 1.2
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "market-cross-paving",
+      "label": "Flagged footway",
+      "transform": {
+        "position": {
+          "x": 65,
+          "y": 0.002,
+          "z": -5.1
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "concrete",
+        "scale": {
+          "x": 10,
+          "y": 0.004,
+          "z": 4.2
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "weave-footway-north",
+      "label": "Flagged footway",
+      "transform": {
+        "position": {
+          "x": 55.289746,
+          "y": 0.004,
+          "z": 3.181347
+        },
+        "rotation": {
+          "x": 0,
+          "y": 30,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "concrete",
+        "scale": {
+          "x": 26.803848,
+          "y": 0.008,
+          "z": 1.2
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "weave-footway-corner",
+      "label": "Flagged footway",
+      "transform": {
+        "position": {
+          "x": 63.699936,
+          "y": 0.004,
+          "z": -2.973317
+        },
+        "rotation": {
+          "x": 0,
+          "y": 30,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "concrete",
+        "scale": {
+          "x": 1.925387,
+          "y": 0.008,
+          "z": 1.05
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "weave-footway-south",
+      "label": "Flagged footway",
+      "transform": {
+        "position": {
+          "x": 56.809619,
+          "y": 0.002,
+          "z": 10.617691
+        },
+        "rotation": {
+          "x": 0,
+          "y": 30,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "concrete",
+        "scale": {
+          "x": 22,
+          "y": 0.004,
+          "z": 1.2
+        },
+        "shape": "box"
       }
     },
     {

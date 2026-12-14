@@ -10,7 +10,7 @@ import { getApprovedSurfaceMaterial } from "../kart/kart-material-registry";
 import { COURSE_ARC_MAXIMUM_WIDTH_RATIO } from "./course-arc";
 import { getCourseDoorType } from "./course-door-types";
 import { getCourseLooseType } from "./course-loose-types";
-import { COURSE_MODELS, type CourseModel } from "./course-models";
+import { COURSE_MODELS, MARKET_STALL_GOODS, type CourseModel } from "./course-models";
 import { getCoursePoster } from "./course-posters";
 import fallsViewParkDocumentJson from "./falls-view-park.v16.json";
 import type { OfficialCourseId } from "./course-ids";
@@ -241,7 +241,7 @@ export const COURSE_BUILDING_KIT_LIMITS = {
   hall: { name: "A hall's roof", axes: "length, thickness, and depth", x: { min: 4.8, max: 36 }, y: { min: 0.15, max: 0.3 }, z: { min: 4.8, max: 14.4 } },
   turret: { name: "A turret", axes: "width, height, and width again", x: { min: 2.4, max: 3 }, y: { min: 7, max: 13 }, z: { min: 2.4, max: 3 } },
   "lean-to": { name: "A lean-to", axes: "length, height, and depth", x: { min: 2.4, max: 7.2 }, y: { min: 2.4, max: 3 }, z: { min: 2.4, max: 4.8 } },
-  "market-stall": { name: "A market stall", axes: "length, counter height, and depth", x: { min: 1.8, max: 3.6 }, y: { min: 0.7, max: 0.9 }, z: { min: 0.9, max: 1.5 } },
+  "market-stall": { name: "A market stall", axes: "length, counter height, and depth", x: { min: 1.8, max: 4.5 }, y: { min: 0.7, max: 0.9 }, z: { min: 0.9, max: 1.5 } },
 } as const satisfies Record<CourseBuildingKit, { name: string; axes: string; x: Range; y: Range; z: Range }>;
 type Range = { readonly min: number; readonly max: number };
 /**
@@ -249,12 +249,26 @@ type Range = { readonly min: number; readonly max: number };
  * this many triangles, each counted by its estimate below.
  */
 export const COURSE_BUILDING_KIT_TRIANGLE_LIMIT = 150_000;
+/** The costliest modelled crate's triangles, and its block's two. */
+const STALL_DISPLAY_CRATE =
+  Math.max(
+    ...Object.entries(COURSE_MODELS)
+      .filter(([model]) => model.startsWith("crate-"))
+      .map(([, { triangles }]) => triangles),
+  ) + 2;
+/** The costliest modelled sack's triangles. */
+const STALL_SACK = Math.max(
+  ...Object.entries(COURSE_MODELS)
+    .filter(([model]) => model.startsWith("sack-"))
+    .map(([, { triangles }]) => triangles),
+);
 /**
  * A kit piece's triangles in the main view at most, from its kind and box
  * (course-building-kit.spec.ts holds every estimate above what is built):
  * a house row about 190 a metre and up to 270 for the shortest rows,
  * which are mostly gable; a workshop by its bays; a hall's roof by its
- * bay lines; a lean-to and a stall by their length; a turret whole. Each
+ * bay lines; a lean-to by its length; a stall by its length and the
+ * modelled crates and sacks that fit beneath its counter; a turret whole. Each
  * bounds the piece's costliest plan at its size (tests/course-building-kit.spec.ts).
  */
 export function estimateCourseBuildingKitTriangles(
@@ -272,8 +286,26 @@ export function estimateCourseBuildingKitTriangles(
       return 2_900;
     case "lean-to":
       return 450 + 125 * size.x;
-    case "market-stall":
-      return 220 + 190 * size.x;
+    case "market-stall": {
+      // Its frame and cloths, then the costliest goods that fit beneath
+      // its counter (MARKET_STALL_GOODS): up to four display crates on
+      // their blocks, the rest plain ones stacked two high, and sacks in
+      // the room left over. A sack costs a little more for its length than
+      // a stack of crates, so the costliest mix is found by trying each.
+      const { crate, sack, start, end, gap } = MARKET_STALL_GOODS;
+      const room = size.x - start - end + gap;
+      let goods = 0;
+      for (let crates = 0; (crate + gap) * crates <= room + 1e-6; crates++) {
+        const sacks = Math.floor((room - (crate + gap) * crates) / (sack + gap) + 1e-6);
+        goods = Math.max(
+          goods,
+          STALL_DISPLAY_CRATE * Math.min(4, crates) +
+            2 * COURSE_MODELS["crate-empty"].triangles * Math.max(0, crates - 4) +
+            STALL_SACK * sacks,
+        );
+      }
+      return 240 + 20 * size.x + goods;
+    }
   }
 }
 export function countCourseLamps(

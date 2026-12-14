@@ -3,7 +3,9 @@ import { expect, test } from "@playwright/test";
 import {
   COURSE_ASPHALT_COLOR,
   COURSE_EDITOR_CAMERA_NEAR_CLIP,
+  COURSE_FLAG_SIZE,
   drawsCourseAsphaltUnlayered,
+  drawsCourseFlags,
   drawsCourseGrassUnlayered,
   getCourseSurfaceLayerDepthBias,
   getCourseSurfaceLayerSlopeDepthBias,
@@ -88,4 +90,36 @@ test("draws solid and sloping asphalt decks without a layer bias", () => {
 test("keeps the asphalt visibly lighter than near-black kart tires", () => {
   expect(COURSE_ASPHALT_COLOR).toEqual([0.34, 0.37, 0.39]);
   expect(Math.min(...COURSE_ASPHALT_COLOR)).toBeGreaterThan(0.1);
+});
+
+test("flags only a village's level, plain concrete on the ground outdoors", () => {
+  const paving = (
+    changes: {
+      bevel?: number;
+      indoors?: true;
+      kit?: string;
+      material?: "concrete" | "kerb";
+      raised?: number;
+      sign?: object;
+      tilt?: number;
+    } = {},
+  ) => ({
+    indoors: changes.indoors,
+    kit: changes.kit,
+    sign: changes.sign,
+    transform: { position: { y: 0.002 + (changes.raised ?? 0) }, rotation: { x: changes.tilt ?? 0, z: 0 } },
+    visual: { bevel: changes.bevel, material: changes.material ?? "concrete", scale: { y: 0.004 }, shape: "box" },
+  });
+  expect(COURSE_FLAG_SIZE).toBe(0.6);
+  expect(drawsCourseFlags(paving(), true)).toBe(true);
+  // A park's concrete keeps its finish.
+  expect(drawsCourseFlags(paving(), false)).toBe(false);
+  expect(drawsCourseFlags(paving({ indoors: true }), true)).toBe(false);
+  // A floor laid on a building's raised slab is not the village's ground.
+  expect(drawsCourseFlags(paving({ raised: 0.15 }), true)).toBe(false);
+  expect(drawsCourseFlags(paving({ tilt: 5 }), true)).toBe(false);
+  expect(drawsCourseFlags(paving({ bevel: 0.01 }), true)).toBe(false);
+  expect(drawsCourseFlags(paving({ kit: "hall" }), true)).toBe(false);
+  expect(drawsCourseFlags(paving({ sign: {} }), true)).toBe(false);
+  expect(drawsCourseFlags(paving({ material: "kerb" }), true)).toBe(false);
 });

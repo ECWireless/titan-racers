@@ -8,8 +8,20 @@ import {
 } from "./course-building-kit-geometry";
 import type { CourseModel } from "./course-models";
 import appleBasketJson from "./model-meshes/apple-basket.json";
+import appleCrateJson from "./model-meshes/apple-crate.json";
+import crateBottlesJson from "./model-meshes/crate-bottles.json";
+import crateEmptyJson from "./model-meshes/crate-empty.json";
+import crateGreenApplesJson from "./model-meshes/crate-green-apples.json";
+import crateJarsJson from "./model-meshes/crate-jars.json";
+import cratePearsJson from "./model-meshes/crate-pears.json";
+import crateRedApplesJson from "./model-meshes/crate-red-apples.json";
 import ladderJson from "./model-meshes/ladder.json";
+import marketCrossJson from "./model-meshes/market-cross.json";
+import phoneJson from "./model-meshes/phone.json";
 import sackJson from "./model-meshes/sack.json";
+import sackApplesJson from "./model-meshes/sack-apples.json";
+import sackGrainJson from "./model-meshes/sack-grain.json";
+import sackTiedJson from "./model-meshes/sack-tied.json";
 
 type EncodedMesh = { positions: number[]; normals: number[]; colors: number[]; uvs: number[]; uvs1: number[]; indices: number[] };
 type ModelMeshFile = {
@@ -22,8 +34,20 @@ type ModelMeshFile = {
 
 const COURSE_MODEL_MESH_FILES: Record<CourseModel, ModelMeshFile> = {
   sack: sackJson,
+  "sack-apples": sackApplesJson,
+  "sack-grain": sackGrainJson,
+  "sack-tied": sackTiedJson,
   "apple-basket": appleBasketJson,
   ladder: ladderJson,
+  "apple-crate": appleCrateJson,
+  "crate-bottles": crateBottlesJson,
+  "crate-empty": crateEmptyJson,
+  "crate-green-apples": crateGreenApplesJson,
+  "crate-jars": crateJarsJson,
+  "crate-pears": cratePearsJson,
+  "crate-red-apples": crateRedApplesJson,
+  phone: phoneJson,
+  "market-cross": marketCrossJson,
 };
 
 const decoded = new Map<CourseModel, { meshes: KitMeshes; standIn: KitShadowData }>();

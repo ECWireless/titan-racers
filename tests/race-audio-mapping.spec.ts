@@ -197,9 +197,17 @@ test.describe("race audio mapping", () => {
     expect(getObjectImpactMaterial({ kit: "house-row", visual: { material: "obstacleBlock" } })).toBe("concrete");
     expect(getObjectImpactMaterial({ kit: "elbow", visual: { material: "steel" } })).toBe("metal");
     // A modelled object sounds as its model is made, not as its box looks.
-    expect(getObjectImpactMaterial({ model: "sack", visual: { material: "kerb" } })).toBe("soft");
+    for (const model of ["sack", "sack-apples", "sack-grain", "sack-tied"] as const) {
+      expect(getObjectImpactMaterial({ model, visual: { material: "kerb" } })).toBe("soft");
+    }
     expect(getObjectImpactMaterial({ model: "apple-basket", visual: { material: "kerb" } })).toBe("wood");
     expect(getObjectImpactMaterial({ model: "ladder", visual: { material: "kerb" } })).toBe("wood");
+    expect(getObjectImpactMaterial({ model: "apple-crate", visual: { material: "kerb" } })).toBe("wood");
+    for (const model of ["crate-bottles", "crate-empty", "crate-green-apples", "crate-jars", "crate-pears", "crate-red-apples"] as const) {
+      expect(getObjectImpactMaterial({ model, visual: { material: "kerb" } })).toBe("wood");
+    }
+    expect(getObjectImpactMaterial({ model: "phone", visual: { material: "kerb" } })).toBe("metal");
+    expect(getObjectImpactMaterial({ model: "market-cross", visual: { material: "kerb" } })).toBe("concrete");
   });
 
   test("scrubs from the tire-mark onset and scales load to a quarter at rest", () => {

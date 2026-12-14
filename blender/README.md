@@ -47,8 +47,8 @@ shadowing reaches.
 - Each part is a bmesh made with `_kit.new_bmesh()`, its UV0 in meters along
   the grain or weave and its color (linear) painted per corner, turned into
   an object by `_kit.to_object` (smooth, flat, or split above an angle), and
-  given a finish: `_kit.timber(board)`, `slatted(board)`, `cloth(pattern)`
-  for the mineral finishes, or `coat(gloss)`.
+  given a finish: `_kit.timber(board)`, `slatted(board)`, `cloth(pattern)`,
+  `concrete()` for the mineral finishes, or `coat(gloss)`.
 - The export bakes ambient occlusion over all parts (with a ground unless
   the object has none) into each vertex: the mineral finishes' alpha, or
   darkening the color on `coat`, whose alpha is its gloss. `_kit.set_shade`
