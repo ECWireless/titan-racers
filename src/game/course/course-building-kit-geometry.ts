@@ -18,6 +18,7 @@
 //   seed.
 // The detailed meshes cast no shadows: `standIn`, the walls and both roof
 // slopes, casts them.
+import { KIT_PASSAGE } from "./course-building-kit-passage";
 import { dot, random, sub } from "./course-park-geometry";
 import {
   add,
@@ -51,7 +52,7 @@ export const KIT_MINERAL_CODE = {
   tiles: 2,
   /** Plain tar: tile lips, replaced tiles, verges, the ridge. */
   tar: 3,
-  /** Concrete: sills, steps, and thresholds. */
+  /** Concrete: sills, steps, thresholds, and lintels; UV1 y a coping's units' length in centimetres along u (0 for none). */
   concrete: 4,
   /** Flat tar felt in strips, over the tar's grit (UV0 u across the strips). */
   felt: 5,
@@ -225,6 +226,8 @@ export type HousePlan = {
   /** One repair, with its cause beside it, on about one house in three. */
   repair: { u: number; v: number; radius: number; cause: "pipe" | "panel"; pipe?: "left" | "right" } | null;
   seed: number;
+  /** An arch house's passage bay: no door or ground floor, a window over the passage front and back. */
+  passage?: true;
 };
 export type HouseRowPlan = {
   id: string;
@@ -430,6 +433,91 @@ function planHouse(
   };
 }
 
+/**
+ * A house beside an arch house's passage: its front door on the passage
+ * side, where the terraces it closes leave its front open, and its
+ * upstairs windows over its door and its ground-floor window.
+ */
+function besidePassage(house: HousePlan, toward: "left" | "right"): HousePlan {
+  if (house.doorSide === "middle") return house;
+  const turned = house.doorSide !== toward;
+  const flip = (u: number) => (turned ? house.width - u : u);
+  const door = flip(house.front.door.u);
+  const ground = house.front.ground.map(flip);
+  const { repair } = house;
+  return {
+    ...house,
+    doorSide: toward,
+    front: { door: { ...house.front.door, u: door }, ground, upstairs: [door, ground[0]!].sort((a, b) => a - b) },
+    vent: ground[0]!,
+    // No downpipe stands beside the passage, and the row's pipes were
+    // planned before the house was turned: it keeps no pipe's repair.
+    repair: repair?.cause === "pipe" ? null : repair && turned ? { ...repair, u: house.width - repair.u } : repair,
+  };
+}
+
+/**
+ * An arch house: a house row of its length turned across a lane's end,
+ * the lane running through its middle bay (KIT_PASSAGE). Each side of the
+ * passage is planned as a row of its own; the bay over the passage is a
+ * house's upstairs room, its wash unlike either neighbour's.
+ */
+export function planArchHouse(size: { x: number; y: number; z: number }, seed: string): HouseRowPlan {
+  const half = KIT_PASSAGE.width / 2;
+  const side = (size.x - KIT_PASSAGE.width) / 2;
+  const [left, right] = (["left", "right"] as const).map((name) => {
+    const row = planHouseRow({ x: side, y: size.y, z: size.z }, `${seed}:${name}`);
+    const shift = (name === "left" ? -1 : 1) * (half + side / 2);
+    const houses = row.houses.map((house): HousePlan => ({
+      ...house,
+      start: house.start + shift,
+      wall: [house.wall[0] + shift, house.wall[1] + shift],
+    }));
+    // The left side's last house and the right side's first stand beside the passage.
+    const beside = name === "left" ? houses.length - 1 : 0;
+    houses[beside] = besidePassage(houses[beside]!, name === "left" ? "right" : "left");
+    return { row, houses };
+  });
+  const next = stream(seed, "passage");
+  const neighbours = [left!.houses.at(-1)!.wash, right!.houses[0]!.wash];
+  const wash = pick(next, [0, 1, 2, 3].filter((each) => !neighbours.includes(each)));
+  const shade = 1 + (next() - 0.5) * 0.06;
+  const passage: HousePlan = {
+    index: 0,
+    width: KIT_PASSAGE.width,
+    start: -half,
+    wall: [-half, half],
+    wash,
+    color: mul(WASH[wash]!, shade),
+    doorSide: "middle",
+    front: { door: { u: half, paint: "steel", newPanel: false }, ground: [], upstairs: [half] },
+    back: { door: { u: half, paint: "steel", newPanel: false }, ground: [], upstairs: [half] },
+    lamp: false,
+    vent: half,
+    repair: null,
+    seed: next(),
+    passage: true,
+  };
+  const count = left!.houses.length;
+  // No downpipe beside the passage; a vent stack on each of its walls.
+  const shared = (name: "front" | "back") => [...left!.row.pipes[name], false, false, ...right!.row.pipes[name]];
+  return {
+    id: seed,
+    length: size.x,
+    eaves: size.y,
+    depth: size.z,
+    houses: [...left!.houses, passage, ...right!.houses].map((house, index) => ({ ...house, index })),
+    pipes: { front: shared("front"), back: shared("back") },
+    stacks: [
+      ...left!.row.stacks,
+      next() < 0.5 ? count - 1 : count,
+      next() < 0.5 ? count : count + 1,
+      ...right!.row.stacks.map((stack) => stack + count + 1),
+    ],
+    gableWindows: [left!.row.gableWindows[0], right!.row.gableWindows[1]],
+  };
+}
+
 // ----------------------------------------------------------- mesh builder
 export type Attr = {
   color: V;
@@ -596,7 +684,7 @@ export const coat = (color: V, gloss: number): Attr => ({ color, alpha: gloss, u
  * way through the vertex attributes: its radius in 5 cm steps, and its
  * centre in centimetres from the wall's edge and foot.
  */
-function encodeRepair(repair: { u: number; v: number; radius: number }) {
+export function encodeRepair(repair: { u: number; v: number; radius: number }) {
   const radius = Math.min(15, Math.max(1, Math.round(repair.radius / 0.05)));
   const u = Math.min(999, Math.max(0, Math.round(repair.u * 100)));
   const v = Math.min(990, Math.max(10, Math.round(repair.v * 100)));
@@ -821,6 +909,49 @@ export function addVent(ctx: RowContext, f: Frame, u: number) {
 }
 
 /**
+ * An arch house's passage bay: its front and back walls round the opening
+ * with a window over it, a flat precast lintel across the opening's head
+ * on each face; and inside, washed walls on the solid parts' faces with
+ * the tar band carried through, under a plain washed soffit.
+ */
+function addPassage(ctx: RowContext, plan: HouseRowPlan, house: HousePlan, tone: () => number) {
+  const m = ctx.meshes.mineral;
+  const { depth } = plan;
+  const [x0, x1] = house.wall;
+  const width = x1 - x0;
+  const height = KIT_PASSAGE.height;
+  const stucco = mineral(KIT_MINERAL_CODE.stucco, house.color, house.seed);
+  const concrete = mineral(KIT_MINERAL_CODE.concrete, CONCRETE, house.seed);
+  for (const side of ["front", "back"] as const) {
+    const f: Frame = side === "front"
+      ? { o: [x0, 0, depth / 2], t: [1, 0, 0], n: [0, 0, 1] }
+      : { o: [x1, 0, -depth / 2], t: [-1, 0, 0], n: [0, 0, -1] };
+    const windows = house[side].upstairs.map((u) => ({
+      u0: u - WINDOW.width / 2,
+      u1: u + WINDOW.width / 2,
+      v0: WINDOW.upstairs,
+      v1: WINDOW.upstairs + WINDOW.height,
+    }));
+    grid(m, f, width, ctx.soffit, [{ u0: 0, u1: width, v0: 0, v1: height }, ...windows], [ctx.soffit - 0.6], stucco, wallShade(ctx.soffit));
+    windows.forEach((rect) => addWindow(ctx, f, rect, house.color, house.seed, tone()));
+    // The lintel bears 0.15 m into the wall either side, 2 cm proud of it.
+    box(m, f, [-0.15, width + 0.15], [height, height + 0.2], [0, 0.02], concrete, "udlrf", (face) => (face === "d" ? 0.7 : 1));
+  }
+  // The passage's two walls, each facing into it, darker toward its foot
+  // and its soffit.
+  const inside = (_u: number, v: number) =>
+    (v < 0.4 ? 0.72 + 0.16 * (v / 0.4) : 0.88) * (v > height - 0.4 ? 1 - 0.14 * ((v - (height - 0.4)) / 0.4) : 1);
+  const sides: Frame[] = [
+    { o: [x0, 0, depth / 2], t: [0, 0, -1], n: [1, 0, 0] },
+    { o: [x1, 0, -depth / 2], t: [0, 0, 1], n: [-1, 0, 0] },
+  ];
+  for (const f of sides) grid(m, f, depth, height, [], [0.4, height - 0.4], stucco, inside);
+  // The soffit, its UVs clear of the tar band and the joint the stucco shader draws at u 0.
+  polygon(m, [[x0, height, -depth / 2], [x1, height, -depth / 2], [x1, height, depth / 2], [x0, height, depth / 2]], [0, -1, 0],
+    [[1, 1], [1 + width, 1], [1 + width, 1 + depth], [1, 1 + depth]], stucco, [0.68, 0.68, 0.68, 0.68]);
+}
+
+/**
  * One house: its front and back walls, their doors and windows, its lamp,
  * vent, and the downpipe on its right-hand shared wall, front and back.
  */
@@ -833,6 +964,10 @@ export function buildHouseRowHouse(plan: HouseRowPlan, index: number, meshes: Ki
   const [x0, x1] = house.wall;
   const repair = house.repair ? encodeRepair({ ...house.repair, u: house.repair.u + (house.start - x0) }) : 0;
   const tone = stream(plan.id, index, "rooms");
+  if (house.passage) {
+    addPassage(ctx, plan, house, tone);
+    return;
+  }
   for (const side of ["front", "back"] as const) {
     const front = side === "front";
     // Each wall's u runs from the house's left edge, seen from outside.
@@ -1071,7 +1206,7 @@ export function buildHouseRowShell(
   });
   // Vent stacks on each shared wall, through the ridge, with louvred caps.
   houses.slice(0, -1).forEach((house, j) => {
-    const x = house.start + house.width;
+    const x = house.wall[1];
     const owner = houses[plan.stacks[j]!]!;
     const w = VENT_STACK.width / 2;
     const foot = ridge - w * TAN - 0.06;
@@ -1100,8 +1235,18 @@ export function buildHouseRowShell(
   const quad = (corners: V[], normal: V) => shadowFace(standIn, corners, normal);
   const L = length / 2;
   const doors = half - STEP.depth;
-  quad([[-L, 0, doors], [L, 0, doors], [L, soffit, doors], [-L, soffit, doors]], [0, 0, 1]);
-  quad([[-L, 0, -half], [L, 0, -half], [L, soffit, -half], [-L, soffit, -half]], [0, 0, -1]);
+  // An arch house's walls stand round its passage, which lets the sun in.
+  const passage = houses.find((house) => house.passage)?.wall;
+  for (const [z, normal] of [[doors, [0, 0, 1]], [-half, [0, 0, -1]]] as Array<[number, V]>) {
+    if (!passage) {
+      quad([[-L, 0, z], [L, 0, z], [L, soffit, z], [-L, soffit, z]], normal);
+      continue;
+    }
+    const [a, b] = passage;
+    quad([[-L, 0, z], [a, 0, z], [a, soffit, z], [-L, soffit, z]], normal);
+    quad([[b, 0, z], [L, 0, z], [L, soffit, z], [b, soffit, z]], normal);
+    quad([[a, KIT_PASSAGE.height, z], [b, KIT_PASSAGE.height, z], [b, soffit, z], [a, soffit, z]], normal);
+  }
   for (const sign of [-1, 1]) {
     quad([[sign * L, 0, -half], [sign * L, 0, half], [sign * L, soffit, half], [sign * L, gableTop, 0], [sign * L, soffit, -half]], [sign, 0, 0]);
   }
@@ -1109,7 +1254,7 @@ export function buildHouseRowShell(
     quad([p(xs[0], 0, 0), p(xs[1], 0, 0), p(xs[1], slope, 0), p(xs[0], slope, 0)], n);
   }
   houses.slice(0, -1).forEach((house) => {
-    const x = house.start + house.width;
+    const x = house.wall[1];
     const w = VENT_STACK.width / 2;
     const y0 = ridge - 0.3;
     const y1 = ridge + VENT_STACK.above + 0.2;

@@ -9,12 +9,16 @@ import {
 import type { CourseModel } from "./course-models";
 import appleBasketJson from "./model-meshes/apple-basket.json";
 import appleCrateJson from "./model-meshes/apple-crate.json";
+import backGateJson from "./model-meshes/back-gate.json";
+import benchJson from "./model-meshes/bench.json";
+import climbingFrameJson from "./model-meshes/climbing-frame.json";
 import crateBottlesJson from "./model-meshes/crate-bottles.json";
 import crateEmptyJson from "./model-meshes/crate-empty.json";
 import crateGreenApplesJson from "./model-meshes/crate-green-apples.json";
 import crateJarsJson from "./model-meshes/crate-jars.json";
 import cratePearsJson from "./model-meshes/crate-pears.json";
 import crateRedApplesJson from "./model-meshes/crate-red-apples.json";
+import gamesShedJson from "./model-meshes/games-shed.json";
 import ladderJson from "./model-meshes/ladder.json";
 import marketCrossJson from "./model-meshes/market-cross.json";
 import phoneJson from "./model-meshes/phone.json";
@@ -22,6 +26,11 @@ import sackJson from "./model-meshes/sack.json";
 import sackApplesJson from "./model-meshes/sack-apples.json";
 import sackGrainJson from "./model-meshes/sack-grain.json";
 import sackTiedJson from "./model-meshes/sack-tied.json";
+import seesawJson from "./model-meshes/seesaw.json";
+import sortingCratesJson from "./model-meshes/sorting-crates.json";
+import bedPlantingJson from "./model-meshes/bed-planting.json";
+import bedHerbsJson from "./model-meshes/bed-herbs.json";
+import swingSetJson from "./model-meshes/swing-set.json";
 
 type EncodedMesh = { positions: number[]; normals: number[]; colors: number[]; uvs: number[]; uvs1: number[]; indices: number[] };
 type ModelMeshFile = {
@@ -48,6 +57,15 @@ const COURSE_MODEL_MESH_FILES: Record<CourseModel, ModelMeshFile> = {
   "crate-red-apples": crateRedApplesJson,
   phone: phoneJson,
   "market-cross": marketCrossJson,
+  "climbing-frame": climbingFrameJson,
+  "swing-set": swingSetJson,
+  seesaw: seesawJson,
+  bench: benchJson,
+  "back-gate": backGateJson,
+  "games-shed": gamesShedJson,
+  "sorting-crates": sortingCratesJson,
+  "bed-planting": bedPlantingJson,
+  "bed-herbs": bedHerbsJson,
 };
 
 const decoded = new Map<CourseModel, { meshes: KitMeshes; standIn: KitShadowData }>();

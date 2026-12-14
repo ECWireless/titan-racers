@@ -192,12 +192,14 @@ phone budget. Art direction and the budget itself live in
   above the course layers and faded by ground clearance.
 - `src/game/kart/kart-surface-effects.ts` draws the race-only surface
   effects, each as one mesh with buffers allocated once and rewritten in
-  place: bounded pools of mark quads where tires scrub sideways, one for
-  asphalt and one for grass (the `tireMark` layer, between road paint and the
-  contact shadow), and a bounded pool of ballistic clippings thrown by wheels
-  on turf and lawn. Marks last until the race resets, and the oldest fade only
-  as a full pool recycles them. Clippings move on simulated time, so they
-  freeze while the race is paused.
+  place: bounded pools of mark quads, one for asphalt and one for grass where
+  tires scrub sideways and one for the tracks every wheel leaves in sand (the
+  `tireMark` layer, between road paint and the contact shadow), and a bounded
+  pool of ballistic spray thrown by wheels: clippings on turf and lawn, flecks
+  of sand on sand.
+  Marks last until the race resets, and the oldest fade only as a full pool
+  recycles them. Spray moves on simulated time, so it freezes while the race
+  is paused.
 - `src/game/enclosure/enclosure-view.ts` draws the race's
   [Island Three](../../../docs/island-three.md) enclosure from a second
   camera on its own layer, before the course, in seven draws: frames and

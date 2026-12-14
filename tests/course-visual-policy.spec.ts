@@ -7,6 +7,8 @@ import {
   drawsCourseAsphaltUnlayered,
   drawsCourseFlags,
   drawsCourseGrassUnlayered,
+  drawsCourseGroundTopOnly,
+  drawsCourseTopFaceOnly,
   getCourseSurfaceLayerDepthBias,
   getCourseSurfaceLayerSlopeDepthBias,
   isCourseBaseGround,
@@ -122,4 +124,37 @@ test("flags only a village's level, plain concrete on the ground outdoors", () =
   expect(drawsCourseFlags(paving({ kit: "hall" }), true)).toBe(false);
   expect(drawsCourseFlags(paving({ sign: {} }), true)).toBe(false);
   expect(drawsCourseFlags(paving({ material: "kerb" }), true)).toBe(false);
+});
+
+test("draws a village's ground slabs by their top faces only", () => {
+  const slab = (changes: { bevel?: number; category?: string; indoors?: true; tilt?: number; top?: number } = {}) => ({
+    category: changes.category ?? "surface",
+    indoors: changes.indoors,
+    transform: { position: { y: (changes.top ?? 0) - 0.25 }, rotation: { x: changes.tilt ?? 0, z: 0 } },
+    visual: { bevel: changes.bevel, scale: { y: 0.5 }, shape: "box" },
+  });
+  expect(drawsCourseGroundTopOnly(slab(), true)).toBe(true);
+  // A park's ground keeps its sides, which a stream's banks show.
+  expect(drawsCourseGroundTopOnly(slab(), false)).toBe(false);
+  // A raised floor, a ramp, a block standing in the ground, and a floor indoors do too.
+  expect(drawsCourseGroundTopOnly(slab({ top: 0.15 }), true)).toBe(false);
+  expect(drawsCourseGroundTopOnly(slab({ tilt: 5 }), true)).toBe(false);
+  expect(drawsCourseGroundTopOnly(slab({ category: "obstacle" }), true)).toBe(false);
+  expect(drawsCourseGroundTopOnly(slab({ bevel: 0.01 }), true)).toBe(false);
+  expect(drawsCourseGroundTopOnly(slab({ indoors: true }), true)).toBe(false);
+});
+
+test("draws thin layers of earth and soil by their top faces only", () => {
+  const layer = (material: "earth" | "mulch" | "timber", thickness: number) => ({
+    id: "layer",
+    transform: { rotation: { x: 0, z: 0 } },
+    visual: { material, scale: { y: thickness } },
+  });
+  // A play area's earth, or soil spread in a thin layer, laid on the ground.
+  for (const material of ["earth", "mulch"] as const) {
+    expect(drawsCourseTopFaceOnly(layer(material, 0.004))).toBe(true);
+    // The playground's floor and a nursery's beds are solid.
+    expect(drawsCourseTopFaceOnly(layer(material, 0.5))).toBe(false);
+  }
+  expect(drawsCourseTopFaceOnly(layer("timber", 0.004))).toBe(false);
 });

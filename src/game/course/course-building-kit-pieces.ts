@@ -1,8 +1,8 @@
 // The Old Valley kit's smaller pieces, in metres, Y up, in the house row's
 // vocabulary (course-building-kit-geometry.ts): a workshop, an open hall's
-// roof, its clock turret, a salvage lean-to, and a market stall. Each is
-// centred on its box with its front toward local +Z and its foot at y 0,
-// and fills the box as its collision does. Timber and cloth are finishes
+// roof, its clock turret, a salvage lean-to, a market stall, and a yard
+// wall. Each is centred on its box with its front toward local +Z and its
+// foot at y 0, and fills the box as its collision does. Timber and cloth are finishes
 // of the mineral material (KIT_MINERAL_CODE), so a street block still
 // draws in three materials.
 import { dot, sub } from "./course-park-geometry";
@@ -25,6 +25,7 @@ import {
   createEmptyKitMeshes,
   createEmptyKitShadow,
   DOOR,
+  encodeRepair,
   grid,
   KICK_PLATE,
   KIT_CLOTH,
@@ -32,10 +33,12 @@ import {
   KIT_GILT,
   KIT_MINERAL_CODE,
   KIT_TAR,
+  KIT_TAR_BAND,
   KIT_TILE,
   LEAF,
   linear,
   mergeKitMeshes,
+  mergeKitShadow,
   mineral,
   PAINT,
   pick,
@@ -1696,5 +1699,120 @@ export function buildMarketStall(plan: MarketStallPlan): KitPiece {
   // The stand-in: the awning as one sloped quad, and the counter's box.
   shadowFace(standIn, [[-hx, BACK_RAIL, zBack], [hx, BACK_RAIL, zBack], [hx, ys[3]!, zEdge], [-hx, ys[3]!, zEdge]], unit([0, 1, (BACK_RAIL - ys[3]!) / (zEdge - zBack)]));
   shadowBox(standIn, hx, hz, 0, H);
+  return { meshes, standIn };
+}
+
+// ------------------------------------------------------------- yard wall
+/**
+ * A yard wall's precast coping: its units' length (the shader draws their
+ * joints), how far it oversails each face, and its section's heights down
+ * from the box's top: its ridge, its edges, the drip at its outer edge,
+ * and its bed on the wall. Its top is twice weathered, falling both ways
+ * from the ridge, so two copings crossing at a corner never lie in one
+ * plane; nor do their undersides, which rise a little to the drip.
+ */
+export const YARD_COPING = { unit: 0.6, oversail: 0.03, edge: 0.03, drip: 0.069, bed: 0.075 };
+/**
+ * A wall's long faces stand this far inside its box and its ends this
+ * far: where one wall's end meets another wall's face in one plane, the
+ * face is in front.
+ */
+const YARD_FACE_IN = 0.002;
+const YARD_END_IN = 0.01;
+/** One calm wash for every yard wall: cream, as the houses' cream. */
+const YARD_WASH = WASH[0]!;
+
+export type YardWallPlan = {
+  id: string;
+  size: Size;
+  /** A repair on about one wall in three, on one face, from that face's left end. */
+  repair: { face: "front" | "back"; u: number; v: number; radius: number } | null;
+  seed: number;
+};
+
+export function planYardWall(size: Size, id: string): YardWallPlan {
+  const next = stream(id, "repair");
+  let repair: YardWallPlan["repair"] = null;
+  if (next() < 1 / 3) {
+    const radius = 0.2 + Math.round(next() * 4) * 0.05;
+    // Clear of the tar band and the coping; the shader reads 9.99 m along at most.
+    const low = KIT_TAR_BAND + radius * 0.85;
+    const high = Math.max(low, size.y - YARD_COPING.bed - 0.05 - radius * 0.85);
+    const reach = Math.max(0, Math.min(Math.max(size.x, size.z), 9.9) - 2 * (radius + 0.2));
+    repair = {
+      face: next() < 0.5 ? "front" : "back",
+      u: radius + 0.2 + next() * reach,
+      v: low + next() * (high - low),
+      radius,
+    };
+  }
+  return { id, size, repair, seed: pieceSeed(id) };
+}
+
+/**
+ * A garden or yard wall of the Old Valley: rendered block on both faces
+ * and both ends, in the houses' wash with their tar band at its foot,
+ * under a precast concrete coping (YARD_COPING). It runs along its box's
+ * longer side, x or z.
+ */
+export function buildYardWall(plan: YardWallPlan): KitPiece {
+  if (plan.size.z <= plan.size.x) return buildStraightYardWall(plan);
+  // Built along x, then turned a quarter about y: its x to the box's −z.
+  const { x, y, z } = plan.size;
+  const along = buildStraightYardWall({ ...plan, size: { x: z, y, z: x } });
+  const turned = { meshes: createEmptyKitMeshes(), standIn: createEmptyKitShadow() };
+  const quarter = (px: number, py: number, pz: number): V => [pz, py, -px];
+  mergeKitMeshes(turned.meshes, along.meshes, quarter, quarter);
+  mergeKitShadow(turned.standIn, along.standIn, quarter, quarter);
+  return turned;
+}
+
+function buildStraightYardWall(plan: YardWallPlan): KitPiece {
+  const meshes = createEmptyKitMeshes();
+  const standIn = createEmptyKitShadow();
+  const m = meshes.mineral;
+  const { size, seed, repair } = plan;
+  const hx = size.x / 2;
+  const hz = size.z / 2;
+  const face = hz - YARD_FACE_IN;
+  const end = hx - YARD_END_IN;
+  const top = size.y - YARD_COPING.bed;
+  // Soft shadowing along its foot and under its coping.
+  const shade = (_u: number, v: number) =>
+    (v < 0.4 ? 0.8 + 0.2 * (v / 0.4) : 1) * (v > top - 0.3 ? 1 - 0.18 * ((v - (top - 0.3)) / 0.3) : 1);
+  const stucco = (encoded = 0) => mineral(KIT_MINERAL_CODE.stucco, YARD_WASH, seed, encoded);
+  const faces: Array<[Frame, number, "front" | "back" | null]> = [
+    [{ o: [-hx, 0, face], t: [1, 0, 0], n: [0, 0, 1] }, size.x, "front"],
+    [{ o: [hx, 0, -face], t: [-1, 0, 0], n: [0, 0, -1] }, size.x, "back"],
+    [{ o: [end, 0, face], t: [0, 0, -1], n: [1, 0, 0] }, 2 * face, null],
+    [{ o: [-end, 0, -face], t: [0, 0, 1], n: [-1, 0, 0] }, 2 * face, null],
+  ];
+  for (const [f, width, side] of faces) {
+    const patch = repair && repair.face === side ? encodeRepair(repair) : 0;
+    grid(m, f, width, top, [], [0.4, top - 0.3], stucco(patch), shade);
+  }
+  // The coping: its weathered top, its faces, and its undersides, with
+  // the units' joints along it (UV1 y their length in centimetres); its
+  // ends plain.
+  const { oversail, edge, drip, bed } = YARD_COPING;
+  const out = hz + oversail;
+  const H = size.y;
+  const along = mineral(KIT_MINERAL_CODE.concrete, CONCRETE, seed, YARD_COPING.unit * 100);
+  const strip = (a: [number, number], b: [number, number], normal: V, alpha: number) =>
+    polygon(m, [[-hx, a[1], a[0]], [hx, a[1], a[0]], [hx, b[1], b[0]], [-hx, b[1], b[0]]], normal,
+      [[0, 0], [size.x, 0], [size.x, 1], [0, 1]], along, [alpha, alpha, alpha, alpha]);
+  const fall = unit([0, out, edge]);
+  const rise = unit([0, -oversail, bed - drip]);
+  for (const sign of [1, -1]) {
+    strip([0, H], [sign * out, H - edge], [0, fall[1], sign * fall[2]], 1);
+    strip([sign * out, H - edge], [sign * out, H - drip], [0, 0, sign], 0.95);
+    strip([sign * out, H - drip], [sign * face, H - bed], [0, rise[1], sign * rise[2]], 0.62);
+  }
+  const section: Array<[number, number]> = [[-face, H - bed], [-out, H - drip], [-out, H - edge], [0, H], [out, H - edge], [out, H - drip], [face, H - bed]];
+  for (const sign of [1, -1]) {
+    polygon(m, section.map(([z, y]): V => [sign * end, y, z]), [sign, 0, 0],
+      section.map(([z, y]): UV => [z, y]), mineral(KIT_MINERAL_CODE.concrete, CONCRETE, seed), section.map(() => 0.95));
+  }
+  shadowBox(standIn, hx, hz, 0, size.y);
   return { meshes, standIn };
 }

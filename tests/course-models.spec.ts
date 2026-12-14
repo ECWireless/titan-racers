@@ -7,12 +7,16 @@ import { getCourseModelMesh } from "../src/game/course/course-model-meshes";
 import { COURSE_MODELS, MARKET_STALL_GOODS, type CourseModel } from "../src/game/course/course-models";
 import appleBasket from "../src/game/course/model-meshes/apple-basket.json";
 import appleCrate from "../src/game/course/model-meshes/apple-crate.json";
+import backGate from "../src/game/course/model-meshes/back-gate.json";
+import bench from "../src/game/course/model-meshes/bench.json";
+import climbingFrame from "../src/game/course/model-meshes/climbing-frame.json";
 import crateBottles from "../src/game/course/model-meshes/crate-bottles.json";
 import crateEmpty from "../src/game/course/model-meshes/crate-empty.json";
 import crateGreenApples from "../src/game/course/model-meshes/crate-green-apples.json";
 import crateJars from "../src/game/course/model-meshes/crate-jars.json";
 import cratePears from "../src/game/course/model-meshes/crate-pears.json";
 import crateRedApples from "../src/game/course/model-meshes/crate-red-apples.json";
+import gamesShed from "../src/game/course/model-meshes/games-shed.json";
 import ladder from "../src/game/course/model-meshes/ladder.json";
 import marketCross from "../src/game/course/model-meshes/market-cross.json";
 import phone from "../src/game/course/model-meshes/phone.json";
@@ -20,6 +24,11 @@ import sack from "../src/game/course/model-meshes/sack.json";
 import sackApples from "../src/game/course/model-meshes/sack-apples.json";
 import sackGrain from "../src/game/course/model-meshes/sack-grain.json";
 import sackTied from "../src/game/course/model-meshes/sack-tied.json";
+import seesaw from "../src/game/course/model-meshes/seesaw.json";
+import sortingCrates from "../src/game/course/model-meshes/sorting-crates.json";
+import bedPlanting from "../src/game/course/model-meshes/bed-planting.json";
+import bedHerbs from "../src/game/course/model-meshes/bed-herbs.json";
+import swingSet from "../src/game/course/model-meshes/swing-set.json";
 
 const FILES = {
   sack,
@@ -37,6 +46,15 @@ const FILES = {
   "crate-red-apples": crateRedApples,
   phone,
   "market-cross": marketCross,
+  "climbing-frame": climbingFrame,
+  "swing-set": swingSet,
+  seesaw,
+  bench,
+  "back-gate": backGate,
+  "games-shed": gamesShed,
+  "sorting-crates": sortingCrates,
+  "bed-planting": bedPlanting,
+  "bed-herbs": bedHerbs,
 };
 const NAMES = Object.keys(COURSE_MODELS) as CourseModel[];
 // One object of a model, alone in a course, tilted on every axis.

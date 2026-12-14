@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
 
 import {
-  getClippingRate,
+  getSprayRate,
   getTireMarkStrength,
-  GrassClippingPool,
+  SprayPool,
   KART_SURFACE_EFFECT_POLICY,
   TireMarkTrails,
 } from "../src/game/kart/kart-surface-effects";
@@ -13,6 +13,7 @@ const UP = { x: 0, y: 1, z: 0 };
 const asphalt = { id: "surface.standard-course", version: 1 };
 const turf = { id: "surface.short-grass", version: 1 };
 const lawn = { id: "surface.lawn-grass", version: 1 };
+const sand = { id: "surface.sand", version: 1 };
 
 function wheel(scrubWatts: number, surfaceMaterial = asphalt) {
   return {
@@ -59,16 +60,29 @@ test("marks follow sideways scrub on the surface they belong to", () => {
       "asphalt",
     ),
   ).toBe(0);
+  // Sand takes neither rubber nor torn turf. A wheel presses its own track
+  // into it wherever it rolls, sliding or not.
+  for (const surface of ["asphalt", "grass"] as const) {
+    expect(
+      getTireMarkStrength(wheel(policy.markScrubFullWatts, sand), surface),
+    ).toBe(0);
+  }
+  expect(getTireMarkStrength(wheel(0, sand), "sand")).toBe(1);
+  expect(getTireMarkStrength(wheel(0, lawn), "sand")).toBe(0);
+  expect(
+    getTireMarkStrength({ ...wheel(0, sand), supported: false }, "sand"),
+  ).toBe(0);
 });
 
-test("clippings come only from grass, sparse when rolling and more under slip", () => {
-  expect(getClippingRate(wheel(0))).toBe(0);
-  const rolling = getClippingRate(wheel(0, turf));
+test("spray comes only from grass and sand, sparse when rolling and more under slip", () => {
+  expect(getSprayRate(wheel(0))).toBe(0);
+  const rolling = getSprayRate(wheel(0, turf));
   expect(rolling).toBeGreaterThan(0);
-  expect(rolling).toBeLessThanOrEqual(policy.clippingRollingRate);
+  expect(rolling).toBeLessThanOrEqual(policy.sprayRollingRate);
   expect(
-    getClippingRate(wheel(policy.markScrubFullWatts, lawn)),
+    getSprayRate(wheel(policy.markScrubFullWatts, lawn)),
   ).toBeGreaterThan(rolling);
+  expect(getSprayRate(wheel(0, sand))).toBe(rolling);
 });
 
 test("a strip shares edges between quads and restarts after a teleport", () => {
@@ -112,21 +126,39 @@ test("marks last for the race and fade only before the pool recycles them", () =
   expect(trails.getAlpha(0)).toBe(0);
 });
 
-test("clippings stay within the pool and land back on their surface", () => {
-  const pool = new GrassClippingPool();
+test("spray stays within the pool, keeps each particle's size, and lands back on its surface", () => {
+  const pool = new SprayPool();
   const color = { r: 0.4, g: 0.45, b: 0.35 };
-  for (let index = 0; index < policy.clippingCapacity + 5; index++) {
-    pool.spawn({ x: 0, y: 0, z: 0 }, UP, { x: 0, y: 1.5, z: 0 }, color);
+  for (let index = 0; index < policy.sprayCapacity + 5; index++) {
+    // Blades and sand flecks by turns; the blades barely hop, so land first.
+    const blade = index % 2 === 0;
+    pool.spawn(
+      { x: 0, y: 0, z: 0 },
+      UP,
+      { x: 0, y: blade ? 0.5 : 1.5, z: 0 },
+      color,
+      blade ? policy.clippingSize : policy.sandFleckSize,
+    );
   }
-  expect(pool.count).toBe(policy.clippingCapacity);
+  expect(pool.count).toBe(policy.sprayCapacity);
 
   let seconds = 0;
+  let flecksAlone = false;
   while (pool.count > 0 && seconds < 2) {
     pool.step(1 / 120);
     seconds += 1 / 120;
     expect(pool.positions[1]).toBeGreaterThanOrEqual(-0.02);
+    if (pool.count === policy.sprayCapacity / 2) {
+      const { length, width } = policy.sandFleckSize;
+      const flecks = Array.from({ length: pool.count }, () => [length, width]);
+      expect([...pool.sizes.slice(0, pool.count * 2)]).toEqual(
+        [...new Float32Array(flecks.flat())],
+      );
+      flecksAlone = true;
+    }
   }
+  expect(flecksAlone).toBe(true);
   // A 1.5 m/s toss under real gravity and drag lands before its lifetime ends.
-  expect(seconds).toBeLessThan(policy.clippingLifetimeSeconds);
+  expect(seconds).toBeLessThan(policy.sprayLifetimeSeconds);
   expect(pool.count).toBe(0);
 });

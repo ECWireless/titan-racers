@@ -25,8 +25,8 @@ course's enclosure placement, following the
   axis, with `ω = √(9.81 / R)`;
 - Coriolis `−2ω × v` on the kart's velocity relative to the course; and
 - local up toward the axis, which the controller, rest settling, manual
-  righting, the chase camera's height and look-at, and grass clippings use
-  instead of course +Y.
+  righting, the chase camera's height and look-at, and grass and sand spray
+  use instead of course +Y.
 
 Each fixed step the controller points the solver's gravity at the field and
 applies Coriolis as a central force. Tire load sensitivity keeps its fixed
@@ -59,8 +59,9 @@ weather or lighting changes do not become physics environment changes.
 
 `kart-material-registry.ts` owns immutable tire compounds, surface materials,
 and tire/surface interactions. Standard and soft rubber each pair with standard
-course, short grass, and lawn grass. A new compound changes no existing kart
-revision's outcomes, so it starts no new ruleset. Course v3 colliders carry the versioned surface identity;
+course, short grass, lawn grass, and sand. A new compound changes no existing
+kart revision's outcomes, and a new surface no existing course revision's, so
+neither starts a new ruleset. Course v3 colliders carry the versioned surface identity;
 visual finish and Ammo friction/restitution remain separate.
 
 `CourseSurfaceResolver` uses authored box/cylinder collision bounds and transforms
@@ -90,6 +91,16 @@ loads. Specialized RC grass
 tread can produce strong traction
 ([Schumacher](https://www.racing-cars.com/wheels-tyres/short-course-tyre-mini-pin-blue-pr-u6768));
 that supports tire/surface dependence, not the exact grip estimates here.
+
+`surface.sand@1` (dry, loose play sand) has peak/sliding grip 0.7/0.58,
+peak/sliding slip angles 10°/28°, and rolling resistance 0.28 with both
+compounds: it drags as lawn grass does and grips less. All are engineering
+estimates, not measurements: loose sand shears under a tire sooner and more
+gradually than turf. Its grip bounds its rolling resistance. The official
+karts drive only their rear wheels, which on sand can push with about four
+tenths of the kart's weight; with resistance close to that a kart could not
+get past a crawl. At 0.28, by calculation, every official kart still pulls
+away at about 1.5 m/s² or more, against about 2.7 m/s² or more on lawn grass.
 
 ## Shipped Physics Identity
 

@@ -90,19 +90,23 @@ Exact densities and contact coefficients live in the
 | `surface.standard-course@1` — Standard course surface | Baseline dry Demo v1 contact surface. |
 | `surface.short-grass@1` — Short grass | Dry, closely mown grass over firm soil. |
 | `surface.lawn-grass@1` — Lawn grass | Dry, longer uncut lawn grass over firm soil. |
+| `surface.sand@1` — Sand | Dry, loose play sand a wheel sinks into: the least grip of any surface. |
 
 The approved interactions are
 `tire-compound.standard-rubber@1 × surface.standard-course@1 / derivation 1`,
 `tire-compound.standard-rubber@1 × surface.short-grass@1 / derivation 1`,
 `tire-compound.standard-rubber@1 × surface.lawn-grass@1 / derivation 1`,
+`tire-compound.standard-rubber@1 × surface.sand@1 / derivation 1`,
 `tire-compound.soft-rubber@1 × surface.standard-course@1 / derivation 1`,
-`tire-compound.soft-rubber@1 × surface.short-grass@1 / derivation 1`, and
-`tire-compound.soft-rubber@1 × surface.lawn-grass@1 / derivation 1`.
-On grass the soil gives way before the rubber, so both compounds share one set
-of values there. A kart on soft rubber still turns in a little harder on grass
-below about 5 m/s, because the steering request follows the kart's pavement
-tires on every surface. A kart's wheels share one compound, which its resolved
-snapshot names and the race reads for every surface.
+`tire-compound.soft-rubber@1 × surface.short-grass@1 / derivation 1`,
+`tire-compound.soft-rubber@1 × surface.lawn-grass@1 / derivation 1`, and
+`tire-compound.soft-rubber@1 × surface.sand@1 / derivation 1`.
+On grass the soil gives way before the rubber, and on sand the sand does, so
+both compounds share one set of values on each. A kart on soft rubber still
+turns in a little harder on grass and sand below about 5 m/s, because the
+steering request follows the kart's pavement tires on every surface. A kart's
+wheels share one compound, which its resolved snapshot names and the race reads
+for every surface.
 Material compatibility and shell thickness are validated from construction;
 contact values are resolved evidence, not editable kart statistics.
 

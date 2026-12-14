@@ -68,6 +68,13 @@ function versionElevenFallsViewPark() {
   return document;
 }
 
+// A course object as a version before sixteen could hold it: earth and
+// sand drawn in an earlier finish.
+function downgradeGroundFinish(object: CourseObject) {
+  if (object.visual.material === "earth") object.visual.material = "kerb";
+  if (object.visual.material === "sand") object.visual.material = "line";
+}
+
 // Falls View Park as a version-ten course could hold it: no kits, and its
 // kerbs in the walls' concrete.
 function versionTenFallsViewPark() {
@@ -1919,8 +1926,10 @@ test("validates loose things, spheres, and the parts a loose thing carries in v1
     delete object.loose;
     // Version fifteen's building kit.
     if (isCourseBuildingKit(object)) delete object.kit;
-    // Version sixteen's modelled objects.
+    // Version sixteen's modelled objects, parts, and ground finishes.
     delete object.model;
+    delete object.part;
+    downgradeGroundFinish(object);
   }
   // And its clearing's setting and lane.
   delete legacy.enclosure.clearing!.setting;
@@ -2059,8 +2068,10 @@ test("validates the kit's house rows in v15, and older versions upgrade unchange
   const legacy = structuredClone(LONGERON_CROSSING_DOCUMENT);
   for (const object of legacy.objects) {
     if (isCourseBuildingKit(object)) delete object.kit;
-    // Version sixteen's modelled objects.
+    // Version sixteen's modelled objects, parts, and ground finishes.
     delete object.model;
+    delete object.part;
+    downgradeGroundFinish(object);
   }
   delete legacy.enclosure.clearing!.setting;
   delete legacy.enclosure.clearing!.lane;
@@ -2072,7 +2083,7 @@ test("validates the kit's house rows in v15, and older versions upgrade unchange
 
 test("validates the kit's smaller pieces in v15: their sizes, collision, and the triangle limit", () => {
   // Each piece's box at its limits, as [x, y, z] ranges.
-  const pieces = (["workshop", "hall", "turret", "lean-to", "market-stall"] as const).map((kit) => {
+  const pieces = (["workshop", "hall", "turret", "lean-to", "market-stall", "yard-wall"] as const).map((kit) => {
     const { x, y, z } = COURSE_BUILDING_KIT_LIMITS[kit];
     return [kit, [x, y, z]] as const;
   });
@@ -2117,6 +2128,14 @@ test("validates the kit's smaller pieces in v15: their sizes, collision, and the
   }
   // A turret is square in plan.
   expect(issuePaths(piece("turret", { x: 2.4, y: 9, z: 2.6 }))).toContainEqual(["objects", at, "visual", "scale"]);
+  // A yard wall runs along its box's longer side, x or z.
+  expect(issuePaths(piece("yard-wall", { x: 0.2, y: 1.8, z: 6 }))).toBeUndefined();
+  expect(issuePaths(piece("yard-wall", { x: 0.2, y: 1.8, z: 31 }))).toContainEqual(["objects", at, "visual", "scale"]);
+  // An arch house does not collide: its solid walls are parts.
+  const arch = { x: 14, y: 5.4, z: 7.2 };
+  expect(issuePaths({ ...piece("arch-house", arch), collision: null })).toBeUndefined();
+  expect(issuePaths(piece("arch-house", arch))).toContainEqual(["objects", at, "kit"]);
+  expect(issuePaths({ ...piece("arch-house", { ...arch, x: 11.9 }), collision: null })).toContainEqual(["objects", at, "visual", "scale"]);
   // Enough workshops pass the course's triangle limit.
   const workshop = { x: 36, y: 3, z: 9 };
   const room = COURSE_BUILDING_KIT_TRIANGLE_LIMIT -
@@ -2178,6 +2197,17 @@ test("validates modelled objects in v16, and version fifteen upgrades unchanged"
   ]) {
     expect(issuePaths(edit)).toContainEqual(["objects", sack, "model"]);
   }
+  // A swing set is not solid: an upright box that does not collide, its solids parts.
+  const swings = index("swing-set");
+  const frameIssues = (edit: (object: CourseObject) => void) => {
+    const document = structuredClone(LONGERON_CROSSING_DOCUMENT);
+    edit(document.objects[swings]!);
+    return courseDocumentSchema.safeParse(document).error?.issues.map(({ path }) => path);
+  };
+  expect(LONGERON_CROSSING_DOCUMENT.objects[swings]!.collision).toBeNull();
+  expect(frameIssues((object) => (object.transform.rotation = { x: 0, y: 30, z: 0 }))).toBeUndefined();
+  expect(frameIssues((object) => (object.collision = structuredClone(LONGERON_CROSSING_DOCUMENT.objects[sack]!.collision)))).toContainEqual(["objects", swings, "model"]);
+  expect(frameIssues((object) => (object.transform.rotation = { x: 10, y: 0, z: 0 }))).toContainEqual(["objects", swings, "model"]);
   // Each model's mesh counts toward the kit's triangle limit.
   const used = LONGERON_CROSSING_DOCUMENT.objects.reduce(
     (sum, object) =>
@@ -2197,15 +2227,43 @@ test("validates modelled objects in v16, and version fifteen upgrades unchanged"
   expect(issuePaths(() => {}, sacks(fits))).toBeUndefined();
   expect(issuePaths(() => {}, sacks(fits + 1))).toContainEqual(["objects"]);
 
-  // Version fifteen has no modelled objects, and a version-fifteen course
-  // upgrades unchanged.
+  // Version fifteen has no modelled objects nor earth or sand, and a
+  // version-fifteen course upgrades unchanged.
   expect(() =>
     parseCourseDocument({ ...LONGERON_CROSSING_DOCUMENT, schemaVersion: 15 }),
   ).toThrow();
   const legacy = structuredClone(LONGERON_CROSSING_DOCUMENT);
-  for (const object of legacy.objects) delete object.model;
+  for (const object of legacy.objects) {
+    delete object.model;
+    delete object.part;
+  }
+  const finished = structuredClone(legacy);
+  expect(() => parseCourseDocument({ ...finished, schemaVersion: 15 })).toThrow();
+  for (const object of legacy.objects) downgradeGroundFinish(object);
   expect(parseCourseDocument({ ...legacy, schemaVersion: 15 })).toEqual(legacy);
   expect(parseCourseDocument({ ...FALLS_VIEW_PARK_DOCUMENT, schemaVersion: 15 })).toEqual(
     FALLS_VIEW_PARK_DOCUMENT,
   );
+});
+
+test("validates parts in v16: solid boxes another piece draws whole", () => {
+  const index = LONGERON_CROSSING_DOCUMENT.objects.findIndex(({ id }) => id === "end-house-over");
+  expect(LONGERON_CROSSING_DOCUMENT.objects[index]!.part).toBe(true);
+  const issuePaths = (edit: (object: CourseObject) => void) => {
+    const document = structuredClone(LONGERON_CROSSING_DOCUMENT);
+    edit(document.objects[index]!);
+    return courseDocumentSchema.safeParse(document).error?.issues.map(({ path }) => path);
+  };
+  expect(issuePaths(() => {})).toBeUndefined();
+  // Of any finish, timber too, tilted, overhead or not.
+  expect(
+    issuePaths((object) => {
+      object.visual.material = "timber";
+      object.transform.rotation = { x: 20, y: 30, z: 10 };
+      delete object.overhead;
+    }),
+  ).toBeUndefined();
+  // Never a kit piece itself, and always colliding as its own solid box.
+  expect(issuePaths((object) => (object.kit = "yard-wall"))).toContainEqual(["objects", index, "part"]);
+  expect(issuePaths((object) => (object.collision = null))).toContainEqual(["objects", index, "part"]);
 });

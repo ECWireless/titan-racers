@@ -37,7 +37,7 @@ systems.
   grounded stabilization policy), `kart-righting` (manual self-righting),
   `kart-principal-axes` (inertia diagonalization), `kart-drift-smoke`
   (presentation-only scrub-power smoke), and `kart-surface-effects`
-  (presentation-only tire marks and grass clippings, see
+  (presentation-only tire marks and grass or sand spray, see
   [scene lighting](../scene-lighting/README.md)).
 - `src/game/kart/kart-derivation.ts` resolves a kart document into the
   persisted snapshot, including wheel stations, mass properties, and the
@@ -121,7 +121,7 @@ systems.
   place, with a 450 ms cooldown and enough lift to clear the collision hull.
   Keyboard `R`, controller south face, the touch recovery control, and a direct
   tap on the inverted kart all request it.
-- Tire smoke, tire marks, and grass clippings are presentation only and never
+- Tire smoke, tire marks, and grass or sand spray are presentation only and never
   feed back into grip. Wheel telemetry's contact point exists only for them.
 - Opening the stats drawer clears driving input and removes touch-driving
   controls while open. It cannot override any value.

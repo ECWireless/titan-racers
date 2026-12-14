@@ -6,6 +6,7 @@ import {
   LONGERON_CROSSING_DOCUMENT,
   type CourseBuildingKit,
 } from "../src/game/course/course-document";
+import { KIT_PASSAGE } from "../src/game/course/course-building-kit-passage";
 import { MARKET_STALL_GOODS } from "../src/game/course/course-models";
 import { getCourseStallAwnings, growCourseKitGeometry } from "../src/game/course/course-building-kit";
 import {
@@ -19,6 +20,7 @@ import {
   KIT_MINERAL_CODE,
   KIT_FINISHES,
   KIT_GRID,
+  planArchHouse,
   planHouseRow,
   type KitMeshData,
   type KitMeshes,
@@ -29,6 +31,7 @@ import {
   buildMarketStall,
   buildTurret,
   buildWorkshop,
+  buildYardWall,
   KIT_PRODUCE,
   LEAN_FRONT,
   planHall,
@@ -36,9 +39,11 @@ import {
   planMarketStall,
   planTurret,
   planWorkshop,
+  planYardWall,
   TURRET_HAND,
   TURRET_HAND_ANGLE,
   TURRET_STRING,
+  YARD_COPING,
   type KitPiece,
   type LeanToFrontThing,
 } from "../src/game/course/course-building-kit-pieces";
@@ -49,13 +54,18 @@ const GOODS = MARKET_STALL_GOODS;
 // and three stalls, and the modelled objects by the start; about half its
 // triangles are the stalls' modelled crates and sacks.
 const LANE_TRIANGLES = 58_500;
+// The back lane and the playground: the arch house, the yard walls, two
+// background terraces and lean-tos, and the modelled play equipment, in
+// four street blocks.
+const BACK_LANE_TRIANGLES = 20_000;
+const BACK_LANE_DRAWS = 11;
 const HOUSE_TRIANGLES = 1_500;
 const STAND_IN_TRIANGLES = 100;
 const ROW = { x: 30, y: 5.4, z: 7.2 };
 
-/** A whole house row from its box's size and a seed, as the course grows it house by house. */
-function buildHouseRow(size: { x: number; y: number; z: number }, seed: string) {
-  const plan = planHouseRow(size, seed);
+/** A whole house row (or arch house) from its box's size and a seed, as the course grows it house by house. */
+function buildHouseRow(size: { x: number; y: number; z: number }, seed: string, arch = false) {
+  const plan = arch ? planArchHouse(size, seed) : planHouseRow(size, seed);
   const meshes = createEmptyKitMeshes();
   const standIn = createEmptyKitShadow();
   plan.houses.forEach((_, index) => buildHouseRowHouse(plan, index, meshes));
@@ -234,7 +244,7 @@ test("at the smallest size allowed, every window sits inside its wall", () => {
 test("rows stand in the course turned by their yaw: every row's front steps face its lane", () => {
   const kit = growCourseKitGeometry(LONGERON_CROSSING_DOCUMENT, Infinity)!;
   const treads = kit.blocks.flatMap((block) => stepTreads(block.meshes.mineral));
-  for (const id of ["lane-houses-north", "lane-houses-south", "weave-houses-north", "weave-houses-south"]) {
+  for (const id of ["lane-houses-north", "lane-houses-south", "weave-houses-north", "weave-houses-south", "end-house"]) {
     const object = LONGERON_CROSSING_DOCUMENT.objects.find((each) => each.id === id)!;
     if (object.visual.shape !== "box") throw new Error(id);
     const { position, rotation } = object.transform;
@@ -248,7 +258,9 @@ test("rows stand in the course turned by their yaw: every row's front steps face
     const own = treads
       .map(([x, , z]) => local(x, z))
       .filter(({ along, out }) => Math.abs(along) <= length / 2 && Math.abs(out) <= depth / 2 + 1e-6);
-    expect(own, id).toHaveLength(4 * planHouseRow(object.visual.scale, id).houses.length);
+    // An arch house's passage bay has no door.
+    const houses = id === "end-house" ? planArchHouse(object.visual.scale, id).houses.filter((house) => !house.passage) : planHouseRow(object.visual.scale, id).houses;
+    expect(own, id).toHaveLength(4 * houses.length);
     for (const { out } of own) expect(out, id).toBeGreaterThanOrEqual(depth / 2 - 0.3 - 1e-6);
     // And its lane's centre line lies off its front: the sprint's along z 0, the weave's through (55.9, 7).
     const lane = id.startsWith("lane") ? local(position.x, 0) : local(55.9, 7);
@@ -257,18 +269,24 @@ test("rows stand in the course turned by their yaw: every row's front steps face
 });
 
 test("Market Lane's rows, stalls, and modelled objects keep to the triangle budget, in at most two blocks", () => {
-  const kit = growCourseKitGeometry(LONGERON_CROSSING_DOCUMENT, Infinity)!;
+  // Market Lane alone: its sprint, its weave, and the market cross with its wall.
+  const document = {
+    ...LONGERON_CROSSING_DOCUMENT,
+    objects: LONGERON_CROSSING_DOCUMENT.objects.filter(({ id }) => /^(lane|weave|market)-/.test(id)),
+  };
+  const kit = growCourseKitGeometry(document, Infinity)!;
   const lane = kit.blocks.reduce((sum, block) => sum + triangles(block.meshes), 0);
   const standIn = kit.standIn.indices.length / 3;
-  const rows = LONGERON_CROSSING_DOCUMENT.objects.filter((object) => object.kit === "house-row");
-  const stalls = LONGERON_CROSSING_DOCUMENT.objects.filter((object) => object.kit === "market-stall");
+  const rows = document.objects.filter((object) => object.kit === "house-row");
+  const stalls = document.objects.filter((object) => object.kit === "market-stall");
   expect(rows.map((row) => row.id).sort()).toEqual(["lane-houses-north", "lane-houses-south", "weave-houses-north", "weave-houses-south"]);
   // The modelled objects by the start each cast by a stand-in of at most 160 triangles.
-  const models = LONGERON_CROSSING_DOCUMENT.objects.filter((object) => object.model);
+  const models = document.objects.filter((object) => object.model);
   // Ten along the sprint, and three set end-on in the weave.
   expect(stalls).toHaveLength(13);
   expect(lane).toBeLessThan(LANE_TRIANGLES);
-  expect(standIn).toBeLessThan(STAND_IN_TRIANGLES * rows.length + 20 * stalls.length + 160 * models.length);
+  // Its one yard wall casts by a box.
+  expect(standIn).toBeLessThan(STAND_IN_TRIANGLES * rows.length + 20 * stalls.length + 160 * models.length + 10);
   // The lane's east end falls in the next street block: at most five draws.
   const draws = kit.blocks.reduce(
     (sum, block) => sum + KIT_FINISHES.filter((finish) => block.meshes[finish].indices.length > 0).length,
@@ -288,6 +306,27 @@ test("Market Lane's rows, stalls, and modelled objects keep to the triangle budg
   }
   console.log(
     `Market Lane: ${lane} triangles in the main view (${kit.blocks.length} blocks, ${draws} draws), stand-in ${standIn}`,
+  );
+});
+
+test("the back lane's and the playground's kit pieces and modelled objects keep to their triangle budget", () => {
+  const document = {
+    ...LONGERON_CROSSING_DOCUMENT,
+    objects: LONGERON_CROSSING_DOCUMENT.objects.filter(({ id }) => /^(end-house|back-lane-|playground-|yards-)/.test(id)),
+  };
+  const pieces = document.objects.filter((object) => object.kit || object.model);
+  expect(pieces.filter((object) => object.kit === "arch-house")).toHaveLength(1);
+  expect(pieces.filter((object) => object.kit === "house-row")).toHaveLength(2);
+  const kit = growCourseKitGeometry(document, Infinity)!;
+  const built = kit.blocks.reduce((sum, block) => sum + triangles(block.meshes), 0);
+  const draws = kit.blocks.reduce(
+    (sum, block) => sum + KIT_FINISHES.filter((finish) => block.meshes[finish].indices.length > 0).length,
+    0,
+  );
+  expect(built).toBeLessThan(BACK_LANE_TRIANGLES);
+  expect(draws).toBeLessThanOrEqual(BACK_LANE_DRAWS);
+  console.log(
+    `Back lane and playground: ${built} triangles (${kit.blocks.length} blocks, ${draws} draws), stand-in ${kit.standIn.indices.length / 3}`,
   );
 });
 
@@ -397,6 +436,14 @@ const PIECES: Array<{
       }
       return plans;
     } },
+  // A yard wall is built whole, the same at every length.
+  { kit: "yard-wall", size: { x: 6, y: 1.8, z: 0.2 }, limit: 100,
+    build: (size, id) => buildYardWall(planYardWall(size, id)),
+    worst: (size, id) => [buildYardWall({ ...planYardWall(size, id), repair: { face: "front", u: 1, v: 1, radius: 0.3 } })] },
+  // An arch house's costliest plans are its houses': many seeds of them.
+  { kit: "arch-house", size: { x: 14, y: 5.4, z: 7.2 }, limit: 2_500,
+    build: (size, id) => buildHouseRow(size, id, true),
+    worst: (size, id) => Array.from({ length: 24 }, (_, seed) => buildHouseRow(size, `${id}-${seed}`, true)) },
 ];
 const limitsOf = (kit: SmallKit) => {
   const { x, y, z } = COURSE_BUILDING_KIT_LIMITS[kit];
@@ -674,6 +721,62 @@ test("a lean-to's front is lined wall to wall: no gap a kart could slip through,
       }
       expect(LEAN_FRONT).toBeLessThan(0.25);
     }
+  }
+});
+
+test("an arch house's passage is open straight through, its walls and soffit on its parts' faces", () => {
+  const half = KIT_PASSAGE.width / 2;
+  const { height } = KIT_PASSAGE;
+  for (const size of [{ x: 12, y: 5.1, z: 6 }, { x: 14, y: 5.4, z: 7.2 }, { x: 20, y: 6, z: 9 }]) {
+    for (let seed = 0; seed < 6; seed++) {
+      const at = `${JSON.stringify(size)} arch-${seed}`;
+      const { meshes } = buildHouseRow(size, `arch-${seed}`, true);
+      const walls = { left: [Infinity, -Infinity], right: [Infinity, -Infinity] };
+      let soffit = 0;
+      for (const finish of KIT_FINISHES) {
+        const { positions, normals } = meshes[finish];
+        for (let i = 0; i < positions.length; i += 3) {
+          const [x, y, z] = [positions[i]!, positions[i + 1]!, positions[i + 2]!];
+          // Nothing stands in the passage.
+          if (Math.abs(x) < half - 1e-6 && y < height - 1e-6) expect(Math.abs(z), at).toBeGreaterThanOrEqual(size.z / 2 - 1e-6);
+          if (finish !== "mineral") continue;
+          for (const [side, sign] of [["left", -1], ["right", 1]] as const) {
+            if (Math.abs(x - sign * half) < 1e-6 && normals[i]! === -sign && y <= height + 1e-6) {
+              walls[side][0] = Math.min(walls[side][0]!, z);
+              walls[side][1] = Math.max(walls[side][1]!, z);
+            }
+          }
+          if (Math.abs(y - height) < 1e-6 && normals[i + 1]! === -1 && Math.abs(x) <= half + 1e-6) soffit++;
+        }
+      }
+      // Each wall runs from front to back, and the soffit closes it over.
+      for (const side of ["left", "right"] as const) expect(walls[side], at).toEqual([-size.z / 2, size.z / 2]);
+      expect(soffit, at).toBeGreaterThan(0);
+    }
+  }
+});
+
+test("a yard wall keeps to its box but its coping, which oversails in its top few centimeters, along x or along z", () => {
+  for (const size of [{ x: 6, y: 1.8, z: 0.2 }, { x: 0.5, y: 1, z: 0.15 }, { x: 30, y: 2.4, z: 0.9 }, { x: 0.2, y: 1.8, z: 6 }]) {
+    const { meshes, standIn } = buildYardWall(planYardWall(size, "wall"));
+    let [low, high, reach] = [Infinity, -Infinity, { x: 0, z: 0 }];
+    for (const finish of KIT_FINISHES) {
+      const { positions } = meshes[finish];
+      for (let i = 0; i < positions.length; i += 3) {
+        const [x, y, z] = [positions[i]!, positions[i + 1]!, positions[i + 2]!];
+        const out = Math.max(Math.abs(x) - size.x / 2, Math.abs(z) - size.z / 2);
+        expect(out, JSON.stringify(size)).toBeLessThanOrEqual((y < size.y - YARD_COPING.bed ? 0 : YARD_COPING.oversail) + 1e-6);
+        [low, high] = [Math.min(low, y), Math.max(high, y)];
+        reach = { x: Math.max(reach.x, Math.abs(x)), z: Math.max(reach.z, Math.abs(z)) };
+      }
+    }
+    expect(low).toBeCloseTo(0, 6);
+    expect(high).toBeCloseTo(size.y, 6);
+    // Its length runs to its box's ends, its coping a few centimetres past its faces.
+    const [length, thickness] = size.x >= size.z ? [reach.x, reach.z] : [reach.z, reach.x];
+    expect(length).toBeCloseTo(Math.max(size.x, size.z) / 2, 6);
+    expect(thickness).toBeCloseTo(Math.min(size.x, size.z) / 2 + YARD_COPING.oversail, 6);
+    expect(standIn.indices.length / 3).toBe(10);
   }
 });
 

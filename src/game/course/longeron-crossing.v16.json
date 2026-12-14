@@ -7679,6 +7679,7 @@
       },
       "editable": true,
       "id": "market-cross-wall",
+      "kit": "yard-wall",
       "label": "Yard wall behind the market cross",
       "transform": {
         "position": {
@@ -8021,12 +8022,42 @@
     },
     {
       "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "end-house",
+      "kit": "arch-house",
+      "label": "End house, the lane through its archway",
+      "transform": {
+        "position": {
+          "x": 42.365648,
+          "y": 2.7,
+          "z": 14.8
+        },
+        "rotation": {
+          "x": 0,
+          "y": 120,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "obstacleBlock",
+        "scale": {
+          "x": 14,
+          "y": 5.4,
+          "z": 7.2
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
       "category": "obstacle",
       "collision": {
         "friction": 0.7,
         "halfExtents": {
           "x": 3.6,
-          "y": 3.2,
+          "y": 2.7,
           "z": 2.75
         },
         "offset": {
@@ -8052,10 +8083,11 @@
       "editable": true,
       "id": "end-house-north",
       "label": "End house, north of the archway",
+      "part": true,
       "transform": {
         "position": {
           "x": 40.240648,
-          "y": 3.2,
+          "y": 2.7,
           "z": 11.119392
         },
         "rotation": {
@@ -8068,7 +8100,7 @@
         "material": "obstacleBlock",
         "scale": {
           "x": 7.2,
-          "y": 6.4,
+          "y": 5.4,
           "z": 5.5
         },
         "shape": "box"
@@ -8081,7 +8113,7 @@
         "friction": 0.7,
         "halfExtents": {
           "x": 3.6,
-          "y": 3.2,
+          "y": 2.7,
           "z": 2.75
         },
         "offset": {
@@ -8107,10 +8139,11 @@
       "editable": true,
       "id": "end-house-south",
       "label": "End house, south of the archway",
+      "part": true,
       "transform": {
         "position": {
           "x": 44.490648,
-          "y": 3.2,
+          "y": 2.7,
           "z": 18.480608
         },
         "rotation": {
@@ -8123,7 +8156,7 @@
         "material": "obstacleBlock",
         "scale": {
           "x": 7.2,
-          "y": 6.4,
+          "y": 5.4,
           "z": 5.5
         },
         "shape": "box"
@@ -8136,7 +8169,7 @@
         "friction": 0.7,
         "halfExtents": {
           "x": 3.6,
-          "y": 1.85,
+          "y": 1.35,
           "z": 1.5
         },
         "offset": {
@@ -8163,10 +8196,11 @@
       "id": "end-house-over",
       "label": "End house, over the archway",
       "overhead": true,
+      "part": true,
       "transform": {
         "position": {
           "x": 42.365648,
-          "y": 4.55,
+          "y": 4.05,
           "z": 14.8
         },
         "rotation": {
@@ -8179,7 +8213,36 @@
         "material": "obstacleBlock",
         "scale": {
           "x": 7.2,
-          "y": 3.7,
+          "y": 2.7,
+          "z": 3
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "end-house-passage-paving",
+      "label": "Flagged floor of the archway",
+      "transform": {
+        "position": {
+          "x": 42.365648,
+          "y": 0.002,
+          "z": 14.8
+        },
+        "rotation": {
+          "x": 0,
+          "y": 30,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "concrete",
+        "scale": {
+          "x": 7.2,
+          "y": 0.004,
           "z": 3
         },
         "shape": "box"
@@ -8217,6 +8280,7 @@
       },
       "editable": true,
       "id": "back-lane-wall-1-right",
+      "kit": "yard-wall",
       "label": "Yard wall",
       "transform": {
         "position": {
@@ -8272,6 +8336,7 @@
       },
       "editable": true,
       "id": "back-lane-wall-2-right",
+      "kit": "yard-wall",
       "label": "Yard wall",
       "transform": {
         "position": {
@@ -8327,6 +8392,7 @@
       },
       "editable": true,
       "id": "back-lane-wall-3-right",
+      "kit": "yard-wall",
       "label": "Yard wall",
       "transform": {
         "position": {
@@ -8382,6 +8448,7 @@
       },
       "editable": true,
       "id": "back-lane-wall-1-left",
+      "kit": "yard-wall",
       "label": "Yard wall",
       "transform": {
         "position": {
@@ -8437,6 +8504,7 @@
       },
       "editable": true,
       "id": "back-lane-wall-2-left",
+      "kit": "yard-wall",
       "label": "Yard wall",
       "transform": {
         "position": {
@@ -8492,6 +8560,7 @@
       },
       "editable": true,
       "id": "back-lane-wall-3-left",
+      "kit": "yard-wall",
       "label": "Yard wall",
       "transform": {
         "position": {
@@ -8521,9 +8590,784 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 0.2,
+          "x": 7.2,
+          "y": 2.7,
+          "z": 3.6
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "yards-houses-north",
+      "kit": "house-row",
+      "label": "Terrace, its back to the playground",
+      "transform": {
+        "position": {
+          "x": 23.6,
+          "y": 2.7,
+          "z": 16.1
+        },
+        "rotation": {
+          "x": 0,
+          "y": 180,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "obstacleBlock",
+        "scale": {
+          "x": 14.4,
+          "y": 5.4,
+          "z": 7.2
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 7.2,
+          "y": 2.7,
+          "z": 3.6
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "yards-houses-east",
+      "kit": "house-row",
+      "label": "Terrace, its back to the back lane",
+      "transform": {
+        "position": {
+          "x": 44.6,
+          "y": 2.7,
+          "z": 32.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "obstacleBlock",
+        "scale": {
+          "x": 14.4,
+          "y": 5.4,
+          "z": 7.2
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 1.3,
+          "y": 1.2,
+          "z": 1.2
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "yards-lean-to-north",
+      "kit": "lean-to",
+      "label": "Lean-to against a house's back",
+      "transform": {
+        "position": {
+          "x": 18.4,
+          "y": 1.2,
+          "z": 20.9
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "obstacleBlock",
+        "scale": {
+          "x": 2.6,
+          "y": 2.4,
+          "z": 2.4
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 1.4,
+          "y": 1.2,
+          "z": 1.2
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "yards-lean-to-east",
+      "kit": "lean-to",
+      "label": "Lean-to against a house's back",
+      "transform": {
+        "position": {
+          "x": 39.8,
+          "y": 1.2,
+          "z": 36.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": -90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "obstacleBlock",
+        "scale": {
+          "x": 2.8,
+          "y": 2.4,
+          "z": 2.4
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "yards-tree-1",
+      "park": "ornamental-tree",
+      "transform": {
+        "position": {
+          "x": 27.2,
+          "y": 2.4,
+          "z": 23.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 23,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 3.8,
+          "y": 4.8,
+          "z": 3.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "yards-tree-2",
+      "park": "ornamental-tree",
+      "transform": {
+        "position": {
+          "x": 21.2,
+          "y": 2.4,
+          "z": 24.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 151,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 3.8,
+          "y": 4.8,
+          "z": 3.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "yards-tree-3",
+      "park": "ornamental-tree",
+      "transform": {
+        "position": {
+          "x": 33.8,
+          "y": 2.4,
+          "z": 12.6
+        },
+        "rotation": {
+          "x": 0,
+          "y": 289,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 3.8,
+          "y": 4.8,
+          "z": 3.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "yards-tree-4",
+      "park": "ornamental-tree",
+      "transform": {
+        "position": {
+          "x": 38.6,
+          "y": 2.4,
+          "z": 23.6
+        },
+        "rotation": {
+          "x": 0,
+          "y": 64,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 3.8,
+          "y": 4.8,
+          "z": 3.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "yards-tree-5",
+      "park": "ornamental-tree",
+      "transform": {
+        "position": {
+          "x": 38.2,
+          "y": 2.4,
+          "z": 26.9
+        },
+        "rotation": {
+          "x": 0,
+          "y": 205,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 3.8,
+          "y": 4.8,
+          "z": 3.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "yards-tree-6",
+      "park": "ornamental-tree",
+      "transform": {
+        "position": {
+          "x": 37.4,
+          "y": 2.4,
+          "z": 30.6
+        },
+        "rotation": {
+          "x": 0,
+          "y": 332,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 3.8,
+          "y": 4.8,
+          "z": 3.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "yards-tree-7",
+      "park": "ornamental-tree",
+      "transform": {
+        "position": {
+          "x": 35.2,
+          "y": 2.4,
+          "z": 38.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 117,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 3.8,
+          "y": 4.8,
+          "z": 3.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yards-grass-north-1-1",
+      "label": "Yard grass",
+      "transform": {
+        "position": {
+          "x": 16.75,
+          "y": 0.002,
+          "z": 22.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "lawn",
+        "scale": {
+          "x": 0.7,
+          "y": 0.004,
+          "z": 5.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yards-grass-north-1-2",
+      "label": "Yard grass",
+      "transform": {
+        "position": {
+          "x": 25.55,
+          "y": 0.002,
+          "z": 22.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "lawn",
+        "scale": {
+          "x": 11.7,
+          "y": 0.004,
+          "z": 5.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yards-grass-north-1-3",
+      "label": "Yard grass",
+      "transform": {
+        "position": {
+          "x": 18.4,
+          "y": 0.002,
+          "z": 23.7
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "lawn",
+        "scale": {
+          "x": 2.6,
+          "y": 0.004,
+          "z": 3.2
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yards-grass-north-2",
+      "label": "Yard grass",
+      "transform": {
+        "position": {
+          "x": 22.85,
+          "y": 0.002,
+          "z": 26.3
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "lawn",
+        "scale": {
+          "x": 12.9,
+          "y": 0.004,
+          "z": 2
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yards-grass-east-1",
+      "label": "Yard grass",
+      "transform": {
+        "position": {
+          "x": 37.8,
+          "y": 0.002,
+          "z": 25.45
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "lawn",
+        "scale": {
+          "x": 6.4,
+          "y": 0.004,
+          "z": 8.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yards-grass-east-2-1",
+      "label": "Yard grass",
+      "transform": {
+        "position": {
+          "x": 35.1,
+          "y": 0.002,
+          "z": 34.55
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "lawn",
+        "scale": {
+          "x": 7,
+          "y": 0.004,
+          "z": 9.7
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yards-grass-east-2-2",
+      "label": "Yard grass",
+      "transform": {
+        "position": {
+          "x": 39.8,
+          "y": 0.002,
+          "z": 32.35
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "lawn",
+        "scale": {
+          "x": 2.4,
+          "y": 0.004,
+          "z": 5.3
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yards-grass-east-2-3",
+      "label": "Yard grass",
+      "transform": {
+        "position": {
+          "x": 39.8,
+          "y": 0.002,
+          "z": 38.6
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "lawn",
+        "scale": {
+          "x": 2.4,
+          "y": 0.004,
+          "z": 1.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yards-grass-arch-north",
+      "label": "Yard grass",
+      "transform": {
+        "position": {
+          "x": 34.654784,
+          "y": 0.004,
+          "z": 14.344392
+        },
+        "rotation": {
+          "x": 0,
+          "y": 30,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "lawn",
+        "scale": {
+          "x": 5.7,
+          "y": 0.008,
+          "z": 5.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yards-grass-arch-south",
+      "label": "Yard grass",
+      "transform": {
+        "position": {
+          "x": 39.077989,
+          "y": 0.004,
+          "z": 21.605608
+        },
+        "rotation": {
+          "x": 0,
+          "y": 30,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "lawn",
+        "scale": {
+          "x": 5.3,
+          "y": 0.008,
+          "z": 5.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yards-grass-slant-north",
+      "label": "Yard grass",
+      "transform": {
+        "position": {
+          "x": 30.12868,
+          "y": 0.004,
+          "z": 25.68934
+        },
+        "rotation": {
+          "x": 0,
+          "y": -135,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "lawn",
+        "scale": {
+          "x": 2.37868,
+          "y": 0.008,
+          "z": 1.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yards-grass-slant-east",
+      "label": "Yard grass",
+      "transform": {
+        "position": {
+          "x": 33.601041,
+          "y": 0.004,
+          "z": 29.005204
+        },
+        "rotation": {
+          "x": 0,
+          "y": -135,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "lawn",
+        "scale": {
+          "x": 3.4,
+          "y": 0.008,
+          "z": 2.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.25,
           "y": 0.25,
-          "z": 0.25
+          "z": 0.2
         },
         "offset": {
           "position": {
@@ -8548,6 +9392,7 @@
       "editable": true,
       "id": "back-lane-crates-1",
       "label": "Sorting crates",
+      "model": "sorting-crates",
       "transform": {
         "position": {
           "x": 34.3,
@@ -8556,16 +9401,16 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": -90,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "kerb",
         "scale": {
-          "x": 0.4,
+          "x": 0.5,
           "y": 0.5,
-          "z": 0.5
+          "z": 0.4
         },
         "shape": "box"
       }
@@ -8577,6 +9422,7 @@
       "editable": true,
       "id": "back-lane-gate-1",
       "label": "Back gate",
+      "model": "back-gate",
       "transform": {
         "position": {
           "x": 34.5,
@@ -8585,16 +9431,16 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": -90,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "kerb",
         "scale": {
-          "x": 0.04,
+          "x": 0.9,
           "y": 1.7,
-          "z": 0.9
+          "z": 0.04
         },
         "shape": "box"
       }
@@ -8606,6 +9452,7 @@
       "editable": true,
       "id": "back-lane-gate-2",
       "label": "Back gate",
+      "model": "back-gate",
       "transform": {
         "position": {
           "x": 31.5,
@@ -8614,16 +9461,16 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 90,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "kerb",
         "scale": {
-          "x": 0.04,
+          "x": 0.9,
           "y": 1.7,
-          "z": 0.9
+          "z": 0.04
         },
         "shape": "box"
       }
@@ -8729,7 +9576,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "kerb",
         "scale": {
           "x": 2.5,
           "y": 0.5,
@@ -8839,7 +9686,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "kerb",
         "scale": {
           "x": 15,
           "y": 0.5,
@@ -8949,7 +9796,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "kerb",
         "scale": {
           "x": 15,
           "y": 0.5,
@@ -9059,7 +9906,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "kerb",
         "scale": {
           "x": 15,
           "y": 0.5,
@@ -9169,7 +10016,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "kerb",
         "scale": {
           "x": 1.5,
           "y": 0.5,
@@ -9224,7 +10071,7 @@
         }
       },
       "visual": {
-        "material": "kerb",
+        "material": "earth",
         "scale": {
           "x": 11.5,
           "y": 0.5,
@@ -9279,7 +10126,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "kerb",
         "scale": {
           "x": 2,
           "y": 0.5,
@@ -9389,7 +10236,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "kerb",
         "scale": {
           "x": 1.5,
           "y": 0.5,
@@ -9444,7 +10291,7 @@
         }
       },
       "visual": {
-        "material": "kerb",
+        "material": "earth",
         "scale": {
           "x": 12,
           "y": 0.5,
@@ -9609,7 +10456,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "kerb",
         "scale": {
           "x": 1.5,
           "y": 0.5,
@@ -9664,7 +10511,7 @@
         }
       },
       "visual": {
-        "material": "kerb",
+        "material": "earth",
         "scale": {
           "x": 12,
           "y": 0.5,
@@ -9829,7 +10676,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "kerb",
         "scale": {
           "x": 1.5,
           "y": 0.5,
@@ -9884,7 +10731,7 @@
         }
       },
       "visual": {
-        "material": "kerb",
+        "material": "earth",
         "scale": {
           "x": 12,
           "y": 0.5,
@@ -10049,7 +10896,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "kerb",
         "scale": {
           "x": 1.5,
           "y": 0.5,
@@ -10104,7 +10951,7 @@
         }
       },
       "visual": {
-        "material": "kerb",
+        "material": "earth",
         "scale": {
           "x": 12,
           "y": 0.5,
@@ -10269,7 +11116,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "kerb",
         "scale": {
           "x": 1.5,
           "y": 0.5,
@@ -10324,7 +11171,7 @@
         }
       },
       "visual": {
-        "material": "kerb",
+        "material": "earth",
         "scale": {
           "x": 12,
           "y": 0.5,
@@ -10434,7 +11281,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "kerb",
         "scale": {
           "x": 2,
           "y": 0.5,
@@ -10489,7 +11336,7 @@
         }
       },
       "visual": {
-        "material": "kerb",
+        "material": "earth",
         "scale": {
           "x": 12,
           "y": 0.5,
@@ -10599,7 +11446,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "kerb",
         "scale": {
           "x": 2,
           "y": 0.5,
@@ -10654,7 +11501,7 @@
         }
       },
       "visual": {
-        "material": "kerb",
+        "material": "earth",
         "scale": {
           "x": 12,
           "y": 0.5,
@@ -10764,7 +11611,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "kerb",
         "scale": {
           "x": 2,
           "y": 0.5,
@@ -10819,7 +11666,7 @@
         }
       },
       "visual": {
-        "material": "kerb",
+        "material": "earth",
         "scale": {
           "x": 12,
           "y": 0.5,
@@ -10929,7 +11776,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "kerb",
         "scale": {
           "x": 2,
           "y": 0.5,
@@ -10984,7 +11831,7 @@
         }
       },
       "visual": {
-        "material": "kerb",
+        "material": "earth",
         "scale": {
           "x": 12,
           "y": 0.5,
@@ -11094,7 +11941,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "kerb",
         "scale": {
           "x": 1.5,
           "y": 0.5,
@@ -11149,7 +11996,7 @@
         }
       },
       "visual": {
-        "material": "kerb",
+        "material": "earth",
         "scale": {
           "x": 12.5,
           "y": 0.5,
@@ -11259,7 +12106,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "kerb",
         "scale": {
           "x": 1,
           "y": 0.5,
@@ -11314,7 +12161,7 @@
         }
       },
       "visual": {
-        "material": "kerb",
+        "material": "earth",
         "scale": {
           "x": 13,
           "y": 0.5,
@@ -11479,7 +12326,7 @@
         }
       },
       "visual": {
-        "material": "kerb",
+        "material": "earth",
         "scale": {
           "x": 13,
           "y": 0.5,
@@ -11604,7 +12451,7 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 2.25,
+          "x": 6.5,
           "y": 0.25,
           "z": 0.25
         },
@@ -11633,7 +12480,7 @@
       "label": "Beaten earth of the play area",
       "transform": {
         "position": {
-          "x": 19.25,
+          "x": 23.5,
           "y": -0.25,
           "z": 36.25
         },
@@ -11644,119 +12491,9 @@
         }
       },
       "visual": {
-        "material": "kerb",
+        "material": "earth",
         "scale": {
-          "x": 4.5,
-          "y": 0.5,
-          "z": 0.5
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "surface",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 1.25,
-          "y": 0.25,
-          "z": 0.25
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "drivable-surface",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.lawn-grass",
-          "version": 1
-        }
-      },
-      "editable": true,
-      "id": "playground-sand-18-3",
-      "label": "Sandpit",
-      "transform": {
-        "position": {
-          "x": 22.75,
-          "y": -0.25,
-          "z": 36.25
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "line",
-        "scale": {
-          "x": 2.5,
-          "y": 0.5,
-          "z": 0.5
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "surface",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 3,
-          "y": 0.25,
-          "z": 0.25
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "drivable-surface",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.standard-course",
-          "version": 1
-        }
-      },
-      "editable": true,
-      "id": "playground-earth-18-4",
-      "label": "Beaten earth of the play area",
-      "transform": {
-        "position": {
-          "x": 27,
-          "y": -0.25,
-          "z": 36.25
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "kerb",
-        "scale": {
-          "x": 6,
+          "x": 13,
           "y": 0.5,
           "z": 0.5
         },
@@ -11794,7 +12531,7 @@
         }
       },
       "editable": true,
-      "id": "playground-grass-18-5",
+      "id": "playground-grass-18-3",
       "label": "Grass along the wall",
       "transform": {
         "position": {
@@ -11879,7 +12616,7 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 1.5,
+          "x": 6.5,
           "y": 0.25,
           "z": 0.25
         },
@@ -11908,7 +12645,7 @@
       "label": "Beaten earth of the play area",
       "transform": {
         "position": {
-          "x": 18.5,
+          "x": 23.5,
           "y": -0.25,
           "z": 36.75
         },
@@ -11919,119 +12656,9 @@
         }
       },
       "visual": {
-        "material": "kerb",
+        "material": "earth",
         "scale": {
-          "x": 3,
-          "y": 0.5,
-          "z": 0.5
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "surface",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 2.5,
-          "y": 0.25,
-          "z": 0.25
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "drivable-surface",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.lawn-grass",
-          "version": 1
-        }
-      },
-      "editable": true,
-      "id": "playground-sand-19-3",
-      "label": "Sandpit",
-      "transform": {
-        "position": {
-          "x": 22.5,
-          "y": -0.25,
-          "z": 36.75
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "line",
-        "scale": {
-          "x": 5,
-          "y": 0.5,
-          "z": 0.5
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "surface",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 2.5,
-          "y": 0.25,
-          "z": 0.25
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "drivable-surface",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.standard-course",
-          "version": 1
-        }
-      },
-      "editable": true,
-      "id": "playground-earth-19-4",
-      "label": "Beaten earth of the play area",
-      "transform": {
-        "position": {
-          "x": 27.5,
-          "y": -0.25,
-          "z": 36.75
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "kerb",
-        "scale": {
-          "x": 5,
+          "x": 13,
           "y": 0.5,
           "z": 0.5
         },
@@ -12069,7 +12696,7 @@
         }
       },
       "editable": true,
-      "id": "playground-grass-19-5",
+      "id": "playground-grass-19-3",
       "label": "Grass along the wall",
       "transform": {
         "position": {
@@ -12154,7 +12781,7 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 1.25,
+          "x": 6.5,
           "y": 0.25,
           "z": 0.25
         },
@@ -12183,7 +12810,7 @@
       "label": "Beaten earth of the play area",
       "transform": {
         "position": {
-          "x": 18.25,
+          "x": 23.5,
           "y": -0.25,
           "z": 37.25
         },
@@ -12194,119 +12821,9 @@
         }
       },
       "visual": {
-        "material": "kerb",
+        "material": "earth",
         "scale": {
-          "x": 2.5,
-          "y": 0.5,
-          "z": 0.5
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "surface",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 3,
-          "y": 0.25,
-          "z": 0.25
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "drivable-surface",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.lawn-grass",
-          "version": 1
-        }
-      },
-      "editable": true,
-      "id": "playground-sand-20-3",
-      "label": "Sandpit",
-      "transform": {
-        "position": {
-          "x": 22.5,
-          "y": -0.25,
-          "z": 37.25
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "line",
-        "scale": {
-          "x": 6,
-          "y": 0.5,
-          "z": 0.5
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "surface",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 2.25,
-          "y": 0.25,
-          "z": 0.25
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "drivable-surface",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.standard-course",
-          "version": 1
-        }
-      },
-      "editable": true,
-      "id": "playground-earth-20-4",
-      "label": "Beaten earth of the play area",
-      "transform": {
-        "position": {
-          "x": 27.75,
-          "y": -0.25,
-          "z": 37.25
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "kerb",
-        "scale": {
-          "x": 4.5,
+          "x": 13,
           "y": 0.5,
           "z": 0.5
         },
@@ -12344,7 +12861,7 @@
         }
       },
       "editable": true,
-      "id": "playground-grass-20-5",
+      "id": "playground-grass-20-3",
       "label": "Grass along the wall",
       "transform": {
         "position": {
@@ -12469,7 +12986,7 @@
         }
       },
       "visual": {
-        "material": "kerb",
+        "material": "earth",
         "scale": {
           "x": 3,
           "y": 0.5,
@@ -12484,62 +13001,7 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 2.75,
-          "y": 0.25,
-          "z": 0.25
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "drivable-surface",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.lawn-grass",
-          "version": 1
-        }
-      },
-      "editable": true,
-      "id": "playground-sand-21-3",
-      "label": "Sandpit",
-      "transform": {
-        "position": {
-          "x": 22.75,
-          "y": -0.25,
-          "z": 37.75
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "line",
-        "scale": {
-          "x": 5.5,
-          "y": 0.5,
-          "z": 0.5
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "surface",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 2.25,
+          "x": 2.5,
           "y": 0.25,
           "z": 0.25
         },
@@ -12564,11 +13026,11 @@
         }
       },
       "editable": true,
-      "id": "playground-earth-21-4",
+      "id": "playground-earth-21-3",
       "label": "Beaten earth of the play area",
       "transform": {
         "position": {
-          "x": 27.75,
+          "x": 27.5,
           "y": -0.25,
           "z": 37.75
         },
@@ -12579,9 +13041,9 @@
         }
       },
       "visual": {
-        "material": "kerb",
+        "material": "earth",
         "scale": {
-          "x": 4.5,
+          "x": 5,
           "y": 0.5,
           "z": 0.5
         },
@@ -12619,7 +13081,7 @@
         }
       },
       "editable": true,
-      "id": "playground-grass-21-5",
+      "id": "playground-grass-21-4",
       "label": "Grass along the wall",
       "transform": {
         "position": {
@@ -12704,7 +13166,7 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 2,
+          "x": 1.5,
           "y": 0.25,
           "z": 0.25
         },
@@ -12733,7 +13195,7 @@
       "label": "Beaten earth of the play area",
       "transform": {
         "position": {
-          "x": 19,
+          "x": 18.5,
           "y": -0.25,
           "z": 38.25
         },
@@ -12744,9 +13206,9 @@
         }
       },
       "visual": {
-        "material": "kerb",
+        "material": "earth",
         "scale": {
-          "x": 4,
+          "x": 3,
           "y": 0.5,
           "z": 0.5
         },
@@ -12759,62 +13221,7 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 1.75,
-          "y": 0.25,
-          "z": 0.25
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "drivable-surface",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.lawn-grass",
-          "version": 1
-        }
-      },
-      "editable": true,
-      "id": "playground-sand-22-3",
-      "label": "Sandpit",
-      "transform": {
-        "position": {
-          "x": 22.75,
-          "y": -0.25,
-          "z": 38.25
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "line",
-        "scale": {
-          "x": 3.5,
-          "y": 0.5,
-          "z": 0.5
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "surface",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 2.75,
+          "x": 2.5,
           "y": 0.25,
           "z": 0.25
         },
@@ -12839,11 +13246,11 @@
         }
       },
       "editable": true,
-      "id": "playground-earth-22-4",
+      "id": "playground-earth-22-3",
       "label": "Beaten earth of the play area",
       "transform": {
         "position": {
-          "x": 27.25,
+          "x": 27.5,
           "y": -0.25,
           "z": 38.25
         },
@@ -12854,9 +13261,9 @@
         }
       },
       "visual": {
-        "material": "kerb",
+        "material": "earth",
         "scale": {
-          "x": 5.5,
+          "x": 5,
           "y": 0.5,
           "z": 0.5
         },
@@ -12894,7 +13301,7 @@
         }
       },
       "editable": true,
-      "id": "playground-grass-22-5",
+      "id": "playground-grass-22-4",
       "label": "Grass along the wall",
       "transform": {
         "position": {
@@ -12979,7 +13386,7 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 6.5,
+          "x": 1.5,
           "y": 0.25,
           "z": 0.25
         },
@@ -13008,7 +13415,7 @@
       "label": "Beaten earth of the play area",
       "transform": {
         "position": {
-          "x": 23.5,
+          "x": 18.5,
           "y": -0.25,
           "z": 38.75
         },
@@ -13019,7 +13426,887 @@
         }
       },
       "visual": {
-        "material": "kerb",
+        "material": "earth",
+        "scale": {
+          "x": 3,
+          "y": 0.5,
+          "z": 0.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "surface",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 2.5,
+          "y": 0.25,
+          "z": 0.25
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "playground-earth-23-3",
+      "label": "Beaten earth of the play area",
+      "transform": {
+        "position": {
+          "x": 27.5,
+          "y": -0.25,
+          "z": 38.75
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "earth",
+        "scale": {
+          "x": 5,
+          "y": 0.5,
+          "z": 0.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "surface",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.75,
+          "y": 0.25,
+          "z": 0.25
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.short-grass",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "playground-grass-23-4",
+      "label": "Grass along the wall",
+      "transform": {
+        "position": {
+          "x": 30.75,
+          "y": -0.25,
+          "z": 38.75
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "lawn",
+        "scale": {
+          "x": 1.5,
+          "y": 0.5,
+          "z": 0.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "surface",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.5,
+          "y": 0.25,
+          "z": 0.25
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.short-grass",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "playground-grass-24-1",
+      "label": "Grass along the wall",
+      "transform": {
+        "position": {
+          "x": 16.5,
+          "y": -0.25,
+          "z": 39.25
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "lawn",
+        "scale": {
+          "x": 1,
+          "y": 0.5,
+          "z": 0.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "surface",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 1.5,
+          "y": 0.25,
+          "z": 0.25
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "playground-earth-24-2",
+      "label": "Beaten earth of the play area",
+      "transform": {
+        "position": {
+          "x": 18.5,
+          "y": -0.25,
+          "z": 39.25
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "earth",
+        "scale": {
+          "x": 3,
+          "y": 0.5,
+          "z": 0.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "surface",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 2.5,
+          "y": 0.25,
+          "z": 0.25
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "playground-earth-24-3",
+      "label": "Beaten earth of the play area",
+      "transform": {
+        "position": {
+          "x": 27.5,
+          "y": -0.25,
+          "z": 39.25
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "earth",
+        "scale": {
+          "x": 5,
+          "y": 0.5,
+          "z": 0.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "surface",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.75,
+          "y": 0.25,
+          "z": 0.25
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.short-grass",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "playground-grass-24-4",
+      "label": "Grass along the wall",
+      "transform": {
+        "position": {
+          "x": 30.75,
+          "y": -0.25,
+          "z": 39.25
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "lawn",
+        "scale": {
+          "x": 1.5,
+          "y": 0.5,
+          "z": 0.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "surface",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.5,
+          "y": 0.25,
+          "z": 0.25
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.short-grass",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "playground-grass-25-1",
+      "label": "Grass along the wall",
+      "transform": {
+        "position": {
+          "x": 16.5,
+          "y": -0.25,
+          "z": 39.75
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "lawn",
+        "scale": {
+          "x": 1,
+          "y": 0.5,
+          "z": 0.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "surface",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 1.5,
+          "y": 0.25,
+          "z": 0.25
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "playground-earth-25-2",
+      "label": "Beaten earth of the play area",
+      "transform": {
+        "position": {
+          "x": 18.5,
+          "y": -0.25,
+          "z": 39.75
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "earth",
+        "scale": {
+          "x": 3,
+          "y": 0.5,
+          "z": 0.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "surface",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 2.5,
+          "y": 0.25,
+          "z": 0.25
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "playground-earth-25-3",
+      "label": "Beaten earth of the play area",
+      "transform": {
+        "position": {
+          "x": 27.5,
+          "y": -0.25,
+          "z": 39.75
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "earth",
+        "scale": {
+          "x": 5,
+          "y": 0.5,
+          "z": 0.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "surface",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.75,
+          "y": 0.25,
+          "z": 0.25
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.short-grass",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "playground-grass-25-4",
+      "label": "Grass along the wall",
+      "transform": {
+        "position": {
+          "x": 30.75,
+          "y": -0.25,
+          "z": 39.75
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "lawn",
+        "scale": {
+          "x": 1.5,
+          "y": 0.5,
+          "z": 0.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "surface",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.5,
+          "y": 0.25,
+          "z": 0.25
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.short-grass",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "playground-grass-26-1",
+      "label": "Grass along the wall",
+      "transform": {
+        "position": {
+          "x": 16.5,
+          "y": -0.25,
+          "z": 40.25
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "lawn",
+        "scale": {
+          "x": 1,
+          "y": 0.5,
+          "z": 0.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "surface",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 1.5,
+          "y": 0.25,
+          "z": 0.25
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "playground-earth-26-2",
+      "label": "Beaten earth of the play area",
+      "transform": {
+        "position": {
+          "x": 18.5,
+          "y": -0.25,
+          "z": 40.25
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "earth",
+        "scale": {
+          "x": 3,
+          "y": 0.5,
+          "z": 0.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "surface",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 2.5,
+          "y": 0.25,
+          "z": 0.25
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "playground-earth-26-3",
+      "label": "Beaten earth of the play area",
+      "transform": {
+        "position": {
+          "x": 27.5,
+          "y": -0.25,
+          "z": 40.25
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "earth",
+        "scale": {
+          "x": 5,
+          "y": 0.5,
+          "z": 0.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "surface",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.75,
+          "y": 0.25,
+          "z": 0.25
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.short-grass",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "playground-grass-26-4",
+      "label": "Grass along the wall",
+      "transform": {
+        "position": {
+          "x": 30.75,
+          "y": -0.25,
+          "z": 40.25
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "lawn",
+        "scale": {
+          "x": 1.5,
+          "y": 0.5,
+          "z": 0.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "surface",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.5,
+          "y": 0.25,
+          "z": 0.25
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.short-grass",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "playground-grass-27-1",
+      "label": "Grass along the wall",
+      "transform": {
+        "position": {
+          "x": 16.5,
+          "y": -0.25,
+          "z": 40.75
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "lawn",
+        "scale": {
+          "x": 1,
+          "y": 0.5,
+          "z": 0.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "surface",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 6.5,
+          "y": 0.25,
+          "z": 0.25
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "playground-earth-27-2",
+      "label": "Beaten earth of the play area",
+      "transform": {
+        "position": {
+          "x": 23.5,
+          "y": -0.25,
+          "z": 40.75
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "earth",
         "scale": {
           "x": 13,
           "y": 0.5,
@@ -13059,13 +14346,13 @@
         }
       },
       "editable": true,
-      "id": "playground-grass-23-3",
+      "id": "playground-grass-27-3",
       "label": "Grass along the wall",
       "transform": {
         "position": {
           "x": 30.75,
           "y": -0.25,
-          "z": 38.75
+          "z": 40.75
         },
         "rotation": {
           "x": 0,
@@ -13085,41 +14372,44 @@
     },
     {
       "availability": "standard",
-      "category": "surface",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 7.75,
-          "y": 0.25,
-          "z": 0.25
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "drivable-surface",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.short-grass",
-          "version": 1
-        }
-      },
+      "category": "marker",
+      "collision": null,
       "editable": true,
-      "id": "playground-grass-24-1",
-      "label": "Grass along the wall",
+      "id": "playground-earth-sheet-1",
+      "label": "Beaten earth of the play area",
       "transform": {
         "position": {
-          "x": 23.75,
-          "y": -0.25,
+          "x": 23.5,
+          "y": 0.001,
+          "z": 33
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "earth",
+        "scale": {
+          "x": 13,
+          "y": 0.002,
+          "z": 9
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-earth-sheet-2",
+      "label": "Beaten earth of the play area",
+      "transform": {
+        "position": {
+          "x": 18.5,
+          "y": 0.001,
           "z": 39.25
         },
         "rotation": {
@@ -13129,53 +14419,27 @@
         }
       },
       "visual": {
-        "material": "lawn",
+        "material": "earth",
         "scale": {
-          "x": 15.5,
-          "y": 0.5,
-          "z": 0.5
+          "x": 3,
+          "y": 0.002,
+          "z": 3.5
         },
         "shape": "box"
       }
     },
     {
       "availability": "standard",
-      "category": "surface",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 7.75,
-          "y": 0.25,
-          "z": 0.25
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "drivable-surface",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.short-grass",
-          "version": 1
-        }
-      },
+      "category": "marker",
+      "collision": null,
       "editable": true,
-      "id": "playground-grass-25-1",
-      "label": "Grass along the wall",
+      "id": "playground-earth-sheet-3",
+      "label": "Beaten earth of the play area",
       "transform": {
         "position": {
-          "x": 23.75,
-          "y": -0.25,
-          "z": 39.75
+          "x": 27.5,
+          "y": 0.001,
+          "z": 39.25
         },
         "rotation": {
           "x": 0,
@@ -13184,107 +14448,26 @@
         }
       },
       "visual": {
-        "material": "lawn",
+        "material": "earth",
         "scale": {
-          "x": 15.5,
-          "y": 0.5,
-          "z": 0.5
+          "x": 5,
+          "y": 0.002,
+          "z": 3.5
         },
         "shape": "box"
       }
     },
     {
       "availability": "standard",
-      "category": "surface",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 7.75,
-          "y": 0.25,
-          "z": 0.25
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "drivable-surface",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.short-grass",
-          "version": 1
-        }
-      },
+      "category": "marker",
+      "collision": null,
       "editable": true,
-      "id": "playground-grass-26-1",
-      "label": "Grass along the wall",
+      "id": "playground-earth-sheet-4",
+      "label": "Beaten earth of the play area",
       "transform": {
         "position": {
-          "x": 23.75,
-          "y": -0.25,
-          "z": 40.25
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "lawn",
-        "scale": {
-          "x": 15.5,
-          "y": 0.5,
-          "z": 0.5
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "surface",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 7.75,
-          "y": 0.25,
-          "z": 0.25
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "drivable-surface",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.short-grass",
-          "version": 1
-        }
-      },
-      "editable": true,
-      "id": "playground-grass-27-1",
-      "label": "Grass along the wall",
-      "transform": {
-        "position": {
-          "x": 23.75,
-          "y": -0.25,
+          "x": 22.5,
+          "y": 0.001,
           "z": 40.75
         },
         "rotation": {
@@ -13294,11 +14477,1353 @@
         }
       },
       "visual": {
-        "material": "lawn",
+        "material": "earth",
         "scale": {
-          "x": 15.5,
-          "y": 0.5,
+          "x": 5,
+          "y": 0.002,
           "z": 0.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-earth-sheet-5",
+      "label": "Beaten earth of the play area",
+      "transform": {
+        "position": {
+          "x": 30.75,
+          "y": 0.001,
+          "z": 28.75
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "earth",
+        "scale": {
+          "x": 1.5,
+          "y": 0.002,
+          "z": 2.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-earth-sheet-6",
+      "label": "Beaten earth of the play area",
+      "transform": {
+        "position": {
+          "x": 29.5,
+          "y": 0.001,
+          "z": 28
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "earth",
+        "scale": {
+          "x": 1,
+          "y": 0.002,
+          "z": 1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-path-north",
+      "label": "Flagged footpath",
+      "transform": {
+        "position": {
+          "x": 23.9,
+          "y": 0.002,
+          "z": 28.7
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "concrete",
+        "scale": {
+          "x": 15.2,
+          "y": 0.004,
+          "z": 1.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-path-west",
+      "label": "Flagged footpath",
+      "transform": {
+        "position": {
+          "x": 17.2,
+          "y": 0.004,
+          "z": 30.15
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "concrete",
+        "scale": {
+          "x": 1.8,
+          "y": 0.008,
+          "z": 4.7
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-path-apron",
+      "label": "Flagged footpath",
+      "transform": {
+        "position": {
+          "x": 16.05,
+          "y": 0.002,
+          "z": 34
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "concrete",
+        "scale": {
+          "x": 4.1,
+          "y": 0.004,
+          "z": 3
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-path-slant",
+      "label": "Flagged footpath",
+      "transform": {
+        "position": {
+          "x": 31.71967,
+          "y": 0.004,
+          "z": 27.28033
+        },
+        "rotation": {
+          "x": 0,
+          "y": -135,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "concrete",
+        "scale": {
+          "x": 3.62132,
+          "y": 0.008,
+          "z": 3
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 1.25,
+          "y": 0.25,
+          "z": 0.125
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "playground-sandpit-sleeper-1",
+      "label": "Sleeper edging the sandpit",
+      "transform": {
+        "position": {
+          "x": 21.25,
+          "y": -0.25,
+          "z": 37.625
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 2.5,
+          "y": 0.5,
+          "z": 0.25
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 1.25,
+          "y": 0.25,
+          "z": 0.125
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "playground-sandpit-sleeper-2",
+      "label": "Sleeper edging the sandpit",
+      "transform": {
+        "position": {
+          "x": 23.75,
+          "y": -0.25,
+          "z": 37.625
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 2.5,
+          "y": 0.5,
+          "z": 0.25
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 1.25,
+          "y": 0.25,
+          "z": 0.125
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "playground-sandpit-sleeper-3",
+      "label": "Sleeper edging the sandpit",
+      "transform": {
+        "position": {
+          "x": 21.25,
+          "y": -0.25,
+          "z": 40.375
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 2.5,
+          "y": 0.5,
+          "z": 0.25
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 1.25,
+          "y": 0.25,
+          "z": 0.125
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "playground-sandpit-sleeper-4",
+      "label": "Sleeper edging the sandpit",
+      "transform": {
+        "position": {
+          "x": 23.75,
+          "y": -0.25,
+          "z": 40.375
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 2.5,
+          "y": 0.5,
+          "z": 0.25
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.125,
+          "y": 0.25,
+          "z": 1.25
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "playground-sandpit-sleeper-5",
+      "label": "Sleeper edging the sandpit",
+      "transform": {
+        "position": {
+          "x": 20.125,
+          "y": -0.25,
+          "z": 39
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.25,
+          "y": 0.5,
+          "z": 2.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.125,
+          "y": 0.25,
+          "z": 1.25
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "playground-sandpit-sleeper-6",
+      "label": "Sleeper edging the sandpit",
+      "transform": {
+        "position": {
+          "x": 24.875,
+          "y": -0.25,
+          "z": 39
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.25,
+          "y": 0.5,
+          "z": 2.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "surface",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 2.25,
+          "y": 0.235,
+          "z": 1.25
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.sand",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "playground-sandpit",
+      "label": "Sandpit",
+      "transform": {
+        "position": {
+          "x": 22.5,
+          "y": -0.265,
+          "z": 39
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "sand",
+        "scale": {
+          "x": 4.5,
+          "y": 0.47,
+          "z": 2.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-sandpit-joint-1",
+      "label": "Soil in a joint between sleepers",
+      "transform": {
+        "position": {
+          "x": 22.5,
+          "y": 0.002,
+          "z": 37.625
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "mulch",
+        "scale": {
+          "x": 0.012,
+          "y": 0.004,
+          "z": 0.25
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-sandpit-joint-2",
+      "label": "Soil in a joint between sleepers",
+      "transform": {
+        "position": {
+          "x": 22.5,
+          "y": 0.002,
+          "z": 40.375
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "mulch",
+        "scale": {
+          "x": 0.012,
+          "y": 0.004,
+          "z": 0.25
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-sandpit-joint-3",
+      "label": "Soil in a joint between sleepers",
+      "transform": {
+        "position": {
+          "x": 20.125,
+          "y": 0.002,
+          "z": 37.75
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "mulch",
+        "scale": {
+          "x": 0.25,
+          "y": 0.004,
+          "z": 0.012
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-sandpit-joint-4",
+      "label": "Soil in a joint between sleepers",
+      "transform": {
+        "position": {
+          "x": 20.125,
+          "y": 0.002,
+          "z": 40.25
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "mulch",
+        "scale": {
+          "x": 0.25,
+          "y": 0.004,
+          "z": 0.012
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-sandpit-joint-5",
+      "label": "Soil in a joint between sleepers",
+      "transform": {
+        "position": {
+          "x": 24.875,
+          "y": 0.002,
+          "z": 37.75
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "mulch",
+        "scale": {
+          "x": 0.25,
+          "y": 0.004,
+          "z": 0.012
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-sandpit-joint-6",
+      "label": "Soil in a joint between sleepers",
+      "transform": {
+        "position": {
+          "x": 24.875,
+          "y": 0.002,
+          "z": 40.25
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "mulch",
+        "scale": {
+          "x": 0.25,
+          "y": 0.004,
+          "z": 0.012
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-hopscotch-1-north",
+      "label": "Hopscotch chalked on the footpath",
+      "transform": {
+        "position": {
+          "x": 23.817833,
+          "y": 0.006,
+          "z": 28.514399
+        },
+        "rotation": {
+          "x": 0,
+          "y": 2,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "line",
+        "scale": {
+          "x": 0.48,
+          "y": 0.004,
+          "z": 0.03
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-hopscotch-1-south",
+      "label": "Hopscotch chalked on the footpath",
+      "transform": {
+        "position": {
+          "x": 23.833538,
+          "y": 0.006,
+          "z": 28.964125
+        },
+        "rotation": {
+          "x": 0,
+          "y": 2,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "line",
+        "scale": {
+          "x": 0.48,
+          "y": 0.004,
+          "z": 0.03
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-hopscotch-1-edge",
+      "label": "Hopscotch chalked on the footpath",
+      "transform": {
+        "position": {
+          "x": 23.600822,
+          "y": 0.006,
+          "z": 28.747114
+        },
+        "rotation": {
+          "x": 0,
+          "y": 2,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "line",
+        "scale": {
+          "x": 0.03,
+          "y": 0.004,
+          "z": 0.48
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-hopscotch-2-north",
+      "label": "Hopscotch chalked on the footpath",
+      "transform": {
+        "position": {
+          "x": 24.267559,
+          "y": 0.006,
+          "z": 28.498694
+        },
+        "rotation": {
+          "x": 0,
+          "y": 2,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "line",
+        "scale": {
+          "x": 0.48,
+          "y": 0.004,
+          "z": 0.03
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-hopscotch-2-south",
+      "label": "Hopscotch chalked on the footpath",
+      "transform": {
+        "position": {
+          "x": 24.283264,
+          "y": 0.006,
+          "z": 28.94842
+        },
+        "rotation": {
+          "x": 0,
+          "y": 2,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "line",
+        "scale": {
+          "x": 0.48,
+          "y": 0.004,
+          "z": 0.03
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-hopscotch-2-edge",
+      "label": "Hopscotch chalked on the footpath",
+      "transform": {
+        "position": {
+          "x": 24.050548,
+          "y": 0.006,
+          "z": 28.73141
+        },
+        "rotation": {
+          "x": 0,
+          "y": 2,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "line",
+        "scale": {
+          "x": 0.03,
+          "y": 0.004,
+          "z": 0.48
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-hopscotch-3-north",
+      "label": "Hopscotch chalked on the footpath",
+      "transform": {
+        "position": {
+          "x": 24.717285,
+          "y": 0.006,
+          "z": 28.482989
+        },
+        "rotation": {
+          "x": 0,
+          "y": 2,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "line",
+        "scale": {
+          "x": 0.48,
+          "y": 0.004,
+          "z": 0.03
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-hopscotch-3-south",
+      "label": "Hopscotch chalked on the footpath",
+      "transform": {
+        "position": {
+          "x": 24.732989,
+          "y": 0.006,
+          "z": 28.932715
+        },
+        "rotation": {
+          "x": 0,
+          "y": 2,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "line",
+        "scale": {
+          "x": 0.48,
+          "y": 0.004,
+          "z": 0.03
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-hopscotch-3-edge",
+      "label": "Hopscotch chalked on the footpath",
+      "transform": {
+        "position": {
+          "x": 24.500274,
+          "y": 0.006,
+          "z": 28.715705
+        },
+        "rotation": {
+          "x": 0,
+          "y": 2,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "line",
+        "scale": {
+          "x": 0.03,
+          "y": 0.004,
+          "z": 0.48
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-hopscotch-4-north",
+      "label": "Hopscotch chalked on the footpath",
+      "transform": {
+        "position": {
+          "x": 25.159158,
+          "y": 0.006,
+          "z": 28.242422
+        },
+        "rotation": {
+          "x": 0,
+          "y": 2,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "line",
+        "scale": {
+          "x": 0.48,
+          "y": 0.004,
+          "z": 0.03
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-hopscotch-4-south",
+      "label": "Hopscotch chalked on the footpath",
+      "transform": {
+        "position": {
+          "x": 25.190568,
+          "y": 0.006,
+          "z": 29.141873
+        },
+        "rotation": {
+          "x": 0,
+          "y": 2,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "line",
+        "scale": {
+          "x": 0.48,
+          "y": 0.004,
+          "z": 0.03
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-hopscotch-4-middle",
+      "label": "Hopscotch chalked on the footpath",
+      "transform": {
+        "position": {
+          "x": 25.174863,
+          "y": 0.006,
+          "z": 28.692148
+        },
+        "rotation": {
+          "x": 0,
+          "y": 2,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "line",
+        "scale": {
+          "x": 0.48,
+          "y": 0.004,
+          "z": 0.03
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-hopscotch-4-edge",
+      "label": "Hopscotch chalked on the footpath",
+      "transform": {
+        "position": {
+          "x": 24.95,
+          "y": 0.006,
+          "z": 28.7
+        },
+        "rotation": {
+          "x": 0,
+          "y": 2,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "line",
+        "scale": {
+          "x": 0.03,
+          "y": 0.004,
+          "z": 0.93
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-hopscotch-5-north",
+      "label": "Hopscotch chalked on the footpath",
+      "transform": {
+        "position": {
+          "x": 25.616736,
+          "y": 0.006,
+          "z": 28.45158
+        },
+        "rotation": {
+          "x": 0,
+          "y": 2,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "line",
+        "scale": {
+          "x": 0.48,
+          "y": 0.004,
+          "z": 0.03
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-hopscotch-5-south",
+      "label": "Hopscotch chalked on the footpath",
+      "transform": {
+        "position": {
+          "x": 25.632441,
+          "y": 0.006,
+          "z": 28.901306
+        },
+        "rotation": {
+          "x": 0,
+          "y": 2,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "line",
+        "scale": {
+          "x": 0.48,
+          "y": 0.004,
+          "z": 0.03
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-hopscotch-5-edge",
+      "label": "Hopscotch chalked on the footpath",
+      "transform": {
+        "position": {
+          "x": 25.399726,
+          "y": 0.006,
+          "z": 28.684295
+        },
+        "rotation": {
+          "x": 0,
+          "y": 2,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "line",
+        "scale": {
+          "x": 0.03,
+          "y": 0.004,
+          "z": 0.93
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-hopscotch-6-north",
+      "label": "Hopscotch chalked on the footpath",
+      "transform": {
+        "position": {
+          "x": 26.05861,
+          "y": 0.006,
+          "z": 28.211012
+        },
+        "rotation": {
+          "x": 0,
+          "y": 2,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "line",
+        "scale": {
+          "x": 0.48,
+          "y": 0.004,
+          "z": 0.03
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-hopscotch-6-south",
+      "label": "Hopscotch chalked on the footpath",
+      "transform": {
+        "position": {
+          "x": 26.090019,
+          "y": 0.006,
+          "z": 29.110464
+        },
+        "rotation": {
+          "x": 0,
+          "y": 2,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "line",
+        "scale": {
+          "x": 0.48,
+          "y": 0.004,
+          "z": 0.03
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-hopscotch-6-middle",
+      "label": "Hopscotch chalked on the footpath",
+      "transform": {
+        "position": {
+          "x": 26.074315,
+          "y": 0.006,
+          "z": 28.660738
+        },
+        "rotation": {
+          "x": 0,
+          "y": 2,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "line",
+        "scale": {
+          "x": 0.48,
+          "y": 0.004,
+          "z": 0.03
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-hopscotch-6-edge",
+      "label": "Hopscotch chalked on the footpath",
+      "transform": {
+        "position": {
+          "x": 25.849452,
+          "y": 0.006,
+          "z": 28.66859
+        },
+        "rotation": {
+          "x": 0,
+          "y": 2,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "line",
+        "scale": {
+          "x": 0.03,
+          "y": 0.004,
+          "z": 0.93
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-hopscotch-end",
+      "label": "Hopscotch chalked on the footpath",
+      "transform": {
+        "position": {
+          "x": 26.299178,
+          "y": 0.006,
+          "z": 28.652886
+        },
+        "rotation": {
+          "x": 0,
+          "y": 2,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "line",
+        "scale": {
+          "x": 0.03,
+          "y": 0.004,
+          "z": 0.93
         },
         "shape": "box"
       }
@@ -13335,6 +15860,7 @@
       },
       "editable": true,
       "id": "playground-wall-north",
+      "kit": "yard-wall",
       "label": "Yard wall",
       "transform": {
         "position": {
@@ -13390,6 +15916,7 @@
       },
       "editable": true,
       "id": "playground-wall-east",
+      "kit": "yard-wall",
       "label": "Yard wall",
       "transform": {
         "position": {
@@ -13445,6 +15972,7 @@
       },
       "editable": true,
       "id": "playground-wall-south",
+      "kit": "yard-wall",
       "label": "Yard wall",
       "transform": {
         "position": {
@@ -13500,6 +16028,7 @@
       },
       "editable": true,
       "id": "playground-wall-west-north",
+      "kit": "yard-wall",
       "label": "Yard wall",
       "transform": {
         "position": {
@@ -13555,6 +16084,7 @@
       },
       "editable": true,
       "id": "playground-wall-west-south",
+      "kit": "yard-wall",
       "label": "Yard wall",
       "transform": {
         "position": {
@@ -13610,6 +16140,7 @@
       },
       "editable": true,
       "id": "playground-exit-wall-north",
+      "kit": "yard-wall",
       "label": "Yard wall",
       "transform": {
         "position": {
@@ -13665,6 +16196,7 @@
       },
       "editable": true,
       "id": "playground-exit-wall-south",
+      "kit": "yard-wall",
       "label": "Yard wall",
       "transform": {
         "position": {
@@ -13721,6 +16253,7 @@
       "editable": true,
       "id": "playground-shed",
       "label": "Games shed",
+      "model": "games-shed",
       "transform": {
         "position": {
           "x": 30.6,
@@ -13729,12 +16262,12 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 180,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "kerb",
         "scale": {
           "x": 1.4,
           "y": 2,
@@ -13818,11 +16351,41 @@
         }
       },
       "visual": {
-        "material": "verge",
+        "material": "mulch",
         "scale": {
           "x": 7.98,
           "y": 0.01,
           "z": 1.38
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-bed-north-planting",
+      "label": "Kitchen garden planting",
+      "model": "bed-planting",
+      "transform": {
+        "position": {
+          "x": 22.15,
+          "y": 1.085,
+          "z": 30.35
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 7.9,
+          "y": 1.65,
+          "z": 1.3
         },
         "shape": "box"
       }
@@ -13902,11 +16465,41 @@
         }
       },
       "visual": {
-        "material": "verge",
+        "material": "mulch",
         "scale": {
           "x": 1.28,
           "y": 0.01,
           "z": 0.48
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-bed-east-planting",
+      "label": "Herbs",
+      "model": "bed-herbs",
+      "transform": {
+        "position": {
+          "x": 26.9,
+          "y": 0.485,
+          "z": 29.9
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.25,
+          "y": 0.45,
+          "z": 0.44
         },
         "shape": "box"
       }
@@ -13986,11 +16579,71 @@
         }
       },
       "visual": {
-        "material": "verge",
+        "material": "mulch",
         "scale": {
           "x": 0.48,
           "y": 0.01,
           "z": 1.48
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-bed-west-planting",
+      "label": "Herbs",
+      "model": "bed-herbs",
+      "transform": {
+        "position": {
+          "x": 18.4,
+          "y": 0.485,
+          "z": 31.9
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.25,
+          "y": 0.45,
+          "z": 0.44
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-climbing-frame",
+      "label": "Climbing frame",
+      "model": "climbing-frame",
+      "transform": {
+        "position": {
+          "x": 23.3,
+          "y": 0.9,
+          "z": 34.775
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.4,
+          "y": 1.8,
+          "z": 7.4
         },
         "shape": "box"
       }
@@ -14029,6 +16682,7 @@
       "id": "playground-tower-north",
       "label": "Climbing frame tower, high enough to drive under",
       "overhead": true,
+      "part": true,
       "transform": {
         "position": {
           "x": 23.3,
@@ -14084,6 +16738,7 @@
       "editable": true,
       "id": "playground-tower-north-leg-1",
       "label": "Tower leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 22.75,
@@ -14101,35 +16756,6 @@
         "scale": {
           "x": 0.1,
           "y": 0.8,
-          "z": 0.1
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "playground-tower-north-post-1",
-      "label": "Tower rail post",
-      "transform": {
-        "position": {
-          "x": 22.75,
-          "y": 1.25,
-          "z": 31.2
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "timber",
-        "scale": {
-          "x": 0.1,
-          "y": 0.7,
           "z": 0.1
         },
         "shape": "box"
@@ -14168,6 +16794,7 @@
       "editable": true,
       "id": "playground-tower-north-leg-2",
       "label": "Tower leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 22.75,
@@ -14185,35 +16812,6 @@
         "scale": {
           "x": 0.1,
           "y": 0.8,
-          "z": 0.1
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "playground-tower-north-post-2",
-      "label": "Tower rail post",
-      "transform": {
-        "position": {
-          "x": 22.75,
-          "y": 1.25,
-          "z": 32.3
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "timber",
-        "scale": {
-          "x": 0.1,
-          "y": 0.7,
           "z": 0.1
         },
         "shape": "box"
@@ -14252,6 +16850,7 @@
       "editable": true,
       "id": "playground-tower-north-leg-3",
       "label": "Tower leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 23.85,
@@ -14269,35 +16868,6 @@
         "scale": {
           "x": 0.1,
           "y": 0.8,
-          "z": 0.1
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "playground-tower-north-post-3",
-      "label": "Tower rail post",
-      "transform": {
-        "position": {
-          "x": 23.85,
-          "y": 1.25,
-          "z": 31.2
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "timber",
-        "scale": {
-          "x": 0.1,
-          "y": 0.7,
           "z": 0.1
         },
         "shape": "box"
@@ -14336,6 +16906,7 @@
       "editable": true,
       "id": "playground-tower-north-leg-4",
       "label": "Tower leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 23.85,
@@ -14353,35 +16924,6 @@
         "scale": {
           "x": 0.1,
           "y": 0.8,
-          "z": 0.1
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "playground-tower-north-post-4",
-      "label": "Tower rail post",
-      "transform": {
-        "position": {
-          "x": 23.85,
-          "y": 1.25,
-          "z": 32.3
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "timber",
-        "scale": {
-          "x": 0.1,
-          "y": 0.7,
           "z": 0.1
         },
         "shape": "box"
@@ -14421,6 +16963,7 @@
       "id": "playground-tower-south",
       "label": "Climbing frame tower, high enough to drive under",
       "overhead": true,
+      "part": true,
       "transform": {
         "position": {
           "x": 23.3,
@@ -14476,6 +17019,7 @@
       "editable": true,
       "id": "playground-tower-south-leg-1",
       "label": "Tower leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 22.75,
@@ -14493,35 +17037,6 @@
         "scale": {
           "x": 0.1,
           "y": 0.8,
-          "z": 0.1
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "playground-tower-south-post-1",
-      "label": "Tower rail post",
-      "transform": {
-        "position": {
-          "x": 22.75,
-          "y": 1.25,
-          "z": 35.246464
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "timber",
-        "scale": {
-          "x": 0.1,
-          "y": 0.7,
           "z": 0.1
         },
         "shape": "box"
@@ -14560,6 +17075,7 @@
       "editable": true,
       "id": "playground-tower-south-leg-2",
       "label": "Tower leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 22.75,
@@ -14577,35 +17093,6 @@
         "scale": {
           "x": 0.1,
           "y": 0.8,
-          "z": 0.1
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "playground-tower-south-post-2",
-      "label": "Tower rail post",
-      "transform": {
-        "position": {
-          "x": 22.75,
-          "y": 1.25,
-          "z": 36.346464
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "timber",
-        "scale": {
-          "x": 0.1,
-          "y": 0.7,
           "z": 0.1
         },
         "shape": "box"
@@ -14644,6 +17131,7 @@
       "editable": true,
       "id": "playground-tower-south-leg-3",
       "label": "Tower leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 23.85,
@@ -14661,35 +17149,6 @@
         "scale": {
           "x": 0.1,
           "y": 0.8,
-          "z": 0.1
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "playground-tower-south-post-3",
-      "label": "Tower rail post",
-      "transform": {
-        "position": {
-          "x": 23.85,
-          "y": 1.25,
-          "z": 35.246464
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "timber",
-        "scale": {
-          "x": 0.1,
-          "y": 0.7,
           "z": 0.1
         },
         "shape": "box"
@@ -14728,6 +17187,7 @@
       "editable": true,
       "id": "playground-tower-south-leg-4",
       "label": "Tower leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 23.85,
@@ -14745,35 +17205,6 @@
         "scale": {
           "x": 0.1,
           "y": 0.8,
-          "z": 0.1
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "playground-tower-south-post-4",
-      "label": "Tower rail post",
-      "transform": {
-        "position": {
-          "x": 23.85,
-          "y": 1.25,
-          "z": 36.346464
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "timber",
-        "scale": {
-          "x": 0.1,
-          "y": 0.7,
           "z": 0.1
         },
         "shape": "box"
@@ -14813,6 +17244,7 @@
       "id": "playground-bridge",
       "label": "Rope bridge, 0.9 m up: the race passes under it",
       "overhead": true,
+      "part": true,
       "transform": {
         "position": {
           "x": 23.3,
@@ -14830,64 +17262,6 @@
         "scale": {
           "x": 0.8,
           "y": 0.1,
-          "z": 2.846464
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "playground-bridge-rope-east",
-      "label": "Bridge rope",
-      "transform": {
-        "position": {
-          "x": 23.7,
-          "y": 1.42,
-          "z": 33.773232
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "steel",
-        "scale": {
-          "x": 0.04,
-          "y": 0.04,
-          "z": 2.846464
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "playground-bridge-rope-west",
-      "label": "Bridge rope",
-      "transform": {
-        "position": {
-          "x": 22.9,
-          "y": 1.42,
-          "z": 33.773232
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "steel",
-        "scale": {
-          "x": 0.04,
-          "y": 0.04,
           "z": 2.846464
         },
         "shape": "box"
@@ -14926,6 +17300,7 @@
       "editable": true,
       "id": "playground-slide",
       "label": "Slide",
+      "part": true,
       "transform": {
         "position": {
           "x": 23.3,
@@ -14953,12 +17328,13 @@
       "category": "marker",
       "collision": null,
       "editable": true,
-      "id": "playground-swing-beam",
-      "label": "Swing set beam",
+      "id": "playground-swing-set",
+      "label": "Swing set",
+      "model": "swing-set",
       "transform": {
         "position": {
           "x": 20.4,
-          "y": 2.1,
+          "y": 1.125,
           "z": 34
         },
         "rotation": {
@@ -14968,11 +17344,11 @@
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "kerb",
         "scale": {
-          "x": 3,
-          "y": 0.12,
-          "z": 0.12
+          "x": 3.3,
+          "y": 2.25,
+          "z": 2.3
         },
         "shape": "box"
       }
@@ -15010,6 +17386,7 @@
       "editable": true,
       "id": "playground-swing-leg-west-north",
       "label": "Swing set leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 18.9,
@@ -15065,6 +17442,7 @@
       "editable": true,
       "id": "playground-swing-leg-west-south",
       "label": "Swing set leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 18.9,
@@ -15120,6 +17498,7 @@
       "editable": true,
       "id": "playground-swing-leg-east-north",
       "label": "Swing set leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 21.9,
@@ -15175,6 +17554,7 @@
       "editable": true,
       "id": "playground-swing-leg-east-south",
       "label": "Swing set leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 21.9,
@@ -15202,13 +17582,14 @@
       "category": "marker",
       "collision": null,
       "editable": true,
-      "id": "playground-swing-1-seat",
-      "label": "Swing seat, 0.45 m up",
+      "id": "playground-seesaw-model",
+      "label": "Seesaw",
+      "model": "seesaw",
       "transform": {
         "position": {
-          "x": 19.6,
-          "y": 0.47,
-          "z": 34
+          "x": 27.7,
+          "y": 0.575,
+          "z": 35.6
         },
         "rotation": {
           "x": 0,
@@ -15217,243 +17598,11 @@
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "kerb",
         "scale": {
-          "x": 0.44,
-          "y": 0.04,
-          "z": 0.18
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "playground-swing-1-chain-east",
-      "label": "Swing chain",
-      "transform": {
-        "position": {
-          "x": 19.8,
-          "y": 1.265,
-          "z": 34
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "steel",
-        "scale": {
-          "x": 0.02,
-          "y": 1.55,
-          "z": 0.02
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "playground-swing-1-chain-west",
-      "label": "Swing chain",
-      "transform": {
-        "position": {
-          "x": 19.4,
-          "y": 1.265,
-          "z": 34
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "steel",
-        "scale": {
-          "x": 0.02,
-          "y": 1.55,
-          "z": 0.02
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "playground-swing-2-seat",
-      "label": "Swing seat, 0.45 m up",
-      "transform": {
-        "position": {
-          "x": 20.4,
-          "y": 0.47,
-          "z": 34
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "line",
-        "scale": {
-          "x": 0.44,
-          "y": 0.04,
-          "z": 0.18
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "playground-swing-2-chain-east",
-      "label": "Swing chain",
-      "transform": {
-        "position": {
-          "x": 20.6,
-          "y": 1.265,
-          "z": 34
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "steel",
-        "scale": {
-          "x": 0.02,
-          "y": 1.55,
-          "z": 0.02
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "playground-swing-2-chain-west",
-      "label": "Swing chain",
-      "transform": {
-        "position": {
-          "x": 20.2,
-          "y": 1.265,
-          "z": 34
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "steel",
-        "scale": {
-          "x": 0.02,
-          "y": 1.55,
-          "z": 0.02
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "playground-swing-3-seat",
-      "label": "Swing seat, 0.45 m up",
-      "transform": {
-        "position": {
-          "x": 21.2,
-          "y": 0.47,
-          "z": 34
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "timber",
-        "scale": {
-          "x": 0.44,
-          "y": 0.04,
-          "z": 0.18
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "playground-swing-3-chain-east",
-      "label": "Swing chain",
-      "transform": {
-        "position": {
-          "x": 21.4,
-          "y": 1.265,
-          "z": 34
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "steel",
-        "scale": {
-          "x": 0.02,
-          "y": 1.55,
-          "z": 0.02
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "playground-swing-3-chain-west",
-      "label": "Swing chain",
-      "transform": {
-        "position": {
-          "x": 21,
-          "y": 1.265,
-          "z": 34
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "steel",
-        "scale": {
-          "x": 0.02,
-          "y": 1.55,
-          "z": 0.02
+          "x": 0.5,
+          "y": 1.15,
+          "z": 3.1
         },
         "shape": "box"
       }
@@ -15491,6 +17640,7 @@
       "editable": true,
       "id": "playground-seesaw-pivot",
       "label": "Seesaw pivot",
+      "part": true,
       "transform": {
         "position": {
           "x": 27.7,
@@ -15545,7 +17695,8 @@
       },
       "editable": true,
       "id": "playground-seesaw",
-      "label": "Seesaw",
+      "label": "Seesaw plank",
+      "part": true,
       "transform": {
         "position": {
           "x": 27.7,
@@ -15564,6 +17715,36 @@
           "x": 0.24,
           "y": 0.1,
           "z": 3
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-bench-north",
+      "label": "Bench",
+      "model": "bench",
+      "transform": {
+        "position": {
+          "x": 21.5,
+          "y": 0.225,
+          "z": 27.67
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.8,
+          "y": 0.45,
+          "z": 0.3
         },
         "shape": "box"
       }
@@ -15602,6 +17783,7 @@
       "id": "playground-bench-north-seat",
       "label": "Bench seat, high enough to drive under",
       "overhead": true,
+      "part": true,
       "transform": {
         "position": {
           "x": 21.5,
@@ -15657,6 +17839,7 @@
       "editable": true,
       "id": "playground-bench-north-leg-1",
       "label": "Bench leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 20.65,
@@ -15712,6 +17895,7 @@
       "editable": true,
       "id": "playground-bench-north-leg-2",
       "label": "Bench leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 22.35,
@@ -15729,6 +17913,36 @@
         "scale": {
           "x": 0.1,
           "y": 0.35,
+          "z": 0.3
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "playground-bench-south",
+      "label": "Bench",
+      "model": "bench",
+      "transform": {
+        "position": {
+          "x": 26.5,
+          "y": 0.225,
+          "z": 40.65
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.8,
+          "y": 0.45,
           "z": 0.3
         },
         "shape": "box"
@@ -15768,6 +17982,7 @@
       "id": "playground-bench-south-seat",
       "label": "Bench seat, high enough to drive under",
       "overhead": true,
+      "part": true,
       "transform": {
         "position": {
           "x": 26.5,
@@ -15823,6 +18038,7 @@
       "editable": true,
       "id": "playground-bench-south-leg-1",
       "label": "Bench leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 25.65,
@@ -15878,6 +18094,7 @@
       "editable": true,
       "id": "playground-bench-south-leg-2",
       "label": "Bench leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 27.35,
@@ -15906,7 +18123,7 @@
       "collision": null,
       "editable": true,
       "id": "playground-arrow-1",
-      "label": "Arrow scratched in the earth",
+      "label": "Arrow of powdered chalk",
       "transform": {
         "position": {
           "x": 27.050253,
@@ -15935,7 +18152,7 @@
       "collision": null,
       "editable": true,
       "id": "playground-arrow-1-north",
-      "label": "Arrow scratched in the earth",
+      "label": "Arrow of powdered chalk",
       "transform": {
         "position": {
           "x": 26.71413,
@@ -15964,7 +18181,7 @@
       "collision": null,
       "editable": true,
       "id": "playground-arrow-1-south",
-      "label": "Arrow scratched in the earth",
+      "label": "Arrow of powdered chalk",
       "transform": {
         "position": {
           "x": 26.895938,
@@ -15993,7 +18210,7 @@
       "collision": null,
       "editable": true,
       "id": "playground-arrow-2",
-      "label": "Arrow scratched in the earth",
+      "label": "Arrow of powdered chalk",
       "transform": {
         "position": {
           "x": 24.9,
@@ -16022,7 +18239,7 @@
       "collision": null,
       "editable": true,
       "id": "playground-arrow-2-north",
-      "label": "Arrow scratched in the earth",
+      "label": "Arrow of powdered chalk",
       "transform": {
         "position": {
           "x": 24.530302,
@@ -16051,7 +18268,7 @@
       "collision": null,
       "editable": true,
       "id": "playground-arrow-2-south",
-      "label": "Arrow scratched in the earth",
+      "label": "Arrow of powdered chalk",
       "transform": {
         "position": {
           "x": 24.626619,
@@ -19509,6 +21726,36 @@
     },
     {
       "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-bench-north-1",
+      "label": "Bench",
+      "model": "bench",
+      "transform": {
+        "position": {
+          "x": 8,
+          "y": 0.225,
+          "z": 31.75
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.8,
+          "y": 0.45,
+          "z": 0.3
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
       "category": "obstacle",
       "collision": {
         "friction": 0.7,
@@ -19541,6 +21788,7 @@
       "id": "hall-bench-north-1-seat",
       "label": "Bench seat, high enough to drive under",
       "overhead": true,
+      "part": true,
       "transform": {
         "position": {
           "x": 8,
@@ -19596,6 +21844,7 @@
       "editable": true,
       "id": "hall-bench-north-1-leg-1",
       "label": "Bench leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 8,
@@ -19651,6 +21900,7 @@
       "editable": true,
       "id": "hall-bench-north-1-leg-2",
       "label": "Bench leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 8,
@@ -19669,6 +21919,36 @@
           "x": 0.3,
           "y": 0.35,
           "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-bench-south-1",
+      "label": "Bench",
+      "model": "bench",
+      "transform": {
+        "position": {
+          "x": 8,
+          "y": 0.225,
+          "z": 37.8
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.8,
+          "y": 0.45,
+          "z": 0.3
         },
         "shape": "box"
       }
@@ -19707,6 +21987,7 @@
       "id": "hall-bench-south-1-seat",
       "label": "Bench seat, high enough to drive under",
       "overhead": true,
+      "part": true,
       "transform": {
         "position": {
           "x": 8,
@@ -19762,6 +22043,7 @@
       "editable": true,
       "id": "hall-bench-south-1-leg-1",
       "label": "Bench leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 8,
@@ -19817,6 +22099,7 @@
       "editable": true,
       "id": "hall-bench-south-1-leg-2",
       "label": "Bench leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 8,
@@ -19835,6 +22118,36 @@
           "x": 0.3,
           "y": 0.35,
           "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-bench-north-2",
+      "label": "Bench",
+      "model": "bench",
+      "transform": {
+        "position": {
+          "x": 4.4,
+          "y": 0.225,
+          "z": 30.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.8,
+          "y": 0.45,
+          "z": 0.3
         },
         "shape": "box"
       }
@@ -19873,6 +22186,7 @@
       "id": "hall-bench-north-2-seat",
       "label": "Bench seat, high enough to drive under",
       "overhead": true,
+      "part": true,
       "transform": {
         "position": {
           "x": 4.4,
@@ -19928,6 +22242,7 @@
       "editable": true,
       "id": "hall-bench-north-2-leg-1",
       "label": "Bench leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 4.4,
@@ -19983,6 +22298,7 @@
       "editable": true,
       "id": "hall-bench-north-2-leg-2",
       "label": "Bench leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 4.4,
@@ -20001,6 +22317,36 @@
           "x": 0.3,
           "y": 0.35,
           "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-bench-south-2",
+      "label": "Bench",
+      "model": "bench",
+      "transform": {
+        "position": {
+          "x": 4.4,
+          "y": 0.225,
+          "z": 36.25
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.8,
+          "y": 0.45,
+          "z": 0.3
         },
         "shape": "box"
       }
@@ -20039,6 +22385,7 @@
       "id": "hall-bench-south-2-seat",
       "label": "Bench seat, high enough to drive under",
       "overhead": true,
+      "part": true,
       "transform": {
         "position": {
           "x": 4.4,
@@ -20094,6 +22441,7 @@
       "editable": true,
       "id": "hall-bench-south-2-leg-1",
       "label": "Bench leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 4.4,
@@ -20149,6 +22497,7 @@
       "editable": true,
       "id": "hall-bench-south-2-leg-2",
       "label": "Bench leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 4.4,
@@ -20167,6 +22516,36 @@
           "x": 0.3,
           "y": 0.35,
           "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-bench-north-3",
+      "label": "Bench",
+      "model": "bench",
+      "transform": {
+        "position": {
+          "x": 0.8,
+          "y": 0.225,
+          "z": 31.75
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.8,
+          "y": 0.45,
+          "z": 0.3
         },
         "shape": "box"
       }
@@ -20205,6 +22584,7 @@
       "id": "hall-bench-north-3-seat",
       "label": "Bench seat, high enough to drive under",
       "overhead": true,
+      "part": true,
       "transform": {
         "position": {
           "x": 0.8,
@@ -20260,6 +22640,7 @@
       "editable": true,
       "id": "hall-bench-north-3-leg-1",
       "label": "Bench leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 0.8,
@@ -20315,6 +22696,7 @@
       "editable": true,
       "id": "hall-bench-north-3-leg-2",
       "label": "Bench leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 0.8,
@@ -20333,6 +22715,36 @@
           "x": 0.3,
           "y": 0.35,
           "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-bench-south-3",
+      "label": "Bench",
+      "model": "bench",
+      "transform": {
+        "position": {
+          "x": 0.8,
+          "y": 0.225,
+          "z": 37.8
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.8,
+          "y": 0.45,
+          "z": 0.3
         },
         "shape": "box"
       }
@@ -20371,6 +22783,7 @@
       "id": "hall-bench-south-3-seat",
       "label": "Bench seat, high enough to drive under",
       "overhead": true,
+      "part": true,
       "transform": {
         "position": {
           "x": 0.8,
@@ -20426,6 +22839,7 @@
       "editable": true,
       "id": "hall-bench-south-3-leg-1",
       "label": "Bench leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 0.8,
@@ -20481,6 +22895,7 @@
       "editable": true,
       "id": "hall-bench-south-3-leg-2",
       "label": "Bench leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 0.8,
@@ -20499,6 +22914,36 @@
           "x": 0.3,
           "y": 0.35,
           "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-bench-north-4",
+      "label": "Bench",
+      "model": "bench",
+      "transform": {
+        "position": {
+          "x": -2.8,
+          "y": 0.225,
+          "z": 30.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.8,
+          "y": 0.45,
+          "z": 0.3
         },
         "shape": "box"
       }
@@ -20537,6 +22982,7 @@
       "id": "hall-bench-north-4-seat",
       "label": "Bench seat, high enough to drive under",
       "overhead": true,
+      "part": true,
       "transform": {
         "position": {
           "x": -2.8,
@@ -20592,6 +23038,7 @@
       "editable": true,
       "id": "hall-bench-north-4-leg-1",
       "label": "Bench leg",
+      "part": true,
       "transform": {
         "position": {
           "x": -2.8,
@@ -20647,6 +23094,7 @@
       "editable": true,
       "id": "hall-bench-north-4-leg-2",
       "label": "Bench leg",
+      "part": true,
       "transform": {
         "position": {
           "x": -2.8,
@@ -20665,6 +23113,36 @@
           "x": 0.3,
           "y": 0.35,
           "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-bench-south-4",
+      "label": "Bench",
+      "model": "bench",
+      "transform": {
+        "position": {
+          "x": -2.8,
+          "y": 0.225,
+          "z": 36.25
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.8,
+          "y": 0.45,
+          "z": 0.3
         },
         "shape": "box"
       }
@@ -20703,6 +23181,7 @@
       "id": "hall-bench-south-4-seat",
       "label": "Bench seat, high enough to drive under",
       "overhead": true,
+      "part": true,
       "transform": {
         "position": {
           "x": -2.8,
@@ -20758,6 +23237,7 @@
       "editable": true,
       "id": "hall-bench-south-4-leg-1",
       "label": "Bench leg",
+      "part": true,
       "transform": {
         "position": {
           "x": -2.8,
@@ -20813,6 +23293,7 @@
       "editable": true,
       "id": "hall-bench-south-4-leg-2",
       "label": "Bench leg",
+      "part": true,
       "transform": {
         "position": {
           "x": -2.8,
@@ -27069,6 +29550,36 @@
     },
     {
       "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-bench",
+      "label": "Bench",
+      "model": "bench",
+      "transform": {
+        "position": {
+          "x": 97.1,
+          "y": 0.225,
+          "z": 48.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.8,
+          "y": 0.45,
+          "z": 0.3
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
       "category": "obstacle",
       "collision": {
         "friction": 0.7,
@@ -27101,6 +29612,7 @@
       "id": "green-bench-seat",
       "label": "Bench seat, high enough to drive under",
       "overhead": true,
+      "part": true,
       "transform": {
         "position": {
           "x": 97.1,
@@ -27156,6 +29668,7 @@
       "editable": true,
       "id": "green-bench-leg-1",
       "label": "Bench leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 96.25,
@@ -27211,6 +29724,7 @@
       "editable": true,
       "id": "green-bench-leg-2",
       "label": "Bench leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 97.95,
@@ -43812,6 +46326,36 @@
     },
     {
       "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-3-bench",
+      "label": "Bench",
+      "model": "bench",
+      "transform": {
+        "position": {
+          "x": 153,
+          "y": 0.225,
+          "z": 29.3
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.8,
+          "y": 0.45,
+          "z": 0.3
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
       "category": "obstacle",
       "collision": {
         "friction": 0.7,
@@ -43844,6 +46388,7 @@
       "id": "yard-3-bench-seat",
       "label": "Bench seat, high enough to drive under",
       "overhead": true,
+      "part": true,
       "transform": {
         "position": {
           "x": 153,
@@ -43899,6 +46444,7 @@
       "editable": true,
       "id": "yard-3-bench-leg-1",
       "label": "Bench leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 153,
@@ -43954,6 +46500,7 @@
       "editable": true,
       "id": "yard-3-bench-leg-2",
       "label": "Bench leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 153,
@@ -46233,6 +48780,36 @@
     },
     {
       "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-1-bench",
+      "label": "Bench",
+      "model": "bench",
+      "transform": {
+        "position": {
+          "x": 144,
+          "y": 0.225,
+          "z": 15.575
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.8,
+          "y": 0.45,
+          "z": 0.3
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
       "category": "obstacle",
       "collision": {
         "friction": 0.7,
@@ -46265,6 +48842,7 @@
       "id": "yard-1-bench-seat",
       "label": "Bench seat, high enough to drive under",
       "overhead": true,
+      "part": true,
       "transform": {
         "position": {
           "x": 144,
@@ -46320,6 +48898,7 @@
       "editable": true,
       "id": "yard-1-bench-leg-1",
       "label": "Bench leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 143.15,
@@ -46375,6 +48954,7 @@
       "editable": true,
       "id": "yard-1-bench-leg-2",
       "label": "Bench leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 144.85,

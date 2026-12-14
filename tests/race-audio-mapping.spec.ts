@@ -154,6 +154,14 @@ test.describe("race audio mapping", () => {
     expect(getAudioSurface("surface.standard-course", "mulch", false)).toBe(
       "gravel",
     );
+    // A playground's beaten earth crunches, and so does sand by its grip
+    // alone, whatever it looks like.
+    expect(getAudioSurface("surface.standard-course", "earth", false)).toBe(
+      "gravel",
+    );
+    expect(getAudioSurface("surface.sand", "sand", false)).toBe("gravel");
+    expect(getAudioSurface("surface.sand", "asphalt", false)).toBe("gravel");
+    expect(getAudioSurface("surface.sand", undefined, false)).toBe("gravel");
     expect(getAudioSurface("surface.standard-course", "asphalt", true)).toBe(
       "water",
     );
@@ -208,6 +216,9 @@ test.describe("race audio mapping", () => {
     }
     expect(getObjectImpactMaterial({ model: "phone", visual: { material: "kerb" } })).toBe("metal");
     expect(getObjectImpactMaterial({ model: "market-cross", visual: { material: "kerb" } })).toBe("concrete");
+    for (const model of ["games-shed", "sorting-crates"] as const) {
+      expect(getObjectImpactMaterial({ model, visual: { material: "kerb" } })).toBe("wood");
+    }
   });
 
   test("scrubs from the tire-mark onset and scales load to a quarter at rest", () => {

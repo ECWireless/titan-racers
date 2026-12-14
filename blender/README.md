@@ -37,9 +37,16 @@ so `--check` is exact only on the machine that wrote the files.
 One module per object in `objects/`, named after its mesh file
 (`apple-basket` → `apple_basket.py`), with dimensions as named constants
 from the real thing. `build()` returns a `_kit.Model`: its name, its box
-(the game's x, y, z in meters, which is also its collision), its triangle
-cap, its parts, a stand-in that casts its sun shadow, and how far its soft
-shadowing reaches.
+(the game's x, y, z in meters, which is also its collision unless the object
+is a frame or a prop), its triangle cap, its parts, a stand-in that casts its
+sun shadow, and how far its soft shadowing reaches.
+
+A frame (the climbing frame, the swing set, the seesaw, the bench) is drawn
+over solid boxes the course already has, which stay its collision as parts
+the game does not draw; a kart drives through the rest of its box, so it is
+exported with `cull=False` to keep the faces seen from inside. A prop (the
+back gate, the garden beds' planting) does not collide at all; planting is
+exported with `cull=False` too, its leaves being seen from both sides.
 
 - Model in Blender's frame, Z up, standing on z = 0, centered on x and y, its
   front toward −Y; the export turns it into the game's frame (Y up, +Z the
@@ -64,14 +71,18 @@ shadowing reaches.
   ladder does.
 
 A module whose name starts with an underscore is shared code, not an object:
-`_kit.py` (finishes, the bake, the cut, and packing the file) and
-`_shapes.py` (lofts through rings and tubes along paths).
+`_kit.py` (finishes, the bake, the cut, and packing the file),
+`_shapes.py` (lofts through rings and tubes along paths), and what a family
+of objects shares: `_crates.py`, `_play.py`, `_yard.py`, and `_garden.py`.
 
 The export refuses a mesh over its cap, any vertex outside its box, a
 stand-in over 160 triangles, or a part whose finish names no piece.
 
 A new object also needs, in the game: its entry in
-`src/game/course/course-models.ts` (box, triangles, `standing`), its mesh
-file's import in `course-model-meshes.ts` and `tests/course-models.spec.ts`,
-and its hit sound in `src/game/audio/race-audio-mapping.ts`. The course
-format lists its name from the table.
+`src/game/course/course-models.ts` (box, triangles, `standing`, and
+`solid: false` for a frame or a prop), its mesh file's import in
+`course-model-meshes.ts` and `tests/course-models.spec.ts`, and, if it is
+solid, its hit sound in `src/game/audio/race-audio-mapping.ts` (a frame's
+parts sound as their own finish). The course format lists its name from the
+table. A frame's parts are boxes marked `part: true` in the course, placed
+where the frame's mesh covers them.

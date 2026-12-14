@@ -10,6 +10,7 @@ import {
   createEmptyKitShadow,
   mergeKitMeshes,
   mergeKitShadow,
+  planArchHouse,
   planHouseRow,
   stream,
   type KitMeshes,
@@ -21,12 +22,14 @@ import {
   buildMarketStall,
   buildTurret,
   buildWorkshop,
+  buildYardWall,
   KIT_AWNINGS,
   planHall,
   planLeanTo,
   planMarketStall,
   planTurret,
   planWorkshop,
+  planYardWall,
   type KitAwning,
 } from "./course-building-kit-pieces";
 import { getCourseModelMesh } from "./course-model-meshes";
@@ -128,8 +131,9 @@ export function growCourseKitGeometry(document: CourseDocument, budgetMs: number
         }
         const piece = (build: () => Built) => units.push({ object, build });
         switch (object.kit) {
-          case "house-row": {
-            const plan = planHouseRow(size, object.id);
+          case "house-row":
+          case "arch-house": {
+            const plan = object.kit === "arch-house" ? planArchHouse(size, object.id) : planHouseRow(size, object.id);
             plan.houses.forEach((_, house) =>
               units.push({
                 object,
@@ -161,6 +165,9 @@ export function growCourseKitGeometry(document: CourseDocument, budgetMs: number
             break;
           case "lean-to":
             piece(() => buildLeanTo(planLeanTo(size, object.id)));
+            break;
+          case "yard-wall":
+            piece(() => buildYardWall(planYardWall(size, object.id)));
             break;
           case "market-stall": {
             const awning = awnings.get(object.id);

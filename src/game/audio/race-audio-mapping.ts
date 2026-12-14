@@ -1,5 +1,5 @@
 import type { CourseBuildingKit, CourseObject } from "../course/course-document";
-import type { CourseModel } from "../course/course-models";
+import type { CourseModel, SolidCourseModel } from "../course/course-models";
 
 /**
  * Turns kart state into sound parameters. Pure and presentation only: it reads
@@ -154,13 +154,15 @@ const GRASS_SURFACE_IDS = new Set([
   "surface.lawn-grass",
   "surface.short-grass",
 ]);
+const SAND_SURFACE_ID = "surface.sand";
 const CONCRETE_LOOKS = new Set(["concrete", "kerb", "obstacleBlock", "timber"]);
-const GRAVEL_LOOKS = new Set(["gravel", "mulch"]);
+const GRAVEL_LOOKS = new Set(["earth", "gravel", "mulch", "sand"]);
 
 /**
  * What a tire rolls on, by how the ground looks and grips. Water wins when
  * the contact is under a course water volume. Timber decks sound like smooth
- * concrete; anything unknown sounds like asphalt.
+ * concrete, and sand under any finish like loose gravel; anything unknown
+ * sounds like asphalt.
  */
 export function getAudioSurface(
   physicsSurfaceId: string | null,
@@ -171,12 +173,14 @@ export function getAudioSurface(
   if (physicsSurfaceId && GRASS_SURFACE_IDS.has(physicsSurfaceId)) {
     return "grass";
   }
+  if (physicsSurfaceId === SAND_SURFACE_ID) return "gravel";
   if (look && GRAVEL_LOOKS.has(look)) return "gravel";
   if (look && CONCRETE_LOOKS.has(look)) return "concrete";
   return "asphalt";
 }
 
 const IMPACT_MATERIALS: Readonly<Record<string, ImpactMaterial>> = {
+  earth: "soft",
   gravel: "soft",
   ground: "soft",
   hedge: "soft",
@@ -184,6 +188,7 @@ const IMPACT_MATERIALS: Readonly<Record<string, ImpactMaterial>> = {
   mulch: "soft",
   obstacleBarrel: "metal",
   ramp: "metal",
+  sand: "soft",
   steel: "metal",
   timber: "wood",
   verge: "soft",
@@ -210,7 +215,8 @@ export const PARK_IMPACT_MATERIALS: Record<
 
 /**
  * What a kart hits of a kit building: the timber of a stall, lean-to,
- * turret, or hall; a house row's or workshop's stucco and concrete.
+ * turret, or hall; a house row's, workshop's, or yard wall's stucco and
+ * concrete. An arch house never collides: its parts sound as their finish.
  */
 export const BUILDING_KIT_IMPACT_MATERIALS: Record<CourseBuildingKit, ImpactMaterial> = {
   "house-row": "concrete",
@@ -219,14 +225,17 @@ export const BUILDING_KIT_IMPACT_MATERIALS: Record<CourseBuildingKit, ImpactMate
   turret: "wood",
   "lean-to": "wood",
   "market-stall": "wood",
+  "yard-wall": "concrete",
+  "arch-house": "concrete",
 };
 
 /**
  * What a kart hits of a modelled object: a sack's cloth, the timber of a
- * basket, ladder, or crate, a phone's metal and glass, or the market
- * cross's concrete.
+ * basket, ladder, crate, or shed, a phone's metal and glass, or the market
+ * cross's concrete. A model that is not solid is never hit: a frame's parts
+ * sound as the timber boxes they are.
  */
-const MODEL_IMPACT_MATERIALS: Record<CourseModel, ImpactMaterial> = {
+const MODEL_IMPACT_MATERIALS: Record<SolidCourseModel, ImpactMaterial> = {
   sack: "soft",
   "sack-apples": "soft",
   "sack-grain": "soft",
@@ -242,6 +251,8 @@ const MODEL_IMPACT_MATERIALS: Record<CourseModel, ImpactMaterial> = {
   "crate-red-apples": "wood",
   phone: "metal",
   "market-cross": "concrete",
+  "games-shed": "wood",
+  "sorting-crates": "wood",
 };
 
 /**
@@ -255,7 +266,7 @@ export function getObjectImpactMaterial(object: {
 }): ImpactMaterial {
   return (
     BUILDING_KIT_IMPACT_MATERIALS[object.kit as CourseBuildingKit] ??
-    (object.model ? MODEL_IMPACT_MATERIALS[object.model] : undefined) ??
+    (object.model ? MODEL_IMPACT_MATERIALS[object.model as SolidCourseModel] : undefined) ??
     getImpactMaterial(object.visual.material)
   );
 }

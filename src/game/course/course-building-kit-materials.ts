@@ -194,6 +194,13 @@ void getAlbedo() {
         kitSurface = texture2D(kitConcreteSurface, at);
         float brightness = dot(ratio, vec3(0.2126, 0.7152, 0.0722));
         dAlbedo = tint * mix(1.0, brightness, 0.8);
+        // Precast units laid end to end, as a coping is: UV1 y their length
+        // in centimetres along u, each joint a fine dark line.
+        if (vUv1.y > 0.5) {
+            float unitLength = vUv1.y / 100.0;
+            float d = abs(fract(uv.x / unitLength + 0.5) - 0.5) * unitLength;
+            dAlbedo *= 1.0 - 0.45 * kitLine(d, 0.004, pixel.x, 0.008 / unitLength);
+        }
         kitRelief = kitScanNormal.z;
         kitRoughnessMean = kitScanRoughness.z;
         kitGloss = 0.16;

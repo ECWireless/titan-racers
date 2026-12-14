@@ -18,6 +18,7 @@
  * north through the neighbors' back yards, and home west along Market Lane.
  */
 import { ORCHARD_LANE_WIDTH } from "../enclosure/habitat-land";
+import { KIT_PASSAGE } from "./course-building-kit-passage";
 import { COURSE_MODELS, type CourseModel } from "./course-models";
 
 type Vector = { x: number; y: number; z: number };
@@ -25,15 +26,20 @@ type Vector = { x: number; y: number; z: number };
 type Finish =
   | "asphalt"
   | "concrete"
+  | "earth"
   | "kerb"
   | "lawn"
   | "line"
+  | "mulch"
   | "obstacleBlock"
+  | "sand"
   | "steel"
   | "timber"
   | "verge";
 
 type Role = "drivable-surface" | "solid-obstacle";
+
+type BuildingKit = "arch-house" | "house-row" | "lean-to" | "market-stall" | "yard-wall";
 
 type BlockoutObject = {
   attachedTo?: string;
@@ -42,12 +48,13 @@ type BlockoutObject = {
   collision: Record<string, unknown> | null;
   editable: boolean;
   id: string;
-  kit?: "house-row" | "market-stall";
+  kit?: BuildingKit;
   label?: string;
   loose?: { id: string; version: number };
   model?: CourseModel;
   overhead?: true;
   park?: "ornamental-tree" | "shade-tree";
+  part?: true;
   transform: { position: Vector; rotation: Vector };
   visual: { material: Finish; scale: Vector; shape: "box" | "cylinder" | "sphere" };
 };
@@ -78,15 +85,17 @@ type BoxOptions = {
   /** How hard the solid drags on a kart that rubs along it (0.7 unless given). */
   friction?: number;
   /** The building of the Old Valley's kit drawn in the box's place. */
-  kit?: "house-row" | "market-stall";
+  kit?: BuildingKit;
   label?: string;
   /** Its loose type (course-loose-types.ts): a kart knocks it about. */
   loose?: string;
   /** The modelled object drawn in the box's place (course-models.ts). */
   model?: BlockoutObject["model"];
   overhead?: boolean;
+  /** A solid part of a building or modelled object that draws it whole: not drawn itself. */
+  part?: boolean;
   role?: Role | null;
-  surface?: "lawn-grass" | "short-grass" | "standard-course";
+  surface?: "lawn-grass" | "sand" | "short-grass" | "standard-course";
 };
 
 /** A loose type's first version. */
@@ -116,7 +125,7 @@ export function buildLongeronCrossingBlockout() {
     centre: Vector,
     size: Vector,
     rotation: Vector,
-    { attachedTo, category, friction, kit, label, loose, model, overhead, role = "solid-obstacle", surface }: BoxOptions,
+    { attachedTo, category, friction, kit, label, loose, model, overhead, part, role = "solid-obstacle", surface }: BoxOptions,
   ) {
     objects.push({
       ...(attachedTo ? { attachedTo } : {}),
@@ -146,6 +155,7 @@ export function buildLongeronCrossingBlockout() {
       ...(loose ? { loose: looseType(loose) } : {}),
       ...(model ? { model } : {}),
       ...(overhead ? { overhead: true as const } : {}),
+      ...(part ? { part: true as const } : {}),
       transform: {
         position: vector(centre.x, centre.y, centre.z),
         rotation: vector(rotation.x, rotation.y, rotation.z),
@@ -301,15 +311,27 @@ export function buildLongeronCrossingBlockout() {
   /**
    * A bench: a seat on two legs, high enough to drive under (0.35 m of
    * headroom, legs 1.6 m apart). It runs along z from `from` at `across`,
-   * or along x when told to.
+   * or along x when told to. The modelled bench draws its seat and legs,
+   * which are its solid parts.
    */
   const BENCH = { depth: 0.3, leg: 0.1, length: 1.8, seat: [0.35, 0.45] as Span };
   function bench(id: string, across: number, from: number, along: "x" | "z" = "z") {
     const depth: Span = [across - BENCH.depth / 2, across + BENCH.depth / 2];
     const part = (name: string, run: Span, y: Span, options: BoxOptions) =>
       along === "z"
-        ? box(`${id}-${name}`, "timber", depth, y, run, options)
-        : box(`${id}-${name}`, "timber", run, y, depth, options);
+        ? box(`${id}-${name}`, "timber", depth, y, run, { ...options, part: true })
+        : box(`${id}-${name}`, "timber", run, y, depth, { ...options, part: true });
+    const middle = from + BENCH.length / 2;
+    const size = COURSE_MODELS.bench.size;
+    placed(
+      id,
+      "kerb",
+      along === "z" ? vector(across, size.y / 2, middle) : vector(middle, size.y / 2, across),
+      size,
+      // The model's length is its x.
+      vector(0, along === "z" ? 90 : 0, 0),
+      { label: "Bench", model: "bench", role: null },
+    );
     part("seat", [from, from + BENCH.length], BENCH.seat, {
       label: "Bench seat, high enough to drive under",
       overhead: true,
@@ -603,9 +625,10 @@ export function buildLongeronCrossingBlockout() {
     );
   });
   // The market cross, in the wedge the kink leaves on its outside, with a
-  // yard wall closing the wedge behind it. The cross is modelled, steps
-  // and all, in a box whose foot is the steps' 1.8 m square.
+  // yard wall closing the wedge behind it, the kit's. The cross is
+  // modelled, steps and all, in a box whose foot is the steps' 1.8 m square.
   box("market-cross-wall", "kerb", [KINK_X - 8, KINK_X + 2.2], [0, 1.4], [-FRONT - 3.6, -FRONT - 2.8], {
+    kit: "yard-wall",
     label: "Yard wall behind the market cross",
   });
   const CROSS = COURSE_MODELS["market-cross"].size;
@@ -654,15 +677,38 @@ export function buildLongeronCrossingBlockout() {
   const WALL = { height: 1.8, thick: 0.2 };
   const half = LANE / 2;
   const ARCH_END = 33.2;
-  laneBox("end-house-north", "obstacleBlock", [WEAVE, ARCH_END], [0, HOUSE], [-7, -half], {
+  // The lane's end house is the kit's arch house: a house of the terrace
+  // turned across the lane's end, its front to the weave, its back to the
+  // back lane, and the lane through its middle bay, under its eaves. It
+  // does not collide: its solid walls are three parts it draws, either
+  // side of the passage and over it.
+  const ARCH = { across: 7, passage: KIT_PASSAGE.width / 2 };
+  const archMiddle = laneAt((WEAVE + ARCH_END) / 2, 0);
+  placed(
+    "end-house",
+    "obstacleBlock",
+    { x: archMiddle.x, y: EAVES / 2, z: archMiddle.z },
+    { x: 2 * ARCH.across, y: EAVES, z: ARCH_END - WEAVE },
+    { x: 0, y: KINK + 90, z: 0 },
+    { category: "feature", kit: "arch-house", label: "End house, the lane through its archway", role: null },
+  );
+  laneBox("end-house-north", "obstacleBlock", [WEAVE, ARCH_END], [0, EAVES], [-ARCH.across, -ARCH.passage], {
     label: "End house, north of the archway",
+    part: true,
   });
-  laneBox("end-house-south", "obstacleBlock", [WEAVE, ARCH_END], [0, HOUSE], [half, 7], {
+  laneBox("end-house-south", "obstacleBlock", [WEAVE, ARCH_END], [0, EAVES], [ARCH.passage, ARCH.across], {
     label: "End house, south of the archway",
+    part: true,
   });
-  laneBox("end-house-over", "obstacleBlock", [WEAVE, ARCH_END], [2.7, HOUSE], [-half, half], {
+  laneBox("end-house-over", "obstacleBlock", [WEAVE, ARCH_END], [KIT_PASSAGE.height, EAVES], [-ARCH.passage, ARCH.passage], {
     label: "End house, over the archway",
     overhead: true,
+    part: true,
+  });
+  // Flagged through the archway, as the weave's footways are.
+  laneBox("end-house-passage-paving", "concrete", [WEAVE, ARCH_END], flush, [-ARCH.passage, ARCH.passage], {
+    label: "Flagged floor of the archway",
+    role: null,
   });
 
   type Point = { x: number; z: number };
@@ -681,7 +727,7 @@ export function buildLongeronCrossingBlockout() {
       },
       { x: length, y: WALL.height, z: WALL.thick },
       { x: 0, y: degrees(Math.atan2(-along.z, along.x)), z: 0 },
-      { label: "Yard wall" },
+      { kit: "yard-wall", label: "Yard wall" },
     );
   }
   /**
@@ -734,20 +780,101 @@ export function buildLongeronCrossingBlockout() {
     mouth,
   ];
   alley("back-lane", BACK_LANE, LANE, { start: -0.3 });
-  // Sorting crates left out against the east wall, past the back gate: the
-  // far side from where a kart cuts in for the half-turn.
-  box("back-lane-crates-1", "timber", [TURN.x + half - 0.4, TURN.x + half], [0, 0.5], [24.3, 24.8], {
-    label: "Sorting crates",
+  // Behind the walls, out of the karts' reach: the backs of two short
+  // terraces, their yards running down to the lane's and the playground's
+  // walls, each with a lean-to against a house's back, fruit trees whose
+  // crowns hang over the walls, and mown grass laid over the paving, as
+  // the market cross's garden is.
+  terrace("yards-houses-north", [16.4, 30.8], [12.5, 19.7], 180, "Terrace, its back to the playground");
+  placed("yards-houses-east", "obstacleBlock", { x: 44.6, y: EAVES / 2, z: 32.2 }, { x: 14.4, y: EAVES, z: 7.2 }, { x: 0, y: 90, z: 0 }, {
+    kit: "house-row",
+    label: "Terrace, its back to the back lane",
   });
-  // Back gates, flush in the walls.
+  // Each lean-to's high back against a house's back wall.
+  const YARD_LEAN_TOS = [
+    { id: "yards-lean-to-north", x: [17.1, 19.7], z: [19.7, 22.1], yaw: 0 },
+    { id: "yards-lean-to-east", x: [38.6, 41], z: [35, 37.8], yaw: -90 },
+  ] as const;
+  for (const { id, x, z, yaw } of YARD_LEAN_TOS) {
+    const across = yaw === 0 ? x : z;
+    const deep = yaw === 0 ? z : x;
+    placed(
+      id,
+      "obstacleBlock",
+      { x: (x[0] + x[1]) / 2, y: 1.2, z: (z[0] + z[1]) / 2 },
+      { x: across[1] - across[0], y: 2.4, z: deep[1] - deep[0] },
+      { x: 0, y: yaw, z: 0 },
+      { kit: "lean-to", label: "Lean-to against a house's back" },
+    );
+  }
   (
     [
-      [TURN.x + half, 23.1],
-      [TURN.x - half, 21.9],
+      [27.2, 23.4, 23],
+      [21.2, 24.2, 151],
+      [33.8, 12.6, 289],
+      [38.6, 23.6, 64],
+      [38.2, 26.9, 205],
+      [37.4, 30.6, 332],
+      [35.2, 38.2, 117],
     ] as const
-  ).forEach(([at, along], index) => {
-    box(`back-lane-gate-${index + 1}`, "timber", [at - 0.02, at + 0.02], [0, 1.7], [along - 0.45, along + 0.45], {
+  ).forEach(([x, z, yaw], tree) => park(`yards-tree-${tree + 1}`, "ornamental-tree", { x, z }, yaw));
+  // The grass reaches under the walls' feet but never past their faces,
+  // and stops at the houses and lean-tos. Square to the yards; and square
+  // to the lane behind the end house and along the lane's slant, laid a
+  // little over the square grass where they meet.
+  const YARD_GRASS = { label: "Yard grass", role: null } as const;
+  const leanTos = YARD_LEAN_TOS.map(({ x, z }): Patch => ({ x, z }));
+  (
+    [
+      ["north-1", { x: [16.4, 31.4], z: [19.7, 25.3] }],
+      ["north-2", { x: [16.4, 29.3], z: [25.3, 27.3] }],
+      ["east-1", { x: [34.6, 41], z: [21.2, 29.7] }],
+      ["east-2", { x: [31.6, 41], z: [29.7, 39.4] }],
+    ] as const
+  ).forEach(([name, patch]) => {
+    const pieces = cut(patch, leanTos);
+    pieces.forEach((piece, index) => {
+      box(`yards-grass-${name}${pieces.length > 1 ? `-${index + 1}` : ""}`, "lawn", piece.x, flush, piece.z, YARD_GRASS);
+    });
+  });
+  laneBox("yards-grass-arch-north", "lawn", [ARCH_END, 38.9], over, [-ARCH.across, -half], YARD_GRASS);
+  laneBox("yards-grass-arch-south", "lawn", [ARCH_END, 38.5], over, [half, ARCH.across], YARD_GRASS);
+  /** Grass along the lane's slant, `side` of it (1 its right, -1 its left), `off` its centre line. */
+  const slantGrass = (id: string, run: Span, off: Span, side: 1 | -1) => {
+    const along = { x: -Math.SQRT1_2, z: Math.SQRT1_2 };
+    const out = { x: -along.z * side, z: along.x * side };
+    const middle = { run: (run[0] + run[1]) / 2, off: (off[0] + off[1]) / 2 };
+    placed(
+      id,
+      "lawn",
+      vector(TURN.x + along.x * middle.run + out.x * middle.off, over[1] / 2, TURN.z + along.z * middle.run + out.z * middle.off),
+      vector(run[1] - run[0], over[1], off[1] - off[0]),
+      vector(0, -135, 0),
+      YARD_GRASS,
+    );
+  };
+  // On the inside of the half-turn, from where the lane's wall starts.
+  slantGrass("yards-grass-slant-north", [half * Math.tan(Math.PI / 8), 3], [half, 3], 1);
+  slantGrass("yards-grass-slant-east", [0, 3.4], [half, 3.6], -1);
+  // Sorting crates left out against the east wall, past the back gate: the
+  // far side from where a kart cuts in for the half-turn. Their back is to
+  // the wall, their front faces west into the lane.
+  const SORTING = COURSE_MODELS["sorting-crates"].size;
+  placed("back-lane-crates-1", "kerb", vector(TURN.x + half - SORTING.z / 2, SORTING.y / 2, 24.55), SORTING, vector(0, -90, 0), {
+    label: "Sorting crates",
+    model: "sorting-crates",
+  });
+  // Back gates, flush in the walls, each facing into the lane.
+  const BACK_GATE = COURSE_MODELS["back-gate"].size;
+  (
+    [
+      [TURN.x + half, 23.1, -90],
+      [TURN.x - half, 21.9, 90],
+    ] as const
+  ).forEach(([at, along, yaw], index) => {
+    placed(`back-lane-gate-${index + 1}`, "kerb", vector(at, BACK_GATE.y / 2, along), BACK_GATE, vector(0, yaw, 0), {
       label: "Back gate",
+      model: "back-gate",
       role: null,
     });
   });
@@ -755,8 +882,8 @@ export function buildLongeronCrossingBlockout() {
   // The playground, laid out for the people who use it. A flagged footpath
   // runs round two sides, from the lane along the north wall and down the
   // west wall to the way out to the market hall; nothing stands on it. The
-  // rest is the play area: earth beaten bare by feet, grass left between it
-  // and the walls, a sandpit, and the climbing frame and swings in the middle.
+  // rest is the play area: earth beaten bare by feet, grass left along the
+  // walls where no one plays, a sandpit, and the climbing frame and swings.
   // People walk round those. The kids' race does not keep to the footpath:
   // it comes in on the lane's slant, crosses the earth on one long sweep to
   // the right, 7 m in radius, under the climbing frame's rope bridge, then
@@ -785,30 +912,47 @@ export function buildLongeronCrossingBlockout() {
     { x: FOOTPATH.west, z: EXIT.z },
     { x: PLAYGROUND.x[0], z: EXIT.z },
   ];
-  const SANDPIT = { half: { x: 3, z: 1.15 }, x: 22.6, z: 37.3 };
-  // The earth is worn bare only where feet go: grass is left between it
-  // and the east and south walls.
-  const EARTH = { east: 29.8, south: 39.2 };
-  type Floor = "earth" | "footpath" | "grass" | "sand";
-  const floorAt = (at: Point): Floor =>
-    offLine(at, [TURN, mouth]) <= half || offLine(at, footpath) <= FOOTPATH.half || (at.x < FOOTPATH.west && Math.abs(at.z - EXIT.z) < EXIT.half)
-      ? "footpath"
-      : ((at.x - SANDPIT.x) / SANDPIT.half.x) ** 2 + ((at.z - SANDPIT.z) / SANDPIT.half.z) ** 2 <= 1
-        ? "sand"
-        : at.x < FOOTPATH.west || at.z < FOOTPATH.north || at.x > EARTH.east || at.z > EARTH.south
-          ? "grass"
-          : "earth";
-  // Sand is the slowest ground there is; the earth grips like paving until
-  // the game has a surface of its own for it.
-  const FLOOR: Record<Floor, { finish: Finish; label: string; surface?: BoxOptions["surface"] }> = {
-    earth: { finish: "kerb", label: "Beaten earth of the play area" },
-    footpath: { finish: "obstacleBlock", label: "Flagged footpath" },
+  // The slide's foot, and the sandpit it lands in: a pit dug in the ground
+  // and edged with sleepers laid level with it, as the village builds one.
+  // The slide runs out over its north sleeper to land well inside, and the
+  // sand runs on south of the foot, where a child lands and where they dig.
+  // Its sides must lie on the edges of the playground's half-meter squares,
+  // which leave it out.
+  const SLIDE_FOOT = 38.3;
+  const SANDPIT = { sleeper: 0.25, sunk: 0.03, x: [20, 25] as Span, z: [37.5, 40.5] as Span };
+  // The earth is worn bare where feet go, which is to the south wall,
+  // round the sandpit: grass is left between it and the east wall.
+  const EARTH = { east: 29.8 };
+  type Floor = "earth" | "footpath" | "grass" | "sandpit";
+  const floorAt = (at: Point): Floor => {
+    if (offLine(at, [TURN, mouth]) <= half || offLine(at, footpath) <= FOOTPATH.half || (at.x < FOOTPATH.west && Math.abs(at.z - EXIT.z) < EXIT.half)) return "footpath";
+    if (at.x > SANDPIT.x[0] && at.x < SANDPIT.x[1] && at.z > SANDPIT.z[0] && at.z < SANDPIT.z[1]) return "sandpit";
+    return at.x < FOOTPATH.west || at.z < FOOTPATH.north || at.x > EARTH.east ? "grass" : "earth";
+  };
+  // The earth grips like paving, having no surface of its own. The
+  // footpath and the earth are drawn by clean sheets laid over their
+  // squares. A footpath square is paving, which a tire sounds on as it does
+  // on the flags over it. The sandpit's squares are left out: its sleepers
+  // and its sand are the ground there.
+  const FLOOR: Record<Exclude<Floor, "sandpit">, { finish: Finish; label: string; surface?: BoxOptions["surface"] }> = {
+    earth: { finish: "earth", label: "Beaten earth of the play area" },
+    footpath: { finish: "kerb", label: "Flagged footpath" },
     grass: { finish: "lawn", label: "Grass along the wall", surface: "short-grass" },
-    sand: { finish: "line", label: "Sandpit", surface: "lawn-grass" },
   };
   // The playground is laid in half-metre squares, flush with one another,
-  // each by what its middle is, and joined into strips.
+  // each by what its middle is, and joined into strips. Thin sheets of
+  // earth lie over the play area's squares, so that no joint shows between
+  // them, and under the flags where the slant comes in, whose squares show
+  // past the flags' edges.
   const SQUARE = 0.5;
+  const EARTH_SHEETS: readonly Patch[] = [
+    { x: [17, 30], z: [28.5, SANDPIT.z[0]] },
+    { x: [17, SANDPIT.x[0]], z: [SANDPIT.z[0], PLAYGROUND.z[1]] },
+    { x: [SANDPIT.x[1], 30], z: [SANDPIT.z[0], PLAYGROUND.z[1]] },
+    { x: SANDPIT.x, z: [SANDPIT.z[1], PLAYGROUND.z[1]] },
+    { x: [30, PLAYGROUND.x[1]], z: [PLAYGROUND.z[0], 30] },
+    { x: [29, 30], z: [PLAYGROUND.z[0], 28.5] },
+  ];
   for (let row = 0; PLAYGROUND.z[0] + row * SQUARE < PLAYGROUND.z[1]; row += 1) {
     const z: Span = [PLAYGROUND.z[0] + row * SQUARE, PLAYGROUND.z[0] + (row + 1) * SQUARE];
     const floor = (x: number) => floorAt({ x: x + SQUARE / 2, z: (z[0] + z[1]) / 2 });
@@ -817,30 +961,135 @@ export function buildLongeronCrossingBlockout() {
     for (let x = PLAYGROUND.x[0] + SQUARE; x < PLAYGROUND.x[1] + SQUARE / 2; x += SQUARE) {
       const end = x > PLAYGROUND.x[1] - SQUARE / 2;
       if (!end && floor(x) === floor(from)) continue;
-      const laid = FLOOR[floor(from)];
-      strip += 1;
-      box(`playground-${floor(from)}-${row + 1}-${strip}`, laid.finish, [from, end ? PLAYGROUND.x[1] : x], [-0.5, 0], z, {
-        category: "surface",
-        label: laid.label,
-        role: "drivable-surface",
-        ...(laid.surface ? { surface: laid.surface } : {}),
-      });
+      const kind = floor(from);
+      if (kind !== "sandpit") {
+        const laid = FLOOR[kind];
+        strip += 1;
+        box(`playground-${kind}-${row + 1}-${strip}`, laid.finish, [from, end ? PLAYGROUND.x[1] : x], [-0.5, 0], z, {
+          category: "surface",
+          label: laid.label,
+          role: "drivable-surface",
+          ...(laid.surface ? { surface: laid.surface } : {}),
+        });
+      }
       from = x;
     }
   }
+  EARTH_SHEETS.forEach((sheet, index) => {
+    box(`playground-earth-sheet-${index + 1}`, "earth", sheet.x, [0, flush[1] / 2], sheet.z, { label: "Beaten earth of the play area", role: null });
+  });
+  // The footpath's flags, laid as Market Lane's footways are: the run along
+  // the north wall, on to the east wall; the run down the west wall, over
+  // it at their corner; the apron out through the way out; and the lane's
+  // slant in through the corner, from its half-turn, over the north run.
+  const FOOTPATH_FLAGS = { label: "Flagged footpath", role: null } as const;
+  const pathNorth: Span = [FOOTPATH.north - FOOTPATH.half, FOOTPATH.north + FOOTPATH.half];
+  const pathWest: Span = [FOOTPATH.west - FOOTPATH.half, FOOTPATH.west + FOOTPATH.half];
+  box("playground-path-north", "concrete", [pathWest[0], PLAYGROUND.x[1]], flush, pathNorth, FOOTPATH_FLAGS);
+  box("playground-path-west", "concrete", pathWest, over, [pathNorth[0], EXIT.z - EXIT.half], FOOTPATH_FLAGS);
+  box("playground-path-apron", "concrete", [EXIT.x, pathWest[1]], flush, [EXIT.z - EXIT.half, EXIT.z + EXIT.half], FOOTPATH_FLAGS);
+  placed(
+    "playground-path-slant",
+    "concrete",
+    vector((TURN.x + mouth.x) / 2, over[1] / 2, (TURN.z + mouth.z) / 2),
+    vector(SLANT, over[1], LANE),
+    vector(0, degrees(Math.atan2(TURN.z - mouth.z, mouth.x - TURN.x)), 0),
+    FOOTPATH_FLAGS,
+  );
+  // The sandpit: six sleepers level with the ground, two along each long
+  // side and one across each end between them, and the sand inside them a
+  // little lower, as a pit that is topped up now and then lies. A kart
+  // drops into it and climbs out of it over the sleepers. Sand has a
+  // surface of its own, the loosest in the game. Soil fills the joints
+  // where sleepers butt.
+  const pitInside = {
+    x: [SANDPIT.x[0] + SANDPIT.sleeper, SANDPIT.x[1] - SANDPIT.sleeper] as Span,
+    z: [SANDPIT.z[0] + SANDPIT.sleeper, SANDPIT.z[1] - SANDPIT.sleeper] as Span,
+  };
+  const pitMiddle = (SANDPIT.x[0] + SANDPIT.x[1]) / 2;
+  (
+    [
+      [[SANDPIT.x[0], pitMiddle], [SANDPIT.z[0], pitInside.z[0]]],
+      [[pitMiddle, SANDPIT.x[1]], [SANDPIT.z[0], pitInside.z[0]]],
+      [[SANDPIT.x[0], pitMiddle], [pitInside.z[1], SANDPIT.z[1]]],
+      [[pitMiddle, SANDPIT.x[1]], [pitInside.z[1], SANDPIT.z[1]]],
+      [[SANDPIT.x[0], pitInside.x[0]], pitInside.z],
+      [[pitInside.x[1], SANDPIT.x[1]], pitInside.z],
+    ] as const
+  ).forEach(([x, z], sleeper) => {
+    box(`playground-sandpit-sleeper-${sleeper + 1}`, "timber", x, [-0.5, 0], z, { label: "Sleeper edging the sandpit", role: "drivable-surface" });
+  });
+  box("playground-sandpit", "sand", pitInside.x, [-0.5, -SANDPIT.sunk], pitInside.z, {
+    category: "surface",
+    label: "Sandpit",
+    role: "drivable-surface",
+    surface: "sand",
+  });
+  const JOINT = 0.012;
+  (
+    [
+      ...[SANDPIT.z[0], pitInside.z[1]].map((z) => [[pitMiddle - JOINT / 2, pitMiddle + JOINT / 2], [z, z + SANDPIT.sleeper]] as const),
+      ...[SANDPIT.x[0], pitInside.x[1]].flatMap((x) =>
+        [pitInside.z[0], pitInside.z[1]].map((z) => [[x, x + SANDPIT.sleeper], [z - JOINT / 2, z + JOINT / 2]] as const),
+      ),
+    ] as const
+  ).forEach(([x, z], joint) => {
+    box(`playground-sandpit-joint-${joint + 1}`, "mulch", x, flush, z, { label: "Soil in a joint between sleepers", role: null });
+  });
+  // A hopscotch the village's children chalked on the north footpath:
+  // eight squares in rows of one, one, one, two, one, two, along the path,
+  // turned a little out of true.
+  const HOPSCOTCH = { at: { x: 24.95, z: FOOTPATH.north }, rows: [1, 1, 1, 2, 1, 2], square: 0.45, stroke: 0.03, turn: 2 };
+  const hopLength = HOPSCOTCH.rows.length * HOPSCOTCH.square;
+  const hopTurn = radians(HOPSCOTCH.turn);
+  /** A chalk stroke from one point to another, in the hopscotch's own frame. */
+  const chalk = (id: string, from: Point, to: Point) => {
+    const along = (from.x + to.x) / 2 - hopLength / 2;
+    const across = (from.z + to.z) / 2;
+    const length = Math.hypot(to.x - from.x, to.z - from.z) + HOPSCOTCH.stroke;
+    const lengthwise = to.x !== from.x;
+    placed(
+      id,
+      "line",
+      vector(
+        HOPSCOTCH.at.x + along * Math.cos(hopTurn) + across * Math.sin(hopTurn),
+        flush[1] + flush[1] / 2,
+        HOPSCOTCH.at.z - along * Math.sin(hopTurn) + across * Math.cos(hopTurn),
+      ),
+      vector(lengthwise ? length : HOPSCOTCH.stroke, flush[1], lengthwise ? HOPSCOTCH.stroke : length),
+      vector(0, HOPSCOTCH.turn, 0),
+      { label: "Hopscotch chalked on the footpath", role: null },
+    );
+  };
+  HOPSCOTCH.rows.forEach((squares, row) => {
+    const from = row * HOPSCOTCH.square;
+    const to = from + HOPSCOTCH.square;
+    const side = (squares * HOPSCOTCH.square) / 2;
+    chalk(`playground-hopscotch-${row + 1}-north`, { x: from, z: -side }, { x: to, z: -side });
+    chalk(`playground-hopscotch-${row + 1}-south`, { x: from, z: side }, { x: to, z: side });
+    if (squares > 1) chalk(`playground-hopscotch-${row + 1}-middle`, { x: from, z: 0 }, { x: to, z: 0 });
+    // Each row's near edge, as wide as the wider of the rows it parts.
+    const edge = Math.max(side, ((HOPSCOTCH.rows[row - 1] ?? 0) * HOPSCOTCH.square) / 2);
+    chalk(`playground-hopscotch-${row + 1}-edge`, { x: from, z: -edge }, { x: from, z: edge });
+  });
+  const lastSide = (HOPSCOTCH.rows[HOPSCOTCH.rows.length - 1]! * HOPSCOTCH.square) / 2;
+  chalk("playground-hopscotch-end", { x: hopLength, z: -lastSide }, { x: hopLength, z: lastSide });
   const wallTop: Span = [0, WALL.height];
   // The north and east walls stop where the lane's walls meet them.
   const opening = SLANT * Math.SQRT1_2 + half * Math.SQRT1_2;
-  box("playground-wall-north", "kerb", [PLAYGROUND.x[0] - WALL.thick, TURN.x - opening], wallTop, [PLAYGROUND.z[0] - WALL.thick, PLAYGROUND.z[0]], { label: "Yard wall" });
-  box("playground-wall-east", "kerb", [PLAYGROUND.x[1], PLAYGROUND.x[1] + WALL.thick], wallTop, [TURN.z + opening, PLAYGROUND.z[1]], { label: "Yard wall" });
-  box("playground-wall-south", "kerb", [PLAYGROUND.x[0] - WALL.thick, PLAYGROUND.x[1] + WALL.thick], wallTop, [PLAYGROUND.z[1], PLAYGROUND.z[1] + WALL.thick], { label: "Yard wall" });
-  box("playground-wall-west-north", "kerb", [PLAYGROUND.x[0] - WALL.thick, PLAYGROUND.x[0]], wallTop, [PLAYGROUND.z[0], EXIT.z - EXIT.half], { label: "Yard wall" });
-  box("playground-wall-west-south", "kerb", [PLAYGROUND.x[0] - WALL.thick, PLAYGROUND.x[0]], wallTop, [EXIT.z + EXIT.half, PLAYGROUND.z[1]], { label: "Yard wall" });
+  box("playground-wall-north", "kerb", [PLAYGROUND.x[0] - WALL.thick, TURN.x - opening], wallTop, [PLAYGROUND.z[0] - WALL.thick, PLAYGROUND.z[0]], { kit: "yard-wall", label: "Yard wall" });
+  box("playground-wall-east", "kerb", [PLAYGROUND.x[1], PLAYGROUND.x[1] + WALL.thick], wallTop, [TURN.z + opening, PLAYGROUND.z[1]], { kit: "yard-wall", label: "Yard wall" });
+  box("playground-wall-south", "kerb", [PLAYGROUND.x[0] - WALL.thick, PLAYGROUND.x[1] + WALL.thick], wallTop, [PLAYGROUND.z[1], PLAYGROUND.z[1] + WALL.thick], { kit: "yard-wall", label: "Yard wall" });
+  box("playground-wall-west-north", "kerb", [PLAYGROUND.x[0] - WALL.thick, PLAYGROUND.x[0]], wallTop, [PLAYGROUND.z[0], EXIT.z - EXIT.half], { kit: "yard-wall", label: "Yard wall" });
+  box("playground-wall-west-south", "kerb", [PLAYGROUND.x[0] - WALL.thick, PLAYGROUND.x[0]], wallTop, [EXIT.z + EXIT.half, PLAYGROUND.z[1]], { kit: "yard-wall", label: "Yard wall" });
   // The way out to the market hall, as wide as the lane.
-  box("playground-exit-wall-north", "kerb", [EXIT.x, PLAYGROUND.x[0]], wallTop, [EXIT.z - EXIT.half - WALL.thick, EXIT.z - EXIT.half], { label: "Yard wall" });
-  box("playground-exit-wall-south", "kerb", [EXIT.x, PLAYGROUND.x[0]], wallTop, [EXIT.z + EXIT.half, EXIT.z + EXIT.half + WALL.thick], { label: "Yard wall" });
-  box("playground-shed", "timber", [PLAYGROUND.x[1] - 1.6, PLAYGROUND.x[1] - 0.2], [0, 2], [PLAYGROUND.z[1] - 1.5, PLAYGROUND.z[1] - 0.3], {
+  box("playground-exit-wall-north", "kerb", [EXIT.x, PLAYGROUND.x[0]], wallTop, [EXIT.z - EXIT.half - WALL.thick, EXIT.z - EXIT.half], { kit: "yard-wall", label: "Yard wall" });
+  box("playground-exit-wall-south", "kerb", [EXIT.x, PLAYGROUND.x[0]], wallTop, [EXIT.z + EXIT.half, EXIT.z + EXIT.half + WALL.thick], { kit: "yard-wall", label: "Yard wall" });
+  // The games shed, its door facing north into the playground.
+  const SHED = COURSE_MODELS["games-shed"].size;
+  placed("playground-shed", "kerb", vector(PLAYGROUND.x[1] - 0.2 - SHED.x / 2, SHED.y / 2, PLAYGROUND.z[1] - 0.3 - SHED.z / 2), SHED, vector(0, 180, 0), {
     label: "Games shed",
+    model: "games-shed",
   });
 
   // A raised garden bed keeps the play area off the footpath: small
@@ -850,7 +1099,11 @@ export function buildLongeronCrossingBlockout() {
   // people step in. It is also what makes the race go through the
   // playground: the footpath is the inside of the corner, and without the
   // bed a kart cuts straight from it to the way out, past everything. The
-  // bed stops short of the lane's slant, and is shallow at that end.
+  // bed stops short of the lane's slant, and is shallow at that end. The
+  // neighbors keep it as a kitchen garden: the long north bed in short rows
+  // with bean canes at its east end, clear of the bench's view of the
+  // swings, and a row of herbs in each narrow bed. The planting collides
+  // with nothing; it stands on the soil.
   const BED = { board: 0.06, deep: 1.5, height: 0.25, shallow: 0.6 };
   const bedNorth = FOOTPATH.north + FOOTPATH.half;
   const bedWest = FOOTPATH.west + FOOTPATH.half;
@@ -862,10 +1115,20 @@ export function buildLongeronCrossingBlockout() {
     ] as const
   ).forEach(([side, x, z]) => {
     box(`playground-bed-${side}`, "timber", x, [0, BED.height], z, { label: "Raised garden bed, boarded" });
-    box(`playground-bed-${side}-soil`, "verge", [x[0] + BED.board, x[1] - BED.board], [BED.height, BED.height + 0.01], [z[0] + BED.board, z[1] - BED.board], {
+    box(`playground-bed-${side}-soil`, "mulch", [x[0] + BED.board, x[1] - BED.board], [BED.height, BED.height + 0.01], [z[0] + BED.board, z[1] - BED.board], {
       label: "Soil of the garden bed",
       role: null,
     });
+    const model = side === "north" ? "bed-planting" : "bed-herbs";
+    const size = COURSE_MODELS[model].size;
+    placed(
+      `playground-bed-${side}-planting`,
+      "kerb",
+      vector((x[0] + x[1]) / 2, BED.height + 0.01 + size.y / 2, (z[0] + z[1]) / 2),
+      size,
+      vector(0, side === "west" ? 90 : 0, 0),
+      { label: side === "north" ? "Kitchen garden planting" : "Herbs", model, role: null },
+    );
   });
 
   // The climbing frame, in the middle: two towers on legs and a rope
@@ -873,10 +1136,18 @@ export function buildLongeronCrossingBlockout() {
   // under the bridge; a kart also fits under a tower, between its legs.
   // The north tower stands hard against the garden bed, so no kart gets
   // between them and its legs are well inside the sweep; the bridge is long
-  // enough to leave as much room outside the line.
-  const FRAME = { deck: [0.8, 0.9] as Span, leg: 0.1, outside: 1.3, rail: 1.6, tower: 1.2, x: 23.3 };
+  // enough to leave as much room outside the line. The modelled frame
+  // draws it all; the decks, legs, bridge, and slide are its solid parts.
+  const FRAME = { deck: [0.8, 0.9] as Span, leg: 0.1, outside: 1.3, tower: 1.2, x: 23.3 };
   const bridgeZ: Span = [bedNorth + BED.deep + 0.05 + FRAME.tower, sweepAt(FRAME.x) + FRAME.outside];
   const towerX: Span = [FRAME.x - FRAME.tower / 2, FRAME.x + FRAME.tower / 2];
+  const CLIMBING = COURSE_MODELS["climbing-frame"].size;
+  // Its box runs from the north tower's north edge, the slide's foot south (+z).
+  placed("playground-climbing-frame", "kerb", vector(FRAME.x, CLIMBING.y / 2, bridgeZ[0] - FRAME.tower + 3.625), CLIMBING, ZERO, {
+    label: "Climbing frame",
+    model: "climbing-frame",
+    role: null,
+  });
   (
     [
       ["north", [bridgeZ[0] - FRAME.tower, bridgeZ[0]]],
@@ -886,26 +1157,25 @@ export function buildLongeronCrossingBlockout() {
     box(`playground-tower-${side}`, "timber", towerX, FRAME.deck, z, {
       label: "Climbing frame tower, high enough to drive under",
       overhead: true,
+      part: true,
     });
     towerX.forEach((x, column) => {
       z.forEach((at, rowOf) => {
         const legX: Span = column === 0 ? [x, x + FRAME.leg] : [x - FRAME.leg, x];
         const legZ: Span = rowOf === 0 ? [at, at + FRAME.leg] : [at - FRAME.leg, at];
-        box(`playground-tower-${side}-leg-${column * 2 + rowOf + 1}`, "timber", legX, [0, FRAME.deck[0]], legZ, { label: "Tower leg" });
-        box(`playground-tower-${side}-post-${column * 2 + rowOf + 1}`, "timber", legX, [FRAME.deck[1], FRAME.rail], legZ, { label: "Tower rail post", role: null });
+        box(`playground-tower-${side}-leg-${column * 2 + rowOf + 1}`, "timber", legX, [0, FRAME.deck[0]], legZ, { label: "Tower leg", part: true });
       });
     });
   });
   box("playground-bridge", "timber", [FRAME.x - 0.4, FRAME.x + 0.4], [FRAME.deck[0] - 0.04, FRAME.deck[1] - 0.04], bridgeZ, {
     label: "Rope bridge, 0.9 m up: the race passes under it",
     overhead: true,
+    part: true,
   });
-  for (const [side, x] of [["east", FRAME.x + 0.4], ["west", FRAME.x - 0.4]] as const) {
-    box(`playground-bridge-rope-${side}`, "steel", [x - 0.02, x + 0.02], [1.4, 1.44], bridgeZ, { label: "Bridge rope", role: null });
-  }
   // Its slide, down from the south tower into the sandpit.
-  slope("playground-slide", "steel", "z", { at: bridgeZ[1] + FRAME.tower, y: FRAME.deck[1] }, { at: SANDPIT.z + 1, y: 0.05 }, [FRAME.x - 0.3, FRAME.x + 0.3], {
+  slope("playground-slide", "steel", "z", { at: bridgeZ[1] + FRAME.tower, y: FRAME.deck[1] }, { at: SLIDE_FOOT, y: 0.05 }, [FRAME.x - 0.3, FRAME.x + 0.3], {
     label: "Slide",
+    part: true,
     role: "solid-obstacle",
   });
 
@@ -913,11 +1183,13 @@ export function buildLongeronCrossingBlockout() {
   // runs east-west, so its seats swing north-south: clear of both
   // footpaths, and end-on to the way out. The race runs its length, in
   // between the legs of one A-frame, under three seats 0.45 m up, and out
-  // between the legs of the other. The seats and chains only mark where
-  // they hang; they do not swing yet.
-  const SWINGS = { beam: 2.1, leg: 0.12, seat: 0.45, splay: 1, x: [18.9, 21.9] as Span };
-  box("playground-swing-beam", "timber", SWINGS.x, [SWINGS.beam - 0.06, SWINGS.beam + 0.06], [EXIT.z - 0.06, EXIT.z + 0.06], {
-    label: "Swing set beam",
+  // between the legs of the other. The modelled swing set draws it all; its
+  // four legs are its solid parts. The seats hang still; they do not swing.
+  const SWINGS = { beam: 2.1, leg: 0.12, splay: 1, x: [18.9, 21.9] as Span };
+  const SWING_SET = COURSE_MODELS["swing-set"].size;
+  placed("playground-swing-set", "kerb", vector((SWINGS.x[0] + SWINGS.x[1]) / 2, SWING_SET.y / 2, EXIT.z), SWING_SET, ZERO, {
+    label: "Swing set",
+    model: "swing-set",
     role: null,
   });
   SWINGS.x.forEach((x, end) => {
@@ -928,41 +1200,37 @@ export function buildLongeronCrossingBlockout() {
         { x, y: SWINGS.beam / 2, z: EXIT.z + (lean * SWINGS.splay) / 2 },
         { x: SWINGS.leg, y: Math.hypot(SWINGS.beam, SWINGS.splay), z: SWINGS.leg },
         { x: -lean * degrees(Math.atan2(SWINGS.splay, SWINGS.beam)), y: 0, z: 0 },
-        { label: "Swing set leg" },
+        { label: "Swing set leg", part: true },
       );
-    }
-  });
-  [19.6, 20.4, 21.2].forEach((x, seat) => {
-    box(`playground-swing-${seat + 1}-seat`, seat === 1 ? "line" : "timber", [x - 0.22, x + 0.22], [SWINGS.seat, SWINGS.seat + 0.04], [EXIT.z - 0.09, EXIT.z + 0.09], {
-      label: "Swing seat, 0.45 m up",
-      role: null,
-    });
-    for (const [side, at] of [["east", x + 0.2], ["west", x - 0.2]] as const) {
-      box(`playground-swing-${seat + 1}-chain-${side}`, "steel", [at - 0.01, at + 0.01], [SWINGS.seat + 0.04, SWINGS.beam - 0.06], [EXIT.z - 0.01, EXIT.z + 0.01], {
-        label: "Swing chain",
-        role: null,
-      });
     }
   });
 
   // A seesaw in the east part, one end down. Benches: one against the
   // north wall, looking over the garden bed at the swings, and one against
   // the south wall. Nothing stands north of the swings, where they swing.
+  // The tilt about x puts the plank's south (+z) end down, as the modelled
+  // seesaw's +z end is; the model draws the pivot and plank, its parts.
   const SEESAW = { length: 3, pivot: 0.45, tilt: 14, x: 27.7, z: 35.6 };
-  box("playground-seesaw-pivot", "timber", [SEESAW.x - 0.15, SEESAW.x + 0.15], [0, SEESAW.pivot], [SEESAW.z - 0.1, SEESAW.z + 0.1], { label: "Seesaw pivot" });
+  const SEESAW_MODEL = COURSE_MODELS.seesaw.size;
+  placed("playground-seesaw-model", "kerb", vector(SEESAW.x, SEESAW_MODEL.y / 2, SEESAW.z), SEESAW_MODEL, ZERO, {
+    label: "Seesaw",
+    model: "seesaw",
+    role: null,
+  });
+  box("playground-seesaw-pivot", "timber", [SEESAW.x - 0.15, SEESAW.x + 0.15], [0, SEESAW.pivot], [SEESAW.z - 0.1, SEESAW.z + 0.1], { label: "Seesaw pivot", part: true });
   placed(
     "playground-seesaw",
     "timber",
     { x: SEESAW.x, y: SEESAW.pivot + THIN / 2, z: SEESAW.z },
     { x: 0.24, y: THIN, z: SEESAW.length },
     { x: SEESAW.tilt, y: 0, z: 0 },
-    { label: "Seesaw" },
+    { label: "Seesaw plank", part: true },
   );
   bench("playground-bench-north", PLAYGROUND.z[0] + 0.17, 20.6, "x");
   bench("playground-bench-south", PLAYGROUND.z[1] - 0.35, 25.6, "x");
 
-  // The kids' arrows, scratched in the earth with a stick: one off the
-  // lane, one before the bridge.
+  // The kids' arrows, trailed on the earth in powdered chalk, white as
+  // their chalk marks on paving are: one off the lane, one before the bridge.
   (
     [
       [{ x: sweepFrom.x, z: sweepFrom.z }, 45],
@@ -975,10 +1243,10 @@ export function buildLongeronCrossingBlockout() {
       y: 0.002,
       z: at.z + reach * Math.sin(radians(south)) + off * Math.cos(radians(south)),
     });
-    placed(`playground-arrow-${arrow + 1}`, "line", point(0, 0), { x: 1, y: 0.004, z: 0.06 }, { x: 0, y: south, z: 0 }, { label: "Arrow scratched in the earth", role: null });
+    placed(`playground-arrow-${arrow + 1}`, "line", point(0, 0), { x: 1, y: 0.004, z: 0.06 }, { x: 0, y: south, z: 0 }, { label: "Arrow of powdered chalk", role: null });
     for (const [stroke, lean] of [["north", -1], ["south", 1]] as const) {
       const head = point(0.5 - 0.2 * Math.cos(radians(40)), lean * 0.2 * Math.sin(radians(40)));
-      placed(`playground-arrow-${arrow + 1}-${stroke}`, "line", head, { x: 0.4, y: 0.004, z: 0.06 }, { x: 0, y: south - lean * 40, z: 0 }, { label: "Arrow scratched in the earth", role: null });
+      placed(`playground-arrow-${arrow + 1}-${stroke}`, "line", head, { x: 0.4, y: 0.004, z: 0.06 }, { x: 0, y: south - lean * 40, z: 0 }, { label: "Arrow of powdered chalk", role: null });
     }
   });
 

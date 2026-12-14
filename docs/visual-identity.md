@@ -215,9 +215,11 @@ Materials), and so do course surfaces (see Course Surfaces).
   all the way to the ground.
 - **Surfaces show how karts drive on them.** Tires sliding sideways lay
   marks that last for the race: dark rubber on asphalt and fainter torn turf
-  on grass. Wheels on turf and lawn throw real-size clippings, more when they
-  slide, which fly under real gravity. All follow the actual tire contact and
-  slip.
+  on grass. Wheels on turf and lawn throw real-size clippings, and on sand
+  small flecks of it, more when they slide, which fly under real gravity.
+  In loose sand every wheel leaves its track, sliding or not, as a faint
+  shaded furrow that lasts for the race. All follow the actual tire contact
+  and slip.
 - **Water is clear and shallow.** The stream is 0.3 m of clear water over
   clean river gravel. Its surface reflects as water does (index 1.333),
   most strongly at a grazing angle, through real-size ripples that drift

@@ -830,10 +830,10 @@ export class CourseEditorScene {
     this.updateCamera();
   }
 
-  /** Selection boxes for bicycles, the permanent park kit, and what the kit draws. */
+  /** Selection boxes for bicycles, the permanent park kit, and what the kit draws, parts too. */
   private pieceBoxes() {
     return this.currentDocument.objects.flatMap((object) => {
-      const entity = object.bicycle || object.park || isDrawnByCourseKit(object)
+      const entity = object.bicycle || object.park || isDrawnByCourseKit(object) || object.part
         ? this.documentEntities.get(
             selectionKey({ id: object.id, kind: "object" }),
           )

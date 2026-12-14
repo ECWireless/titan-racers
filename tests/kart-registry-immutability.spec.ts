@@ -27,6 +27,12 @@ const PINNED_REGISTRY_FINGERPRINTS: Record<string, string> = {
     "2c276ce9ce6683f7051ec7ee2666721319bfe505b0ae5ee5fb8a0942c398f0a3",
   "interaction:tire-compound.soft-rubber@1+surface.lawn-grass@1/derivation-1":
     "bf14aa98c14a4a48abf450dd18a78c8221aa9c2570af17b28603f59d3a5139b6",
+  "surface.sand@1":
+    "67d0844cc0db1e014d9631d57ceaf0e23c8634a6e6c7f13e07186f146989c384",
+  "interaction:tire-compound.standard-rubber@1+surface.sand@1/derivation-1":
+    "8ab7e62d92d94e191aaa0494f185f7eb4899b80a55e45eff87b99b69fbdfaa7c",
+  "interaction:tire-compound.soft-rubber@1+surface.sand@1/derivation-1":
+    "678877a194126c234d79d5bbbaeb8da628e4a580c053bdf60b0592da7a93e607",
   "wheel-tire.small-soft@1":
     "5342d39504f195995b56b164203a8a8799a38dce9f60ebd190ba82f7af297cff",
   "battery.lipo-standard@1":

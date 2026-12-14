@@ -251,6 +251,20 @@ test("lays flags along the world on slabs and along a turned footway's length", 
     expect(slab.uvs[vertex * 2]).toBeCloseTo(10 + slab.positions[vertex * 3]! * 3);
     expect(slab.uvs[vertex * 2 + 1]).toBeCloseTo(4 + slab.positions[vertex * 3 + 2]! * 9);
   }
+  // Set in a village's ground, the same slab is its top face, laid the same.
+  const top = getCourseFlagsGeometry(
+    { position: { x: 10, y: -0.25, z: 4 }, rotation: { x: 0, y: 0, z: 0 } },
+    { x: 3, y: 0.5, z: 9 },
+    false,
+    true,
+  );
+  expect(top.indices).toHaveLength(6);
+  expect(top.positions.filter((_, index) => index % 3 === 1)).toEqual([0.5, 0.5, 0.5, 0.5]);
+  expect(top.rowUvs.slice(0, 2)).toEqual(slab.rowUvs.slice(0, 2));
+  for (let vertex = 0; vertex < 4; vertex++) {
+    expect(top.uvs[vertex * 2]).toBeCloseTo(10 + top.positions[vertex * 3]! * 3);
+    expect(top.uvs[vertex * 2 + 1]).toBeCloseTo(4 + top.positions[vertex * 3 + 2]! * 9);
+  }
   // A 1.5 m footway, 20 m long in its local z, turned 30°: one face, its rows
   // along its length, and whole flags from its edge.
   const footway = getCourseFlagsGeometry(

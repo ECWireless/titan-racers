@@ -2,6 +2,7 @@ import * as pc from "playcanvas";
 
 import {
   COURSE_LAWN_CLIPPING_COLOR,
+  COURSE_SAND_SPRAY_COLOR,
   COURSE_TURF_CLIPPING_COLOR,
   getCourseSurfaceLayerDepthBias,
   getCourseSurfaceLayerSlopeDepthBias,
@@ -14,12 +15,13 @@ import {
 } from "./kart-drift-smoke";
 
 /**
- * Shared presentation policy. Marks and clippings follow tire contact and
+ * Shared presentation policy. Marks and spray follow tire contact and
  * slip but never feed back into the physics.
  */
 export const KART_SURFACE_EFFECT_POLICY = Object.freeze({
-  // Tires mark only from the same sideways scrub that makes tire smoke:
-  // rubber laid on asphalt, torn turf on grass. Marks last for the race.
+  // On asphalt and grass, tires mark only from the same sideways scrub that
+  // makes tire smoke: rubber laid on asphalt, torn turf on grass. In loose
+  // sand a wheel presses a track wherever it rolls. Marks last for the race.
   markScrubFullWatts: KART_TIRE_SMOKE_POLICY.lateralScrubPowerFullWatts,
   marks: {
     // Light drifts leave no mark; committed slides do.
@@ -33,6 +35,8 @@ export const KART_SURFACE_EFFECT_POLICY = Object.freeze({
       maxOpacity: 0.16,
       scrubOnsetWatts: KART_TIRE_SMOKE_POLICY.lateralScrubPowerOnsetWatts * 2,
     },
+    // A track is a shallow furrow, seen by the shade inside it.
+    sand: { capacity: 1024, maxOpacity: 0.2 },
   },
   // The oldest quarter of a full pool fades before it is recycled.
   markPressureFraction: 0.25,
@@ -42,26 +46,29 @@ export const KART_SURFACE_EFFECT_POLICY = Object.freeze({
   // A longer jump between frames is a teleport, not a slide, even at top
   // speed through a slow frame.
   markMaxSegment: 2,
-  clippingCapacity: 96,
-  clippingRollingRate: 4.5,
-  clippingRollingReferenceSpeed: 10,
-  clippingScrubRate: 16,
-  clippingLifetimeSeconds: 0.9,
-  clippingFadeSeconds: 0.2,
-  // Light clippings lose speed to air quickly; gravity is real.
-  clippingDragPerSecond: 3,
-  clippingMaxLaunchUp: 2.5,
-  // Real mown clippings run 2–4 cm.
-  clippingLength: 0.03,
-  clippingWidth: 0.006,
+  sprayCapacity: 96,
+  sprayRollingRate: 4.5,
+  sprayRollingReferenceSpeed: 10,
+  sprayScrubRate: 16,
+  sprayLifetimeSeconds: 0.9,
+  sprayFadeSeconds: 0.2,
+  // Light clippings and grains lose speed to air quickly; gravity is real.
+  sprayDragPerSecond: 3,
+  sprayMaxLaunchUp: 2.5,
+  // Real mown clippings run 2–4 cm; sand flies in pinches of grains.
+  clippingSize: { length: 0.03, width: 0.006 },
+  sandFleckSize: { length: 0.008, width: 0.008 },
 });
 
 type KartSurfaceEffectPolicy = typeof KART_SURFACE_EFFECT_POLICY;
 type MarkSurface = keyof KartSurfaceEffectPolicy["marks"];
 
 const ASPHALT_SURFACE_ID = "surface.standard-course";
-const GRASS_COLORS: Readonly<Record<string, string>> = {
+const SAND_SURFACE_ID = "surface.sand";
+/** What wheels throw up, by surface: cut grass, or sand. */
+const SPRAY_COLORS: Readonly<Record<string, string>> = {
   "surface.lawn-grass": COURSE_LAWN_CLIPPING_COLOR,
+  [SAND_SURFACE_ID]: COURSE_SAND_SPRAY_COLOR,
   "surface.short-grass": COURSE_TURF_CLIPPING_COLOR,
 };
 const QUAD_INDICES = [0, 2, 1, 1, 2, 3];
@@ -89,13 +96,15 @@ function clamp01(value: number) {
 function getMarkSurface(wheel: SlipSample): MarkSurface | null {
   const id = wheel.surfaceMaterial?.id ?? "";
   if (id === ASPHALT_SURFACE_ID) return "asphalt";
-  return GRASS_COLORS[id] ? "grass" : null;
+  if (id === SAND_SURFACE_ID) return "sand";
+  return SPRAY_COLORS[id] ? "grass" : null;
 }
 
 /**
  * Mark strength (0–1) for one wheel on `surface`; zero elsewhere or below
  * onset. A strip already being laid continues down to the smoke's release
- * ratio, so marks near the threshold do not break into dashes.
+ * ratio, so marks near the threshold do not break into dashes. Sand has no
+ * onset: every wheel on it leaves its track at full strength.
  */
 export function getTireMarkStrength(
   wheel: SlipSample,
@@ -103,6 +112,7 @@ export function getTireMarkStrength(
   marking = false,
 ) {
   if (!wheel.supported || getMarkSurface(wheel) !== surface) return 0;
+  if (surface === "sand") return 1;
   const policy = KART_SURFACE_EFFECT_POLICY;
   const onset = policy.marks[surface].scrubOnsetWatts;
   const threshold = marking
@@ -116,20 +126,20 @@ export function getTireMarkStrength(
   );
 }
 
-/** Clippings per second thrown by one wheel; zero off grass. */
-export function getClippingRate(wheel: SlipSample) {
+/** Clippings or sand flecks per second thrown by one wheel; zero off grass and sand. */
+export function getSprayRate(wheel: SlipSample) {
   const policy = KART_SURFACE_EFFECT_POLICY;
-  if (!wheel.supported || !GRASS_COLORS[wheel.surfaceMaterial?.id ?? ""]) {
+  if (!wheel.supported || !SPRAY_COLORS[wheel.surfaceMaterial?.id ?? ""]) {
     return 0;
   }
   const rolling = clamp01(
-    Math.abs(wheel.longitudinalSpeed) / policy.clippingRollingReferenceSpeed,
+    Math.abs(wheel.longitudinalSpeed) / policy.sprayRollingReferenceSpeed,
   );
   const scrub = clamp01(
     getLateralScrubPower(wheel) / policy.markScrubFullWatts,
   );
   return (
-    rolling * policy.clippingRollingRate + scrub * policy.clippingScrubRate
+    rolling * policy.sprayRollingRate + scrub * policy.sprayScrubRate
   );
 }
 
@@ -285,11 +295,13 @@ export class TireMarkTrails {
   }
 }
 
-/** A fixed pool of ballistic clippings that land on the surface they left. */
-export class GrassClippingPool {
+/** A fixed pool of ballistic clippings and sand flecks that land on the surface they left. */
+export class SprayPool {
   readonly positions: Float32Array;
   readonly colors: Uint8Array;
   readonly spins: Float32Array;
+  /** Each particle's length and width, in meters. */
+  readonly sizes: Float32Array;
   private readonly velocities: Float32Array;
   private readonly ages: Float32Array;
   private readonly planes: Float32Array;
@@ -306,10 +318,11 @@ export class GrassClippingPool {
   private readonly policy = KART_SURFACE_EFFECT_POLICY;
 
   constructor() {
-    const capacity = this.policy.clippingCapacity;
+    const capacity = this.policy.sprayCapacity;
     this.positions = new Float32Array(capacity * 3);
     this.colors = new Uint8Array(capacity * 4);
     this.spins = new Float32Array(capacity);
+    this.sizes = new Float32Array(capacity * 2);
     this.velocities = new Float32Array(capacity * 3);
     this.ages = new Float32Array(capacity);
     this.planes = new Float32Array(capacity * 4);
@@ -331,8 +344,9 @@ export class GrassClippingPool {
     normal: Vec3Like,
     velocity: Vec3Like,
     color: { r: number; g: number; b: number },
+    size: { length: number; width: number },
   ) {
-    if (this.live >= this.policy.clippingCapacity) return false;
+    if (this.live >= this.policy.sprayCapacity) return false;
     const index = this.live++;
     writeVec3(this.positions, index * 3, point);
     writeVec3(this.velocities, index * 3, velocity);
@@ -340,7 +354,9 @@ export class GrassClippingPool {
     this.planes[index * 4 + 3] = dot(normal, point);
     this.ages[index] = 0;
     this.spins[index] = this.random() * Math.PI;
-    // Clippings vary a little in tone: some sun-dried, some fresh.
+    this.sizes[index * 2] = size.length;
+    this.sizes[index * 2 + 1] = size.width;
+    // Each varies a little in tone: blades sun-dried or fresh, sand dry or damp.
     const tone = 0.85 + this.random() * 0.3;
     this.colors[index * 4] = Math.min(255, color.r * 255 * tone);
     this.colors[index * 4 + 1] = Math.min(255, color.g * 255 * tone);
@@ -357,11 +373,11 @@ export class GrassClippingPool {
   step(seconds: number) {
     const { gravity, habitatSpin: spin } = this;
     const {
-      clippingDragPerSecond,
-      clippingFadeSeconds,
-      clippingLifetimeSeconds,
+      sprayDragPerSecond,
+      sprayFadeSeconds,
+      sprayLifetimeSeconds,
     } = this.policy;
-    const drag = Math.exp(-clippingDragPerSecond * seconds);
+    const drag = Math.exp(-sprayDragPerSecond * seconds);
     for (let index = this.live - 1; index >= 0; index--) {
       const p = index * 3;
       const vx = this.velocities[p];
@@ -386,12 +402,12 @@ export class GrassClippingPool {
         this.positions[p + 2] * this.planes[plane + 2] -
         this.planes[plane + 3];
       const age = this.ages[index];
-      if (age >= clippingLifetimeSeconds || (height < 0 && age > 0.05)) {
+      if (age >= sprayLifetimeSeconds || (height < 0 && age > 0.05)) {
         this.remove(index);
         continue;
       }
       this.colors[index * 4 + 3] = Math.round(
-        255 * clamp01((clippingLifetimeSeconds - age) / clippingFadeSeconds),
+        255 * clamp01((sprayLifetimeSeconds - age) / sprayFadeSeconds),
       );
     }
   }
@@ -407,6 +423,7 @@ export class GrassClippingPool {
     this.velocities.copyWithin(index * 3, last * 3, last * 3 + 3);
     this.planes.copyWithin(index * 4, last * 4, last * 4 + 4);
     this.colors.copyWithin(index * 4, last * 4, last * 4 + 4);
+    this.sizes.copyWithin(index * 2, last * 2, last * 2 + 2);
     this.ages[index] = this.ages[last];
     this.spins[index] = this.spins[last];
   }
@@ -471,20 +488,20 @@ type MarkLayer = DynamicQuadMesh & {
 
 /**
  * Race-only surface effects: marks where tires slide (rubber on asphalt,
- * torn turf on grass) that last for the race, and clippings thrown by wheels
- * on grass. Each draws as one mesh whose buffers are allocated once and
- * rewritten in place.
+ * torn turf on grass) and tracks where they roll in sand, which last for the
+ * race, and the clippings or sand thrown by wheels on grass or sand. Each
+ * draws as one mesh whose buffers are allocated once and rewritten in place.
  */
 export class KartSurfaceEffects {
   private readonly markLayers: MarkLayer[];
-  private readonly clippings = new GrassClippingPool();
+  private readonly spray = new SprayPool();
   private readonly flakes: DynamicQuadMesh;
   private readonly flakePositions: Float32Array;
   private readonly flakeNormals: Float32Array;
   private readonly flakeColors: Uint8Array;
   private readonly spawnDebt: Float32Array;
-  private readonly grassColors = new Map(
-    Object.entries(GRASS_COLORS).map(([id, hex]) => [
+  private readonly sprayColors = new Map(
+    Object.entries(SPRAY_COLORS).map(([id, hex]) => [
       id,
       new pc.Color().fromString(hex),
     ]),
@@ -506,9 +523,10 @@ export class KartSurfaceEffects {
   ) {
     const policy = KART_SURFACE_EFFECT_POLICY;
     this.spawnDebt = new Float32Array(wheels.length);
-    // Both marks darken what is beneath them: rubber on the road, and torn,
-    // flattened blades on grass. Unlit, they dim with the course's light.
-    this.markLayers = (["asphalt", "grass"] as const).map((surface) => {
+    // Every mark darkens what is beneath it: rubber on the road, torn,
+    // flattened blades on grass, and the shade in a furrow of sand. Unlit,
+    // they dim with the course's light.
+    this.markLayers = (["asphalt", "grass", "sand"] as const).map((surface) => {
       const trails = new TireMarkTrails(wheels.length, surface);
       const material = new pc.StandardMaterial();
       material.useLighting = false;
@@ -558,19 +576,19 @@ export class KartSurfaceEffects {
     flakeMaterial.update();
     this.flakes = createQuadMesh(
       app,
-      "kart-grass-clippings",
-      policy.clippingCapacity,
+      "kart-spray",
+      policy.sprayCapacity,
       flakeMaterial,
       true,
     );
-    this.flakePositions = new Float32Array(policy.clippingCapacity * 12);
-    this.flakeNormals = new Float32Array(policy.clippingCapacity * 12);
-    this.flakeColors = new Uint8Array(policy.clippingCapacity * 16);
+    this.flakePositions = new Float32Array(policy.sprayCapacity * 12);
+    this.flakeNormals = new Float32Array(policy.sprayCapacity * 12);
+    this.flakeColors = new Uint8Array(policy.sprayCapacity * 16);
   }
 
   /** Habitat gravity near the kart and the spin vector, rad/s. */
   setHabitat(gravity: Vec3Like, spin: Vec3Like) {
-    this.clippings.setHabitat(gravity, spin);
+    this.spray.setHabitat(gravity, spin);
   }
 
   /**
@@ -598,19 +616,19 @@ export class KartSurfaceEffects {
       this.wheels.forEach((wheel, index) =>
         this.sampleWheel(index, wheel, telemetry[index], kartVelocity, seconds),
       );
-      this.clippings.step(seconds);
-      this.renderClippings(camera);
+      this.spray.step(seconds);
+      this.renderSpray(camera);
     }
     this.markLayers.forEach((layer) => this.renderMarks(layer));
   }
 
-  /** Clears marks and clippings for a new race. */
+  /** Clears marks and spray for a new race. */
   clear() {
     this.markLayers.forEach((layer) => {
       layer.trails.clear();
       layer.dirty = true;
     });
-    this.clippings.clear();
+    this.spray.clear();
     this.flakes.entity.enabled = false;
     this.spawnDebt.fill(0);
   }
@@ -665,43 +683,46 @@ export class KartSurfaceEffects {
       }
     }
 
-    const color = this.grassColors.get(sample.surfaceMaterial?.id ?? "");
-    const rate = color ? getClippingRate(sample) : 0;
+    const surfaceId = sample.surfaceMaterial?.id ?? "";
+    const color = this.sprayColors.get(surfaceId);
+    const rate = color ? getSprayRate(sample) : 0;
     if (!color || rate <= 0) {
       this.spawnDebt[index] = 0;
       return;
     }
     this.spawnDebt[index] += rate * seconds;
     const policy = KART_SURFACE_EFFECT_POLICY;
+    const size =
+      surfaceId === SAND_SURFACE_ID ? policy.sandFleckSize : policy.clippingSize;
     const planarSpeed = Math.hypot(
       sample.longitudinalSpeed,
       sample.lateralSpeed,
     );
-    // Tread rising behind the contact patch lifts a clipping at roughly
+    // Tread rising behind the contact patch lifts a particle at roughly
     // speed × sin θ and carries it forward by speed × (1 − cos θ); a sliding
     // tire drags it sideways with the slide. The kart's velocity stands in
     // for the contact patch's, and the model has no wheelspin, which in
-    // reality throws the most turf.
+    // reality throws the most.
     const slide =
       planarSpeed > 0.1 ? Math.abs(sample.lateralSpeed) / planarSpeed : 0;
     while (this.spawnDebt[index] >= 1) {
       this.spawnDebt[index] -= 1;
-      const angle = (8 + this.clippings.random() * 12) * pc.math.DEG_TO_RAD;
+      const angle = (8 + this.spray.random() * 12) * pc.math.DEG_TO_RAD;
       const carry = pc.math.lerp(1 - Math.cos(angle), 0.8, slide);
       const lift = Math.min(
         Math.abs(sample.longitudinalSpeed) * Math.sin(angle),
-        policy.clippingMaxLaunchUp,
+        policy.sprayMaxLaunchUp,
       );
       this.launch
         .copy(normal)
         .mulScalar(-normal.dot(kartVelocity))
         .add(kartVelocity)
         .mulScalar(carry)
-        // A small minimum hop so slow-rolling clippings clear the surface.
+        // A small minimum hop so slow-rolling spray clears the surface.
         .add(this.offset.copy(normal).mulScalar(lift + 0.2));
-      this.launch.x += (this.clippings.random() - 0.5) * 0.4;
-      this.launch.z += (this.clippings.random() - 0.5) * 0.4;
-      this.clippings.spawn(this.point, normal, this.launch, color);
+      this.launch.x += (this.spray.random() - 0.5) * 0.4;
+      this.launch.z += (this.spray.random() - 0.5) * 0.4;
+      this.spray.spawn(this.point, normal, this.launch, color, size);
     }
   }
 
@@ -723,35 +744,34 @@ export class KartSurfaceEffects {
     mesh.update(pc.PRIMITIVE_TRIANGLES, false);
   }
 
-  private renderClippings(camera: pc.GraphNode) {
-    const count = this.clippings.count;
+  private renderSpray(camera: pc.GraphNode) {
+    const count = this.spray.count;
     this.flakes.entity.enabled = count > 0;
     if (count === 0) return;
-    const { clippingLength, clippingWidth } = KART_SURFACE_EFFECT_POLICY;
     const right = camera.right;
     const up = camera.up;
     const forward = camera.forward;
     this.flakePositions.fill(0);
     this.flakeColors.fill(0);
     for (let index = 0; index < count; index++) {
-      const spin = this.clippings.spins[index];
+      const spin = this.spray.spins[index];
       const cos = Math.cos(spin);
       const sin = Math.sin(spin);
       this.along
         .copy(right)
         .mulScalar(cos)
         .add(this.launch.copy(up).mulScalar(sin))
-        .mulScalar(clippingLength / 2);
+        .mulScalar(this.spray.sizes[index * 2] / 2);
       this.across
         .copy(up)
         .mulScalar(cos)
         .sub(this.launch.copy(right).mulScalar(sin))
-        .mulScalar(clippingWidth / 2);
+        .mulScalar(this.spray.sizes[index * 2 + 1] / 2);
       const p = index * 3;
       this.point.set(
-        this.clippings.positions[p],
-        this.clippings.positions[p + 1],
-        this.clippings.positions[p + 2],
+        this.spray.positions[p],
+        this.spray.positions[p + 1],
+        this.spray.positions[p + 2],
       );
       for (let corner = 0; corner < 4; corner++) {
         const a = corner % 2 === 0 ? -1 : 1;
@@ -769,7 +789,7 @@ export class KartSurfaceEffects {
         this.flakeNormals[v + 2] = -forward.z;
         for (let channel = 0; channel < 4; channel++) {
           this.flakeColors[index * 16 + corner * 4 + channel] =
-            this.clippings.colors[index * 4 + channel];
+            this.spray.colors[index * 4 + channel];
         }
       }
     }

@@ -10,6 +10,7 @@ import {
   serializeCourseDocument,
 } from "../src/game/course/course-document";
 import { getCourseLooseBodies } from "../src/game/course/course-loose-objects";
+import { drawsCourseFlags, drawsCourseGroundTopOnly, drawsCourseTopFaceOnly } from "../src/game/course/course-visual-policy";
 import { buildLongeronCrossingBlockout } from "../src/game/course/longeron-crossing-blockout";
 import { createRaceSessionConfig } from "../src/game/race/race-course";
 import { roomGridStart } from "../src/game/room/room-course";
@@ -161,4 +162,246 @@ test("the sprint's stalls stand between the terraces' front doors, each at least
       }
     }
   }
+});
+
+test("the playground's floor is drawn by clean sheets, earth and a flagged footpath, over every square that is not grass", () => {
+  const floor = document.objects.filter(({ id }) => /^playground-(earth|footpath|grass)-\d/.test(id));
+  // A footpath square is paving under its flags, which a tire sounds on.
+  expect(new Set(floor.map(({ visual }) => visual.material))).toEqual(new Set(["earth", "kerb", "lawn"]));
+  // Each clean sheet lies on the ground, colliding with nothing.
+  const sheets = document.objects.filter(({ id }) => /^playground-(path-|earth-sheet-)/.test(id));
+  expect(sheets).toHaveLength(10);
+  for (const sheet of sheets) {
+    expect(sheet.collision).toBeNull();
+    expect(drawsCourseTopFaceOnly(sheet)).toBe(true);
+    expect(drawsCourseFlags(sheet, true)).toBe(sheet.visual.material === "concrete");
+  }
+  // No square but grass shows past the sheets: sampled every 5 cm.
+  const under = (x: number, z: number) =>
+    sheets.some(({ transform: { position, rotation }, visual }) => {
+      if (visual.shape !== "box") return false;
+      const turn = (rotation.y * Math.PI) / 180;
+      const [dx, dz] = [x - position.x, z - position.z];
+      return (
+        Math.abs(dx * Math.cos(turn) - dz * Math.sin(turn)) <= visual.scale.x / 2 + 1e-9 &&
+        Math.abs(dx * Math.sin(turn) + dz * Math.cos(turn)) <= visual.scale.z / 2 + 1e-9
+      );
+    });
+  let bare = 0;
+  for (const { transform: { position }, visual } of floor) {
+    if (visual.material === "lawn" || visual.shape !== "box") continue;
+    for (let x = position.x - visual.scale.x / 2 + 0.025; x < position.x + visual.scale.x / 2; x += 0.05) {
+      for (let z = position.z - visual.scale.z / 2 + 0.025; z < position.z + visual.scale.z / 2; z += 0.05) {
+        if (!under(x, z)) bare += 1;
+      }
+    }
+  }
+  expect(bare).toBe(0);
+});
+
+test("the sandpit is sand in a pit, inside sleepers level with the ground, where the playground's squares leave room", () => {
+  const top = ({ transform, visual }: CourseObject) => (visual.shape === "arc" ? 0 : transform.position.y + visual.scale.y / 2);
+  const area = (objects: CourseObject[]) =>
+    objects.reduce((sum, { visual }) => sum + (visual.shape === "arc" ? 0 : visual.scale.x * visual.scale.z), 0);
+  const sand = document.objects.filter(({ id }) => id === "playground-sandpit");
+  const sleepers = document.objects.filter(({ id }) => id.startsWith("playground-sandpit-sleeper-"));
+  // A kart in the pit drives on sand, a little below the sleepers it crosses to get there.
+  expect(sand.map(({ collision }) => collision?.surfaceMaterial.id)).toEqual(["surface.sand"]);
+  expect(top(sand[0])).toBeCloseTo(-0.03, 6);
+  expect(sleepers).toHaveLength(6);
+  for (const sleeper of sleepers) {
+    expect(top(sleeper)).toBeCloseTo(0, 6);
+    expect(sleeper.collision?.role).toBe("drivable-surface");
+    // Its inner face shows above the sand, so it is not drawn as a ground slab is, by its top alone.
+    expect(drawsCourseGroundTopOnly(sleeper, true)).toBe(false);
+  }
+  // The pit and the squares round it make up the playground's whole floor, 15.5 m by 13.5 m.
+  const floor = document.objects.filter(({ id }) => /^playground-(earth|footpath|grass)-\d/.test(id));
+  expect(area([...floor, ...sand, ...sleepers])).toBeCloseTo(15.5 * 13.5, 6);
+});
+
+test("nothing but the sandpit's sand is sunk below the ground, so no ground slab's side is ever seen", () => {
+  // A village's ground slabs draw their top faces only (drawsCourseGroundTopOnly).
+  const sunk = document.objects.filter(({ transform, visual }) => {
+    const height = visual.shape === "arc" ? 0 : visual.scale.y;
+    return transform.rotation.x === 0 && transform.rotation.z === 0 && transform.position.y + height / 2 < -0.001;
+  });
+  expect(sunk.map(({ id }) => id)).toEqual(["playground-sandpit"]);
+});
+
+test("behind the back lane's walls, the yards' houses, lean-tos, and trees stand clear of the lane, the playground, and every solid", () => {
+  type Point = { x: number; z: number };
+  /** A box's footprint: its corners in plan. */
+  const footprint = ({ transform, visual }: CourseObject): Point[] => {
+    if (visual.shape !== "box") throw new Error("box");
+    const yaw = (transform.rotation.y * Math.PI) / 180;
+    const [hx, hz] = [visual.scale.x / 2, visual.scale.z / 2];
+    return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => ({
+      x: transform.position.x + a! * hx * Math.cos(yaw) + b! * hz * Math.sin(yaw),
+      z: transform.position.z - a! * hx * Math.sin(yaw) + b! * hz * Math.cos(yaw),
+    }));
+  };
+  /** How deep two footprints overlap: the least overlap along any of their sides' normals. */
+  const overlap = (a: Point[], b: Point[]) =>
+    Math.min(
+      ...[a, b].flatMap((shape) =>
+        [0, 1].map((k) => {
+          const [p, q] = [shape[k]!, shape[k + 1]!];
+          const length = Math.hypot(q.x - p.x, q.z - p.z);
+          const axis = { x: -(q.z - p.z) / length, z: (q.x - p.x) / length };
+          const span = (shape: Point[]) => shape.map(({ x, z }) => x * axis.x + z * axis.z);
+          return Math.min(Math.max(...span(a)), Math.max(...span(b))) - Math.max(Math.min(...span(a)), Math.min(...span(b)));
+        }),
+      ),
+    );
+  /** How far a point lies outside a footprint. */
+  const outside = (point: Point, shape: Point[]) =>
+    overlap([point, point, point, point], shape) > 0
+      ? 0
+      : Math.min(
+          ...shape.map((p, k) => {
+            const q = shape[(k + 1) % 4]!;
+            const t = Math.max(0, Math.min(1, ((point.x - p.x) * (q.x - p.x) + (point.z - p.z) * (q.z - p.z)) / ((q.x - p.x) ** 2 + (q.z - p.z) ** 2)));
+            return Math.hypot(point.x - p.x - (q.x - p.x) * t, point.z - p.z - (q.z - p.z) * t);
+          }),
+        );
+  // The back lane's centre line from the archway to the playground's corner, 3 m wide, and the playground.
+  const lane = [{ x: 39.248711, z: 16.6 }, { x: 33, z: 20.207259 }, { x: 33, z: 26 }, { x: 30.43934, z: 28.56066 }];
+  const inLane = (point: Point) =>
+    lane.slice(0, -1).some((p, k) => outside(point, [p, lane[k + 1]!, lane[k + 1]!, p]) < 1.5);
+  const inPlayground = ({ x, z }: Point) => x > 16 && x < 31.5 && z > 27.4 && z < 41;
+  const buildings = document.objects.filter(({ id }: CourseObject) => /^yards-(houses|lean-to)-/.test(id));
+  const trees = document.objects.filter(({ id }: CourseObject) => id.startsWith("yards-tree-"));
+  expect(buildings).toHaveLength(4);
+  expect(trees).toHaveLength(7);
+  const solids = document.objects.filter(
+    (object: CourseObject) =>
+      object.visual.shape === "box" &&
+      (object.collision?.role === "solid-obstacle" || object.kit) &&
+      object.transform.position.y - object.visual.scale.y / 2 < 3,
+  );
+  for (const building of buildings) {
+    const shape = footprint(building);
+    for (const solid of solids) {
+      if (solid !== building) expect(overlap(shape, footprint(solid)), `${building.id} and ${solid.id}`).toBeLessThanOrEqual(1e-6);
+    }
+    for (let i = 0; i <= 20; i++) {
+      for (let j = 0; j <= 20; j++) {
+        const point = {
+          x: shape[0]!.x + ((shape[1]!.x - shape[0]!.x) * i + (shape[3]!.x - shape[0]!.x) * j) / 20,
+          z: shape[0]!.z + ((shape[1]!.z - shape[0]!.z) * i + (shape[3]!.z - shape[0]!.z) * j) / 20,
+        };
+        expect(inLane(point) || inPlayground(point), `${building.id} at ${point.x.toFixed(2)}, ${point.z.toFixed(2)}`).toBe(false);
+      }
+    }
+  }
+  // Each tree's trunk at least 1.2 m from any wall or building, outside the lane and the playground.
+  for (const tree of trees) {
+    const trunk = { x: tree.transform.position.x, z: tree.transform.position.z };
+    expect(inLane(trunk) || inPlayground(trunk), tree.id).toBe(false);
+    for (const solid of solids) expect(outside(trunk, footprint(solid)), `${tree.id} and ${solid.id}`).toBeGreaterThanOrEqual(1.2);
+  }
+});
+
+test("each playground frame stands over its solid parts, drawn where its modeller put them", () => {
+  const byId = (id: string) => document.objects.find((object: CourseObject) => object.id === id)!;
+  /** A part's corners in its frame's box, centred on x and z, from the ground on y. */
+  const local = (frame: CourseObject, part: CourseObject) => {
+    if (part.visual.shape !== "box" || frame.visual.shape !== "box") throw new Error("box");
+    const { scale } = part.visual;
+    const unturn = { x: 0, y: -frame.transform.rotation.y, z: 0 };
+    return [-1, 1].flatMap((a) =>
+      [-1, 1].flatMap((b) =>
+        [-1, 1].map((c) => {
+          const turned = rotateByEulerAngles(part.transform.rotation, { x: (a * scale.x) / 2, y: (b * scale.y) / 2, z: (c * scale.z) / 2 });
+          const at = rotateByEulerAngles(unturn, {
+            x: part.transform.position.x + turned.x - frame.transform.position.x,
+            y: part.transform.position.y + turned.y,
+            z: part.transform.position.z + turned.z - frame.transform.position.z,
+          });
+          return { corner: [a, b, c], ...at };
+        }),
+      ),
+    );
+  };
+  const frames = document.objects.filter(({ model }: CourseObject) => model === "climbing-frame" || model === "swing-set" || model === "seesaw" || model === "bench");
+  const partsOf = (frame: CourseObject) => {
+    if (frame.model === "climbing-frame") return document.objects.filter(({ id }: CourseObject) => /^playground-(tower-|bridge$|slide$)/.test(id));
+    if (frame.model === "swing-set") return document.objects.filter(({ id }: CourseObject) => id.startsWith("playground-swing-leg-"));
+    if (frame.model === "seesaw") return [byId("playground-seesaw-pivot"), byId("playground-seesaw")];
+    return document.objects.filter(({ id }: CourseObject) => id.startsWith(`${frame.id}-`));
+  };
+  // Two benches in the playground and eleven in the hall.
+  expect(frames.map(({ model }: CourseObject) => model).sort()).toEqual([...Array(13).fill("bench"), "climbing-frame", "seesaw", "swing-set"]);
+  for (const frame of frames) {
+    expect(frame.collision, frame.id).toBeNull();
+    const parts = partsOf(frame);
+    expect(parts.length, frame.id).toBe({ "climbing-frame": 12, "swing-set": 4, seesaw: 2, bench: 3 }[frame.model as string]);
+    if (frame.visual.shape !== "box") throw new Error("box");
+    const { scale } = frame.visual;
+    for (const part of parts) {
+      expect(part.part, part.id).toBe(true);
+      // A tilted part's foot (the slide's, a swing leg's) dips a little below the ground, where nothing sees it.
+      const tilted = part.transform.rotation.x !== 0 || part.transform.rotation.z !== 0;
+      for (const { x, y, z } of local(frame, part)) {
+        expect(Math.abs(x), part.id).toBeLessThanOrEqual(scale.x / 2 + 1e-6);
+        expect(y, part.id).toBeGreaterThanOrEqual(tilted ? -0.05 : -1e-6);
+        expect(y, part.id).toBeLessThanOrEqual(scale.y + 1e-6);
+        expect(Math.abs(z), part.id).toBeLessThanOrEqual(scale.z / 2 + 1e-6);
+      }
+    }
+  }
+
+  // The climbing frame's upright solids span what its modeller covered, x, y, z, each to 2 mm.
+  const climbing = frames.find(({ model }: CourseObject) => model === "climbing-frame")!;
+  const span = (part: CourseObject) => {
+    const corners = local(climbing, part);
+    return (["x", "y", "z"] as const).map((axis) => [Math.min(...corners.map((c) => c[axis])), Math.max(...corners.map((c) => c[axis]))]);
+  };
+  const towers = { north: [-3.625, -2.425], south: [0.421, 1.621] } as const;
+  for (const [side, z] of Object.entries(towers)) {
+    expect(span(byId(`playground-tower-${side}`)).flat().every((value, i) => Math.abs(value - [-0.6, 0.6, 0.8, 0.9, ...z][i]!) <= 0.002), side).toBe(true);
+    for (let leg = 1; leg <= 4; leg++) {
+      const x = leg <= 2 ? [-0.6, -0.5] : [0.5, 0.6];
+      const legZ = leg % 2 === 1 ? [z[0], z[0] + 0.1] : [z[1] - 0.1, z[1]];
+      expect(span(byId(`playground-tower-${side}-leg-${leg}`)).flat().every((value, i) => Math.abs(value - [...x, 0, 0.8, ...legZ][i]!) <= 0.002), `${side} leg ${leg}`).toBe(true);
+    }
+  }
+  expect(span(byId("playground-bridge")).flat().every((value, i) => Math.abs(value - [-0.4, 0.4, 0.76, 0.86, -2.425, 0.421][i]!) <= 0.002)).toBe(true);
+  // The slide's top runs from 0.9 m up at the south tower to 0.05 m at its foot, 0.6 m wide.
+  const top = local(climbing, byId("playground-slide")).filter(({ corner }) => corner[1] === 1);
+  for (const [z, y] of [[1.621, 0.9], [3.525, 0.05]]) {
+    const end = top.filter((point) => Math.abs(point.z - z) <= 0.002);
+    expect(end.map(({ x }) => Math.round(x * 1000) / 1000).sort()).toEqual([-0.3, 0.3]);
+    for (const point of end) expect(Math.abs(point.y - y), `slide at z ${z}`).toBeLessThanOrEqual(0.002);
+  }
+
+  // Each swing set leg runs from the beam's end, 2.1 m up, to the ground 1 m to either side.
+  const swings = frames.find(({ model }: CourseObject) => model === "swing-set")!;
+  for (const leg of document.objects.filter(({ id }: CourseObject) => id.startsWith("playground-swing-leg-"))) {
+    if (leg.visual.shape !== "box") throw new Error("box");
+    const half = rotateByEulerAngles(leg.transform.rotation, { x: 0, y: leg.visual.scale.y / 2, z: 0 });
+    const [high, low] = [1, -1].map((sign) => ({
+      x: leg.transform.position.x + sign * half.x - swings.transform.position.x,
+      y: leg.transform.position.y + sign * half.y,
+      z: leg.transform.position.z + sign * half.z - swings.transform.position.z,
+    }));
+    const east = leg.id.includes("-east-") ? 1 : -1;
+    const south = leg.id.endsWith("-south") ? 1 : -1;
+    for (const [point, expected] of [[high!, { x: east * 1.5, y: 2.1, z: 0 }], [low!, { x: east * 1.5, y: 0, z: south }]] as const) {
+      for (const axis of ["x", "y", "z"] as const) expect(Math.abs(point[axis] - expected[axis]), `${leg.id} ${axis}`).toBeLessThanOrEqual(0.002);
+    }
+    expect(leg.visual.scale.x).toBeCloseTo(0.12, 6);
+  }
+
+  // The seesaw's plank is down at the end the model's front (+z) is.
+  const seesaw = frames.find(({ model }: CourseObject) => model === "seesaw")!;
+  const plank = byId("playground-seesaw");
+  if (plank.visual.shape !== "box") throw new Error("box");
+  const length = plank.visual.scale.z;
+  const [one, other] = [1, -1].map((sign) => rotateByEulerAngles(plank.transform.rotation, { x: 0, y: 0, z: (sign * length) / 2 }));
+  const low = one!.y < other!.y ? one! : other!;
+  const front = rotateByEulerAngles(seesaw.transform.rotation, { x: 0, y: 0, z: 1 });
+  expect(low.y).toBeLessThan(-0.3);
+  expect(low.x * front.x + low.z * front.z).toBeGreaterThan(1.4);
 });
