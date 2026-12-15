@@ -333,8 +333,7 @@ void getAlbedo() {
         float halfHour = (floor(angle / HOUR) + 0.5) * HOUR;
         float dotAt = length(uv - 0.878 * vec2(sin(halfHour), cos(halfHour)));
         marks = max(marks, clamp((0.0115 - dotAt) / foot + 0.5, 0.0, 1.0) * min(1.0, 0.0004 / (foot * foot)));
-        // Noon's sun: a disc and twelve short tapered rays, set high enough
-        // that the hand, just past noon, passes it with a clear gap.
+        // Noon's sun: a disc and twelve short tapered rays.
         const vec3 SUN = vec3(${float(KIT_DIAL_SUN.at)}, ${float(KIT_DIAL_SUN.disc)}, ${float(KIT_DIAL_SUN.reach)});
         vec2 sunAt = uv - vec2(0.0, SUN.x);
         float sunR = length(sunAt);

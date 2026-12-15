@@ -3,7 +3,9 @@ import path from "node:path";
 
 import { expect, test } from "@playwright/test";
 
+import { getCourseDoorFrame } from "../src/game/course/course-doors";
 import { planHouseRow } from "../src/game/course/course-building-kit-geometry";
+import { buildHall, planHall } from "../src/game/course/course-building-kit-pieces";
 import {
   LONGERON_CROSSING_DOCUMENT,
   rotateByEulerAngles,
@@ -303,27 +305,28 @@ test("behind the back lane's walls, the yards' houses, lean-tos, and trees stand
   }
 });
 
+const byId = (id: string) => document.objects.find((object: CourseObject) => object.id === id)!;
+/** A part's corners in its frame's box, centred on x and z, from the ground on y. */
+const local = (frame: CourseObject, part: CourseObject) => {
+  if (part.visual.shape !== "box" || frame.visual.shape !== "box") throw new Error("box");
+  const { scale } = part.visual;
+  const unturn = { x: 0, y: -frame.transform.rotation.y, z: 0 };
+  return [-1, 1].flatMap((a) =>
+    [-1, 1].flatMap((b) =>
+      [-1, 1].map((c) => {
+        const turned = rotateByEulerAngles(part.transform.rotation, { x: (a * scale.x) / 2, y: (b * scale.y) / 2, z: (c * scale.z) / 2 });
+        const at = rotateByEulerAngles(unturn, {
+          x: part.transform.position.x + turned.x - frame.transform.position.x,
+          y: part.transform.position.y + turned.y,
+          z: part.transform.position.z + turned.z - frame.transform.position.z,
+        });
+        return { corner: [a, b, c], ...at };
+      }),
+    ),
+  );
+};
+
 test("each playground frame stands over its solid parts, drawn where its modeller put them", () => {
-  const byId = (id: string) => document.objects.find((object: CourseObject) => object.id === id)!;
-  /** A part's corners in its frame's box, centred on x and z, from the ground on y. */
-  const local = (frame: CourseObject, part: CourseObject) => {
-    if (part.visual.shape !== "box" || frame.visual.shape !== "box") throw new Error("box");
-    const { scale } = part.visual;
-    const unturn = { x: 0, y: -frame.transform.rotation.y, z: 0 };
-    return [-1, 1].flatMap((a) =>
-      [-1, 1].flatMap((b) =>
-        [-1, 1].map((c) => {
-          const turned = rotateByEulerAngles(part.transform.rotation, { x: (a * scale.x) / 2, y: (b * scale.y) / 2, z: (c * scale.z) / 2 });
-          const at = rotateByEulerAngles(unturn, {
-            x: part.transform.position.x + turned.x - frame.transform.position.x,
-            y: part.transform.position.y + turned.y,
-            z: part.transform.position.z + turned.z - frame.transform.position.z,
-          });
-          return { corner: [a, b, c], ...at };
-        }),
-      ),
-    );
-  };
   const frames = document.objects.filter(({ model }: CourseObject) => model === "climbing-frame" || model === "swing-set" || model === "seesaw" || model === "bench");
   const partsOf = (frame: CourseObject) => {
     if (frame.model === "climbing-frame") return document.objects.filter(({ id }: CourseObject) => /^playground-(tower-|bridge$|slide$)/.test(id));
@@ -404,4 +407,148 @@ test("each playground frame stands over its solid parts, drawn where its modelle
   const front = rotateByEulerAngles(seesaw.transform.rotation, { x: 0, y: 0, z: 1 });
   expect(low.y).toBeLessThan(-0.3);
   expect(low.x * front.x + low.z * front.z).toBeGreaterThan(1.4);
+});
+
+test("the Long Table's solids lie inside the models that draw them, the ramp's top on its boards' slope", () => {
+  for (const [model, parts] of [
+    ["table-deck", 5],
+    ["table-ramp", 5],
+  ] as const) {
+    const frame = byId(`hall-${model}`);
+    const solids = document.objects.filter(({ id }: CourseObject) => id.startsWith(model.replace("table-", "hall-")));
+    expect(solids, model).toHaveLength(parts);
+    for (const solid of solids) {
+      expect(solid.part, solid.id).toBe(true);
+      const corners = local(frame, solid);
+      if (solid.id === "hall-ramp") {
+        // From the deck's edge, 0.76 m up, to the floor. Beneath, the slab dips into the deck and the ground.
+        const top = corners.filter(({ corner }) => corner[1] === 1);
+        for (const { corner, x, y, z } of top) {
+          expect(x).toBeCloseTo(corner[0]! * 3.6, 5);
+          expect(y).toBeCloseTo(corner[0]! < 0 ? 0.76 : 0, 5);
+          expect(Math.abs(z)).toBeCloseTo(1.35, 5);
+        }
+        continue;
+      }
+      for (const { x, y, z } of corners) {
+        expect(Math.abs(x), solid.id).toBeLessThanOrEqual(3.6 + 1e-6);
+        expect(Math.abs(z), solid.id).toBeLessThanOrEqual(1.35 + 1e-6);
+        expect(y, solid.id).toBeGreaterThanOrEqual(-1e-6);
+        expect(y, solid.id).toBeLessThanOrEqual(0.76 + 1e-6);
+      }
+    }
+  }
+});
+
+test("a kart crosses under the Long Table between its trestles, never along it", () => {
+  const rows = document.objects
+    .filter(({ id }: CourseObject) => id.startsWith("hall-deck-trestles-"))
+    .map((row) => {
+      const corners = local(byId("hall-table-deck"), row);
+      const reach = (axis: "x" | "y" | "z") => [Math.min(...corners.map((at) => at[axis])), Math.max(...corners.map((at) => at[axis]))];
+      // Each row is shut from the floor to the tops, right across.
+      expect(reach("z")[0], row.id).toBeCloseTo(-1.35, 6);
+      expect(reach("z")[1], row.id).toBeCloseTo(1.35, 6);
+      expect(reach("y")[0], row.id).toBeCloseTo(0, 6);
+      expect(reach("y")[1], row.id).toBeCloseTo(0.66, 6);
+      return reach("x");
+    });
+  // Each row is 0.4 m deep about its trestles, 0.54 m in from a table's ends, as they are drawn; the last runs on
+  // under the ramp's top end.
+  const drawn = [[-3.26, -2.86], [-0.74, -0.34], [0.34, 0.74], [2.86, 3.6]];
+  expect(rows).toHaveLength(drawn.length);
+  rows.forEach((row, i) => row.forEach((at, end) => expect(at).toBeCloseTo(drawn[i]![end]!, 6)));
+  // The widest kart is 0.46 m.
+  rows.slice(1).forEach(([start], i) => expect(start! - rows[i]![1]!).toBeGreaterThan(0.6));
+});
+
+test("the hall's planters and gates close its long sides end to end, each gate hung on a post, and its lamps hang clear", () => {
+  /** An object's footprint along an axis, however it is turned by quarter turns, and its height. */
+  const span = (object: CourseObject, axis: "x" | "y" | "z") => {
+    if (object.visual.shape !== "box") throw new Error(object.id);
+    const size = rotateByEulerAngles(object.transform.rotation, object.visual.scale);
+    const half = Math.abs(size[axis]) / 2;
+    return [object.transform.position[axis] - half, object.transform.position[axis] + half] as const;
+  };
+  const same = (one: readonly number[], other: readonly number[]) => one.every((value, i) => Math.abs(value - other[i]!) <= 1e-3);
+  const posts = document.objects.filter(({ model }: CourseObject) => model === "hall-post");
+  expect(posts).toHaveLength(24);
+  const hedges = document.objects.filter(({ id }: CourseObject) => /^hall-hedge-(north|south|east)-(west|east|north|south)$/.test(id));
+  expect(hedges).toHaveLength(6);
+  const troughsOf = (hedge: CourseObject) => document.objects.filter(({ id }: CourseObject) => id.startsWith(`${hedge.id}-trough-`));
+  for (const hedge of hedges) {
+    expect(hedge.part, hedge.id).toBe(true);
+    const privet = byId(`${hedge.id}-privet`);
+    expect(privet.visual.material, privet.id).toBe("hedge");
+    const across = hedge.id.startsWith("hall-hedge-east") ? "x" : "z";
+    for (const axis of ["x", "z"] as const) expect(same(span(privet, axis), span(hedge, axis)), privet.id).toBe(true);
+    expect(same(span(privet, "y"), [0.3, 1]), privet.id).toBe(true);
+    for (const trough of troughsOf(hedge)) {
+      expect(same(span(trough, across), span(hedge, across)), trough.id).toBe(true);
+      expect(span(trough, "y")[0], trough.id).toBeCloseTo(0, 6);
+    }
+  }
+  const row = (name: string) => hedges.filter(({ id }: CourseObject) => id.startsWith(`hall-hedge-${name}-`));
+  for (const side of ["north", "south"] as const) {
+    const gate = byId(`hall-wicket-${side}`);
+    const jamb = byId(`hall-wicket-${side}-jamb`);
+    if (gate.visual.shape !== "box" || gate.collision?.shape !== "box") throw new Error(gate.id);
+    // From west to east: the hall's sixth post, which it is hung on, the leaf, and the latch post, a centimeter either
+    // side of the leaf. A kart racing west through the hall meets each gate's free end first.
+    const post = posts.find((candidate: CourseObject) => candidate.id.includes(side) && Math.abs(span(gate, "x")[0] - span(candidate, "x")[1] - 0.01) <= 1e-6)!;
+    expect(post, gate.id).toBeDefined();
+    expect(post.transform.position.x, gate.id).toBeCloseTo(2, 6);
+    expect(span(jamb, "x")[0] - span(gate, "x")[1], gate.id).toBeCloseTo(0.01, 6);
+    // All flush on the hall's side with the hedge, the leaf's collider too, so a kart sliding along meets no pocket.
+    const inward = side === "north" ? 1 : -1;
+    const front = (object: CourseObject) => Math.max(...span(object, "z").map((z) => z * inward));
+    for (const object of [jamb, post, row(side)[0]!]) expect(front(object), object.id).toBeCloseTo(front(gate), 6);
+    const { offset, halfExtents } = gate.collision;
+    expect(offset.position.z + halfExtents.z, gate.id).toBeCloseTo(gate.visual.scale.z / 2, 6);
+    expect(halfExtents.z, gate.id).toBeGreaterThanOrEqual(0.05);
+    // Its front faces into the hall, and it swings a quarter turn away from it on its hinge at the post: the south
+    // gate turned half round and hung on its right, the north one unturned and hung on its left.
+    expect(rotateByEulerAngles(gate.transform.rotation, { x: 0, y: 0, z: 1 }).z * inward).toBeCloseTo(1, 6);
+    expect(gate.door).toEqual({ hinge: side === "north" ? "left" : "right", opens: "back", stop: 90, type: { id: "door.wicket-gate", version: 1 } });
+    const { x: width, z: thickness } = gate.visual.scale;
+    const pin = gate.transform.position.x + rotateByEulerAngles(gate.transform.rotation, getCourseDoorFrame(gate).hinge).x;
+    expect(pin, gate.id).toBeCloseTo(span(gate, "x")[0], 6);
+    // The corner that swings widest, the leaf's front edge at the latch, clears the latch post.
+    expect(pin + Math.hypot(width, thickness), gate.id).toBeLessThan(span(jamb, "x")[0] - 0.005);
+    // End to end from one hedge's end to the other's. Only that post stands between a gate and a trough.
+    const gateway = [span(post, "x")[1], span(jamb, "x")[1]] as [number, number];
+    const pieces = [gateway, ...row(side).flatMap(troughsOf).map((object) => span(object, "x"))].sort((a, b) => a[0] - b[0]);
+    const run = [gateway, ...row(side).map((object) => span(object, "x"))].sort((a, b) => a[0] - b[0]);
+    expect(same([pieces[0]![0], pieces.at(-1)![1]], [run[0]![0], run.at(-1)![1]]), side).toBe(true);
+    for (let i = 1; i < run.length; i++) expect(run[i]![0], side).toBeCloseTo(run[i - 1]![1], 5);
+    const gaps = pieces.slice(1).flatMap(([start], i) => (Math.abs(start - pieces[i]![1]) <= 1e-3 ? [] : [[pieces[i]![1], start]]));
+    expect(gaps, side).toHaveLength(1);
+    expect(gaps[0]![1]! - gaps[0]![0]!, side).toBeCloseTo(0.1, 6);
+    expect(gaps[0]![0]! >= span(post, "x")[0] - 1e-6 && gaps[0]![1]! <= span(post, "x")[1] + 1e-6, side).toBe(true);
+  }
+  // The east end's, along z, the whole of each hedge.
+  for (const hedge of row("east")) {
+    const pieces = troughsOf(hedge).map((object: CourseObject) => span(object, "z")).sort((a, b) => a[0] - b[0]);
+    expect(same([pieces[0]![0], pieces[0]![1], pieces[1]![1]], [span(hedge, "z")[0], pieces[1]![0], span(hedge, "z")[1]]), hedge.id).toBe(true);
+  }
+  // Each lamp's top meets the underside of the beam across the hall there, and it hangs above the portrait chase
+  // camera of a kart in the air over the Long Table (2.2 m at most).
+  const roof = byId("hall-roof");
+  if (roof.visual.shape !== "box") throw new Error(roof.id);
+  const beams = buildHall(planHall(roof.visual.scale, roof.id)).meshes.mineral.positions;
+  const under = roof.transform.position.y - roof.visual.scale.y / 2;
+  const lamps = document.objects.filter(({ model }: CourseObject) => model === "pendant-lamp");
+  expect(lamps).toHaveLength(5);
+  for (const lamp of lamps) {
+    const [foot, top] = span(lamp, "y");
+    expect(foot, lamp.id).toBeGreaterThan(2.3);
+    const beam: number[] = [];
+    for (let i = 0; i < beams.length; i += 3) {
+      // A beam's ends, past the knee braces at the posts.
+      const end = Math.abs(beams[i + 2]!) > 5;
+      if (end && Math.abs(beams[i]! + roof.transform.position.x - lamp.transform.position.x) < 0.08) beam.push(under + beams[i + 1]!);
+    }
+    expect(top, lamp.id).toBeCloseTo(Math.min(...beam), 6);
+    expect(lamp.transform.position.z, lamp.id).toBe(roof.transform.position.z);
+  }
 });

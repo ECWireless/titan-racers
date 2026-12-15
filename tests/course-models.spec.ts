@@ -5,6 +5,12 @@ import { growCourseKitGeometry } from "../src/game/course/course-building-kit";
 import { LONGERON_CROSSING_DOCUMENT, rotateByEulerAngles } from "../src/game/course/course-document";
 import { getCourseModelMesh } from "../src/game/course/course-model-meshes";
 import { COURSE_MODELS, MARKET_STALL_GOODS, type CourseModel } from "../src/game/course/course-models";
+import {
+  COURSE_MOVING_MODELS,
+  getCourseMovingModel,
+  isCourseMovingModelMirrored,
+  mirrorCourseModelMesh,
+} from "../src/game/course/course-moving-models";
 import appleBasket from "../src/game/course/model-meshes/apple-basket.json";
 import appleCrate from "../src/game/course/model-meshes/apple-crate.json";
 import backGate from "../src/game/course/model-meshes/back-gate.json";
@@ -29,6 +35,24 @@ import sortingCrates from "../src/game/course/model-meshes/sorting-crates.json";
 import bedPlanting from "../src/game/course/model-meshes/bed-planting.json";
 import bedHerbs from "../src/game/course/model-meshes/bed-herbs.json";
 import swingSet from "../src/game/course/model-meshes/swing-set.json";
+import tableDeck from "../src/game/course/model-meshes/table-deck.json";
+import tableRamp from "../src/game/course/model-meshes/table-ramp.json";
+import hallPost from "../src/game/course/model-meshes/hall-post.json";
+import handcart from "../src/game/course/model-meshes/handcart.json";
+import foldedTrestles from "../src/game/course/model-meshes/folded-trestles.json";
+import planterTrough240 from "../src/game/course/model-meshes/planter-trough-240.json";
+import planterTrough140 from "../src/game/course/model-meshes/planter-trough-140.json";
+import planterTrough80 from "../src/game/course/model-meshes/planter-trough-80.json";
+import planterTrough50 from "../src/game/course/model-meshes/planter-trough-50.json";
+import wicketGate from "../src/game/course/model-meshes/wicket-gate.json";
+import wicketJamb from "../src/game/course/model-meshes/wicket-jamb.json";
+import pendantLamp from "../src/game/course/model-meshes/pendant-lamp.json";
+import crockCup from "../src/game/course/model-meshes/crock-cup.json";
+import crockJug from "../src/game/course/model-meshes/crock-jug.json";
+import crockBowl from "../src/game/course/model-meshes/crock-bowl.json";
+import crockTeapot from "../src/game/course/model-meshes/crock-teapot.json";
+import crockPlates2 from "../src/game/course/model-meshes/crock-plates-2.json";
+import crockPlates3 from "../src/game/course/model-meshes/crock-plates-3.json";
 
 const FILES = {
   sack,
@@ -55,6 +79,24 @@ const FILES = {
   "sorting-crates": sortingCrates,
   "bed-planting": bedPlanting,
   "bed-herbs": bedHerbs,
+  "table-deck": tableDeck,
+  "table-ramp": tableRamp,
+  "hall-post": hallPost,
+  handcart,
+  "folded-trestles": foldedTrestles,
+  "planter-trough-240": planterTrough240,
+  "planter-trough-140": planterTrough140,
+  "planter-trough-80": planterTrough80,
+  "planter-trough-50": planterTrough50,
+  "wicket-gate": wicketGate,
+  "wicket-jamb": wicketJamb,
+  "pendant-lamp": pendantLamp,
+  "crock-cup": crockCup,
+  "crock-jug": crockJug,
+  "crock-bowl": crockBowl,
+  "crock-teapot": crockTeapot,
+  "crock-plates-2": crockPlates2,
+  "crock-plates-3": crockPlates3,
 };
 const NAMES = Object.keys(COURSE_MODELS) as CourseModel[];
 // One object of a model, alone in a course, tilted on every axis.
@@ -160,4 +202,48 @@ test("each placed object adds its own seed to its mineral finish's code, and to 
   expect(Array.from(one!.coat.uvs1)).toEqual(Array.from(source.coat.uvs1));
   // The model's own mesh is never changed.
   expect(source).toEqual(before);
+});
+
+test("a door hung on its left is drawn as its model's mirror image, still facing outward", () => {
+  const gates = LONGERON_CROSSING_DOCUMENT.objects.filter(({ door }) => door?.type.id === "door.wicket-gate");
+  // The model is hung on its right: the hall's north gate is hung on its left.
+  expect(gates.map(({ door, id }) => [id, door!.hinge, isCourseMovingModelMirrored({ door })])).toEqual([
+    ["hall-wicket-north", "left", true],
+    ["hall-wicket-south", "right", false],
+  ]);
+  expect(isCourseMovingModelMirrored({ door: undefined })).toBe(false);
+  const { coat } = getCourseModelMesh("wicket-gate").meshes;
+  const before = structuredClone(coat);
+  const mirrored = mirrorCourseModelMesh(coat);
+  expect(coat).toEqual(before);
+  expect(mirrored.positions.map((value, index) => (index % 3 === 0 ? -value : value))).toEqual(coat.positions);
+  expect(mirrored.colors).toEqual(coat.colors);
+  // Every triangle still winds the way its corners' normals point.
+  const at = (values: number[], index: number) => [values[3 * index]!, values[3 * index + 1]!, values[3 * index + 2]!] as const;
+  for (const mesh of [coat, mirrored]) {
+    for (let index = 0; index < mesh.indices.length; index += 3) {
+      const [a, b, c] = [0, 1, 2].map((corner) => at(mesh.positions, mesh.indices[index + corner]!));
+      const [u, v] = [b!, c!].map((point) => point.map((value, axis) => value - a![axis]!));
+      const face = [u![1]! * v![2]! - u![2]! * v![1]!, u![2]! * v![0]! - u![0]! * v![2]!, u![0]! * v![1]! - u![1]! * v![0]!];
+      const normal = at(mesh.normals, mesh.indices[index]!);
+      expect(face[0]! * normal[0] + face[1]! * normal[1] + face[2]! * normal[2], `triangle ${index / 3}`).toBeGreaterThan(0);
+    }
+  }
+});
+
+test("Longeron Crossing has every loose and door type drawn as a model, each a box of its model's size", () => {
+  for (const [id, model] of Object.entries(COURSE_MOVING_MODELS)) {
+    const things = LONGERON_CROSSING_DOCUMENT.objects.filter(({ door, loose }) => (loose ?? door?.type)?.id === id);
+    expect(things.length, id).toBeGreaterThan(0);
+    for (const thing of things) {
+      expect(getCourseMovingModel(thing), thing.id).toBe(model);
+      // Of another size, or indoors, where the coat is not lit, it is drawn as its box.
+      const wider = structuredClone(thing);
+      if (wider.visual.shape === "box") wider.visual.scale.x += 0.002;
+      expect(getCourseMovingModel(wider), thing.id).toBeNull();
+      expect(getCourseMovingModel({ ...thing, indoors: true }), thing.id).toBeNull();
+    }
+    // It is drawn in the coat alone.
+    expect(getCourseModelMesh(model).meshes.mineral.indices, model).toEqual([]);
+  }
 });

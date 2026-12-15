@@ -29,6 +29,17 @@ const COURSE_DOOR_TYPES: Readonly<
     // until any kart's hit swings it open.
     2: { hingeFriction: 2, latchImpulse: null, mass: 40 },
   },
+  // A lath wicket gate, 0.82 × 0.96 m: two stiles and five thin cedar laths
+  // on two ledges and a brace, about 3 kg, its latch left up. Its dry strap
+  // hinges hold it where it is pushed, so it rests shut and never flaps.
+  // The leaf has to be this light for a 1.85 kg kart: on the vendored Ammo
+  // build, a kart driving into the middle of a 5 kg leaf at 3 m/s stalled
+  // against it and was swung round into the hinge post, while this one lets
+  // it through at 3 m/s with the throttle held, turned about 40° toward the
+  // hinge, and at 6 m/s turned under 30°.
+  "door.wicket-gate": {
+    1: { hingeFriction: 0.3, latchImpulse: null, mass: 3 },
+  },
 };
 
 export function getCourseDoorType({

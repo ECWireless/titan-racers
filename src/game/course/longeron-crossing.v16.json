@@ -18324,6 +18324,7 @@
       "editable": true,
       "id": "hall-post-north-1",
       "label": "Hall post",
+      "model": "hall-post",
       "transform": {
         "position": {
           "x": -10,
@@ -18337,7 +18338,7 @@
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "kerb",
         "scale": {
           "x": 0.2,
           "y": 3,
@@ -18379,6 +18380,7 @@
       "editable": true,
       "id": "hall-post-south-1",
       "label": "Hall post",
+      "model": "hall-post",
       "transform": {
         "position": {
           "x": -10,
@@ -18387,12 +18389,12 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 180,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "kerb",
         "scale": {
           "x": 0.2,
           "y": 3,
@@ -18434,6 +18436,7 @@
       "editable": true,
       "id": "hall-post-north-2",
       "label": "Hall post",
+      "model": "hall-post",
       "transform": {
         "position": {
           "x": -7.6,
@@ -18442,12 +18445,12 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 180,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "kerb",
         "scale": {
           "x": 0.2,
           "y": 3,
@@ -18489,6 +18492,7 @@
       "editable": true,
       "id": "hall-post-south-2",
       "label": "Hall post",
+      "model": "hall-post",
       "transform": {
         "position": {
           "x": -7.6,
@@ -18497,12 +18501,12 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 180,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "kerb",
         "scale": {
           "x": 0.2,
           "y": 3,
@@ -18544,6 +18548,7 @@
       "editable": true,
       "id": "hall-post-north-3",
       "label": "Hall post",
+      "model": "hall-post",
       "transform": {
         "position": {
           "x": -5.2,
@@ -18552,12 +18557,12 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 90,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "kerb",
         "scale": {
           "x": 0.2,
           "y": 3,
@@ -18599,6 +18604,7 @@
       "editable": true,
       "id": "hall-post-south-3",
       "label": "Hall post",
+      "model": "hall-post",
       "transform": {
         "position": {
           "x": -5.2,
@@ -18607,12 +18613,12 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 270,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "kerb",
         "scale": {
           "x": 0.2,
           "y": 3,
@@ -18654,6 +18660,7 @@
       "editable": true,
       "id": "hall-post-north-4",
       "label": "Hall post",
+      "model": "hall-post",
       "transform": {
         "position": {
           "x": -2.8,
@@ -18662,12 +18669,12 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 90,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "kerb",
         "scale": {
           "x": 0.2,
           "y": 3,
@@ -18709,6 +18716,7 @@
       "editable": true,
       "id": "hall-post-south-4",
       "label": "Hall post",
+      "model": "hall-post",
       "transform": {
         "position": {
           "x": -2.8,
@@ -18722,7 +18730,7 @@
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "kerb",
         "scale": {
           "x": 0.2,
           "y": 3,
@@ -18764,6 +18772,7 @@
       "editable": true,
       "id": "hall-post-north-5",
       "label": "Hall post",
+      "model": "hall-post",
       "transform": {
         "position": {
           "x": -0.4,
@@ -18772,12 +18781,12 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 270,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "kerb",
         "scale": {
           "x": 0.2,
           "y": 3,
@@ -18819,6 +18828,7 @@
       "editable": true,
       "id": "hall-post-south-5",
       "label": "Hall post",
+      "model": "hall-post",
       "transform": {
         "position": {
           "x": -0.4,
@@ -18827,12 +18837,12 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 270,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "kerb",
         "scale": {
           "x": 0.2,
           "y": 3,
@@ -18874,6 +18884,7 @@
       "editable": true,
       "id": "hall-post-north-6",
       "label": "Hall post",
+      "model": "hall-post",
       "transform": {
         "position": {
           "x": 2,
@@ -18882,12 +18893,12 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 90,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "kerb",
         "scale": {
           "x": 0.2,
           "y": 3,
@@ -18929,6 +18940,7 @@
       "editable": true,
       "id": "hall-post-south-6",
       "label": "Hall post",
+      "model": "hall-post",
       "transform": {
         "position": {
           "x": 2,
@@ -18937,12 +18949,12 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 270,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "kerb",
         "scale": {
           "x": 0.2,
           "y": 3,
@@ -18984,6 +18996,7 @@
       "editable": true,
       "id": "hall-post-north-7",
       "label": "Hall post",
+      "model": "hall-post",
       "transform": {
         "position": {
           "x": 4.4,
@@ -18997,7 +19010,7 @@
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "kerb",
         "scale": {
           "x": 0.2,
           "y": 3,
@@ -19039,6 +19052,7 @@
       "editable": true,
       "id": "hall-post-south-7",
       "label": "Hall post",
+      "model": "hall-post",
       "transform": {
         "position": {
           "x": 4.4,
@@ -19047,12 +19061,12 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 270,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "kerb",
         "scale": {
           "x": 0.2,
           "y": 3,
@@ -19094,6 +19108,7 @@
       "editable": true,
       "id": "hall-post-north-8",
       "label": "Hall post",
+      "model": "hall-post",
       "transform": {
         "position": {
           "x": 6.8,
@@ -19107,7 +19122,7 @@
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "kerb",
         "scale": {
           "x": 0.2,
           "y": 3,
@@ -19149,6 +19164,7 @@
       "editable": true,
       "id": "hall-post-south-8",
       "label": "Hall post",
+      "model": "hall-post",
       "transform": {
         "position": {
           "x": 6.8,
@@ -19157,12 +19173,12 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 90,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "kerb",
         "scale": {
           "x": 0.2,
           "y": 3,
@@ -19204,6 +19220,7 @@
       "editable": true,
       "id": "hall-post-north-9",
       "label": "Hall post",
+      "model": "hall-post",
       "transform": {
         "position": {
           "x": 9.2,
@@ -19212,12 +19229,12 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 90,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "kerb",
         "scale": {
           "x": 0.2,
           "y": 3,
@@ -19259,6 +19276,7 @@
       "editable": true,
       "id": "hall-post-south-9",
       "label": "Hall post",
+      "model": "hall-post",
       "transform": {
         "position": {
           "x": 9.2,
@@ -19267,12 +19285,12 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 270,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "kerb",
         "scale": {
           "x": 0.2,
           "y": 3,
@@ -19314,6 +19332,7 @@
       "editable": true,
       "id": "hall-post-north-10",
       "label": "Hall post",
+      "model": "hall-post",
       "transform": {
         "position": {
           "x": 11.6,
@@ -19322,12 +19341,12 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 270,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "kerb",
         "scale": {
           "x": 0.2,
           "y": 3,
@@ -19369,6 +19388,7 @@
       "editable": true,
       "id": "hall-post-south-10",
       "label": "Hall post",
+      "model": "hall-post",
       "transform": {
         "position": {
           "x": 11.6,
@@ -19377,12 +19397,12 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 270,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "kerb",
         "scale": {
           "x": 0.2,
           "y": 3,
@@ -19424,6 +19444,7 @@
       "editable": true,
       "id": "hall-post-north-11",
       "label": "Hall post",
+      "model": "hall-post",
       "transform": {
         "position": {
           "x": 14,
@@ -19432,12 +19453,12 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 180,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "kerb",
         "scale": {
           "x": 0.2,
           "y": 3,
@@ -19479,6 +19500,7 @@
       "editable": true,
       "id": "hall-post-south-11",
       "label": "Hall post",
+      "model": "hall-post",
       "transform": {
         "position": {
           "x": 14,
@@ -19492,7 +19514,7 @@
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "kerb",
         "scale": {
           "x": 0.2,
           "y": 3,
@@ -19534,6 +19556,7 @@
       "editable": true,
       "id": "hall-post-east-1",
       "label": "Hall post",
+      "model": "hall-post",
       "transform": {
         "position": {
           "x": 14,
@@ -19542,12 +19565,12 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 180,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "kerb",
         "scale": {
           "x": 0.2,
           "y": 3,
@@ -19589,6 +19612,7 @@
       "editable": true,
       "id": "hall-post-east-2",
       "label": "Hall post",
+      "model": "hall-post",
       "transform": {
         "position": {
           "x": 14,
@@ -19597,12 +19621,12 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 90,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "kerb",
         "scale": {
           "x": 0.2,
           "y": 3,
@@ -19643,6 +19667,7 @@
       },
       "editable": true,
       "id": "hall-roof",
+      "kit": "hall",
       "label": "Market hall roof",
       "overhead": true,
       "transform": {
@@ -19658,7 +19683,7 @@
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "obstacleBlock",
         "scale": {
           "x": 25,
           "y": 0.15,
@@ -19669,11 +19694,161 @@
     },
     {
       "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-lamp-1",
+      "label": "Pendant lamp, off by day",
+      "model": "pendant-lamp",
+      "transform": {
+        "position": {
+          "x": -7.6,
+          "y": 2.55,
+          "z": 34
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.42,
+          "y": 0.4,
+          "z": 0.42
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-lamp-2",
+      "label": "Pendant lamp, off by day",
+      "model": "pendant-lamp",
+      "transform": {
+        "position": {
+          "x": -2.8,
+          "y": 2.55,
+          "z": 34
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.42,
+          "y": 0.4,
+          "z": 0.42
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-lamp-3",
+      "label": "Pendant lamp, off by day",
+      "model": "pendant-lamp",
+      "transform": {
+        "position": {
+          "x": 2,
+          "y": 2.55,
+          "z": 34
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.42,
+          "y": 0.4,
+          "z": 0.42
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-lamp-4",
+      "label": "Pendant lamp, off by day",
+      "model": "pendant-lamp",
+      "transform": {
+        "position": {
+          "x": 6.8,
+          "y": 2.55,
+          "z": 34
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.42,
+          "y": 0.4,
+          "z": 0.42
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-lamp-5",
+      "label": "Pendant lamp, off by day",
+      "model": "pendant-lamp",
+      "transform": {
+        "position": {
+          "x": 11.6,
+          "y": 2.55,
+          "z": 34
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.42,
+          "y": 0.4,
+          "z": 0.42
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
       "category": "obstacle",
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 6.025,
+          "x": 6.3,
           "y": 0.5,
           "z": 0.3
         },
@@ -19700,9 +19875,10 @@
       "editable": true,
       "id": "hall-hedge-north-west",
       "label": "Planter hedge",
+      "part": true,
       "transform": {
         "position": {
-          "x": -4.475,
+          "x": -4.2,
           "y": 0.5,
           "z": 29
         },
@@ -19715,8 +19891,217 @@
       "visual": {
         "material": "verge",
         "scale": {
-          "x": 12.05,
+          "x": 12.6,
           "y": 1,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-hedge-north-west-privet",
+      "label": "Clipped privet",
+      "transform": {
+        "position": {
+          "x": -4.2,
+          "y": 0.65,
+          "z": 29
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "hedge",
+        "scale": {
+          "x": 12.6,
+          "y": 0.7,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-hedge-north-west-trough-1",
+      "label": "Planter trough",
+      "model": "planter-trough-50",
+      "transform": {
+        "position": {
+          "x": -10.25,
+          "y": 0.175,
+          "z": 29
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.5,
+          "y": 0.35,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-hedge-north-west-trough-2",
+      "label": "Planter trough",
+      "model": "planter-trough-240",
+      "transform": {
+        "position": {
+          "x": -8.8,
+          "y": 0.175,
+          "z": 29
+        },
+        "rotation": {
+          "x": 0,
+          "y": 180,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2.4,
+          "y": 0.35,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-hedge-north-west-trough-3",
+      "label": "Planter trough",
+      "model": "planter-trough-240",
+      "transform": {
+        "position": {
+          "x": -6.4,
+          "y": 0.175,
+          "z": 29
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2.4,
+          "y": 0.35,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-hedge-north-west-trough-4",
+      "label": "Planter trough",
+      "model": "planter-trough-240",
+      "transform": {
+        "position": {
+          "x": -4,
+          "y": 0.175,
+          "z": 29
+        },
+        "rotation": {
+          "x": 0,
+          "y": 180,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2.4,
+          "y": 0.35,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-hedge-north-west-trough-5",
+      "label": "Planter trough",
+      "model": "planter-trough-240",
+      "transform": {
+        "position": {
+          "x": -1.6,
+          "y": 0.175,
+          "z": 29
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2.4,
+          "y": 0.35,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-hedge-north-west-trough-6",
+      "label": "Planter trough",
+      "model": "planter-trough-240",
+      "transform": {
+        "position": {
+          "x": 0.8,
+          "y": 0.175,
+          "z": 29
+        },
+        "rotation": {
+          "x": 0,
+          "y": 180,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2.4,
+          "y": 0.35,
           "z": 0.6
         },
         "shape": "box"
@@ -19728,7 +20113,7 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 6.025,
+          "x": 5.75,
           "y": 0.5,
           "z": 0.3
         },
@@ -19755,9 +20140,10 @@
       "editable": true,
       "id": "hall-hedge-north-east",
       "label": "Planter hedge",
+      "part": true,
       "transform": {
         "position": {
-          "x": 8.475,
+          "x": 8.75,
           "y": 0.5,
           "z": 29
         },
@@ -19770,8 +20156,217 @@
       "visual": {
         "material": "verge",
         "scale": {
-          "x": 12.05,
+          "x": 11.5,
           "y": 1,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-hedge-north-east-privet",
+      "label": "Clipped privet",
+      "transform": {
+        "position": {
+          "x": 8.75,
+          "y": 0.65,
+          "z": 29
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "hedge",
+        "scale": {
+          "x": 11.5,
+          "y": 0.7,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-hedge-north-east-trough-1",
+      "label": "Planter trough",
+      "model": "planter-trough-140",
+      "transform": {
+        "position": {
+          "x": 3.7,
+          "y": 0.175,
+          "z": 29
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.4,
+          "y": 0.35,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-hedge-north-east-trough-2",
+      "label": "Planter trough",
+      "model": "planter-trough-240",
+      "transform": {
+        "position": {
+          "x": 5.6,
+          "y": 0.175,
+          "z": 29
+        },
+        "rotation": {
+          "x": 0,
+          "y": 180,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2.4,
+          "y": 0.35,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-hedge-north-east-trough-3",
+      "label": "Planter trough",
+      "model": "planter-trough-240",
+      "transform": {
+        "position": {
+          "x": 8,
+          "y": 0.175,
+          "z": 29
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2.4,
+          "y": 0.35,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-hedge-north-east-trough-4",
+      "label": "Planter trough",
+      "model": "planter-trough-240",
+      "transform": {
+        "position": {
+          "x": 10.4,
+          "y": 0.175,
+          "z": 29
+        },
+        "rotation": {
+          "x": 0,
+          "y": 180,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2.4,
+          "y": 0.35,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-hedge-north-east-trough-5",
+      "label": "Planter trough",
+      "model": "planter-trough-240",
+      "transform": {
+        "position": {
+          "x": 12.8,
+          "y": 0.175,
+          "z": 29
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2.4,
+          "y": 0.35,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-hedge-north-east-trough-6",
+      "label": "Planter trough",
+      "model": "planter-trough-50",
+      "transform": {
+        "position": {
+          "x": 14.25,
+          "y": 0.175,
+          "z": 29
+        },
+        "rotation": {
+          "x": 0,
+          "y": 180,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.5,
+          "y": 0.35,
           "z": 0.6
         },
         "shape": "box"
@@ -19783,62 +20378,7 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 0.45,
-          "y": 0.5,
-          "z": 0.175
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "solid-obstacle",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.standard-course",
-          "version": 1
-        }
-      },
-      "editable": true,
-      "id": "hall-wicket-north",
-      "label": "Wicket gate, shut",
-      "transform": {
-        "position": {
-          "x": 2,
-          "y": 0.5,
-          "z": 29.125
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "timber",
-        "scale": {
-          "x": 0.9,
-          "y": 1,
-          "z": 0.35
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "obstacle",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 6.025,
+          "x": 6.3,
           "y": 0.5,
           "z": 0.3
         },
@@ -19865,9 +20405,10 @@
       "editable": true,
       "id": "hall-hedge-south-west",
       "label": "Planter hedge",
+      "part": true,
       "transform": {
         "position": {
-          "x": -4.475,
+          "x": -4.2,
           "y": 0.5,
           "z": 39
         },
@@ -19880,8 +20421,217 @@
       "visual": {
         "material": "verge",
         "scale": {
-          "x": 12.05,
+          "x": 12.6,
           "y": 1,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-hedge-south-west-privet",
+      "label": "Clipped privet",
+      "transform": {
+        "position": {
+          "x": -4.2,
+          "y": 0.65,
+          "z": 39
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "hedge",
+        "scale": {
+          "x": 12.6,
+          "y": 0.7,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-hedge-south-west-trough-1",
+      "label": "Planter trough",
+      "model": "planter-trough-50",
+      "transform": {
+        "position": {
+          "x": -10.25,
+          "y": 0.175,
+          "z": 39
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.5,
+          "y": 0.35,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-hedge-south-west-trough-2",
+      "label": "Planter trough",
+      "model": "planter-trough-240",
+      "transform": {
+        "position": {
+          "x": -8.8,
+          "y": 0.175,
+          "z": 39
+        },
+        "rotation": {
+          "x": 0,
+          "y": 180,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2.4,
+          "y": 0.35,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-hedge-south-west-trough-3",
+      "label": "Planter trough",
+      "model": "planter-trough-240",
+      "transform": {
+        "position": {
+          "x": -6.4,
+          "y": 0.175,
+          "z": 39
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2.4,
+          "y": 0.35,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-hedge-south-west-trough-4",
+      "label": "Planter trough",
+      "model": "planter-trough-240",
+      "transform": {
+        "position": {
+          "x": -4,
+          "y": 0.175,
+          "z": 39
+        },
+        "rotation": {
+          "x": 0,
+          "y": 180,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2.4,
+          "y": 0.35,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-hedge-south-west-trough-5",
+      "label": "Planter trough",
+      "model": "planter-trough-240",
+      "transform": {
+        "position": {
+          "x": -1.6,
+          "y": 0.175,
+          "z": 39
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2.4,
+          "y": 0.35,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-hedge-south-west-trough-6",
+      "label": "Planter trough",
+      "model": "planter-trough-240",
+      "transform": {
+        "position": {
+          "x": 0.8,
+          "y": 0.175,
+          "z": 39
+        },
+        "rotation": {
+          "x": 0,
+          "y": 180,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2.4,
+          "y": 0.35,
           "z": 0.6
         },
         "shape": "box"
@@ -19893,7 +20643,7 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 6.025,
+          "x": 5.75,
           "y": 0.5,
           "z": 0.3
         },
@@ -19920,9 +20670,10 @@
       "editable": true,
       "id": "hall-hedge-south-east",
       "label": "Planter hedge",
+      "part": true,
       "transform": {
         "position": {
-          "x": 8.475,
+          "x": 8.75,
           "y": 0.5,
           "z": 39
         },
@@ -19935,7 +20686,7 @@
       "visual": {
         "material": "verge",
         "scale": {
-          "x": 12.05,
+          "x": 11.5,
           "y": 1,
           "z": 0.6
         },
@@ -19944,42 +20695,16 @@
     },
     {
       "availability": "standard",
-      "category": "obstacle",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 0.45,
-          "y": 0.5,
-          "z": 0.175
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "solid-obstacle",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.standard-course",
-          "version": 1
-        }
-      },
+      "category": "marker",
+      "collision": null,
       "editable": true,
-      "id": "hall-wicket-south",
-      "label": "Wicket gate, shut",
+      "id": "hall-hedge-south-east-privet",
+      "label": "Clipped privet",
       "transform": {
         "position": {
-          "x": 2,
-          "y": 0.5,
-          "z": 38.875
+          "x": 8.75,
+          "y": 0.65,
+          "z": 39
         },
         "rotation": {
           "x": 0,
@@ -19988,11 +20713,191 @@
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "hedge",
         "scale": {
-          "x": 0.9,
-          "y": 1,
-          "z": 0.35
+          "x": 11.5,
+          "y": 0.7,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-hedge-south-east-trough-1",
+      "label": "Planter trough",
+      "model": "planter-trough-140",
+      "transform": {
+        "position": {
+          "x": 3.7,
+          "y": 0.175,
+          "z": 39
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.4,
+          "y": 0.35,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-hedge-south-east-trough-2",
+      "label": "Planter trough",
+      "model": "planter-trough-240",
+      "transform": {
+        "position": {
+          "x": 5.6,
+          "y": 0.175,
+          "z": 39
+        },
+        "rotation": {
+          "x": 0,
+          "y": 180,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2.4,
+          "y": 0.35,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-hedge-south-east-trough-3",
+      "label": "Planter trough",
+      "model": "planter-trough-240",
+      "transform": {
+        "position": {
+          "x": 8,
+          "y": 0.175,
+          "z": 39
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2.4,
+          "y": 0.35,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-hedge-south-east-trough-4",
+      "label": "Planter trough",
+      "model": "planter-trough-240",
+      "transform": {
+        "position": {
+          "x": 10.4,
+          "y": 0.175,
+          "z": 39
+        },
+        "rotation": {
+          "x": 0,
+          "y": 180,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2.4,
+          "y": 0.35,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-hedge-south-east-trough-5",
+      "label": "Planter trough",
+      "model": "planter-trough-240",
+      "transform": {
+        "position": {
+          "x": 12.8,
+          "y": 0.175,
+          "z": 39
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2.4,
+          "y": 0.35,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-hedge-south-east-trough-6",
+      "label": "Planter trough",
+      "model": "planter-trough-50",
+      "transform": {
+        "position": {
+          "x": 14.25,
+          "y": 0.175,
+          "z": 39
+        },
+        "rotation": {
+          "x": 0,
+          "y": 180,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.5,
+          "y": 0.35,
+          "z": 0.6
         },
         "shape": "box"
       }
@@ -20030,6 +20935,7 @@
       "editable": true,
       "id": "hall-hedge-east-north",
       "label": "Planter hedge",
+      "part": true,
       "transform": {
         "position": {
           "x": 14.2,
@@ -20048,6 +20954,95 @@
           "x": 0.6,
           "y": 1,
           "z": 3.2
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-hedge-east-north-privet",
+      "label": "Clipped privet",
+      "transform": {
+        "position": {
+          "x": 14.2,
+          "y": 0.65,
+          "z": 30.9
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "hedge",
+        "scale": {
+          "x": 0.6,
+          "y": 0.7,
+          "z": 3.2
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-hedge-east-north-trough-1",
+      "label": "Planter trough",
+      "model": "planter-trough-240",
+      "transform": {
+        "position": {
+          "x": 14.2,
+          "y": 0.175,
+          "z": 30.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2.4,
+          "y": 0.35,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-hedge-east-north-trough-2",
+      "label": "Planter trough",
+      "model": "planter-trough-80",
+      "transform": {
+        "position": {
+          "x": 14.2,
+          "y": 0.175,
+          "z": 32.1
+        },
+        "rotation": {
+          "x": 0,
+          "y": 270,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.35,
+          "z": 0.6
         },
         "shape": "box"
       }
@@ -20085,6 +21080,7 @@
       "editable": true,
       "id": "hall-hedge-east-south",
       "label": "Planter hedge",
+      "part": true,
       "transform": {
         "position": {
           "x": 14.2,
@@ -20103,6 +21099,395 @@
           "x": 0.6,
           "y": 1,
           "z": 3.2
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-hedge-east-south-privet",
+      "label": "Clipped privet",
+      "transform": {
+        "position": {
+          "x": 14.2,
+          "y": 0.65,
+          "z": 37.1
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "hedge",
+        "scale": {
+          "x": 0.6,
+          "y": 0.7,
+          "z": 3.2
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-hedge-east-south-trough-1",
+      "label": "Planter trough",
+      "model": "planter-trough-80",
+      "transform": {
+        "position": {
+          "x": 14.2,
+          "y": 0.175,
+          "z": 35.9
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.35,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-hedge-east-south-trough-2",
+      "label": "Planter trough",
+      "model": "planter-trough-240",
+      "transform": {
+        "position": {
+          "x": 14.2,
+          "y": 0.175,
+          "z": 37.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 270,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2.4,
+          "y": 0.35,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.03,
+          "y": 0.5,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "hall-wicket-north-jamb",
+      "label": "Wicket gate's latch post",
+      "model": "wicket-jamb",
+      "transform": {
+        "position": {
+          "x": 2.97,
+          "y": 0.5,
+          "z": 29.25
+        },
+        "rotation": {
+          "x": 0,
+          "y": 180,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.06,
+          "y": 1,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.41,
+          "y": 0.48,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": -0.01
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "door": {
+        "hinge": "left",
+        "opens": "back",
+        "stop": 90,
+        "type": {
+          "id": "door.wicket-gate",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "hall-wicket-north",
+      "label": "Wicket gate, off its latch",
+      "transform": {
+        "position": {
+          "x": 2.52,
+          "y": 0.48,
+          "z": 29.26
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.82,
+          "y": 0.96,
+          "z": 0.08
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.03,
+          "y": 0.5,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "hall-wicket-south-jamb",
+      "label": "Wicket gate's latch post",
+      "model": "wicket-jamb",
+      "transform": {
+        "position": {
+          "x": 2.97,
+          "y": 0.5,
+          "z": 38.75
+        },
+        "rotation": {
+          "x": 0,
+          "y": 180,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.06,
+          "y": 1,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.41,
+          "y": 0.48,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": -0.01
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "door": {
+        "hinge": "right",
+        "opens": "back",
+        "stop": 90,
+        "type": {
+          "id": "door.wicket-gate",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "hall-wicket-south",
+      "label": "Wicket gate, off its latch",
+      "transform": {
+        "position": {
+          "x": 2.52,
+          "y": 0.48,
+          "z": 38.74
+        },
+        "rotation": {
+          "x": 0,
+          "y": 180,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.82,
+          "y": 0.96,
+          "z": 0.08
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-table-deck",
+      "label": "The Long Table",
+      "model": "table-deck",
+      "transform": {
+        "position": {
+          "x": -1.4,
+          "y": 0.38,
+          "z": 34
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 7.2,
+          "y": 0.76,
+          "z": 2.7
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "hall-table-ramp",
+      "label": "The Long Table's ramp",
+      "model": "table-ramp",
+      "transform": {
+        "position": {
+          "x": 5.8,
+          "y": 0.38,
+          "z": 34
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 7.2,
+          "y": 0.76,
+          "z": 2.7
         },
         "shape": "box"
       }
@@ -20140,6 +21525,7 @@
       "editable": true,
       "id": "hall-deck",
       "label": "The Long Table: six table tops",
+      "part": true,
       "transform": {
         "position": {
           "x": -1.4,
@@ -20168,7 +21554,7 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 3.6,
+          "x": 0.2,
           "y": 0.33,
           "z": 1.35
         },
@@ -20193,11 +21579,12 @@
         }
       },
       "editable": true,
-      "id": "hall-deck-crates",
-      "label": "Apple crates beneath the tables",
+      "id": "hall-deck-trestles-1",
+      "label": "The tables' trestles",
+      "part": true,
       "transform": {
         "position": {
-          "x": -1.4,
+          "x": -4.46,
           "y": 0.33,
           "z": 34
         },
@@ -20208,9 +21595,9 @@
         }
       },
       "visual": {
-        "material": "kerb",
+        "material": "timber",
         "scale": {
-          "x": 7.2,
+          "x": 0.4,
           "y": 0.66,
           "z": 2.7
         },
@@ -20219,15 +21606,42 @@
     },
     {
       "availability": "standard",
-      "category": "marker",
-      "collision": null,
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.2,
+          "y": 0.33,
+          "z": 1.35
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
-      "id": "hall-deck-join-across",
-      "label": "Where two tables meet",
+      "id": "hall-deck-trestles-2",
+      "label": "The tables' trestles",
+      "part": true,
       "transform": {
         "position": {
-          "x": -1.4,
-          "y": 0.761,
+          "x": -1.94,
+          "y": 0.33,
           "z": 34
         },
         "rotation": {
@@ -20237,10 +21651,10 @@
         }
       },
       "visual": {
-        "material": "steel",
+        "material": "timber",
         "scale": {
-          "x": 0.02,
-          "y": 0.002,
+          "x": 0.4,
+          "y": 0.66,
           "z": 2.7
         },
         "shape": "box"
@@ -20248,16 +21662,43 @@
     },
     {
       "availability": "standard",
-      "category": "marker",
-      "collision": null,
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.2,
+          "y": 0.33,
+          "z": 1.35
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
-      "id": "hall-deck-join-along-1",
-      "label": "Where two tables meet",
+      "id": "hall-deck-trestles-3",
+      "label": "The tables' trestles",
+      "part": true,
       "transform": {
         "position": {
-          "x": -1.4,
-          "y": 0.761,
-          "z": 33.55
+          "x": -0.86,
+          "y": 0.33,
+          "z": 34
         },
         "rotation": {
           "x": 0,
@@ -20266,27 +21707,54 @@
         }
       },
       "visual": {
-        "material": "steel",
+        "material": "timber",
         "scale": {
-          "x": 7.2,
-          "y": 0.002,
-          "z": 0.02
+          "x": 0.4,
+          "y": 0.66,
+          "z": 2.7
         },
         "shape": "box"
       }
     },
     {
       "availability": "standard",
-      "category": "marker",
-      "collision": null,
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.37,
+          "y": 0.33,
+          "z": 1.35
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
-      "id": "hall-deck-join-along-2",
-      "label": "Where two tables meet",
+      "id": "hall-deck-trestles-4",
+      "label": "The tables' trestles, and empty apple crates under the ramp's top end",
+      "part": true,
       "transform": {
         "position": {
-          "x": -1.4,
-          "y": 0.761,
-          "z": 34.45
+          "x": 1.83,
+          "y": 0.33,
+          "z": 34
         },
         "rotation": {
           "x": 0,
@@ -20295,11 +21763,11 @@
         }
       },
       "visual": {
-        "material": "steel",
+        "material": "timber",
         "scale": {
-          "x": 7.2,
-          "y": 0.002,
-          "z": 0.02
+          "x": 0.74,
+          "y": 0.66,
+          "z": 2.7
         },
         "shape": "box"
       }
@@ -20337,6 +21805,7 @@
       "editable": true,
       "id": "hall-ramp",
       "label": "Ramp: six table tops off their trestles",
+      "part": true,
       "transform": {
         "position": {
           "x": 5.794751,
@@ -20391,7 +21860,8 @@
       },
       "editable": true,
       "id": "hall-ramp-crates-1",
-      "label": "Apple crates propping the ramp",
+      "label": "Empty apple crates propping the ramp",
+      "part": true,
       "transform": {
         "position": {
           "x": 2.8,
@@ -20405,7 +21875,7 @@
         }
       },
       "visual": {
-        "material": "kerb",
+        "material": "timber",
         "scale": {
           "x": 1.2,
           "y": 0.523333,
@@ -20446,7 +21916,8 @@
       },
       "editable": true,
       "id": "hall-ramp-crates-2",
-      "label": "Apple crates propping the ramp",
+      "label": "Empty apple crates propping the ramp",
+      "part": true,
       "transform": {
         "position": {
           "x": 4,
@@ -20460,7 +21931,7 @@
         }
       },
       "visual": {
-        "material": "kerb",
+        "material": "timber",
         "scale": {
           "x": 1.2,
           "y": 0.396667,
@@ -20501,7 +21972,8 @@
       },
       "editable": true,
       "id": "hall-ramp-crates-3",
-      "label": "Apple crates propping the ramp",
+      "label": "Empty apple crates propping the ramp",
+      "part": true,
       "transform": {
         "position": {
           "x": 5.2,
@@ -20515,7 +21987,7 @@
         }
       },
       "visual": {
-        "material": "kerb",
+        "material": "timber",
         "scale": {
           "x": 1.2,
           "y": 0.27,
@@ -20556,7 +22028,8 @@
       },
       "editable": true,
       "id": "hall-ramp-crates-4",
-      "label": "Apple crates propping the ramp",
+      "label": "Empty apple crates propping the ramp",
+      "part": true,
       "transform": {
         "position": {
           "x": 6.4,
@@ -20570,7 +22043,7 @@
         }
       },
       "visual": {
-        "material": "kerb",
+        "material": "timber",
         "scale": {
           "x": 1.2,
           "y": 0.143333,
@@ -20612,9 +22085,10 @@
       "editable": true,
       "id": "hall-spare-trestles",
       "label": "Twelve spare trestles, folded",
+      "model": "folded-trestles",
       "transform": {
         "position": {
-          "x": 3.35,
+          "x": 3.65,
           "y": 0.375,
           "z": 29.55
         },
@@ -20625,7 +22099,7 @@
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "kerb",
         "scale": {
           "x": 0.9,
           "y": 0.75,
@@ -23349,6 +24823,7 @@
       "editable": true,
       "id": "hall-handcart-north",
       "label": "Handcart",
+      "model": "handcart",
       "transform": {
         "position": {
           "x": 12.6,
@@ -23362,7 +24837,7 @@
         }
       },
       "visual": {
-        "material": "steel",
+        "material": "kerb",
         "scale": {
           "x": 2,
           "y": 0.9,
@@ -23404,6 +24879,7 @@
       "editable": true,
       "id": "hall-handcart-south",
       "label": "Handcart",
+      "model": "handcart",
       "transform": {
         "position": {
           "x": 12.6,
@@ -23412,12 +24888,12 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 180,
           "z": 0
         }
       },
       "visual": {
-        "material": "steel",
+        "material": "kerb",
         "scale": {
           "x": 2,
           "y": 0.9,
@@ -23433,7 +24909,7 @@
         "friction": 0.7,
         "halfExtents": {
           "x": 1.3,
-          "y": 3.5,
+          "y": 6,
           "z": 1.3
         },
         "offset": {
@@ -23458,16 +24934,17 @@
       },
       "editable": true,
       "id": "hall-clock-turret",
+      "kit": "turret",
       "label": "Clock turret",
       "transform": {
         "position": {
           "x": -8.7,
-          "y": 3.5,
+          "y": 6,
           "z": 27.4
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 90,
           "z": 0
         }
       },
@@ -23475,7 +24952,7 @@
         "material": "obstacleBlock",
         "scale": {
           "x": 2.6,
-          "y": 7,
+          "y": 12,
           "z": 2.6
         },
         "shape": "box"

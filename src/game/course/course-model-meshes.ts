@@ -31,6 +31,24 @@ import sortingCratesJson from "./model-meshes/sorting-crates.json";
 import bedPlantingJson from "./model-meshes/bed-planting.json";
 import bedHerbsJson from "./model-meshes/bed-herbs.json";
 import swingSetJson from "./model-meshes/swing-set.json";
+import tableDeckJson from "./model-meshes/table-deck.json";
+import tableRampJson from "./model-meshes/table-ramp.json";
+import hallPostJson from "./model-meshes/hall-post.json";
+import handcartJson from "./model-meshes/handcart.json";
+import foldedTrestlesJson from "./model-meshes/folded-trestles.json";
+import planterTrough240Json from "./model-meshes/planter-trough-240.json";
+import planterTrough140Json from "./model-meshes/planter-trough-140.json";
+import planterTrough80Json from "./model-meshes/planter-trough-80.json";
+import planterTrough50Json from "./model-meshes/planter-trough-50.json";
+import wicketGateJson from "./model-meshes/wicket-gate.json";
+import wicketJambJson from "./model-meshes/wicket-jamb.json";
+import pendantLampJson from "./model-meshes/pendant-lamp.json";
+import crockCupJson from "./model-meshes/crock-cup.json";
+import crockJugJson from "./model-meshes/crock-jug.json";
+import crockBowlJson from "./model-meshes/crock-bowl.json";
+import crockTeapotJson from "./model-meshes/crock-teapot.json";
+import crockPlates2Json from "./model-meshes/crock-plates-2.json";
+import crockPlates3Json from "./model-meshes/crock-plates-3.json";
 
 type EncodedMesh = { positions: number[]; normals: number[]; colors: number[]; uvs: number[]; uvs1: number[]; indices: number[] };
 type ModelMeshFile = {
@@ -66,6 +84,24 @@ const COURSE_MODEL_MESH_FILES: Record<CourseModel, ModelMeshFile> = {
   "sorting-crates": sortingCratesJson,
   "bed-planting": bedPlantingJson,
   "bed-herbs": bedHerbsJson,
+  "table-deck": tableDeckJson,
+  "table-ramp": tableRampJson,
+  "hall-post": hallPostJson,
+  handcart: handcartJson,
+  "folded-trestles": foldedTrestlesJson,
+  "planter-trough-240": planterTrough240Json,
+  "planter-trough-140": planterTrough140Json,
+  "planter-trough-80": planterTrough80Json,
+  "planter-trough-50": planterTrough50Json,
+  "wicket-gate": wicketGateJson,
+  "wicket-jamb": wicketJambJson,
+  "pendant-lamp": pendantLampJson,
+  "crock-cup": crockCupJson,
+  "crock-jug": crockJugJson,
+  "crock-bowl": crockBowlJson,
+  "crock-teapot": crockTeapotJson,
+  "crock-plates-2": crockPlates2Json,
+  "crock-plates-3": crockPlates3Json,
 };
 
 const decoded = new Map<CourseModel, { meshes: KitMeshes; standIn: KitShadowData }>();

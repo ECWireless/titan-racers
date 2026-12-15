@@ -109,7 +109,8 @@ let cached:
 export function growCourseKitGeometry(document: CourseDocument, budgetMs: number) {
   if (cached?.document !== document) {
     const objects = document.objects.filter(isDrawnByCourseKit);
-    const key = JSON.stringify(objects);
+    const { mirrorAngle } = document.enclosure;
+    const key = JSON.stringify([mirrorAngle, objects]);
     if (cached?.key === key) {
       cached.document = document;
     } else {
@@ -161,7 +162,9 @@ export function growCourseKitGeometry(document: CourseDocument, budgetMs: number
             piece(() => buildHall(planHall(size, object.id)));
             break;
           case "turret":
-            piece(() => buildTurret(planTurret(size, object.id)));
+            // Its hand stands where the sun does: overhead, at noon, with the
+            // mirror at 45°, and moving twice as far as the mirror.
+            piece(() => buildTurret(planTurret(size, object.id, ((2 * mirrorAngle - 90) * Math.PI) / 180)));
             break;
           case "lean-to":
             piece(() => buildLeanTo(planLeanTo(size, object.id)));

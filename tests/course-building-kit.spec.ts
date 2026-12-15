@@ -15,7 +15,6 @@ import {
   createEmptyKitMeshes,
   createEmptyKitShadow,
   DOOR,
-  KIT_DIAL_SUN,
   KIT_GILT,
   KIT_MINERAL_CODE,
   KIT_FINISHES,
@@ -40,8 +39,6 @@ import {
   planTurret,
   planWorkshop,
   planYardWall,
-  TURRET_HAND,
-  TURRET_HAND_ANGLE,
   TURRET_STRING,
   YARD_COPING,
   type KitPiece,
@@ -59,9 +56,16 @@ const LANE_TRIANGLES = 58_500;
 // four street blocks.
 const BACK_LANE_TRIANGLES = 20_000;
 const BACK_LANE_DRAWS = 11;
+// The market hall: its roof and clock turret, and the modelled Long Table,
+// posts, benches, troughs, gates, lamps, handcarts, and trestles, in two
+// street blocks and the roof's own.
+const HALL_TRIANGLES = 25_000;
+const HALL_DRAWS = 5;
 const HOUSE_TRIANGLES = 1_500;
 const STAND_IN_TRIANGLES = 100;
 const ROW = { x: 30, y: 5.4, z: 7.2 };
+/** A turret clock's hand in the afternoon and in the morning, in radians clockwise of noon. */
+const HANDS = [22, -50].map((degrees) => (degrees * Math.PI) / 180) as [number, number];
 
 /** A whole house row (or arch house) from its box's size and a seed, as the course grows it house by house. */
 function buildHouseRow(size: { x: number; y: number; z: number }, seed: string, arch = false) {
@@ -330,6 +334,27 @@ test("the back lane's and the playground's kit pieces and modelled objects keep 
   );
 });
 
+test("the market hall's kit pieces and modelled objects keep to their triangle budget", () => {
+  const document = {
+    ...LONGERON_CROSSING_DOCUMENT,
+    objects: LONGERON_CROSSING_DOCUMENT.objects.filter(({ id }) => id.startsWith("hall-")),
+  };
+  const pieces = document.objects.filter((object) => object.kit || object.model);
+  expect(pieces.filter((object) => object.kit === "hall")).toHaveLength(1);
+  expect(pieces.filter((object) => object.kit === "turret")).toHaveLength(1);
+  const kit = growCourseKitGeometry(document, Infinity)!;
+  const built = kit.blocks.reduce((sum, block) => sum + triangles(block.meshes), 0);
+  const draws = kit.blocks.reduce(
+    (sum, block) => sum + KIT_FINISHES.filter((finish) => block.meshes[finish].indices.length > 0).length,
+    0,
+  );
+  expect(built).toBeLessThan(HALL_TRIANGLES);
+  expect(draws).toBeLessThanOrEqual(HALL_DRAWS);
+  console.log(
+    `Market hall: ${built} triangles (${kit.blocks.length} blocks, ${draws} draws), stand-in ${kit.standIn.indices.length / 3}`,
+  );
+});
+
 // The smaller pieces, each at the size its limit is set for.
 type Size = { x: number; y: number; z: number };
 type SmallKit = Exclude<CourseBuildingKit, "house-row">;
@@ -366,8 +391,8 @@ const PIECES: Array<{
     build: (size, id) => buildHall(planHall(size, id)),
     worst: (size, id) => [buildHall(planHall(size, id))] },
   { kit: "turret", size: { x: 2.6, y: 13, z: 2.6 }, limit: 3_000,
-    build: (size, id) => buildTurret(planTurret(size, id)),
-    worst: (size, id) => [buildTurret(planTurret(size, id))] },
+    build: (size, id) => buildTurret(planTurret(size, id, HANDS[0])),
+    worst: (size, id) => [buildTurret(planTurret(size, id, HANDS[0]))] },
   { kit: "lean-to", size: { x: 4.8, y: 2.7, z: 3.6 }, limit: 3_000,
     build: (size, id) => buildLeanTo(planLeanTo(size, id)),
     worst: (size, id) => {
@@ -537,7 +562,7 @@ const TURRETS = [2.4, 2.6, 3].flatMap((x) => [7, 10, 13].map((y): Size => ({ x, 
 test("a turret's dial is centred in its stage, clear of the plinth, the string courses, the posts, and the door", () => {
   for (const size of TURRETS) {
     const at = JSON.stringify(size);
-    const plan = planTurret(size, "turret");
+    const plan = planTurret(size, "turret", HANDS[0]);
     const { shaft, strings, clock, dial, bezel, belfry, soffit } = plan.stages;
     expect(clock, at).toBeCloseTo((strings[0] + TURRET_STRING + strings[1]) / 2, 6);
     expect(clock - bezel - (strings[0] + TURRET_STRING), at).toBeGreaterThan(0.05);
@@ -558,7 +583,7 @@ test("a turret's dial is centred in its stage, clear of the plinth, the string c
         xs.push(positions[i]!);
         ys.push(positions[i + 1]!);
         // The painted hand's shadow lies under the real hand.
-        expect(uvs1[(i / 3) * 2 + 1], at).toBeCloseTo(TURRET_HAND_ANGLE, 6);
+        expect(uvs1[(i / 3) * 2 + 1], at).toBeCloseTo(HANDS[0], 6);
       }
       expect((Math.min(...xs) + Math.max(...xs)) / 2, at).toBeCloseTo(0, 6);
       expect((Math.min(...ys) + Math.max(...ys)) / 2, at).toBeCloseTo(clock, 6);
@@ -567,26 +592,9 @@ test("a turret's dial is centred in its stage, clear of the plinth, the string c
   }
 });
 
-test("a turret's one hand stands just past upright, clockwise as you face it, on both dials and clear of them", () => {
-  expect((TURRET_HAND_ANGLE * 180) / Math.PI).toBeGreaterThanOrEqual(11);
-  expect((TURRET_HAND_ANGLE * 180) / Math.PI).toBeLessThanOrEqual(14);
-  // It passes the painted sun with a gap at least as wide as its blade there.
-  const [sin, cos] = [Math.sin(TURRET_HAND_ANGLE), Math.cos(TURRET_HAND_ANGLE)];
-  const outline = [1, -1].flatMap((side) => TURRET_HAND.map(([along, half]): [number, number] => [sin * along + cos * side * half, cos * along - sin * side * half]));
-  let gap = Infinity;
-  for (let k = 0; k + 1 < outline.length; k++) {
-    if (k + 1 === TURRET_HAND.length) continue;
-    const [a, b] = [outline[k]!, outline[k + 1]!];
-    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
-    const t = Math.max(0, Math.min(1, ((0 - a[0]) * dx + (KIT_DIAL_SUN.at - a[1]) * dy) / (dx * dx + dy * dy)));
-    gap = Math.min(gap, Math.hypot(a[0] + t * dx, a[1] + t * dy - KIT_DIAL_SUN.at) - KIT_DIAL_SUN.reach);
-  }
-  const passing = KIT_DIAL_SUN.at / cos;
-  const index = TURRET_HAND.findIndex(([along]) => along > passing);
-  const [[a0, h0], [a1, h1]] = [TURRET_HAND[index - 1]!, TURRET_HAND[index]!];
-  expect(gap).toBeGreaterThanOrEqual(2 * (h0 + ((h1 - h0) * (passing - a0)) / (a1 - a0)));
-  for (const size of TURRETS) {
-    const plan = planTurret(size, "turret");
+test("a turret's one hand stands at the angle given, clockwise as you face it, on both dials and clear of them", () => {
+  for (const [size, hand] of TURRETS.flatMap((size) => HANDS.map((hand) => [size, hand] as const))) {
+    const plan = planTurret(size, "turret", hand);
     const { shaft, clock, dial } = plan.stages;
     const built = buildTurret(plan).meshes;
     const { positions, colors } = built.coat;
@@ -609,7 +617,7 @@ test("a turret's one hand stands just past upright, clockwise as you face it, on
         // The blade, beyond its hub's boss.
         if (reach > 0.2 * dial) blade = Math.min(blade, positions[i + 2]! * face - shaft - plate);
       }
-      expect(Math.atan2(tip.x, tip.y), JSON.stringify(size)).toBeCloseTo(TURRET_HAND_ANGLE, 6);
+      expect(Math.atan2(tip.x, tip.y), JSON.stringify(size)).toBeCloseTo(hand, 6);
       // Its tip reaches into the chapter ring, its blade a centimetre and more in front of the plate.
       expect(tip.reach / dial).toBeGreaterThan(0.813);
       expect(tip.reach / dial).toBeLessThan(0.943);
@@ -617,6 +625,49 @@ test("a turret's one hand stands just past upright, clockwise as you face it, on
       expect(blade).toBeGreaterThan(0.01);
     }
   }
+});
+
+test("a course's turret clock tells its time: the hand stands where the sun does, and moves with the mirror", () => {
+  const hand = (mirrorAngle: number) => {
+    const { enclosure } = LONGERON_CROSSING_DOCUMENT;
+    const { blocks } = growCourseKitGeometry({ ...LONGERON_CROSSING_DOCUMENT, enclosure: { ...enclosure, mirrorAngle } }, Infinity)!;
+    const angles = new Set<number>();
+    for (const { meshes: { mineral: { uvs1 } } } of blocks) {
+      for (let i = 0; i < uvs1.length; i += 2) if (Math.floor(uvs1[i]!) === KIT_MINERAL_CODE.dial) angles.add(uvs1[i + 1]!);
+    }
+    expect(angles.size).toBe(1);
+    return ([...angles][0]! * 180) / Math.PI;
+  };
+  expect(hand(LONGERON_CROSSING_DOCUMENT.enclosure.mirrorAngle)).toBeCloseTo(22, 6);
+  expect(hand(45)).toBeCloseTo(0, 6);
+  expect(hand(20)).toBeCloseTo(-50, 6);
+});
+
+test("a hall's knee braces stand in every post of its long sides, up to the beams over it, and nowhere else", () => {
+  const { objects } = LONGERON_CROSSING_DOCUMENT;
+  const roof = objects.find(({ kit }) => kit === "hall")!;
+  if (roof.visual.shape !== "box") throw new Error(roof.id);
+  const { positions } = buildHall(planHall(roof.visual.scale, roof.id)).meshes.mineral;
+  const under = roof.transform.position.y - roof.visual.scale.y / 2;
+  // Every corner of a brace's foot runs on into its post, and nothing hangs lower.
+  const feet: Array<[number, number]> = [];
+  for (let i = 0; i < positions.length; i += 3) {
+    const y = positions[i + 1]!;
+    expect(y).toBeGreaterThan(-0.9);
+    if (y < -0.5) feet.push([positions[i]! + roof.transform.position.x, positions[i + 2]! + roof.transform.position.z]);
+  }
+  const posts = objects.filter(({ id }) => /^hall-post-(north|south)-/.test(id));
+  let braces = 0;
+  for (const { id, transform, visual } of posts) {
+    if (visual.shape !== "box") throw new Error(id);
+    expect(transform.position.y + visual.scale.y / 2, id).toBeCloseTo(under, 6);
+    const own = feet.filter(([x, z]) => Math.abs(x - transform.position.x) <= visual.scale.x / 2 && Math.abs(z - transform.position.z) <= visual.scale.z / 2);
+    // A brace's four sides meet its foot in two corners each; a corner post has two braces, the rest three.
+    expect([16, 24], id).toContain(own.length);
+    braces += own.length / 8;
+  }
+  expect(braces).toBe(3 * posts.length - 4);
+  expect(feet).toHaveLength(8 * braces);
 });
 
 /** Triangles wound against, or square to, any of their corners' normals; triangles with no area have no winding. */
@@ -641,7 +692,7 @@ function misWound(mesh: Pick<KitMeshData, "positions" | "normals" | "indices">) 
 
 test("a turret's every triangle faces the way its normals do, at sizes where float noise once turned its tiles' lips", () => {
   for (const size of [...TURRETS, { x: 2.45, y: 9.8, z: 2.45 }, { x: 2.84, y: 8.9, z: 2.84 }, { x: 2.99, y: 10.1, z: 2.99 }]) {
-    const { meshes } = buildTurret(planTurret(size, "turret"));
+    const { meshes } = buildTurret(planTurret(size, "turret", HANDS[0]));
     for (const finish of KIT_FINISHES) expect(misWound(meshes[finish]), `${finish} ${JSON.stringify(size)}`).toBe(0);
   }
 });
@@ -668,7 +719,7 @@ test("every other piece's triangles face the way their normals do too, its shado
 
 test("a turret keeps inside its box but its cap, whose eaves overhang the boards by a quarter of a metre", () => {
   for (const size of TURRETS) {
-    const plan = planTurret(size, "turret");
+    const plan = planTurret(size, "turret", HANDS[0]);
     const { shaft, soffit } = plan.stages;
     const { meshes } = buildTurret(plan);
     let [low, high, body, eaves] = [Infinity, 0, 0, 0];

@@ -292,7 +292,8 @@ export function estimateCourseBuildingKitTriangles(
     case "workshop":
       return 240 + 140 * Math.ceil(size.x / 2.4);
     case "hall":
-      return 100 + 8 * (Math.ceil(size.x / 2.4) + Math.ceil(size.z / 2.4));
+      // Its beams, and three knee braces at each post of its long sides.
+      return 60 + 80 * Math.ceil(size.x / 2.4) + 8 * Math.ceil(size.z / 2.4);
     case "turret":
       return 2_900;
     case "lean-to":
@@ -1657,12 +1658,12 @@ export function isDrawnByCourseKit(object: { kit?: string; model?: string }) {
 
 type CourseObjectV15 = z.infer<typeof courseDocumentV15BaseSchema>["objects"][number];
 
-/** Whether an object collides as its own box, solid. */
-function collidesAsItsBox({ visual, collision }: CourseObjectV15) {
+/** Whether an object collides as its own box: solid, or, if `driven`, perhaps driven on. */
+function collidesAsItsBox({ visual, collision }: CourseObjectV15, driven = false) {
   return (
     visual.shape === "box" &&
     collision?.shape === "box" &&
-    collision.role === "solid-obstacle" &&
+    (driven || collision.role === "solid-obstacle") &&
     (["x", "y", "z"] as const).every(
       (axis) =>
         Math.abs(collision.halfExtents[axis] - visual.scale[axis] / 2) <= 1e-6 &&
@@ -1772,10 +1773,11 @@ const courseDocumentV15Schema = courseDocumentV15BaseSchema.superRefine(
 // itself, solid, unless the model is not solid (a climbing frame a kart
 // drives through, or a gate flush in a wall): then the box is upright and
 // does not collide, and a frame's solids are parts. It also adds two level
-// ground finishes: a playground's beaten earth and a sandpit's play sand. And `part: true` marks a solid
-// box another piece draws whole (an arch house's walls, say): a race and
-// the editor do not draw it, and it casts no shadow, but it collides,
-// sounds, and travels in rooms as the plain box it is.
+// ground finishes: a playground's beaten earth and a sandpit's play sand. And
+// `part: true` marks a box another piece draws whole, solid (an arch
+// house's walls, say) or driven on (a deck of table tops): a race and the
+// editor do not draw it, and it casts no shadow, but it collides, sounds,
+// and travels in rooms as the plain box it is.
 const visualMaterialV16Schema = z.enum([...visualMaterialV11Schema.options, "earth", "sand"]);
 const courseDocumentV16BaseSchema = courseDocumentV15BaseSchema.extend({
   schemaVersion: z.literal(16),
@@ -1841,14 +1843,14 @@ export const courseDocumentSchema = courseDocumentV16BaseSchema.superRefine(
         object.visual.bevel ||
         !isBareOutdoorBox(box) ||
         ["hedge", "water", "line", "hazard"].includes(object.visual.material) ||
-        !collidesAsItsBox(box) ||
+        !collidesAsItsBox(box, true) ||
         object.kit ||
         object.model
       ) {
         context.addIssue({
           code: "custom",
           message:
-            "A part is a standard outdoor box of a solid's finish, upright or tilted, colliding as that solid box, that is nothing else: not bevelled, a kit piece, modelled object, loose, a door, lamp, sign, park piece, bicycle, or planting",
+            "A part is a standard outdoor box of a solid's finish, upright or tilted, colliding as that box, solid or driven on, that is nothing else: not bevelled, a kit piece, modelled object, loose, a door, lamp, sign, park piece, bicycle, or planting",
           path: ["objects", index, "part"],
         });
       }

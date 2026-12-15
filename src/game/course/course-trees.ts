@@ -151,7 +151,7 @@ function createMesh(device: pc.GraphicsDevice, data: TreeMeshData) {
 }
 
 // The kit's vertex streams: positions, normals, colours, and two UV sets.
-function createKitMesh(device: pc.GraphicsDevice, data: KitMeshData) {
+export function createKitMesh(device: pc.GraphicsDevice, data: KitMeshData) {
   const mesh = new pc.Mesh(device);
   mesh.setPositions(data.positions);
   mesh.setNormals(data.normals);

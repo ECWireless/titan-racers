@@ -496,6 +496,10 @@ export function buildWorkshop(plan: WorkshopPlan): KitPiece {
 const HALL_OVERHANG = 0.5;
 const FASCIA = 0.25;
 const EDGE_BEAM = { width: 0.15, depth: 0.25 };
+/** The course's posts under a hall's roof are this square. */
+const HALL_POST = 0.2;
+/** A knee brace's section, how far it reaches along the post and the beam, and the end of the peg through its head. */
+const BRACE = { size: 0.1, leg: 0.6, peg: 0.03 };
 
 export type HallPlan = { id: string; size: Size; wood: V; soffit: V; seed: number };
 
@@ -555,10 +559,39 @@ export function buildHall(plan: HallPlan): KitPiece {
     if (Math.abs(x) > xIn - EDGE_BEAM.width) continue;
     beam(m, [x, low / 2, -zIn], [x, low / 2, zIn], UP, EDGE_BEAM.width, EDGE_BEAM.depth, beamAttr, "wWD", under);
   }
-  const shallow = 0.22;
+  const shallow = { width: EDGE_BEAM.width * 0.9, depth: 0.22 };
   for (const z of bayLines(size.z)) {
     if (Math.abs(z) > zIn - EDGE_BEAM.width) continue;
-    beam(m, [-xIn, -shallow / 2, z], [xIn, -shallow / 2, z], UP, EDGE_BEAM.width * 0.9, shallow, beamAttr, "wWD", under);
+    beam(m, [-xIn, -shallow.depth / 2, z], [xIn, -shallow.depth / 2, z], UP, shallow.width, shallow.depth, beamAttr, "wWD", under);
+  }
+  // Knee braces on the long sides' posts, which stand on the outermost bay
+  // lines: from the post's face toward `to`, up at 45° to the underside of
+  // the beam over it. Each end runs on into the timber it meets, so it
+  // needs no end faces, and a peg holds its head through the beam.
+  const pegAttr = timber(mul(wood, 0.6), seed, 0, 0.85);
+  const brace = (post: V, to: V, over: { width: number; depth: number }) => {
+    const on = (out: number, up: number) => add(add(post, mul(to, HALL_POST / 2 + out)), mul(UP, up - over.depth));
+    // Down the brace's middle: its underside reaches the whole leg.
+    const leg = BRACE.leg - BRACE.size / Math.SQRT2;
+    const into = 0.05;
+    beam(m, on(-into, -leg - into), on(leg + into, into), UP, BRACE.size, BRACE.size, beamAttr, "wWdD", under);
+    const side = cross(to, UP);
+    for (const sign of [-1, 1]) {
+      const n = mul(side, sign);
+      const peg = add(on(leg, 0.06), mul(n, over.width / 2 + 0.005));
+      const h = BRACE.peg / 2;
+      const corners = [[-h, -h], [h, -h], [h, h], [-h, h]].map(([u, v]) => add(add(peg, mul(to, u!)), mul(UP, v!)));
+      polygon(m, corners, n, [[0, 0], [BRACE.peg, 0], [BRACE.peg, BRACE.peg], [0, BRACE.peg]], pegAttr);
+    }
+  };
+  const posts = bayLines(size.x);
+  const rows = bayLines(size.z);
+  for (const [z, inward] of [[rows[0]!, 1], [rows.at(-1)!, -1]] as const) {
+    posts.forEach((x, k) => {
+      if (k > 0) brace([x, 0, z], [-1, 0, 0], shallow);
+      if (k + 1 < posts.length) brace([x, 0, z], [1, 0, 0], shallow);
+      brace([x, 0, z], [0, 0, inward], EDGE_BEAM);
+    });
   }
   // The pale boarded soffit, its boards along x.
   const s0 = 0.03;
@@ -612,8 +645,6 @@ const UNDER = 0.3;
 /** The dial's plate and its bezel's front, off the boards. */
 const DIAL_PLATE = 0.025;
 const BEZEL = { width: 0.1, proud: 0.08 };
-/** The clock's one hand, clockwise of upright as you face the dial: just past noon, clear of the sun. */
-export const TURRET_HAND_ANGLE = (13.5 * Math.PI) / 180;
 const CLOCK_SIDES = 32;
 const SIDES = ["front", "right", "back", "left"] as const;
 type Side = (typeof SIDES)[number];
@@ -645,6 +676,8 @@ export type TurretPlan = {
   wood: V;
   door: 1 | -1;
   doorPaint: V;
+  /** The clock's one hand, in radians clockwise of upright (noon) as you face the dial. */
+  hand: number;
   stages: TurretStages;
   seed: number;
 };
@@ -672,7 +705,7 @@ function turretStages(size: Size): TurretStages {
   return { shaft, strings: [upper - stage - TURRET_STRING, upper], clock, dial, bezel: dial + BEZEL.width, belfry, soffit, capFoot, apex };
 }
 
-export function planTurret(size: Size, id: string): TurretPlan {
+export function planTurret(size: Size, id: string, hand: number): TurretPlan {
   const next = stream(id, "timber");
   const wood = mul(mix(LARCH, SILVER, 0.05 + next() * 0.1), 0.95 + next() * 0.08);
   const paint = stream(id, "door");
@@ -682,6 +715,7 @@ export function planTurret(size: Size, id: string): TurretPlan {
     wood,
     door: paint() < 0.5 ? -1 : 1,
     doorPaint: agePaint(PAINT.sage, paint(), paint()),
+    hand,
     stages: turretStages(size),
     seed: pieceSeed(id),
   };
@@ -999,7 +1033,7 @@ function addSlit(m: KitMeshData, c: KitMeshData, f: Frame, { u0, u1, v0, v1 }: R
 }
 
 /** Down a hand from its tail to its tip: how far from the hub, and its half width, in the dial's radius. */
-export const TURRET_HAND: UV[] = [[-0.21, 0.018], [0, 0.034], [0.64, 0.016], [0.69, 0.018], [0.73, 0.05], [0.77, 0.042], [0.885, 0]];
+const TURRET_HAND: UV[] = [[-0.21, 0.018], [0, 0.034], [0.64, 0.016], [0.69, 0.018], [0.73, 0.05], [0.77, 0.042], [0.885, 0]];
 /** Gilt, as the coat draws it: a warm gold leaf, metal (UV1 x). */
 const GILT: Attr = { color: KIT_GILT, alpha: 0.7, uv1: [1, 0] };
 
@@ -1008,13 +1042,13 @@ const GILT: Attr = { color: KIT_GILT, alpha: 0.7, uv1: [1, 0] };
  * set back inside it (the shader paints it: KIT_MINERAL_CODE.dial), and one
  * gilt hand clear of the dial.
  */
-function addClock({ mineral: m, coat: c }: KitMeshes, f: Frame, { stages, wood, seed }: TurretPlan) {
+function addClock({ mineral: m, coat: c }: KitMeshes, f: Frame, { stages, wood, hand, seed }: TurretPlan) {
   const { shaft, clock, dial: R } = stages;
   const point = (angle: number, r: number, w: number): V => at(f, shaft + Math.sin(angle) * r, clock + Math.cos(angle) * r, w);
   // The dial's plate, its edge meeting the foot of the bezel's chamfer.
   const ring = Array.from({ length: CLOCK_SIDES }, (_, k) => (k / CLOCK_SIDES) * Math.PI * 2);
   polygon(m, ring.map((angle) => point(angle, R, DIAL_PLATE)), f.n, ring.map((angle): UV => [Math.sin(angle), Math.cos(angle)]),
-    mineral(KIT_MINERAL_CODE.dial, ICE, seed, TURRET_HAND_ANGLE));
+    mineral(KIT_MINERAL_CODE.dial, ICE, seed, hand));
   // The bezel, turned: from the boards over its front and down to the dial.
   const axes = (o: V): Axes => ({ o, x: f.t, y: f.n, z: cross(f.t, f.n) });
   const W = BEZEL.width;
@@ -1023,7 +1057,7 @@ function addClock({ mineral: m, coat: c }: KitMeshes, f: Frame, { stages, wood, 
   // The hand: a blade with a ridge down its middle, its edges square.
   const [edge, ridge] = [0.05, 0.066];
   const on = (along: number, across: number, w: number): V => {
-    const [sin, cos] = [Math.sin(TURRET_HAND_ANGLE), Math.cos(TURRET_HAND_ANGLE)];
+    const [sin, cos] = [Math.sin(hand), Math.cos(hand)];
     return at(f, shaft + (sin * along + cos * across) * R, clock + (cos * along - sin * across) * R, w);
   };
   const face = (corners: V[], facing: V) => {

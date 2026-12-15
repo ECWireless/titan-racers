@@ -27,6 +27,7 @@ type Finish =
   | "asphalt"
   | "concrete"
   | "earth"
+  | "hedge"
   | "kerb"
   | "lawn"
   | "line"
@@ -39,13 +40,17 @@ type Finish =
 
 type Role = "drivable-surface" | "solid-obstacle";
 
-type BuildingKit = "arch-house" | "house-row" | "lean-to" | "market-stall" | "yard-wall";
+type BuildingKit = "arch-house" | "hall" | "house-row" | "lean-to" | "market-stall" | "turret" | "yard-wall";
+
+/** A leaf's hinge edge and opening face, as seen from its front, and its type (course-door-types.ts). */
+type Door = { hinge: "left" | "right"; opens: "front" | "back"; stop: number; type: { id: string; version: number } };
 
 type BlockoutObject = {
   attachedTo?: string;
   availability: "standard";
   category: "surface" | "obstacle" | "feature" | "marker";
   collision: Record<string, unknown> | null;
+  door?: Door;
   editable: boolean;
   id: string;
   kit?: BuildingKit;
@@ -82,6 +87,8 @@ type BoxOptions = {
   /** The loose thing this part moves with, as part of its body. */
   attachedTo?: string;
   category?: BlockoutObject["category"];
+  /** Hung on a hinge, for a kart to push open. */
+  door?: Door;
   /** How hard the solid drags on a kart that rubs along it (0.7 unless given). */
   friction?: number;
   /** The building of the Old Valley's kit drawn in the box's place. */
@@ -92,7 +99,7 @@ type BoxOptions = {
   /** The modelled object drawn in the box's place (course-models.ts). */
   model?: BlockoutObject["model"];
   overhead?: boolean;
-  /** A solid part of a building or modelled object that draws it whole: not drawn itself. */
+  /** A part of a building or modelled object that draws it whole: not drawn itself, but solid or driven on. */
   part?: boolean;
   role?: Role | null;
   surface?: "lawn-grass" | "sand" | "short-grass" | "standard-course";
@@ -125,8 +132,11 @@ export function buildLongeronCrossingBlockout() {
     centre: Vector,
     size: Vector,
     rotation: Vector,
-    { attachedTo, category, friction, kit, label, loose, model, overhead, part, role = "solid-obstacle", surface }: BoxOptions,
+    { attachedTo, category, door, friction, kit, label, loose, model, overhead, part, role = "solid-obstacle", surface }: BoxOptions,
   ) {
+    // A door's leaf is drawn thinner than a solid may be: the rest of its
+    // collider lies behind it.
+    const depth = door ? Math.max(size.z, THIN) : size.z;
     objects.push({
       ...(attachedTo ? { attachedTo } : {}),
       availability: "standard",
@@ -141,13 +151,15 @@ export function buildLongeronCrossingBlockout() {
         ? collider(
             role,
             {
-              halfExtents: vector(size.x / 2, size.y / 2, size.z / 2),
+              halfExtents: vector(size.x / 2, size.y / 2, depth / 2),
+              offset: { position: vector(0, 0, (size.z - depth) / 2), rotation: ZERO },
               shape: "box",
             },
             surface,
             friction,
           )
         : null,
+      ...(door ? { door } : {}),
       editable: true,
       id,
       ...(kit ? { kit } : {}),
@@ -1251,56 +1263,137 @@ export function buildLongeronCrossingBlockout() {
   });
 
   // ------------------------------------------------------------- 3 The Long Table
-  // The market hall: open sides, a flat roof on posts. The kids have pushed
-  // its supper tables together into one deck down the middle and leaned
-  // six table tops against its end as a ramp. Up the ramp, along the
+  // The market hall: open sides, a flat roof on posts, and its supper
+  // tables standing down the middle on their own trestles. The kids' only
+  // work is the ramp leaned against the tables' end. Up the ramp, along the
   // table tops with nothing to stop a kart falling off, and off the far
   // end into the square. The floor either side is the other way through,
-  // under the tables' benches.
+  // under the benches, and a kart can cross from one side to the other
+  // under the tables, between their trestles.
   const HALL = { roof: 3, x: [-10, 14], z: [29.2, 38.8] } as const;
   const HEDGE = { height: 1, thick: 0.6 };
   const POST = 0.1;
   /** The hall's sides stand flush with the inner faces of its posts. */
   const face = { east: HALL.x[1] - POST, north: HALL.z[0] + POST, south: HALL.z[1] - POST };
-  for (let bay = 0; HALL.x[0] + bay * 2.4 <= HALL.x[1] + 0.01; bay += 1) {
-    for (const [name, z] of [["north", HALL.z[0]], ["south", HALL.z[1]]] as const) {
-      post(`hall-post-${name}-${bay + 1}`, "timber", { x: HALL.x[0] + bay * 2.4, z }, POST, HALL.roof, {
-        label: "Hall post",
-      });
-    }
+  const BAY = 2.4;
+  // Each post shows one of its four faces to the hall, in a fixed, mixed
+  // order: the top two bits of a small running sum.
+  let turn = 5;
+  const hallPost = (name: string, x: number, z: number) => {
+    turn = (turn * 13 + 7) % 64;
+    placed(`hall-post-${name}`, "kerb", vector(x, HALL.roof / 2, z), COURSE_MODELS["hall-post"].size, vector(0, 90 * (turn >> 4), 0), {
+      label: "Hall post",
+      model: "hall-post",
+    });
+  };
+  for (let bay = 0; HALL.x[0] + bay * BAY <= HALL.x[1] + 0.01; bay += 1) {
+    hallPost(`north-${bay + 1}`, HALL.x[0] + bay * BAY, HALL.z[0]);
+    hallPost(`south-${bay + 1}`, HALL.x[0] + bay * BAY, HALL.z[1]);
   }
   // The east end has two more posts, in its hedges. The west end has none:
   // the floor's two ways out pass where they would stand.
-  [EXIT.z - 2.4, EXIT.z + 2.4].forEach((z, index) => {
-    post(`hall-post-east-${index + 1}`, "timber", { x: HALL.x[1], z }, POST, HALL.roof, { label: "Hall post" });
-  });
-  box("hall-roof", "timber", [HALL.x[0] - 0.5, HALL.x[1] + 0.5], [HALL.roof, HALL.roof + 0.15], [HALL.z[0] - 0.5, HALL.z[1] + 0.5], {
+  hallPost("east-1", HALL.x[1], EXIT.z - BAY);
+  hallPost("east-2", HALL.x[1], EXIT.z + BAY);
+  box("hall-roof", "obstacleBlock", [HALL.x[0] - 0.5, HALL.x[1] + 0.5], [HALL.roof, HALL.roof + 0.15], [HALL.z[0] - 0.5, HALL.z[1] + 0.5], {
+    kit: "hall",
     label: "Market hall roof",
     overhead: true,
   });
+  // Five lamps hang down the hall's middle, every other bay, on short drops
+  // from the underside of the beams across it, 0.25 m below the roof: above
+  // the chase camera of a kart on the Long Table, in the air or not.
+  const LAMP = COURSE_MODELS["pendant-lamp"].size;
+  [-7.6, -2.8, 2, 6.8, 11.6].forEach((x, index) => {
+    placed(`hall-lamp-${index + 1}`, "kerb", vector(x, HALL.roof - 0.25 - LAMP.y / 2, EXIT.z), LAMP, ZERO, {
+      label: "Pendant lamp, off by day",
+      model: "pendant-lamp",
+      role: null,
+    });
+  });
   // Planter hedges close both long sides: people see over them, karts do
-  // not. A shut wicket gate in each. The east end's hedges run on to the
-  // walls of the way in from the playground; the west end is open to the square.
-  const WICKET: Span = [1.55, 2.45];
-  for (const [name, z] of [
-    ["north", [face.north - HEDGE.thick, face.north]],
-    ["south", [face.south, face.south + HEDGE.thick]],
-  ] as const) {
-    box(`hall-hedge-${name}-west`, "verge", [HALL.x[0] - 0.5, WICKET[0]], [0, HEDGE.height], z, { label: "Planter hedge" });
-    box(`hall-hedge-${name}-east`, "verge", [WICKET[1], HALL.x[1] + 0.5], [0, HEDGE.height], z, { label: "Planter hedge" });
-    // Flush with the hedge's face on the hall's side, so a kart sliding along it meets no pocket.
-    box(`hall-wicket-${name}`, "timber", WICKET, [0, HEDGE.height], name === "north" ? [z[0] + 0.25, z[1]] : [z[0], z[1] - 0.25], {
-      label: "Wicket gate, shut",
+  // not. A wicket gate in each, hung on the hall's post beside it and left
+  // off its latch: it rests shut, and a kart's hit swings it outward. The
+  // east end's hedges run on to the walls of the way in from the playground;
+  // the west end is open to the square. Each hedge is one solid, drawn as
+  // the privet clipped over it and the troughs it grows in, set end to end.
+  const TROUGH = {
+    240: COURSE_MODELS["planter-trough-240"].size,
+    140: COURSE_MODELS["planter-trough-140"].size,
+    80: COURSE_MODELS["planter-trough-80"].size,
+    50: COURSE_MODELS["planter-trough-50"].size,
+  };
+  /** The privet's foot, about level with the troughs' soil. */
+  const PRIVET = 0.3;
+  /** A hedge, and its troughs from `from` along x, or along z at the east end. */
+  function planterHedge(id: string, x: Span, z: Span, from: number, troughs: readonly (keyof typeof TROUGH)[]) {
+    const label = "Planter hedge";
+    box(id, "verge", x, [0, HEDGE.height], z, { label, part: true });
+    box(`${id}-privet`, "hedge", x, [PRIVET, HEDGE.height], z, { label: "Clipped privet", role: null });
+    const alongX = x[1] - x[0] > z[1] - z[0];
+    let start = from;
+    troughs.forEach((length, index) => {
+      const size = TROUGH[length];
+      const middle = start + size.x / 2;
+      // Every other one is turned end for end, so a row does not repeat.
+      const yaw = (alongX ? 0 : 90) + (index % 2) * 180;
+      const at = alongX ? vector(middle, size.y / 2, (z[0] + z[1]) / 2) : vector((x[0] + x[1]) / 2, size.y / 2, middle);
+      placed(`${id}-trough-${index + 1}`, "kerb", at, size, vector(0, yaw, 0), { label: "Planter trough", model: `planter-trough-${length}`, role: null });
+      start += size.x;
     });
   }
+  const WICKET = { gap: 0.01, jamb: COURSE_MODELS["wicket-jamb"].size, leaf: COURSE_MODELS["wicket-gate"].size };
+  /** From the hedge's end to the hall's post: the latch post, a gap, the leaf, and a gap. */
+  const GATEWAY = WICKET.jamb.x + WICKET.leaf.x + 2 * WICKET.gap;
+  // Both gates hang on the sixth pair of posts, to the east of each, so
+  // their hinges are at their west ends. A kart comes down the hall from the
+  // east: one sliding along a hedge meets a gate's free end first, and the
+  // light leaf gives and turns it back in along itself to the post (at 8 m/s
+  // and 20° to the hedge it loses about 1 m/s). Hung at its near end, the
+  // leaf let the kart's nose in onto the latch post, which stopped it dead.
+  // To go out, a kart drives at a gate square.
+  const hung = HALL.x[0] + 5 * BAY;
+  const ends: Span = [HALL.x[0] - 0.5, HALL.x[1] + 0.5];
+  const gateway: Span = [hung + POST, hung + POST + GATEWAY];
+  const northHedge: Span = [face.north - HEDGE.thick, face.north];
+  const southHedge: Span = [face.south, face.south + HEDGE.thick];
+  for (const [side, hedge] of [["north", northHedge], ["south", southHedge]] as const) {
+    // The gate's post fills the hall's side of the gap after the last trough.
+    planterHedge(`hall-hedge-${side}-west`, [ends[0], gateway[0]], hedge, ends[0], [50, 240, 240, 240, 240, 240]);
+    planterHedge(`hall-hedge-${side}-east`, [gateway[1], ends[1]], hedge, gateway[1], [140, 240, 240, 240, 240, 50]);
+  }
   const eastHedge: Span = [face.east, face.east + HEDGE.thick];
-  box("hall-hedge-east-north", "verge", eastHedge, [0, HEDGE.height], [face.north, EXIT.z - EXIT.half], { label: "Planter hedge" });
-  box("hall-hedge-east-south", "verge", eastHedge, [0, HEDGE.height], [EXIT.z + EXIT.half, face.south], { label: "Planter hedge" });
+  planterHedge("hall-hedge-east-north", eastHedge, [face.north, EXIT.z - EXIT.half], face.north, [240, 80]);
+  planterHedge("hall-hedge-east-south", eastHedge, [EXIT.z + EXIT.half, face.south], EXIT.z + EXIT.half, [80, 240]);
+  // Each gate's latch post and its leaf's solid are flush with the hedge's
+  // face on the hall's side, so a kart sliding along a shut one meets no
+  // pocket. Each leaf shows the hall its laths' fronts and has its strap
+  // hinges outside, on the side it opens to: the south one is the model
+  // turned half round, hung on its right, and the north one stands unturned
+  // and is hung on its left, so it is drawn as the model's mirror image.
+  for (const [name, flush, out, turn, hinge] of [
+    ["north", face.north, -1, ZERO, "left"],
+    ["south", face.south, 1, vector(0, 180, 0), "right"],
+  ] as const) {
+    const { gap, jamb, leaf } = WICKET;
+    // The latch post is the one model either side, turned so its keeper
+    // faces the leaf.
+    placed(`hall-wicket-${name}-jamb`, "kerb", vector(gateway[1] - jamb.x / 2, jamb.y / 2, flush + (out * jamb.z) / 2), jamb, vector(0, 180, 0), {
+      label: "Wicket gate's latch post",
+      model: "wicket-jamb",
+    });
+    // Timber: it sounds as wood, and the editor shows its box. Its solid is
+    // as thick as a solid must be, behind its laths' fronts. Open, it lies
+    // along the hedge's end beside the post.
+    placed(`hall-wicket-${name}`, "timber", vector(gateway[0] + gap + leaf.x / 2, leaf.y / 2, flush + (out * leaf.z) / 2), leaf, turn, {
+      door: { hinge, opens: "back", stop: 90, type: { id: "door.wicket-gate", version: 1 } },
+      label: "Wicket gate, off its latch",
+    });
+  }
 
-  // The deck: six tables, three abreast and two long, each 3.6 m by 0.9 m
-  // with its top 0.76 m up, and apple crates stacked beneath so nothing
-  // gets under. Six karts wide, and no edge to it.
-  const TABLE = { length: 3.6, top: 0.76, width: 0.9 };
+  // The deck: six tables as the hall keeps them, three abreast and two long,
+  // each 3.6 m by 0.9 m with its top 0.76 m up on two folding trestles of
+  // its own. Six karts wide, and no edge to it.
+  const TABLE = { length: 3.6, top: 0.76, trestle: { depth: 0.4, inset: 0.54 }, width: 0.9 };
   /** The deck and the ramp are each two tables long. */
   const RUN = 2 * TABLE.length;
   const DECK = {
@@ -1309,43 +1402,55 @@ export function buildLongeronCrossingBlockout() {
     x: [-5, -5 + RUN] as Span,
     z: [EXIT.z - 1.5 * TABLE.width, EXIT.z + 1.5 * TABLE.width] as Span,
   };
+  // Two models draw the deck and the ramp, over the solids a kart meets.
+  for (const [model, label, at] of [
+    ["table-deck", "The Long Table", DECK.x[0]],
+    ["table-ramp", "The Long Table's ramp", DECK.x[1]],
+  ] as const) {
+    const size = COURSE_MODELS[model].size;
+    placed(`hall-${model}`, "kerb", vector(at + size.x / 2, size.y / 2, EXIT.z), size, ZERO, { label, model, role: null });
+  }
   box("hall-deck", "timber", DECK.x, [TABLE.top - THIN, TABLE.top], DECK.z, {
     label: "The Long Table: six table tops",
+    part: true,
     role: "drivable-surface",
   });
-  box("hall-deck-crates", "kerb", DECK.x, [0, TABLE.top - THIN], DECK.z, { label: "Apple crates beneath the tables" });
-  const middle = DECK.x[0] + TABLE.length;
-  box("hall-deck-join-across", "steel", [middle - 0.01, middle + 0.01], [TABLE.top, TABLE.top + 0.002], DECK.z, {
-    label: "Where two tables meet",
-    role: null,
-  });
-  for (const join of [1, 2]) {
-    const z = DECK.z[0] + join * TABLE.width;
-    box(`hall-deck-join-along-${join}`, "steel", DECK.x, [TABLE.top, TABLE.top + 0.002], [z - 0.01, z + 0.01], {
-      label: "Where two tables meet",
-      role: null,
+  // Four rows of trestles stand across the whole deck, so a kart crosses
+  // under it between them, never along it. Behind the last row, empty crates
+  // packed under the tables' edge carry the ramp's top end.
+  const { depth, inset } = TABLE.trestle;
+  [inset, TABLE.length - inset, TABLE.length + inset, RUN - inset].forEach((at, index) => {
+    const last = index === 3;
+    const x = DECK.x[0] + at;
+    box(`hall-deck-trestles-${index + 1}`, "timber", [x - depth / 2, last ? DECK.x[1] : x + depth / 2], [0, TABLE.top - THIN], DECK.z, {
+      label: last ? "The tables' trestles, and empty apple crates under the ramp's top end" : "The tables' trestles",
+      part: true,
     });
-  }
+  });
   // The ramp: six more tops lifted off their trestles and laid end to end in
-  // three rows from the floor to the deck's east edge, on crates stacked
-  // beneath. At 6° a kart at full speed stays on it; at 12° it bounced off
-  // the foot and flew off the top.
+  // three rows from the floor to the deck's east edge, propped on empty
+  // apple crates borrowed after market. At 6° a kart at full speed stays on
+  // it; at 12° it bounced off the foot and flew off the top.
   const RAMP_FOOT = DECK.x[1] + RUN;
   slope("hall-ramp", "timber", "x", { at: DECK.x[1], y: TABLE.top }, { at: RAMP_FOOT, y: 0 }, DECK.z, {
     label: "Ramp: six table tops off their trestles",
+    part: true,
   });
   const rampTop = (x: number) => (TABLE.top * (RAMP_FOOT - x)) / RUN;
   for (let index = 0; ; index += 1) {
     const from = DECK.x[1] + index * 1.2;
     const height = rampTop(from + 1.2) - THIN - 0.01;
     if (height < 0.08) break;
-    box(`hall-ramp-crates-${index + 1}`, "kerb", [from, from + 1.2], [0, height], DECK.z, {
-      label: "Apple crates propping the ramp",
+    box(`hall-ramp-crates-${index + 1}`, "timber", [from, from + 1.2], [0, height], DECK.z, {
+      label: "Empty apple crates propping the ramp",
+      part: true,
     });
   }
   // The trestles those six tops came off, folded against the hedge.
-  box("hall-spare-trestles", "timber", [2.9, 3.8], [0, 0.75], [face.north, face.north + 0.5], {
+  const TRESTLES = COURSE_MODELS["folded-trestles"].size;
+  placed("hall-spare-trestles", "kerb", vector(3.65, TRESTLES.y / 2, face.north + TRESTLES.z / 2), TRESTLES, ZERO, {
     label: "Twelve spare trestles, folded",
+    model: "folded-trestles",
   });
   // The kids' chalk arrow at the ramp's foot.
   const tip = RAMP_FOOT + 0.5;
@@ -1414,15 +1519,24 @@ export function buildLongeronCrossingBlockout() {
   });
   // Handcarts parked in the east corners with the cleared cloths, and the
   // clock turret outside the corner nearest the square.
-  for (const [name, z] of [
-    ["north", [face.north + 0.2, face.north + 1.3]],
-    ["south", [face.south - 1.3, face.south - 0.2]],
+  const HANDCART = COURSE_MODELS.handcart.size;
+  for (const [name, z, yaw] of [
+    ["north", face.north + 0.2 + HANDCART.z / 2, 0],
+    ["south", face.south - 0.2 - HANDCART.z / 2, 180],
   ] as const) {
-    box(`hall-handcart-${name}`, "steel", [11.6, 13.6], [0, 0.9], z, { label: "Handcart" });
+    placed(`hall-handcart-${name}`, "kerb", vector(12.6, HANDCART.y / 2, z), HANDCART, vector(0, yaw, 0), { label: "Handcart", model: "handcart" });
   }
-  box("hall-clock-turret", "obstacleBlock", [HALL.x[0], HALL.x[0] + 2.6], [0, 7], [face.north - HEDGE.thick - 2.6, face.north - HEDGE.thick], {
-    label: "Clock turret",
-  });
+  // It stands over the roofs, 12 m to its finial, one dial to the square
+  // and the other back along the hall.
+  const TURRET = { height: 12, width: 2.6 };
+  placed(
+    "hall-clock-turret",
+    "obstacleBlock",
+    vector(HALL.x[0] + TURRET.width / 2, TURRET.height / 2, face.north - HEDGE.thick - TURRET.width / 2),
+    vector(TURRET.width, TURRET.height, TURRET.width),
+    vector(0, 90, 0),
+    { kit: "turret", label: "Clock turret" },
+  );
 
   // ------------------------------------------------------------- 4 The carousel
   // The square. One long left-hand bend half way round the lime: its round

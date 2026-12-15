@@ -2246,7 +2246,7 @@ test("validates modelled objects in v16, and version fifteen upgrades unchanged"
   );
 });
 
-test("validates parts in v16: solid boxes another piece draws whole", () => {
+test("validates parts in v16: boxes another piece draws whole, solid or driven on", () => {
   const index = LONGERON_CROSSING_DOCUMENT.objects.findIndex(({ id }) => id === "end-house-over");
   expect(LONGERON_CROSSING_DOCUMENT.objects[index]!.part).toBe(true);
   const issuePaths = (edit: (object: CourseObject) => void) => {
@@ -2263,7 +2263,15 @@ test("validates parts in v16: solid boxes another piece draws whole", () => {
       delete object.overhead;
     }),
   ).toBeUndefined();
-  // Never a kit piece itself, and always colliding as its own solid box.
+  // Driven on, as a deck of table tops is.
+  const drivenOn = (object: CourseObject) => {
+    if (object.collision?.shape !== "box") throw new Error(object.id);
+    object.collision.role = "drivable-surface";
+    return object.collision;
+  };
+  expect(issuePaths(drivenOn)).toBeUndefined();
+  // Never a kit piece itself, and always colliding as its own box.
   expect(issuePaths((object) => (object.kit = "yard-wall"))).toContainEqual(["objects", index, "part"]);
   expect(issuePaths((object) => (object.collision = null))).toContainEqual(["objects", index, "part"]);
+  expect(issuePaths((object) => (drivenOn(object).halfExtents.y += 0.01))).toContainEqual(["objects", index, "part"]);
 });

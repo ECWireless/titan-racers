@@ -35,6 +35,9 @@ import {
   getCourseElbowCollisionCylinders,
   getCourseKit,
 } from "./course-kits";
+import { getCourseModelMesh } from "./course-model-meshes";
+import type { CourseModel } from "./course-models";
+import { getCourseMovingModel, isCourseMovingModelMirrored, mirrorCourseModelMesh } from "./course-moving-models";
 import { createCourseSignGeometry, type CourseSignGlyphs } from "./course-sign";
 import {
   createCoursePosterGeometry,
@@ -43,6 +46,7 @@ import {
 import { CourseSurfaceResolver } from "./course-surface-resolver";
 import { getCourseOrchardLane } from "./course-orchard";
 import { createCourseTimberGeometry } from "./course-timber";
+import { createKitMesh } from "./course-trees";
 import {
   createCourseWaterSurfaceGeometry,
   isCourseWater,
@@ -92,8 +96,8 @@ export type CourseObjectProjection = ReturnType<typeof projectCourseObject>;
 // attachment so the complete course batch can be committed atomically. A
 // generated mesh replaces the visual primitive: an arc's surface, a timber
 // box or round with its grain laid along it, a bevelled solid, a handwheel, a
-// sign's lettering, a poster's print, a water surface, or the top face of a
-// thin surface layer.
+// sign's lettering, a poster's print, a water surface, a modelled moving
+// thing, or the top face of a thin surface layer.
 type CourseEntityFactory = (
   projection: CourseObjectProjection,
   material: pc.StandardMaterial,
@@ -102,9 +106,10 @@ type CourseEntityFactory = (
 
 /**
  * A generated mesh, and whether it casts as its primitive would: a solid's
- * does; a thin layer's top face, a water surface, and lettering do not.
+ * does; a thin layer's top face, a water surface, and lettering do not. One
+ * built to its real size (`toSize`) is not scaled by its entity.
  */
-export type CourseObjectMesh = { castShadows: boolean; mesh: pc.Mesh };
+export type CourseObjectMesh = { castShadows: boolean; mesh: pc.Mesh; toSize?: true };
 
 /** Signs' letters and their paint, from the course's finishes. */
 type CourseSignFinishes = {
@@ -127,6 +132,11 @@ type BuildRoughCourseOptions = {
    */
   indoorMaterials?: RoughCourseMaterials | null;
   materials: RoughCourseMaterials;
+  /**
+   * The kit's coat, which modelled moving things (crockery, a gate's leaf)
+   * are drawn in. Without it, each draws as its plain box.
+   */
+  movingCoat?: () => pc.StandardMaterial;
   /** Without them, a poster draws as its plain box. */
   posters?: CoursePosterFinishes;
   /** Without them, a sign draws as its plain box. */
@@ -195,6 +205,7 @@ export function buildRoughCourse(
     includeCollisionFixtures = false,
     indoorMaterials = null,
     materials,
+    movingCoat,
     posters,
     signs,
     topFaces,
@@ -221,14 +232,19 @@ export function buildRoughCourse(
         const printed = object.poster !== undefined && posters !== undefined;
         const flags = drawsCourseFlags(object, village);
         const topOnly = drawsCourseTopFaceOnly(object) || drawsCourseGroundTopOnly(object, village);
-        const generated = flags
+        const movingModel = movingCoat ? getCourseMovingModel(object) : null;
+        const generated = movingModel
+          ? createCourseMovingMesh(app.graphicsDevice, movingModel, isCourseMovingModelMirrored(object))
+          : flags
           ? createCourseFlagsMesh(app.graphicsDevice, object, topOnly)
           : createCourseObjectMesh(app.graphicsDevice, object, signs, printed);
         let entity: pc.Entity;
         try {
           entity = createEntity(
             projection,
-            printed
+            movingModel
+              ? movingCoat!()
+              : printed
               ? posters.material(object.poster!, indoors)
               : lettered
               ? signs.material(projection.visual.material, indoors)
@@ -354,7 +370,7 @@ function configureCourseEntity(
   entity.setPosition(toVec3(projection.transform.position));
   entity.setEulerAngles(toVec3(projection.transform.rotation));
   // An arc's mesh is built to size.
-  if (visual.shape !== "arc") entity.setLocalScale(toVec3(visual.scale));
+  if (visual.shape !== "arc" && !generated?.toSize) entity.setLocalScale(toVec3(visual.scale));
 
   const collision = projection.collision;
   const physics = projection.physics;
@@ -516,6 +532,19 @@ function createCourseObjectMesh(
   // A hedge draws its dark core; course-trees.ts covers it in boughs.
   if (isCourseHedge(object)) return solid(createCourseHedgeCoreGeometry(visual.scale));
   return undefined;
+}
+
+/**
+ * A modelled moving thing's mesh, in meters about its box's center. It is
+ * built to size because the moving batch that draws loose things turns their
+ * normals by their entities' matrices as they are, which a squashed one
+ * would bend. It casts its own shadow, since the kit's shadow stand-in is
+ * fixed in place. `mirrored` draws its mirror image (a door hung on its
+ * left).
+ */
+function createCourseMovingMesh(device: pc.GraphicsDevice, model: CourseModel, mirrored = false): CourseObjectMesh {
+  const { coat } = getCourseModelMesh(model).meshes;
+  return { castShadows: true, mesh: createKitMesh(device, mirrored ? mirrorCourseModelMesh(coat) : coat), toSize: true };
 }
 
 // A unit box's faces: each outward normal, then two edges whose cross
