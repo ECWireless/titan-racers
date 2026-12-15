@@ -13,6 +13,7 @@ import { KIT_PASSAGE } from "./course-building-kit-passage";
 import { getCourseDoorType } from "./course-door-types";
 import { getCourseLooseType } from "./course-loose-types";
 import { COURSE_MODELS, planMarketStallGoods, type CourseModel } from "./course-models";
+import { getCourseMovingModel } from "./course-moving-models";
 import { getCoursePoster } from "./course-posters";
 import fallsViewParkDocumentJson from "./falls-view-park.v16.json";
 import type { OfficialCourseId } from "./course-ids";
@@ -1792,6 +1793,28 @@ function validateCourseObjectsV15(
   }
 }
 
+/**
+ * The triangles of the mesh an object is drawn as: the model it names, or
+ * its loose or door type's (course-moving-models.ts), which counts as a
+ * placed one does though it is drawn apart.
+ */
+function estimateCourseModelTriangles(object: CourseObject) {
+  const model = object.model ?? getCourseMovingModel(object);
+  return model ? COURSE_MODELS[model].triangles : 0;
+}
+
+/**
+ * A valid course object's triangles toward the kit's limit: its kit
+ * piece's estimate and its model's mesh.
+ */
+export function estimateCourseObjectTriangles(object: CourseObject) {
+  return (
+    (isCourseBuildingKit(object) && object.visual.shape === "box"
+      ? estimateCourseBuildingKitTriangles(object.kit as CourseBuildingKit, object.visual.scale, object.id)
+      : 0) + estimateCourseModelTriangles(object)
+  );
+}
+
 const courseDocumentV15Schema = courseDocumentV15BaseSchema.superRefine(
   (document, context) => validateCourseObjectsV15(document, context),
 );
@@ -1831,7 +1854,7 @@ export const courseDocumentSchema = courseDocumentV16BaseSchema.superRefine(
   (document, context) => {
     // A modelled object's mesh counts toward the kit's triangles.
     const modelTriangles = document.objects.reduce(
-      (sum, object) => sum + (object.model ? COURSE_MODELS[object.model].triangles : 0),
+      (sum, object) => sum + estimateCourseModelTriangles(object as CourseObject),
       0,
     );
     // The earlier rules read no model or finish that version sixteen adds.

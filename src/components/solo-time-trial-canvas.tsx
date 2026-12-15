@@ -116,6 +116,7 @@ import {
   getCourseWaterVolumes,
   isUnderCourseWater,
 } from "@/game/course/course-water";
+import { loadCourseModelMeshes, needsCourseModelMeshes } from "@/game/course/course-model-meshes";
 import { loadCourseKitImages, loadCourseSurfaceImages } from "@/game/course/course-surface-textures";
 import { getCourseClearingLane } from "@/game/course/course-clearing";
 import { addCourseOrchard, loadCourseOrchardImages } from "@/game/course/course-orchard-scene";
@@ -1060,11 +1061,14 @@ export function SoloTimeTrialCanvas({
     const initializeScene = async () => {
       // The race waits for the scanned finishes so they never pop in.
       const drawsKit = COURSE_DOCUMENT.objects.some(isDrawnByCourseKit);
-      const [, courseSurfaceImages, orchardImages, kitImages] = await Promise.all([
+      const [, courseSurfaceImages, orchardImages, kitImages, modelMeshFailure] = await Promise.all([
         loadAmmoPhysics(),
         loadCourseSurfaceImages(),
         getCourseClearingLane(COURSE_DOCUMENT.enclosure) ? loadCourseOrchardImages() : null,
         drawsKit ? loadCourseKitImages() : null,
+        needsCourseModelMeshes(COURSE_DOCUMENT)
+          ? loadCourseModelMeshes().then(() => null, (error: unknown) => ({ error }))
+          : null,
       ]);
       const loadedAt = performance.now();
 
@@ -1075,6 +1079,10 @@ export function SoloTimeTrialCanvas({
       const runtime = createPlayCanvasRuntime(activeCanvas);
       activeRuntime = runtime;
       runtime.initialize();
+
+      // Thrown once the runtime stands: a failure before then is reported as
+      // the physics engine's.
+      if (modelMeshFailure) throw modelMeshFailure.error;
 
       if (sceneTestControl?.forcePostRuntimeFailure) {
         throw new Error("Forced post-runtime scene initialization failure");

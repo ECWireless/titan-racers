@@ -5,6 +5,7 @@ import { growCourseParkGeometry } from "./course-park";
 import { getHabitatLight } from "../enclosure/habitat-light";
 import type { CourseDocument } from "./course-document";
 import { courseLampLux } from "./course-lamps";
+import { loadCourseModelMeshes, needsCourseModelMeshes } from "./course-model-meshes";
 import { getCourseSignGlyphs } from "./course-sign";
 import { prewarmCourseSurfacePixels } from "./course-surface-materials";
 import {
@@ -21,7 +22,8 @@ import {
  * a race on the same course finds it ready, or part built. Steps run one at
  * a time while the page is idle, or, where the browser cannot say (Safari),
  * once the player has not touched or typed for half a second; the returned
- * function stops any not yet run.
+ * function stops any not yet run. The modelled objects' mesh files, if the
+ * course draws any, start loading at once.
  */
 // Where the browser cannot report idle time, how long after the player's
 // last touch or key a step may run.
@@ -30,6 +32,11 @@ const QUIET_MS = 500;
 const PARK_SLICE_MS = 8;
 
 export function prewarmCourseScene(document: CourseDocument) {
+  // Whether the mesh files came, once known. A failed load is reported by
+  // the race, which asks for the files again.
+  let meshes = needsCourseModelMeshes(document)
+    ? loadCourseModelMeshes().then(() => true, () => false)
+    : null;
   // A step that returns false has more to do, and runs again.
   const steps: Array<() => unknown> = [
     ...prewarmCourseSurfacePixels,
@@ -43,8 +50,6 @@ export function prewarmCourseScene(document: CourseDocument) {
     // slice a step.
     () => growCourseParkGeometry(document, PARK_SLICE_MS) !== null,
     () => growCourseHedgeGeometry(document, PARK_SLICE_MS) !== null,
-    // The kit's buildings, a house at a time.
-    () => growCourseKitGeometry(document, PARK_SLICE_MS) !== null,
     () => getCourseClearingGround(document.enclosure),
     ...(document.objects.some((object) => object.sign !== undefined)
       ? [getCourseSignGlyphs]
@@ -73,8 +78,27 @@ export function prewarmCourseScene(document: CourseDocument) {
       return;
     }
     if (steps[0]?.() !== false) steps.shift();
-    if (steps.length > 0) schedule(next);
-    else stop();
+    if (steps.length > 0) {
+      schedule(next);
+      return;
+    }
+    if (!meshes) {
+      stop();
+      return;
+    }
+    // Last, so nothing else waits for the files: the kit's buildings, a
+    // house at a time, once they are in; left to the race if they fail.
+    const arriving = meshes;
+    meshes = null;
+    void arriving.then((came) => {
+      if (stopped) return;
+      if (!came) {
+        stop();
+        return;
+      }
+      steps.push(() => growCourseKitGeometry(document, PARK_SLICE_MS) !== null);
+      schedule(next);
+    });
   };
   schedule(next);
   return stop;

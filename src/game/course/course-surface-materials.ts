@@ -884,7 +884,7 @@ export function createCourseSurfaceMaterials(
     return material;
   };
   // Play sand, about 40%.
-  const sand = finish(hex(COURSE_SAND_SPRAY_COLOR), 0.05, [0.12, 0.2, 0], undefined, "sand");
+  const sand = () => finish(hex(COURSE_SAND_SPRAY_COLOR), 0.05, [0.12, 0.2, 0], undefined, "sand");
   // The nursery beds' moist, dark brown soil (about 5%), and the same soil
   // spread in a thin layer, such as a bed's top.
   const soil = (layer?: CourseSurfaceLayer) => finish(hex("#4d4136"), 0.06, [0.7, 0.35, 0], layer, "mulch");
@@ -928,7 +928,7 @@ export function createCourseSurfaceMaterials(
     // paving; and a sandpit's sand.
     earth: earth(),
     earthLayer: earth("verge"),
-    sand,
+    sand: sand(),
     water: water(),
   });
   const materials = createFinishes();

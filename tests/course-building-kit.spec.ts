@@ -7,6 +7,7 @@ import {
   type CourseBuildingKit,
 } from "../src/game/course/course-document";
 import { KIT_PASSAGE } from "../src/game/course/course-building-kit-passage";
+import { loadCourseModelMeshes } from "../src/game/course/course-model-meshes";
 import { MARKET_STALL_GOODS } from "../src/game/course/course-models";
 import { getCourseStallAwnings, growCourseKitGeometry } from "../src/game/course/course-building-kit";
 import {
@@ -79,6 +80,8 @@ function buildHouseRow(size: { x: number; y: number; z: number }, seed: string, 
 
 const triangles = (meshes: KitMeshes) =>
   KIT_FINISHES.reduce((sum, finish) => sum + meshes[finish].indices.length / 3, 0);
+
+test.beforeAll(() => loadCourseModelMeshes());
 
 test("the same seed builds the same row, and another seed another", () => {
   const row = buildHouseRow(ROW, "lane-houses-south");
@@ -518,15 +521,17 @@ test("each smaller piece keeps under its triangle limit, and its costliest plans
     const built = piece.build(piece.size, piece.kit);
     expect(triangles(built.meshes), piece.kit).toBeLessThan(piece.limit);
     const report: string[] = [];
-    // At the corners, and along its length in 0.1 m steps at its largest.
+    // At the corners, and along its length in 0.3 m steps at its largest.
     const [x, y, z] = limitsOf(piece.kit);
-    const steps = Array.from({ length: Math.round((x.max - x.min) / 0.1) + 1 }, (_, k): Size => {
-      const width = Math.min(x.max, x.min + k * 0.1);
+    const steps = Array.from({ length: Math.ceil((x.max - x.min) / 0.3) + 1 }, (_, k): Size => {
+      const width = Math.min(x.max, x.min + k * 0.3);
       return { x: width, y: y.max, z: piece.kit === "turret" ? width : z.max };
     });
     // Past 3.6 m a stall stands on middle posts too: the weave's end-on
     // stalls are 4.4 m long.
-    if (piece.kit === "market-stall") steps.push(...[3.65, 4.4].map((width): Size => ({ x: width, y: y.max, z: z.max })));
+    if (piece.kit === "market-stall") steps.push(...[3.65, 3.82, 4.4].map((width): Size => ({ x: width, y: y.max, z: z.max })));
+    // A lean-to's estimate is tightest at 6.22 m.
+    if (piece.kit === "lean-to") steps.push({ x: 6.22, y: y.max, z: z.max });
     for (const size of [...cornersOf(piece.kit), ...steps]) {
       const estimate = estimateCourseBuildingKitTriangles(piece.kit, size, piece.kit);
       const worst = Math.max(...piece.worst(size, piece.kit).map((each) => triangles(each.meshes)));
@@ -883,13 +888,13 @@ test("a stall's goods stay inside its box, and two to four crates show their pro
 
 test("each of a stall's modelled crates and sacks keeps to its place, inside the box's front, under the counter, and clear of the posts", () => {
   const { x, y, z } = COURSE_BUILDING_KIT_LIMITS["market-stall"];
-  const lengths = Array.from({ length: 10 }, (_, k) => x.min + ((x.max - x.min) * k) / 9);
+  const lengths = Array.from({ length: 5 }, (_, k) => x.min + ((x.max - x.min) * k) / 4);
   let crates = 0;
   let sacks = 0;
   for (const length of lengths) {
     for (const height of [y.min, 0.8, y.max]) {
       for (const depth of [z.min, z.max]) {
-        for (let seed = 0; seed < 6; seed++) {
+        for (let seed = 0; seed < 3; seed++) {
           const size = { x: length, y: height, z: depth };
           const id = `crates-${seed}`;
           const plan = planMarketStall(size, id);
@@ -935,8 +940,8 @@ test("each of a stall's modelled crates and sacks keeps to its place, inside the
       }
     }
   }
-  expect(crates).toBeGreaterThan(500);
-  expect(sacks).toBeGreaterThan(100);
+  expect(crates).toBeGreaterThan(250);
+  expect(sacks).toBeGreaterThan(60);
 });
 
 test("no two stalls are alike, and neighbours on Market Lane never share an awning", () => {

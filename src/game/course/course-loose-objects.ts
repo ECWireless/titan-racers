@@ -548,7 +548,8 @@ export class CourseLooseWorld {
    * own contacts once a step, so for those the arm is exact only for the
    * last substep: a thing already spinning can sound a little hard.) Index
    * -1 is what is no thing: a rival's box moves as it was placed, and all
-   * else is fixed.
+   * else counts as fixed (this page's kart too, whose hits the race hears
+   * from its own contacts and from a jolt nothing else explains).
    */
   speedAlong(index: number, point: Vec3, normal: Vec3, met?: CourseLooseMet) {
     if (index < 0) {

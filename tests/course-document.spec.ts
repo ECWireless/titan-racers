@@ -9,6 +9,7 @@ import {
   COURSE_BUILDING_KIT_TRIANGLE_LIMIT,
   COURSE_HEDGE_SPRAY_LIMIT,
   estimateCourseBuildingKitTriangles,
+  estimateCourseObjectTriangles,
   COURSE_INDOOR_LAMP_LIMIT,
   COURSE_LAMP_LIMIT,
   COURSE_STREET_LAMP_LIMIT,
@@ -2147,17 +2148,9 @@ test("validates the kit's smaller pieces in v15: their sizes, collision, and the
   expect(issuePaths({ ...piece("arch-house", { ...arch, x: 11.9 }), collision: null })).toContainEqual(["objects", at, "visual", "scale"]);
   // Enough workshops pass the course's triangle limit.
   const workshop = { x: 36, y: 3, z: 9 };
+  // Its modelled objects count too.
   const room = COURSE_BUILDING_KIT_TRIANGLE_LIMIT -
-    LONGERON_CROSSING_DOCUMENT.objects.reduce(
-      (sum, object) =>
-        sum +
-        (isCourseBuildingKit(object) && object.visual.shape === "box"
-          ? estimateCourseBuildingKitTriangles(object.kit as "house-row", object.visual.scale, object.id)
-          : 0) +
-        // Its modelled objects count too.
-        (object.model ? COURSE_MODELS[object.model].triangles : 0),
-      0,
-    );
+    LONGERON_CROSSING_DOCUMENT.objects.reduce((sum, object) => sum + estimateCourseObjectTriangles(object), 0);
   const fits = Math.floor(room / estimateCourseBuildingKitTriangles("workshop", workshop, "workshop"));
   const many = (count: number) => Array.from({ length: count }, (_, k) => piece("workshop", workshop, `workshop-${k}`));
   expect(issuePaths(...many(fits))).toBeUndefined();
@@ -2218,15 +2211,7 @@ test("validates modelled objects in v16, and version fifteen upgrades unchanged"
   expect(frameIssues((object) => (object.collision = structuredClone(LONGERON_CROSSING_DOCUMENT.objects[sack]!.collision)))).toContainEqual(["objects", swings, "model"]);
   expect(frameIssues((object) => (object.transform.rotation = { x: 10, y: 0, z: 0 }))).toContainEqual(["objects", swings, "model"]);
   // Each model's mesh counts toward the kit's triangle limit.
-  const used = LONGERON_CROSSING_DOCUMENT.objects.reduce(
-    (sum, object) =>
-      sum +
-      (isCourseBuildingKit(object) && object.visual.shape === "box"
-        ? estimateCourseBuildingKitTriangles(object.kit as "house-row", object.visual.scale, object.id)
-        : 0) +
-      (object.model ? COURSE_MODELS[object.model].triangles : 0),
-    0,
-  );
+  const used = LONGERON_CROSSING_DOCUMENT.objects.reduce((sum, object) => sum + estimateCourseObjectTriangles(object), 0);
   const fits = Math.floor((COURSE_BUILDING_KIT_TRIANGLE_LIMIT - used) / COURSE_MODELS.sack.triangles);
   const sacks = (count: number) =>
     Array.from({ length: count }, (_, k) => ({
@@ -2235,6 +2220,15 @@ test("validates modelled objects in v16, and version fifteen upgrades unchanged"
     }));
   expect(issuePaths(() => {}, sacks(fits))).toBeUndefined();
   expect(issuePaths(() => {}, sacks(fits + 1))).toContainEqual(["objects"]);
+  // So does a loose thing drawn as its type's model, though it is drawn apart.
+  const teapot = LONGERON_CROSSING_DOCUMENT.objects.find(({ loose }) => loose?.id === "loose.teapot")!;
+  const pour = COURSE_MODELS["crock-teapot"].triangles;
+  expect(estimateCourseObjectTriangles(teapot)).toBe(pour);
+  const left = Math.floor((COURSE_BUILDING_KIT_TRIANGLE_LIMIT - used - fits * COURSE_MODELS.sack.triangles) / pour);
+  const teapots = (count: number) =>
+    Array.from({ length: count }, (_, k) => ({ ...structuredClone(teapot), id: `teapot-${k}` }));
+  expect(issuePaths(() => {}, [...sacks(fits), ...teapots(left)])).toBeUndefined();
+  expect(issuePaths(() => {}, [...sacks(fits), ...teapots(left + 1)])).toContainEqual(["objects"]);
 
   // Version fifteen has no modelled objects nor earth or sand, and a
   // version-fifteen course upgrades unchanged.

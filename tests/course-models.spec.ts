@@ -1,9 +1,11 @@
 // The modelled objects: their mesh files, and where Longeron Crossing places them.
+import { readFileSync } from "node:fs";
+
 import { expect, test } from "@playwright/test";
 
 import { growCourseKitGeometry } from "../src/game/course/course-building-kit";
 import { LONGERON_CROSSING_DOCUMENT, rotateByEulerAngles } from "../src/game/course/course-document";
-import { getCourseModelMesh } from "../src/game/course/course-model-meshes";
+import { getCourseModelMesh, loadCourseModelMeshes } from "../src/game/course/course-model-meshes";
 import { COURSE_MODELS, MARKET_STALL_GOODS, type CourseModel } from "../src/game/course/course-models";
 import {
   COURSE_MOVING_MODELS,
@@ -11,118 +13,15 @@ import {
   isCourseMovingModelMirrored,
   mirrorCourseModelMesh,
 } from "../src/game/course/course-moving-models";
-import appleBasket from "../src/game/course/model-meshes/apple-basket.json";
-import appleCrate from "../src/game/course/model-meshes/apple-crate.json";
-import backGate from "../src/game/course/model-meshes/back-gate.json";
-import bench from "../src/game/course/model-meshes/bench.json";
-import climbingFrame from "../src/game/course/model-meshes/climbing-frame.json";
-import crateBottles from "../src/game/course/model-meshes/crate-bottles.json";
-import crateEmpty from "../src/game/course/model-meshes/crate-empty.json";
-import crateGreenApples from "../src/game/course/model-meshes/crate-green-apples.json";
-import crateJars from "../src/game/course/model-meshes/crate-jars.json";
-import cratePears from "../src/game/course/model-meshes/crate-pears.json";
-import crateRedApples from "../src/game/course/model-meshes/crate-red-apples.json";
-import gamesShed from "../src/game/course/model-meshes/games-shed.json";
-import ladder from "../src/game/course/model-meshes/ladder.json";
-import marketCross from "../src/game/course/model-meshes/market-cross.json";
-import phone from "../src/game/course/model-meshes/phone.json";
-import sack from "../src/game/course/model-meshes/sack.json";
-import sackApples from "../src/game/course/model-meshes/sack-apples.json";
-import sackGrain from "../src/game/course/model-meshes/sack-grain.json";
-import sackTied from "../src/game/course/model-meshes/sack-tied.json";
-import seesaw from "../src/game/course/model-meshes/seesaw.json";
-import sortingCrates from "../src/game/course/model-meshes/sorting-crates.json";
-import bedPlanting from "../src/game/course/model-meshes/bed-planting.json";
-import bedHerbs from "../src/game/course/model-meshes/bed-herbs.json";
-import swingSet from "../src/game/course/model-meshes/swing-set.json";
-import tableDeck from "../src/game/course/model-meshes/table-deck.json";
-import tableRamp from "../src/game/course/model-meshes/table-ramp.json";
-import hallPost from "../src/game/course/model-meshes/hall-post.json";
-import handcart from "../src/game/course/model-meshes/handcart.json";
-import foldedTrestles from "../src/game/course/model-meshes/folded-trestles.json";
-import planterTrough240 from "../src/game/course/model-meshes/planter-trough-240.json";
-import planterTrough140 from "../src/game/course/model-meshes/planter-trough-140.json";
-import planterTrough80 from "../src/game/course/model-meshes/planter-trough-80.json";
-import planterTrough50 from "../src/game/course/model-meshes/planter-trough-50.json";
-import wicketGate from "../src/game/course/model-meshes/wicket-gate.json";
-import wicketJamb from "../src/game/course/model-meshes/wicket-jamb.json";
-import pendantLamp from "../src/game/course/model-meshes/pendant-lamp.json";
-import crockCup from "../src/game/course/model-meshes/crock-cup.json";
-import crockJug from "../src/game/course/model-meshes/crock-jug.json";
-import crockBowl from "../src/game/course/model-meshes/crock-bowl.json";
-import crockTeapot from "../src/game/course/model-meshes/crock-teapot.json";
-import crockPlates2 from "../src/game/course/model-meshes/crock-plates-2.json";
-import crockPlates3 from "../src/game/course/model-meshes/crock-plates-3.json";
-import limeSeat from "../src/game/course/model-meshes/lime-seat.json";
-import lugRedApples from "../src/game/course/model-meshes/lug-red-apples.json";
-import lugGreenApples from "../src/game/course/model-meshes/lug-green-apples.json";
-import lugRussets from "../src/game/course/model-meshes/lug-russets.json";
-import villagePump from "../src/game/course/model-meshes/village-pump.json";
-import stoneTrough from "../src/game/course/model-meshes/stone-trough.json";
-import bicycleA from "../src/game/course/model-meshes/bicycle-a.json";
-import bicycleB from "../src/game/course/model-meshes/bicycle-b.json";
-import noticeBoard from "../src/game/course/model-meshes/notice-board.json";
-import potGeraniums from "../src/game/course/model-meshes/pot-geraniums.json";
-import tubLavender from "../src/game/course/model-meshes/tub-lavender.json";
-import climbingRose from "../src/game/course/model-meshes/climbing-rose.json";
 
-const FILES = {
-  sack,
-  "sack-apples": sackApples,
-  "sack-grain": sackGrain,
-  "sack-tied": sackTied,
-  "apple-basket": appleBasket,
-  ladder,
-  "apple-crate": appleCrate,
-  "crate-bottles": crateBottles,
-  "crate-empty": crateEmpty,
-  "crate-green-apples": crateGreenApples,
-  "crate-jars": crateJars,
-  "crate-pears": cratePears,
-  "crate-red-apples": crateRedApples,
-  phone,
-  "market-cross": marketCross,
-  "climbing-frame": climbingFrame,
-  "swing-set": swingSet,
-  seesaw,
-  bench,
-  "back-gate": backGate,
-  "games-shed": gamesShed,
-  "sorting-crates": sortingCrates,
-  "bed-planting": bedPlanting,
-  "bed-herbs": bedHerbs,
-  "table-deck": tableDeck,
-  "table-ramp": tableRamp,
-  "hall-post": hallPost,
-  handcart,
-  "folded-trestles": foldedTrestles,
-  "planter-trough-240": planterTrough240,
-  "planter-trough-140": planterTrough140,
-  "planter-trough-80": planterTrough80,
-  "planter-trough-50": planterTrough50,
-  "wicket-gate": wicketGate,
-  "wicket-jamb": wicketJamb,
-  "pendant-lamp": pendantLamp,
-  "crock-cup": crockCup,
-  "crock-jug": crockJug,
-  "crock-bowl": crockBowl,
-  "crock-teapot": crockTeapot,
-  "crock-plates-2": crockPlates2,
-  "crock-plates-3": crockPlates3,
-  "lime-seat": limeSeat,
-  "lug-red-apples": lugRedApples,
-  "lug-green-apples": lugGreenApples,
-  "lug-russets": lugRussets,
-  "village-pump": villagePump,
-  "stone-trough": stoneTrough,
-  "bicycle-a": bicycleA,
-  "bicycle-b": bicycleB,
-  "notice-board": noticeBoard,
-  "pot-geraniums": potGeraniums,
-  "tub-lavender": tubLavender,
-  "climbing-rose": climbingRose,
-};
 const NAMES = Object.keys(COURSE_MODELS) as CourseModel[];
+// Each model's file as Blender wrote it, read apart from the game's own list of them.
+const FILES = Object.fromEntries(
+  NAMES.map((name) => [name, JSON.parse(readFileSync(`src/game/course/model-meshes/${name}.json`, "utf8"))]),
+) as Record<
+  CourseModel,
+  { model: string; pieces: Record<string, { indices: number[]; positions: number[] }>; size: number[]; triangles: number }
+>;
 // One object of a model, alone in a course, tilted on every axis.
 const POSITION = { x: 12, y: 3, z: -7 };
 const ROTATION = { x: 30, y: 45, z: 10 };
@@ -132,6 +31,8 @@ const grow = (name: CourseModel, id: string = name) => {
   const placed = { ...object, id, model: name, transform: { position: POSITION, rotation: ROTATION } };
   return growCourseKitGeometry({ ...LONGERON_CROSSING_DOCUMENT, objects: [placed] }, Infinity)!;
 };
+
+test.beforeAll(() => loadCourseModelMeshes());
 
 test("each model's box and triangles match its mesh file", () => {
   for (const name of NAMES) {

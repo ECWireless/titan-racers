@@ -1,6 +1,7 @@
 /**
- * Longeron Crossing's blockout: the village's lap as plain boxes, built beat
- * by beat from the agreed layout, so a change to the layout is a change here
+ * Longeron Crossing's layout: the village's lap, built beat by beat from the
+ * agreed layout (dressed from the kit and modelled objects through the
+ * square, plain boxes beyond), so a change to the layout is a change here
  * and a rebuild (`pnpm course:longeron-crossing`), never a hand edit of the
  * seed.
  *
@@ -516,7 +517,7 @@ export function buildLongeronCrossingBlockout() {
   // reaching out over the lane. Their fronts are the lane's edges, so the
   // north side's face +Z and the south side's turn 180°. Each stands
   // between the terraces' front doors, by x from west to east.
-  // Every span clears every front door by at least 0.75 m from its centre.
+  // Every span clears every front door by at least 0.7 m from its center.
   const STALLS = {
     north: [[71, 73.25], [74.75, 78.05], [79.55, 81.8], [85.55, 87.65], [88.35, 90.2]],
     south: [[72.9, 76.05], [79.8, 81.9], [83.6, 87.2], [88.95, 91.3], [91.7, 94.05]],
@@ -1504,23 +1505,21 @@ export function buildLongeronCrossingBlockout() {
     ["pot", 6.38, 1.15],
     ["plates", 6.78, -1.13],
   ];
-  const CROCK = {
-    bowl: { height: 0.1, width: 0.26 },
-    cup: { height: 0.09, width: 0.08 },
-    jug: { height: 0.28, width: 0.15 },
-    pot: { height: 0.16, width: 0.18 },
-  };
-  // Plates stand in stacks of two or three, 2 cm a plate, 26 cm across.
-  const PLATES = [2, 3, 2];
+  // Each is its loose type's model's size, so it is drawn as that model
+  // (course-moving-models.ts).
+  const CROCK = { bowl: "bowl", cup: "cup", jug: "jug", pot: "teapot" } as const;
+  // Plates stand in stacks of two or three.
+  const PLATES = [2, 3, 2] as const;
   let stack = 0;
   CROCKERY.forEach(([kind, along, across], index) => {
     const plates = kind === "plates" ? PLATES[stack++]! : 0;
-    const { height, width } = kind === "plates" ? { height: plates * 0.02, width: 0.26 } : CROCK[kind];
+    const type = kind === "plates" ? (`plates-${plates as 2 | 3}` as const) : CROCK[kind];
+    const { x: width, y: height } = COURSE_MODELS[`crock-${type}`].size;
     const x = DECK.x[1] - along;
     const z = EXIT.z + across;
     box(`hall-crockery-${index + 1}`, "line", [x - width / 2, x + width / 2], [TABLE.top, TABLE.top + height], [z - width / 2, z + width / 2], {
       label: plates ? `Left on the table: ${plates} plates` : `Left on the table: ${kind}`,
-      loose: kind === "plates" ? `plates-${plates}` : { bowl: "bowl", cup: "cup", jug: "jug", pot: "teapot" }[kind],
+      loose: type,
     });
   });
   // The tables' benches, stood across the side aisles, alternately out
