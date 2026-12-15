@@ -126,6 +126,12 @@ export const APPROVED_SURFACE_MATERIALS = deepFreeze(
       summary: "Dry, longer uncut lawn grass over firm soil.",
       version: 1,
     },
+    {
+      id: "surface.sand",
+      label: "Sand",
+      summary: "Dry, loose play sand a wheel sinks into.",
+      version: 1,
+    },
   ]),
 );
 
@@ -161,9 +167,24 @@ export const APPROVED_TIRE_SURFACE_INTERACTIONS = deepFreeze(
       surfaceMaterial: { id: "surface.lawn-grass", version: 1 },
       tireCompound: { id: "tire-compound.standard-rubber", version: 1 },
     },
+    // Sand drags as lawn grass does and grips less. Its grip bounds its
+    // drag: the official karts drive only their rear wheels, which at this
+    // grip push with about four tenths of the kart's weight, and rolling
+    // resistance close to that leaves a kart stuck. At 0.28, by calculation,
+    // every official kart still pulls away at 1.5 m/s² or more.
+    {
+      derivationVersion: 1,
+      peakGripCoefficient: 0.7,
+      peakSlipAngleDegrees: 10,
+      rollingResistanceCoefficient: 0.28,
+      slidingGripCoefficient: 0.58,
+      slidingSlipAngleDegrees: 28,
+      surfaceMaterial: { id: "surface.sand", version: 1 },
+      tireCompound: { id: "tire-compound.standard-rubber", version: 1 },
+    },
     // Soft rubber: 30% more grip on pavement, peak and sliding alike, for
-    // twice the rolling drag there. On grass the soil gives way first, so it
-    // matches standard rubber in every value.
+    // twice the rolling drag there. On grass and sand the ground gives way
+    // first, so it matches standard rubber in every value.
     {
       derivationVersion: 1,
       peakGripCoefficient: 1.85,
@@ -192,6 +213,16 @@ export const APPROVED_TIRE_SURFACE_INTERACTIONS = deepFreeze(
       slidingGripCoefficient: 0.65,
       slidingSlipAngleDegrees: 24,
       surfaceMaterial: { id: "surface.lawn-grass", version: 1 },
+      tireCompound: { id: "tire-compound.soft-rubber", version: 1 },
+    },
+    {
+      derivationVersion: 1,
+      peakGripCoefficient: 0.7,
+      peakSlipAngleDegrees: 10,
+      rollingResistanceCoefficient: 0.28,
+      slidingGripCoefficient: 0.58,
+      slidingSlipAngleDegrees: 28,
+      surfaceMaterial: { id: "surface.sand", version: 1 },
       tireCompound: { id: "tire-compound.soft-rubber", version: 1 },
     },
   ]),

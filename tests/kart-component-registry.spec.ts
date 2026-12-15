@@ -239,9 +239,9 @@ test("gives every approved part version a presentation visual", () => {
 test("ships versioned construction, tire, and environment material registries", () => {
   expect(APPROVED_CONSTRUCTION_MATERIALS).toHaveLength(4);
   expect(APPROVED_TIRE_COMPOUNDS).toHaveLength(2);
-  expect(APPROVED_SURFACE_MATERIALS).toHaveLength(3);
+  expect(APPROVED_SURFACE_MATERIALS).toHaveLength(4);
   // Every compound meets every surface.
-  expect(APPROVED_TIRE_SURFACE_INTERACTIONS).toHaveLength(6);
+  expect(APPROVED_TIRE_SURFACE_INTERACTIONS).toHaveLength(8);
   for (const tireCompound of APPROVED_TIRE_COMPOUNDS) {
     for (const surfaceMaterial of APPROVED_SURFACE_MATERIALS) {
       expect(
@@ -254,9 +254,10 @@ test("ships versioned construction, tire, and environment material registries", 
       ).toBeDefined();
     }
   }
-  // Soil gives way before rubber: on grass every compound behaves alike.
-  for (const surfaceMaterial of APPROVED_SURFACE_MATERIALS.filter(({ id }) =>
-    id.endsWith("-grass"),
+  // Soft ground gives way before rubber: on grass and sand every compound
+  // behaves alike.
+  for (const surfaceMaterial of APPROVED_SURFACE_MATERIALS.filter(
+    ({ id }) => id !== "surface.standard-course",
   )) {
     const [standard, ...others] = APPROVED_TIRE_COMPOUNDS.map(
       (tireCompound) => ({

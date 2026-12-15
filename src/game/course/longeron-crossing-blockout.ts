@@ -1,6 +1,7 @@
 /**
- * Longeron Crossing's blockout: the village's lap as plain boxes, built beat
- * by beat from the agreed layout, so a change to the layout is a change here
+ * Longeron Crossing's layout: the village's lap, built beat by beat from the
+ * agreed layout (dressed from the kit and modelled objects through the
+ * square, plain boxes beyond), so a change to the layout is a change here
  * and a rebuild (`pnpm course:longeron-crossing`), never a hand edit of the
  * seed.
  *
@@ -18,6 +19,8 @@
  * north through the neighbors' back yards, and home west along Market Lane.
  */
 import { ORCHARD_LANE_WIDTH } from "../enclosure/habitat-land";
+import { KIT_PASSAGE } from "./course-building-kit-passage";
+import { hashString, random } from "./course-math";
 import { COURSE_MODELS, type CourseModel } from "./course-models";
 
 type Vector = { x: number; y: number; z: number };
@@ -25,29 +28,40 @@ type Vector = { x: number; y: number; z: number };
 type Finish =
   | "asphalt"
   | "concrete"
+  | "earth"
+  | "hedge"
   | "kerb"
   | "lawn"
   | "line"
+  | "mulch"
   | "obstacleBlock"
+  | "sand"
   | "steel"
   | "timber"
   | "verge";
 
 type Role = "drivable-surface" | "solid-obstacle";
 
+type BuildingKit = "arch-house" | "hall" | "house-row" | "lean-to" | "market-stall" | "turret" | "yard-wall";
+
+/** A leaf's hinge edge and opening face, as seen from its front, and its type (course-door-types.ts). */
+type Door = { hinge: "left" | "right"; opens: "front" | "back"; stop: number; type: { id: string; version: number } };
+
 type BlockoutObject = {
   attachedTo?: string;
   availability: "standard";
   category: "surface" | "obstacle" | "feature" | "marker";
   collision: Record<string, unknown> | null;
+  door?: Door;
   editable: boolean;
   id: string;
-  kit?: "house-row" | "market-stall";
+  kit?: BuildingKit;
   label?: string;
   loose?: { id: string; version: number };
   model?: CourseModel;
   overhead?: true;
   park?: "ornamental-tree" | "shade-tree";
+  part?: true;
   transform: { position: Vector; rotation: Vector };
   visual: { material: Finish; scale: Vector; shape: "box" | "cylinder" | "sphere" };
 };
@@ -75,18 +89,22 @@ type BoxOptions = {
   /** The loose thing this part moves with, as part of its body. */
   attachedTo?: string;
   category?: BlockoutObject["category"];
+  /** Hung on a hinge, for a kart to push open. */
+  door?: Door;
   /** How hard the solid drags on a kart that rubs along it (0.7 unless given). */
   friction?: number;
   /** The building of the Old Valley's kit drawn in the box's place. */
-  kit?: "house-row" | "market-stall";
+  kit?: BuildingKit;
   label?: string;
   /** Its loose type (course-loose-types.ts): a kart knocks it about. */
   loose?: string;
   /** The modelled object drawn in the box's place (course-models.ts). */
   model?: BlockoutObject["model"];
   overhead?: boolean;
+  /** A part of a building or modelled object that draws it whole: not drawn itself, but solid or driven on. */
+  part?: boolean;
   role?: Role | null;
-  surface?: "lawn-grass" | "short-grass" | "standard-course";
+  surface?: "lawn-grass" | "sand" | "short-grass" | "standard-course";
 };
 
 /** A loose type's first version. */
@@ -116,8 +134,11 @@ export function buildLongeronCrossingBlockout() {
     centre: Vector,
     size: Vector,
     rotation: Vector,
-    { attachedTo, category, friction, kit, label, loose, model, overhead, role = "solid-obstacle", surface }: BoxOptions,
+    { attachedTo, category, door, friction, kit, label, loose, model, overhead, part, role = "solid-obstacle", surface }: BoxOptions,
   ) {
+    // A door's leaf is drawn thinner than a solid may be: the rest of its
+    // collider lies behind it.
+    const depth = door ? Math.max(size.z, THIN) : size.z;
     objects.push({
       ...(attachedTo ? { attachedTo } : {}),
       availability: "standard",
@@ -132,13 +153,15 @@ export function buildLongeronCrossingBlockout() {
         ? collider(
             role,
             {
-              halfExtents: vector(size.x / 2, size.y / 2, size.z / 2),
+              halfExtents: vector(size.x / 2, size.y / 2, depth / 2),
+              offset: { position: vector(0, 0, (size.z - depth) / 2), rotation: ZERO },
               shape: "box",
             },
             surface,
             friction,
           )
         : null,
+      ...(door ? { door } : {}),
       editable: true,
       id,
       ...(kit ? { kit } : {}),
@@ -146,6 +169,7 @@ export function buildLongeronCrossingBlockout() {
       ...(loose ? { loose: looseType(loose) } : {}),
       ...(model ? { model } : {}),
       ...(overhead ? { overhead: true as const } : {}),
+      ...(part ? { part: true as const } : {}),
       transform: {
         position: vector(centre.x, centre.y, centre.z),
         rotation: vector(rotation.x, rotation.y, rotation.z),
@@ -187,8 +211,9 @@ export function buildLongeronCrossingBlockout() {
     {
       label,
       loose,
+      part,
       round: isRound = false,
-    }: { label?: string; loose?: string; round?: boolean } = {},
+    }: { label?: string; loose?: string; part?: boolean; round?: boolean } = {},
   ) {
     if (!isRound) {
       box(
@@ -214,6 +239,7 @@ export function buildLongeronCrossingBlockout() {
       id,
       ...(label ? { label } : {}),
       ...(loose ? { loose: looseType(loose) } : {}),
+      ...(part ? { part: true as const } : {}),
       transform: { position: vector(at.x, height / 2, at.z), rotation: ZERO },
       visual: {
         material: finish,
@@ -301,15 +327,27 @@ export function buildLongeronCrossingBlockout() {
   /**
    * A bench: a seat on two legs, high enough to drive under (0.35 m of
    * headroom, legs 1.6 m apart). It runs along z from `from` at `across`,
-   * or along x when told to.
+   * or along x when told to. The modelled bench draws its seat and legs,
+   * which are its solid parts.
    */
   const BENCH = { depth: 0.3, leg: 0.1, length: 1.8, seat: [0.35, 0.45] as Span };
   function bench(id: string, across: number, from: number, along: "x" | "z" = "z") {
     const depth: Span = [across - BENCH.depth / 2, across + BENCH.depth / 2];
     const part = (name: string, run: Span, y: Span, options: BoxOptions) =>
       along === "z"
-        ? box(`${id}-${name}`, "timber", depth, y, run, options)
-        : box(`${id}-${name}`, "timber", run, y, depth, options);
+        ? box(`${id}-${name}`, "timber", depth, y, run, { ...options, part: true })
+        : box(`${id}-${name}`, "timber", run, y, depth, { ...options, part: true });
+    const middle = from + BENCH.length / 2;
+    const size = COURSE_MODELS.bench.size;
+    placed(
+      id,
+      "kerb",
+      along === "z" ? vector(across, size.y / 2, middle) : vector(middle, size.y / 2, across),
+      size,
+      // The model's length is its x.
+      vector(0, along === "z" ? 90 : 0, 0),
+      { label: "Bench", model: "bench", role: null },
+    );
     part("seat", [from, from + BENCH.length], BENCH.seat, {
       label: "Bench seat, high enough to drive under",
       overhead: true,
@@ -355,6 +393,13 @@ export function buildLongeronCrossingBlockout() {
   };
   // Out east past the back street behind the cottages, in whole cells.
   const GROUND = { x: [-25, 170], z: [-20, 70] } as const;
+  /**
+   * West of the cells, a strip of ground under the square's west terrace,
+   * whose front stands 1 m in from the cells' edge and whose back stands
+   * 7.2 m behind that: out to 0.4 m past its back wall, for its back steps
+   * and downpipes, and the footprint's edge with it.
+   */
+  const WEST_STRIP: Span = [round(GROUND.x[0] + 1 - 7.2 - 0.4), GROUND.x[0]];
   // Its east wall carries on the line of the back lane's west wall.
   const PLAYGROUND: Patch = { x: [16, 31.5], z: [27.5, 41] };
   // The east end (beats 6 to 8), laid as its own ground. A row of five
@@ -387,7 +432,7 @@ export function buildLongeronCrossingBlockout() {
     clearing: {
       footprint: {
         max: { x: GROUND.x[1], z: GROUND.z[1] },
-        min: { x: GROUND.x[0], z: GROUND.z[0] },
+        min: { x: WEST_STRIP[0], z: GROUND.z[0] },
       },
       // A village: its own ground, not a park's lawn, lights its walls.
       setting: "village" as const,
@@ -429,10 +474,16 @@ export function buildLongeronCrossingBlockout() {
       });
     }
   }
+  // The strip west of the cells, in pieces on their rows.
+  for (let row = 0; row * CELL.z < GROUND.z[1] - GROUND.z[0]; row += 1) {
+    box(`ground-0-${row + 1}`, "concrete", WEST_STRIP, [-0.5, 0], [GROUND.z[0] + row * CELL.z, GROUND.z[0] + (row + 1) * CELL.z], {
+      category: "surface",
+      role: "drivable-surface",
+    });
+  }
 
   /** A kart's yaw facing each way: its nose is its local -z. */
   const KART_YAW = { east: -90, north: 0, south: 180, west: 90 } as const;
-  const HOUSE = 6.4;
   /** House fronts stand this far from a street's centre line. */
   const FRONT = 4.2;
   /** Stall fronts: the open street between them is 6 m. */
@@ -462,41 +513,44 @@ export function buildLongeronCrossingBlockout() {
     );
   terrace("lane-houses-north", [KINK_X + 2, LANE_EAST], [-FRONT - 7.2, -FRONT], 0, "Terrace, north side of Market Lane");
   terrace("lane-houses-south", [KINK_X - 2, LANE_EAST], [FRONT, FRONT + 7.2], 180, "Terrace, south side of Market Lane");
-  // Side stalls, 2.4 m long: the kit's market stalls, each box its
-  // counter, its awning reaching out over the lane. Their fronts are the
-  // lane's edges, so the north side's face +Z and the south side's turn
-  // 180°.
-  const STALL = 2.4;
-  const stallCount = Math.floor((LANE_EAST - 1 - (KINK_X + 3)) / (STALL + 0.6));
+  // Side stalls: the kit's market stalls, each box its counter, its awning
+  // reaching out over the lane. Their fronts are the lane's edges, so the
+  // north side's face +Z and the south side's turn 180°. Each stands
+  // between the terraces' front doors, by x from west to east.
+  // Every span clears every front door by at least 0.7 m from its center.
+  const STALLS = {
+    north: [[71, 73.25], [74.75, 78.05], [79.55, 81.8], [85.55, 87.65], [88.35, 90.2]],
+    south: [[72.9, 76.05], [79.8, 81.9], [83.6, 87.2], [88.95, 91.3], [91.7, 94.05]],
+  } as const satisfies Record<string, readonly Span[]>;
   for (const [side, sign] of [["north", -1], ["south", 1]] as const) {
-    for (let stall = 0; stall < stallCount; stall += 1) {
-      const west = KINK_X + 3 + stall * (STALL + 0.6);
+    STALLS[side].forEach(([west, east], stall) => {
       const z: Span = sign < 0 ? [-FRONT, -OPEN] : [OPEN, FRONT];
       placed(
         `lane-stall-${side}-${stall + 1}`,
         "obstacleBlock",
-        { x: west + STALL / 2, y: 0.39, z: (z[0] + z[1]) / 2 },
-        { x: STALL, y: 0.78, z: z[1] - z[0] },
+        { x: (west + east) / 2, y: 0.39, z: (z[0] + z[1]) / 2 },
+        { x: east - west, y: 0.78, z: z[1] - z[0] },
         { x: 0, y: sign < 0 ? 0 : 180, z: 0 },
         { kit: "market-stall", label: "Market stall" },
       );
-    }
+    });
   }
 
   // The youth borrowed a sack, a basket of apples, and a ladder for the
   // race and left them by the start, against the north terrace's front wall
   // between the last stall and its east end (a window and bare wall, no
   // door). Each is one box of its real size, drawn as its model, its front
-  // to the lane.
+  // to the lane. The basket stands under the ladder and the sack beside
+  // it, so no pocket is left between the ladder and the wall.
   // A filled sack, its back 5 cm off the wall, turned 8°.
   const SACK = COURSE_MODELS.sack.size;
-  placed("lane-sack", "kerb", vector(94.72, SACK.y / 2, -FRONT + 0.05 + SACK.z / 2), SACK, vector(0, 8, 0), {
+  placed("lane-sack", "kerb", vector(95.2, SACK.y / 2, -FRONT + 0.05 + SACK.z / 2), SACK, vector(0, 8, 0), {
     label: "Sack",
     model: "sack",
   });
   // A round bushel basket heaped with apples, its back 7 cm off the wall.
   const BASKET = COURSE_MODELS["apple-basket"].size;
-  placed("lane-apple-basket", "kerb", vector(95.24, BASKET.y / 2, -FRONT + 0.07 + BASKET.z / 2), BASKET, ZERO, {
+  placed("lane-apple-basket", "kerb", vector(95.7, BASKET.y / 2, -FRONT + 0.07 + BASKET.z / 2), BASKET, ZERO, {
     label: "Basket of apples",
     model: "apple-basket",
   });
@@ -521,6 +575,19 @@ export function buildLongeronCrossingBlockout() {
   box("lane-chalk-line", "line", [LINE_X - 0.05, LINE_X + 0.05], [0, 0.004], [-OPEN, OPEN], {
     label: "Chalk start line",
     role: null,
+  });
+  // The youth's timing: a phone standing on an apple crate at the chalk
+  // line, between two stalls on the north side, the crate's front in line
+  // with the stalls' and the phone's toward the lane.
+  const APPLE_CRATE = COURSE_MODELS["apple-crate"].size;
+  placed("lane-phone-crate", "kerb", vector(LINE_X, APPLE_CRATE.y / 2, -OPEN - APPLE_CRATE.z / 2), APPLE_CRATE, ZERO, {
+    label: "Apple crate",
+    model: "apple-crate",
+  });
+  const PHONE = COURSE_MODELS.phone.size;
+  placed("lane-phone", "kerb", vector(LINE_X, APPLE_CRATE.y + PHONE.y / 2, -OPEN - APPLE_CRATE.z / 2), PHONE, ZERO, {
+    label: "Phone timing the race",
+    model: "phone",
   });
 
   // The weave, in the kinked lane's own frame: `along` it from the kink,
@@ -551,45 +618,84 @@ export function buildLongeronCrossingBlockout() {
       options,
     );
   };
-  laneBox("weave-houses-north", "obstacleBlock", [3, WEAVE], [0, HOUSE], [-FRONT - 7.2, -FRONT], {
-    label: "Terrace, north side of the weave",
-  });
-  laneBox("weave-houses-south", "obstacleBlock", [0, WEAVE], [0, HOUSE], [FRONT, FRONT + 7.2], {
-    label: "Terrace, south side of the weave",
-  });
-  // Stalls set end-on, stacked with crates beneath: 8 m apart, each reaching
-  // just past the middle, so there is no straight line through.
+  // The weave's terraces are the kit's house rows too, their front doors
+  // toward its lane: the north row's local +Z is the lane's `across`, so
+  // it turns with the lane, and the south row turns 180° further. The
+  // south row starts at the south terrace's west corner, its end closed
+  // against the terrace's side: begun any nearer the kink, its corner
+  // would stand out of the terrace's front, in the lane.
+  const weaveRow = (id: string, along: Span, across: Span, yaw: number, label: string) => {
+    const centre = laneAt((along[0] + along[1]) / 2, (across[0] + across[1]) / 2);
+    placed(
+      id,
+      "obstacleBlock",
+      { x: centre.x, y: EAVES / 2, z: centre.z },
+      { x: along[1] - along[0], y: EAVES, z: across[1] - across[0] },
+      { x: 0, y: yaw, z: 0 },
+      { kit: "house-row", label },
+    );
+  };
+  weaveRow("weave-houses-north", [3, WEAVE], [-FRONT - 7.2, -FRONT], KINK, "Terrace, north side of the weave");
+  weaveRow("weave-houses-south", [4.75, WEAVE], [FRONT, FRONT + 7.2], KINK + 180, "Terrace, south side of the weave");
+  // Stalls set end-on, 8 m apart, each reaching just past the middle, so
+  // there is no straight line through: the kit's market stalls, 4.4 m long
+  // across the lane, each turned so its front (local +Z) meets the karts
+  // coming along the lane from the kink.
   [4, 12, 20].forEach((along, index) => {
     const north = index % 2 === 0;
-    laneBox(
+    const centre = laneAt(along, north ? (-FRONT + 0.2) / 2 : (FRONT - 0.2) / 2);
+    placed(
       `weave-stall-${index + 1}`,
-      "timber",
-      [along - 0.6, along + 0.6],
-      [0, 0.9],
-      north ? [-FRONT, 0.2] : [-0.2, FRONT],
-      { label: "Stall set end-on, crates beneath" },
-    );
-    laneBox(
-      `weave-stall-${index + 1}-canopy`,
-      "verge",
-      [along - 0.9, along + 0.9],
-      [2.1, 2.2],
-      north ? [-FRONT, 0.5] : [-0.5, FRONT],
-      { label: "Stall canopy", role: null },
+      "obstacleBlock",
+      { x: centre.x, y: 0.45, z: centre.z },
+      { x: FRONT + 0.2, y: 0.9, z: 1.2 },
+      { x: 0, y: KINK + 90, z: 0 },
+      { kit: "market-stall", label: "Market stall, set end-on" },
     );
   });
   // The market cross, in the wedge the kink leaves on its outside, with a
-  // yard wall closing the wedge behind it.
+  // yard wall closing the wedge behind it, the kit's. The cross is
+  // modelled, steps and all, in a box whose foot is the steps' 1.8 m square.
   box("market-cross-wall", "kerb", [KINK_X - 8, KINK_X + 2.2], [0, 1.4], [-FRONT - 3.6, -FRONT - 2.8], {
+    kit: "yard-wall",
     label: "Yard wall behind the market cross",
   });
-  box("market-cross-steps", "kerb", [KINK_X - 0.6, KINK_X + 1.2], [0, 0.45], [-FRONT - 2.2, -FRONT - 0.4], {
-    label: "Market cross: steps",
-  });
-  post("market-cross", "kerb", { x: KINK_X + 0.3, z: -FRONT - 1.3 }, 0.18, 3.2, {
+  const CROSS = COURSE_MODELS["market-cross"].size;
+  placed("market-cross", "kerb", vector(KINK_X + 0.3, CROSS.y / 2, -FRONT - 1.3), CROSS, ZERO, {
     label: "Market cross",
-    round: true,
+    model: "market-cross",
   });
+  // Behind the wall, out of the karts' reach, a walled garden: two apple
+  // trees, each turned its own way, on mown grass laid over the ground.
+  box("market-garden-grass", "lawn", [KINK_X - 9, KINK_X + 2], [0, 0.004], [GROUND.z[0], -FRONT - 3.6], {
+    label: "Garden grass",
+    role: null,
+  });
+  park("market-garden-tree-1", "ornamental-tree", { x: 62.5, z: -11.2 }, 137);
+  park("market-garden-tree-2", "ornamental-tree", { x: 66.8, z: -10.6 }, 248);
+
+  // Flush flagged footways in front of the houses: paint on the asphalt,
+  // 4 mm thick, each flagged along its own length. The paved wedge round
+  // the market cross runs under the wall and the weave's north row, seven
+  // whole rows of flags deep from the sprint's edge, so its rows carry on
+  // the north footway's; where a footway of the weave crosses it at the
+  // kink, the footway lies 4 mm higher, which a far camera still tells
+  // apart, so the two never flicker.
+  const FOOTWAY = { label: "Flagged footway", role: null } as const;
+  const flush: Span = [0, 0.004];
+  const over: Span = [0, 0.008];
+  box("lane-footway-north", "concrete", [KINK_X + 2, STREET.west], flush, [-FRONT, -OPEN], FOOTWAY);
+  box("lane-footway-south", "concrete", [KINK_X - 2, STREET.west], flush, [OPEN, FRONT], FOOTWAY);
+  box("market-cross-paving", "concrete", [KINK_X - 8, KINK_X + 2], flush, [-OPEN - 4.2, -OPEN], FOOTWAY);
+  /** Along the weave, where a line `across` it meets the sprint's north edge. */
+  const meetsSprint = (across: number) => (-OPEN - across * Math.cos(kink)) / Math.sin(kink);
+  // The north footway from the kink, where the two lanes' edges meet; and
+  // the wedge's corner beside the row's end, which the paving square to
+  // the sprint leaves.
+  laneBox("weave-footway-north", "concrete", [meetsSprint(-OPEN), WEAVE], over, [-FRONT, -OPEN], FOOTWAY);
+  laneBox("weave-footway-corner", "concrete", [meetsSprint(-FRONT), 3.2], over, [-FRONT - 1.05, -FRONT], FOOTWAY);
+  // The south footway from under the south terrace's west corner.
+  laneBox("weave-footway-south", "concrete", [4, WEAVE], flush, [OPEN, FRONT], FOOTWAY);
 
   // ------------------------------------------------------------- 2 The back lane
   // The back lane behind the yards: through a covered archway under the
@@ -600,15 +706,38 @@ export function buildLongeronCrossingBlockout() {
   const WALL = { height: 1.8, thick: 0.2 };
   const half = LANE / 2;
   const ARCH_END = 33.2;
-  laneBox("end-house-north", "obstacleBlock", [WEAVE, ARCH_END], [0, HOUSE], [-7, -half], {
+  // The lane's end house is the kit's arch house: a house of the terrace
+  // turned across the lane's end, its front to the weave, its back to the
+  // back lane, and the lane through its middle bay, under its eaves. It
+  // does not collide: its solid walls are three parts it draws, either
+  // side of the passage and over it.
+  const ARCH = { across: 7, passage: KIT_PASSAGE.width / 2 };
+  const archMiddle = laneAt((WEAVE + ARCH_END) / 2, 0);
+  placed(
+    "end-house",
+    "obstacleBlock",
+    { x: archMiddle.x, y: EAVES / 2, z: archMiddle.z },
+    { x: 2 * ARCH.across, y: EAVES, z: ARCH_END - WEAVE },
+    { x: 0, y: KINK + 90, z: 0 },
+    { category: "feature", kit: "arch-house", label: "End house, the lane through its archway", role: null },
+  );
+  laneBox("end-house-north", "obstacleBlock", [WEAVE, ARCH_END], [0, EAVES], [-ARCH.across, -ARCH.passage], {
     label: "End house, north of the archway",
+    part: true,
   });
-  laneBox("end-house-south", "obstacleBlock", [WEAVE, ARCH_END], [0, HOUSE], [half, 7], {
+  laneBox("end-house-south", "obstacleBlock", [WEAVE, ARCH_END], [0, EAVES], [ARCH.passage, ARCH.across], {
     label: "End house, south of the archway",
+    part: true,
   });
-  laneBox("end-house-over", "obstacleBlock", [WEAVE, ARCH_END], [2.7, HOUSE], [-half, half], {
+  laneBox("end-house-over", "obstacleBlock", [WEAVE, ARCH_END], [KIT_PASSAGE.height, EAVES], [-ARCH.passage, ARCH.passage], {
     label: "End house, over the archway",
     overhead: true,
+    part: true,
+  });
+  // Flagged through the archway, as the weave's footways are.
+  laneBox("end-house-passage-paving", "concrete", [WEAVE, ARCH_END], flush, [-ARCH.passage, ARCH.passage], {
+    label: "Flagged floor of the archway",
+    role: null,
   });
 
   type Point = { x: number; z: number };
@@ -627,7 +756,7 @@ export function buildLongeronCrossingBlockout() {
       },
       { x: length, y: WALL.height, z: WALL.thick },
       { x: 0, y: degrees(Math.atan2(-along.z, along.x)), z: 0 },
-      { label: "Yard wall" },
+      { kit: "yard-wall", label: "Yard wall" },
     );
   }
   /**
@@ -680,20 +809,101 @@ export function buildLongeronCrossingBlockout() {
     mouth,
   ];
   alley("back-lane", BACK_LANE, LANE, { start: -0.3 });
-  // Sorting crates left out against the east wall, past the back gate: the
-  // far side from where a kart cuts in for the half-turn.
-  box("back-lane-crates-1", "timber", [TURN.x + half - 0.4, TURN.x + half], [0, 0.5], [24.3, 24.8], {
-    label: "Sorting crates",
+  // Behind the walls, out of the karts' reach: the backs of two short
+  // terraces, their yards running down to the lane's and the playground's
+  // walls, each with a lean-to against a house's back, fruit trees whose
+  // crowns hang over the walls, and mown grass laid over the paving, as
+  // the market cross's garden is.
+  terrace("yards-houses-north", [16.4, 30.8], [12.5, 19.7], 180, "Terrace, its back to the playground");
+  placed("yards-houses-east", "obstacleBlock", { x: 44.6, y: EAVES / 2, z: 32.2 }, { x: 14.4, y: EAVES, z: 7.2 }, { x: 0, y: 90, z: 0 }, {
+    kit: "house-row",
+    label: "Terrace, its back to the back lane",
   });
-  // Back gates, flush in the walls.
+  // Each lean-to's high back against a house's back wall.
+  const YARD_LEAN_TOS = [
+    { id: "yards-lean-to-north", x: [17.1, 19.7], z: [19.7, 22.1], yaw: 0 },
+    { id: "yards-lean-to-east", x: [38.6, 41], z: [35, 37.8], yaw: -90 },
+  ] as const;
+  for (const { id, x, z, yaw } of YARD_LEAN_TOS) {
+    const across = yaw === 0 ? x : z;
+    const deep = yaw === 0 ? z : x;
+    placed(
+      id,
+      "obstacleBlock",
+      { x: (x[0] + x[1]) / 2, y: 1.2, z: (z[0] + z[1]) / 2 },
+      { x: across[1] - across[0], y: 2.4, z: deep[1] - deep[0] },
+      { x: 0, y: yaw, z: 0 },
+      { kit: "lean-to", label: "Lean-to against a house's back" },
+    );
+  }
   (
     [
-      [TURN.x + half, 23.1],
-      [TURN.x - half, 21.9],
+      [27.2, 23.4, 23],
+      [21.2, 24.2, 151],
+      [33.8, 12.6, 289],
+      [38.6, 23.6, 64],
+      [38.2, 26.9, 205],
+      [37.4, 30.6, 332],
+      [35.2, 38.2, 117],
     ] as const
-  ).forEach(([at, along], index) => {
-    box(`back-lane-gate-${index + 1}`, "timber", [at - 0.02, at + 0.02], [0, 1.7], [along - 0.45, along + 0.45], {
+  ).forEach(([x, z, yaw], tree) => park(`yards-tree-${tree + 1}`, "ornamental-tree", { x, z }, yaw));
+  // The grass reaches under the walls' feet but never past their faces,
+  // and stops at the houses and lean-tos. Square to the yards; and square
+  // to the lane behind the end house and along the lane's slant, laid a
+  // little over the square grass where they meet.
+  const YARD_GRASS = { label: "Yard grass", role: null } as const;
+  const leanTos = YARD_LEAN_TOS.map(({ x, z }): Patch => ({ x, z }));
+  (
+    [
+      ["north-1", { x: [16.4, 31.4], z: [19.7, 25.3] }],
+      ["north-2", { x: [16.4, 29.3], z: [25.3, 27.3] }],
+      ["east-1", { x: [34.6, 41], z: [21.2, 29.7] }],
+      ["east-2", { x: [31.6, 41], z: [29.7, 39.4] }],
+    ] as const
+  ).forEach(([name, patch]) => {
+    const pieces = cut(patch, leanTos);
+    pieces.forEach((piece, index) => {
+      box(`yards-grass-${name}${pieces.length > 1 ? `-${index + 1}` : ""}`, "lawn", piece.x, flush, piece.z, YARD_GRASS);
+    });
+  });
+  laneBox("yards-grass-arch-north", "lawn", [ARCH_END, 38.9], over, [-ARCH.across, -half], YARD_GRASS);
+  laneBox("yards-grass-arch-south", "lawn", [ARCH_END, 38.5], over, [half, ARCH.across], YARD_GRASS);
+  /** Grass along the lane's slant, `side` of it (1 its right, -1 its left), `off` its centre line. */
+  const slantGrass = (id: string, run: Span, off: Span, side: 1 | -1) => {
+    const along = { x: -Math.SQRT1_2, z: Math.SQRT1_2 };
+    const out = { x: -along.z * side, z: along.x * side };
+    const middle = { run: (run[0] + run[1]) / 2, off: (off[0] + off[1]) / 2 };
+    placed(
+      id,
+      "lawn",
+      vector(TURN.x + along.x * middle.run + out.x * middle.off, over[1] / 2, TURN.z + along.z * middle.run + out.z * middle.off),
+      vector(run[1] - run[0], over[1], off[1] - off[0]),
+      vector(0, -135, 0),
+      YARD_GRASS,
+    );
+  };
+  // On the inside of the half-turn, from where the lane's wall starts.
+  slantGrass("yards-grass-slant-north", [half * Math.tan(Math.PI / 8), 3], [half, 3], 1);
+  slantGrass("yards-grass-slant-east", [0, 3.4], [half, 3.6], -1);
+  // Sorting crates left out against the east wall, past the back gate: the
+  // far side from where a kart cuts in for the half-turn. Their back is to
+  // the wall, their front faces west into the lane.
+  const SORTING = COURSE_MODELS["sorting-crates"].size;
+  placed("back-lane-crates-1", "kerb", vector(TURN.x + half - SORTING.z / 2, SORTING.y / 2, 24.55), SORTING, vector(0, -90, 0), {
+    label: "Sorting crates",
+    model: "sorting-crates",
+  });
+  // Back gates, flush in the walls, each facing into the lane.
+  const BACK_GATE = COURSE_MODELS["back-gate"].size;
+  (
+    [
+      [TURN.x + half, 23.1, -90],
+      [TURN.x - half, 21.9, 90],
+    ] as const
+  ).forEach(([at, along, yaw], index) => {
+    placed(`back-lane-gate-${index + 1}`, "kerb", vector(at, BACK_GATE.y / 2, along), BACK_GATE, vector(0, yaw, 0), {
       label: "Back gate",
+      model: "back-gate",
       role: null,
     });
   });
@@ -701,8 +911,8 @@ export function buildLongeronCrossingBlockout() {
   // The playground, laid out for the people who use it. A flagged footpath
   // runs round two sides, from the lane along the north wall and down the
   // west wall to the way out to the market hall; nothing stands on it. The
-  // rest is the play area: earth beaten bare by feet, grass left between it
-  // and the walls, a sandpit, and the climbing frame and swings in the middle.
+  // rest is the play area: earth beaten bare by feet, grass left along the
+  // walls where no one plays, a sandpit, and the climbing frame and swings.
   // People walk round those. The kids' race does not keep to the footpath:
   // it comes in on the lane's slant, crosses the earth on one long sweep to
   // the right, 7 m in radius, under the climbing frame's rope bridge, then
@@ -731,30 +941,47 @@ export function buildLongeronCrossingBlockout() {
     { x: FOOTPATH.west, z: EXIT.z },
     { x: PLAYGROUND.x[0], z: EXIT.z },
   ];
-  const SANDPIT = { half: { x: 3, z: 1.15 }, x: 22.6, z: 37.3 };
-  // The earth is worn bare only where feet go: grass is left between it
-  // and the east and south walls.
-  const EARTH = { east: 29.8, south: 39.2 };
-  type Floor = "earth" | "footpath" | "grass" | "sand";
-  const floorAt = (at: Point): Floor =>
-    offLine(at, [TURN, mouth]) <= half || offLine(at, footpath) <= FOOTPATH.half || (at.x < FOOTPATH.west && Math.abs(at.z - EXIT.z) < EXIT.half)
-      ? "footpath"
-      : ((at.x - SANDPIT.x) / SANDPIT.half.x) ** 2 + ((at.z - SANDPIT.z) / SANDPIT.half.z) ** 2 <= 1
-        ? "sand"
-        : at.x < FOOTPATH.west || at.z < FOOTPATH.north || at.x > EARTH.east || at.z > EARTH.south
-          ? "grass"
-          : "earth";
-  // Sand is the slowest ground there is; the earth grips like paving until
-  // the game has a surface of its own for it.
-  const FLOOR: Record<Floor, { finish: Finish; label: string; surface?: BoxOptions["surface"] }> = {
-    earth: { finish: "kerb", label: "Beaten earth of the play area" },
-    footpath: { finish: "obstacleBlock", label: "Flagged footpath" },
+  // The slide's foot, and the sandpit it lands in: a pit dug in the ground
+  // and edged with sleepers laid level with it, as the village builds one.
+  // The slide runs out over its north sleeper to land well inside, and the
+  // sand runs on south of the foot, where a child lands and where they dig.
+  // Its sides must lie on the edges of the playground's half-meter squares,
+  // which leave it out.
+  const SLIDE_FOOT = 38.3;
+  const SANDPIT = { sleeper: 0.25, sunk: 0.03, x: [20, 25] as Span, z: [37.5, 40.5] as Span };
+  // The earth is worn bare where feet go, which is to the south wall,
+  // round the sandpit: grass is left between it and the east wall.
+  const EARTH = { east: 29.8 };
+  type Floor = "earth" | "footpath" | "grass" | "sandpit";
+  const floorAt = (at: Point): Floor => {
+    if (offLine(at, [TURN, mouth]) <= half || offLine(at, footpath) <= FOOTPATH.half || (at.x < FOOTPATH.west && Math.abs(at.z - EXIT.z) < EXIT.half)) return "footpath";
+    if (at.x > SANDPIT.x[0] && at.x < SANDPIT.x[1] && at.z > SANDPIT.z[0] && at.z < SANDPIT.z[1]) return "sandpit";
+    return at.x < FOOTPATH.west || at.z < FOOTPATH.north || at.x > EARTH.east ? "grass" : "earth";
+  };
+  // The earth grips like paving, having no surface of its own. The
+  // footpath and the earth are drawn by clean sheets laid over their
+  // squares. A footpath square is paving, which a tire sounds on as it does
+  // on the flags over it. The sandpit's squares are left out: its sleepers
+  // and its sand are the ground there.
+  const FLOOR: Record<Exclude<Floor, "sandpit">, { finish: Finish; label: string; surface?: BoxOptions["surface"] }> = {
+    earth: { finish: "earth", label: "Beaten earth of the play area" },
+    footpath: { finish: "kerb", label: "Flagged footpath" },
     grass: { finish: "lawn", label: "Grass along the wall", surface: "short-grass" },
-    sand: { finish: "line", label: "Sandpit", surface: "lawn-grass" },
   };
   // The playground is laid in half-metre squares, flush with one another,
-  // each by what its middle is, and joined into strips.
+  // each by what its middle is, and joined into strips. Thin sheets of
+  // earth lie over the play area's squares, so that no joint shows between
+  // them, and under the flags where the slant comes in, whose squares show
+  // past the flags' edges.
   const SQUARE = 0.5;
+  const EARTH_SHEETS: readonly Patch[] = [
+    { x: [17, 30], z: [28.5, SANDPIT.z[0]] },
+    { x: [17, SANDPIT.x[0]], z: [SANDPIT.z[0], PLAYGROUND.z[1]] },
+    { x: [SANDPIT.x[1], 30], z: [SANDPIT.z[0], PLAYGROUND.z[1]] },
+    { x: SANDPIT.x, z: [SANDPIT.z[1], PLAYGROUND.z[1]] },
+    { x: [30, PLAYGROUND.x[1]], z: [PLAYGROUND.z[0], 30] },
+    { x: [29, 30], z: [PLAYGROUND.z[0], 28.5] },
+  ];
   for (let row = 0; PLAYGROUND.z[0] + row * SQUARE < PLAYGROUND.z[1]; row += 1) {
     const z: Span = [PLAYGROUND.z[0] + row * SQUARE, PLAYGROUND.z[0] + (row + 1) * SQUARE];
     const floor = (x: number) => floorAt({ x: x + SQUARE / 2, z: (z[0] + z[1]) / 2 });
@@ -763,30 +990,135 @@ export function buildLongeronCrossingBlockout() {
     for (let x = PLAYGROUND.x[0] + SQUARE; x < PLAYGROUND.x[1] + SQUARE / 2; x += SQUARE) {
       const end = x > PLAYGROUND.x[1] - SQUARE / 2;
       if (!end && floor(x) === floor(from)) continue;
-      const laid = FLOOR[floor(from)];
-      strip += 1;
-      box(`playground-${floor(from)}-${row + 1}-${strip}`, laid.finish, [from, end ? PLAYGROUND.x[1] : x], [-0.5, 0], z, {
-        category: "surface",
-        label: laid.label,
-        role: "drivable-surface",
-        ...(laid.surface ? { surface: laid.surface } : {}),
-      });
+      const kind = floor(from);
+      if (kind !== "sandpit") {
+        const laid = FLOOR[kind];
+        strip += 1;
+        box(`playground-${kind}-${row + 1}-${strip}`, laid.finish, [from, end ? PLAYGROUND.x[1] : x], [-0.5, 0], z, {
+          category: "surface",
+          label: laid.label,
+          role: "drivable-surface",
+          ...(laid.surface ? { surface: laid.surface } : {}),
+        });
+      }
       from = x;
     }
   }
+  EARTH_SHEETS.forEach((sheet, index) => {
+    box(`playground-earth-sheet-${index + 1}`, "earth", sheet.x, [0, flush[1] / 2], sheet.z, { label: "Beaten earth of the play area", role: null });
+  });
+  // The footpath's flags, laid as Market Lane's footways are: the run along
+  // the north wall, on to the east wall; the run down the west wall, over
+  // it at their corner; the apron out through the way out; and the lane's
+  // slant in through the corner, from its half-turn, over the north run.
+  const FOOTPATH_FLAGS = { label: "Flagged footpath", role: null } as const;
+  const pathNorth: Span = [FOOTPATH.north - FOOTPATH.half, FOOTPATH.north + FOOTPATH.half];
+  const pathWest: Span = [FOOTPATH.west - FOOTPATH.half, FOOTPATH.west + FOOTPATH.half];
+  box("playground-path-north", "concrete", [pathWest[0], PLAYGROUND.x[1]], flush, pathNorth, FOOTPATH_FLAGS);
+  box("playground-path-west", "concrete", pathWest, over, [pathNorth[0], EXIT.z - EXIT.half], FOOTPATH_FLAGS);
+  box("playground-path-apron", "concrete", [EXIT.x, pathWest[1]], flush, [EXIT.z - EXIT.half, EXIT.z + EXIT.half], FOOTPATH_FLAGS);
+  placed(
+    "playground-path-slant",
+    "concrete",
+    vector((TURN.x + mouth.x) / 2, over[1] / 2, (TURN.z + mouth.z) / 2),
+    vector(SLANT, over[1], LANE),
+    vector(0, degrees(Math.atan2(TURN.z - mouth.z, mouth.x - TURN.x)), 0),
+    FOOTPATH_FLAGS,
+  );
+  // The sandpit: six sleepers level with the ground, two along each long
+  // side and one across each end between them, and the sand inside them a
+  // little lower, as a pit that is topped up now and then lies. A kart
+  // drops into it and climbs out of it over the sleepers. Sand has a
+  // surface of its own, the loosest in the game. Soil fills the joints
+  // where sleepers butt.
+  const pitInside = {
+    x: [SANDPIT.x[0] + SANDPIT.sleeper, SANDPIT.x[1] - SANDPIT.sleeper] as Span,
+    z: [SANDPIT.z[0] + SANDPIT.sleeper, SANDPIT.z[1] - SANDPIT.sleeper] as Span,
+  };
+  const pitMiddle = (SANDPIT.x[0] + SANDPIT.x[1]) / 2;
+  (
+    [
+      [[SANDPIT.x[0], pitMiddle], [SANDPIT.z[0], pitInside.z[0]]],
+      [[pitMiddle, SANDPIT.x[1]], [SANDPIT.z[0], pitInside.z[0]]],
+      [[SANDPIT.x[0], pitMiddle], [pitInside.z[1], SANDPIT.z[1]]],
+      [[pitMiddle, SANDPIT.x[1]], [pitInside.z[1], SANDPIT.z[1]]],
+      [[SANDPIT.x[0], pitInside.x[0]], pitInside.z],
+      [[pitInside.x[1], SANDPIT.x[1]], pitInside.z],
+    ] as const
+  ).forEach(([x, z], sleeper) => {
+    box(`playground-sandpit-sleeper-${sleeper + 1}`, "timber", x, [-0.5, 0], z, { label: "Sleeper edging the sandpit", role: "drivable-surface" });
+  });
+  box("playground-sandpit", "sand", pitInside.x, [-0.5, -SANDPIT.sunk], pitInside.z, {
+    category: "surface",
+    label: "Sandpit",
+    role: "drivable-surface",
+    surface: "sand",
+  });
+  const JOINT = 0.012;
+  (
+    [
+      ...[SANDPIT.z[0], pitInside.z[1]].map((z) => [[pitMiddle - JOINT / 2, pitMiddle + JOINT / 2], [z, z + SANDPIT.sleeper]] as const),
+      ...[SANDPIT.x[0], pitInside.x[1]].flatMap((x) =>
+        [pitInside.z[0], pitInside.z[1]].map((z) => [[x, x + SANDPIT.sleeper], [z - JOINT / 2, z + JOINT / 2]] as const),
+      ),
+    ] as const
+  ).forEach(([x, z], joint) => {
+    box(`playground-sandpit-joint-${joint + 1}`, "mulch", x, flush, z, { label: "Soil in a joint between sleepers", role: null });
+  });
+  // A hopscotch the village's children chalked on the north footpath:
+  // eight squares in rows of one, one, one, two, one, two, along the path,
+  // turned a little out of true.
+  const HOPSCOTCH = { at: { x: 24.95, z: FOOTPATH.north }, rows: [1, 1, 1, 2, 1, 2], square: 0.45, stroke: 0.03, turn: 2 };
+  const hopLength = HOPSCOTCH.rows.length * HOPSCOTCH.square;
+  const hopTurn = radians(HOPSCOTCH.turn);
+  /** A chalk stroke from one point to another, in the hopscotch's own frame. */
+  const chalk = (id: string, from: Point, to: Point) => {
+    const along = (from.x + to.x) / 2 - hopLength / 2;
+    const across = (from.z + to.z) / 2;
+    const length = Math.hypot(to.x - from.x, to.z - from.z) + HOPSCOTCH.stroke;
+    const lengthwise = to.x !== from.x;
+    placed(
+      id,
+      "line",
+      vector(
+        HOPSCOTCH.at.x + along * Math.cos(hopTurn) + across * Math.sin(hopTurn),
+        flush[1] + flush[1] / 2,
+        HOPSCOTCH.at.z - along * Math.sin(hopTurn) + across * Math.cos(hopTurn),
+      ),
+      vector(lengthwise ? length : HOPSCOTCH.stroke, flush[1], lengthwise ? HOPSCOTCH.stroke : length),
+      vector(0, HOPSCOTCH.turn, 0),
+      { label: "Hopscotch chalked on the footpath", role: null },
+    );
+  };
+  HOPSCOTCH.rows.forEach((squares, row) => {
+    const from = row * HOPSCOTCH.square;
+    const to = from + HOPSCOTCH.square;
+    const side = (squares * HOPSCOTCH.square) / 2;
+    chalk(`playground-hopscotch-${row + 1}-north`, { x: from, z: -side }, { x: to, z: -side });
+    chalk(`playground-hopscotch-${row + 1}-south`, { x: from, z: side }, { x: to, z: side });
+    if (squares > 1) chalk(`playground-hopscotch-${row + 1}-middle`, { x: from, z: 0 }, { x: to, z: 0 });
+    // Each row's near edge, as wide as the wider of the rows it parts.
+    const edge = Math.max(side, ((HOPSCOTCH.rows[row - 1] ?? 0) * HOPSCOTCH.square) / 2);
+    chalk(`playground-hopscotch-${row + 1}-edge`, { x: from, z: -edge }, { x: from, z: edge });
+  });
+  const lastSide = (HOPSCOTCH.rows[HOPSCOTCH.rows.length - 1]! * HOPSCOTCH.square) / 2;
+  chalk("playground-hopscotch-end", { x: hopLength, z: -lastSide }, { x: hopLength, z: lastSide });
   const wallTop: Span = [0, WALL.height];
   // The north and east walls stop where the lane's walls meet them.
   const opening = SLANT * Math.SQRT1_2 + half * Math.SQRT1_2;
-  box("playground-wall-north", "kerb", [PLAYGROUND.x[0] - WALL.thick, TURN.x - opening], wallTop, [PLAYGROUND.z[0] - WALL.thick, PLAYGROUND.z[0]], { label: "Yard wall" });
-  box("playground-wall-east", "kerb", [PLAYGROUND.x[1], PLAYGROUND.x[1] + WALL.thick], wallTop, [TURN.z + opening, PLAYGROUND.z[1]], { label: "Yard wall" });
-  box("playground-wall-south", "kerb", [PLAYGROUND.x[0] - WALL.thick, PLAYGROUND.x[1] + WALL.thick], wallTop, [PLAYGROUND.z[1], PLAYGROUND.z[1] + WALL.thick], { label: "Yard wall" });
-  box("playground-wall-west-north", "kerb", [PLAYGROUND.x[0] - WALL.thick, PLAYGROUND.x[0]], wallTop, [PLAYGROUND.z[0], EXIT.z - EXIT.half], { label: "Yard wall" });
-  box("playground-wall-west-south", "kerb", [PLAYGROUND.x[0] - WALL.thick, PLAYGROUND.x[0]], wallTop, [EXIT.z + EXIT.half, PLAYGROUND.z[1]], { label: "Yard wall" });
+  box("playground-wall-north", "kerb", [PLAYGROUND.x[0] - WALL.thick, TURN.x - opening], wallTop, [PLAYGROUND.z[0] - WALL.thick, PLAYGROUND.z[0]], { kit: "yard-wall", label: "Yard wall" });
+  box("playground-wall-east", "kerb", [PLAYGROUND.x[1], PLAYGROUND.x[1] + WALL.thick], wallTop, [TURN.z + opening, PLAYGROUND.z[1]], { kit: "yard-wall", label: "Yard wall" });
+  box("playground-wall-south", "kerb", [PLAYGROUND.x[0] - WALL.thick, PLAYGROUND.x[1] + WALL.thick], wallTop, [PLAYGROUND.z[1], PLAYGROUND.z[1] + WALL.thick], { kit: "yard-wall", label: "Yard wall" });
+  box("playground-wall-west-north", "kerb", [PLAYGROUND.x[0] - WALL.thick, PLAYGROUND.x[0]], wallTop, [PLAYGROUND.z[0], EXIT.z - EXIT.half], { kit: "yard-wall", label: "Yard wall" });
+  box("playground-wall-west-south", "kerb", [PLAYGROUND.x[0] - WALL.thick, PLAYGROUND.x[0]], wallTop, [EXIT.z + EXIT.half, PLAYGROUND.z[1]], { kit: "yard-wall", label: "Yard wall" });
   // The way out to the market hall, as wide as the lane.
-  box("playground-exit-wall-north", "kerb", [EXIT.x, PLAYGROUND.x[0]], wallTop, [EXIT.z - EXIT.half - WALL.thick, EXIT.z - EXIT.half], { label: "Yard wall" });
-  box("playground-exit-wall-south", "kerb", [EXIT.x, PLAYGROUND.x[0]], wallTop, [EXIT.z + EXIT.half, EXIT.z + EXIT.half + WALL.thick], { label: "Yard wall" });
-  box("playground-shed", "timber", [PLAYGROUND.x[1] - 1.6, PLAYGROUND.x[1] - 0.2], [0, 2], [PLAYGROUND.z[1] - 1.5, PLAYGROUND.z[1] - 0.3], {
+  box("playground-exit-wall-north", "kerb", [EXIT.x, PLAYGROUND.x[0]], wallTop, [EXIT.z - EXIT.half - WALL.thick, EXIT.z - EXIT.half], { kit: "yard-wall", label: "Yard wall" });
+  box("playground-exit-wall-south", "kerb", [EXIT.x, PLAYGROUND.x[0]], wallTop, [EXIT.z + EXIT.half, EXIT.z + EXIT.half + WALL.thick], { kit: "yard-wall", label: "Yard wall" });
+  // The games shed, its door facing north into the playground.
+  const SHED = COURSE_MODELS["games-shed"].size;
+  placed("playground-shed", "kerb", vector(PLAYGROUND.x[1] - 0.2 - SHED.x / 2, SHED.y / 2, PLAYGROUND.z[1] - 0.3 - SHED.z / 2), SHED, vector(0, 180, 0), {
     label: "Games shed",
+    model: "games-shed",
   });
 
   // A raised garden bed keeps the play area off the footpath: small
@@ -796,7 +1128,11 @@ export function buildLongeronCrossingBlockout() {
   // people step in. It is also what makes the race go through the
   // playground: the footpath is the inside of the corner, and without the
   // bed a kart cuts straight from it to the way out, past everything. The
-  // bed stops short of the lane's slant, and is shallow at that end.
+  // bed stops short of the lane's slant, and is shallow at that end. The
+  // neighbors keep it as a kitchen garden: the long north bed in short rows
+  // with bean canes at its east end, clear of the bench's view of the
+  // swings, and a row of herbs in each narrow bed. The planting collides
+  // with nothing; it stands on the soil.
   const BED = { board: 0.06, deep: 1.5, height: 0.25, shallow: 0.6 };
   const bedNorth = FOOTPATH.north + FOOTPATH.half;
   const bedWest = FOOTPATH.west + FOOTPATH.half;
@@ -808,10 +1144,20 @@ export function buildLongeronCrossingBlockout() {
     ] as const
   ).forEach(([side, x, z]) => {
     box(`playground-bed-${side}`, "timber", x, [0, BED.height], z, { label: "Raised garden bed, boarded" });
-    box(`playground-bed-${side}-soil`, "verge", [x[0] + BED.board, x[1] - BED.board], [BED.height, BED.height + 0.01], [z[0] + BED.board, z[1] - BED.board], {
+    box(`playground-bed-${side}-soil`, "mulch", [x[0] + BED.board, x[1] - BED.board], [BED.height, BED.height + 0.01], [z[0] + BED.board, z[1] - BED.board], {
       label: "Soil of the garden bed",
       role: null,
     });
+    const model = side === "north" ? "bed-planting" : "bed-herbs";
+    const size = COURSE_MODELS[model].size;
+    placed(
+      `playground-bed-${side}-planting`,
+      "kerb",
+      vector((x[0] + x[1]) / 2, BED.height + 0.01 + size.y / 2, (z[0] + z[1]) / 2),
+      size,
+      vector(0, side === "west" ? 90 : 0, 0),
+      { label: side === "north" ? "Kitchen garden planting" : "Herbs", model, role: null },
+    );
   });
 
   // The climbing frame, in the middle: two towers on legs and a rope
@@ -819,10 +1165,18 @@ export function buildLongeronCrossingBlockout() {
   // under the bridge; a kart also fits under a tower, between its legs.
   // The north tower stands hard against the garden bed, so no kart gets
   // between them and its legs are well inside the sweep; the bridge is long
-  // enough to leave as much room outside the line.
-  const FRAME = { deck: [0.8, 0.9] as Span, leg: 0.1, outside: 1.3, rail: 1.6, tower: 1.2, x: 23.3 };
+  // enough to leave as much room outside the line. The modelled frame
+  // draws it all; the decks, legs, bridge, and slide are its solid parts.
+  const FRAME = { deck: [0.8, 0.9] as Span, leg: 0.1, outside: 1.3, tower: 1.2, x: 23.3 };
   const bridgeZ: Span = [bedNorth + BED.deep + 0.05 + FRAME.tower, sweepAt(FRAME.x) + FRAME.outside];
   const towerX: Span = [FRAME.x - FRAME.tower / 2, FRAME.x + FRAME.tower / 2];
+  const CLIMBING = COURSE_MODELS["climbing-frame"].size;
+  // Its box runs from the north tower's north edge, the slide's foot south (+z).
+  placed("playground-climbing-frame", "kerb", vector(FRAME.x, CLIMBING.y / 2, bridgeZ[0] - FRAME.tower + 3.625), CLIMBING, ZERO, {
+    label: "Climbing frame",
+    model: "climbing-frame",
+    role: null,
+  });
   (
     [
       ["north", [bridgeZ[0] - FRAME.tower, bridgeZ[0]]],
@@ -832,26 +1186,25 @@ export function buildLongeronCrossingBlockout() {
     box(`playground-tower-${side}`, "timber", towerX, FRAME.deck, z, {
       label: "Climbing frame tower, high enough to drive under",
       overhead: true,
+      part: true,
     });
     towerX.forEach((x, column) => {
       z.forEach((at, rowOf) => {
         const legX: Span = column === 0 ? [x, x + FRAME.leg] : [x - FRAME.leg, x];
         const legZ: Span = rowOf === 0 ? [at, at + FRAME.leg] : [at - FRAME.leg, at];
-        box(`playground-tower-${side}-leg-${column * 2 + rowOf + 1}`, "timber", legX, [0, FRAME.deck[0]], legZ, { label: "Tower leg" });
-        box(`playground-tower-${side}-post-${column * 2 + rowOf + 1}`, "timber", legX, [FRAME.deck[1], FRAME.rail], legZ, { label: "Tower rail post", role: null });
+        box(`playground-tower-${side}-leg-${column * 2 + rowOf + 1}`, "timber", legX, [0, FRAME.deck[0]], legZ, { label: "Tower leg", part: true });
       });
     });
   });
   box("playground-bridge", "timber", [FRAME.x - 0.4, FRAME.x + 0.4], [FRAME.deck[0] - 0.04, FRAME.deck[1] - 0.04], bridgeZ, {
     label: "Rope bridge, 0.9 m up: the race passes under it",
     overhead: true,
+    part: true,
   });
-  for (const [side, x] of [["east", FRAME.x + 0.4], ["west", FRAME.x - 0.4]] as const) {
-    box(`playground-bridge-rope-${side}`, "steel", [x - 0.02, x + 0.02], [1.4, 1.44], bridgeZ, { label: "Bridge rope", role: null });
-  }
   // Its slide, down from the south tower into the sandpit.
-  slope("playground-slide", "steel", "z", { at: bridgeZ[1] + FRAME.tower, y: FRAME.deck[1] }, { at: SANDPIT.z + 1, y: 0.05 }, [FRAME.x - 0.3, FRAME.x + 0.3], {
+  slope("playground-slide", "steel", "z", { at: bridgeZ[1] + FRAME.tower, y: FRAME.deck[1] }, { at: SLIDE_FOOT, y: 0.05 }, [FRAME.x - 0.3, FRAME.x + 0.3], {
     label: "Slide",
+    part: true,
     role: "solid-obstacle",
   });
 
@@ -859,11 +1212,13 @@ export function buildLongeronCrossingBlockout() {
   // runs east-west, so its seats swing north-south: clear of both
   // footpaths, and end-on to the way out. The race runs its length, in
   // between the legs of one A-frame, under three seats 0.45 m up, and out
-  // between the legs of the other. The seats and chains only mark where
-  // they hang; they do not swing yet.
-  const SWINGS = { beam: 2.1, leg: 0.12, seat: 0.45, splay: 1, x: [18.9, 21.9] as Span };
-  box("playground-swing-beam", "timber", SWINGS.x, [SWINGS.beam - 0.06, SWINGS.beam + 0.06], [EXIT.z - 0.06, EXIT.z + 0.06], {
-    label: "Swing set beam",
+  // between the legs of the other. The modelled swing set draws it all; its
+  // four legs are its solid parts. The seats hang still; they do not swing.
+  const SWINGS = { beam: 2.1, leg: 0.12, splay: 1, x: [18.9, 21.9] as Span };
+  const SWING_SET = COURSE_MODELS["swing-set"].size;
+  placed("playground-swing-set", "kerb", vector((SWINGS.x[0] + SWINGS.x[1]) / 2, SWING_SET.y / 2, EXIT.z), SWING_SET, ZERO, {
+    label: "Swing set",
+    model: "swing-set",
     role: null,
   });
   SWINGS.x.forEach((x, end) => {
@@ -874,41 +1229,37 @@ export function buildLongeronCrossingBlockout() {
         { x, y: SWINGS.beam / 2, z: EXIT.z + (lean * SWINGS.splay) / 2 },
         { x: SWINGS.leg, y: Math.hypot(SWINGS.beam, SWINGS.splay), z: SWINGS.leg },
         { x: -lean * degrees(Math.atan2(SWINGS.splay, SWINGS.beam)), y: 0, z: 0 },
-        { label: "Swing set leg" },
+        { label: "Swing set leg", part: true },
       );
-    }
-  });
-  [19.6, 20.4, 21.2].forEach((x, seat) => {
-    box(`playground-swing-${seat + 1}-seat`, seat === 1 ? "line" : "timber", [x - 0.22, x + 0.22], [SWINGS.seat, SWINGS.seat + 0.04], [EXIT.z - 0.09, EXIT.z + 0.09], {
-      label: "Swing seat, 0.45 m up",
-      role: null,
-    });
-    for (const [side, at] of [["east", x + 0.2], ["west", x - 0.2]] as const) {
-      box(`playground-swing-${seat + 1}-chain-${side}`, "steel", [at - 0.01, at + 0.01], [SWINGS.seat + 0.04, SWINGS.beam - 0.06], [EXIT.z - 0.01, EXIT.z + 0.01], {
-        label: "Swing chain",
-        role: null,
-      });
     }
   });
 
   // A seesaw in the east part, one end down. Benches: one against the
   // north wall, looking over the garden bed at the swings, and one against
   // the south wall. Nothing stands north of the swings, where they swing.
+  // The tilt about x puts the plank's south (+z) end down, as the modelled
+  // seesaw's +z end is; the model draws the pivot and plank, its parts.
   const SEESAW = { length: 3, pivot: 0.45, tilt: 14, x: 27.7, z: 35.6 };
-  box("playground-seesaw-pivot", "timber", [SEESAW.x - 0.15, SEESAW.x + 0.15], [0, SEESAW.pivot], [SEESAW.z - 0.1, SEESAW.z + 0.1], { label: "Seesaw pivot" });
+  const SEESAW_MODEL = COURSE_MODELS.seesaw.size;
+  placed("playground-seesaw-model", "kerb", vector(SEESAW.x, SEESAW_MODEL.y / 2, SEESAW.z), SEESAW_MODEL, ZERO, {
+    label: "Seesaw",
+    model: "seesaw",
+    role: null,
+  });
+  box("playground-seesaw-pivot", "timber", [SEESAW.x - 0.15, SEESAW.x + 0.15], [0, SEESAW.pivot], [SEESAW.z - 0.1, SEESAW.z + 0.1], { label: "Seesaw pivot", part: true });
   placed(
     "playground-seesaw",
     "timber",
     { x: SEESAW.x, y: SEESAW.pivot + THIN / 2, z: SEESAW.z },
     { x: 0.24, y: THIN, z: SEESAW.length },
     { x: SEESAW.tilt, y: 0, z: 0 },
-    { label: "Seesaw" },
+    { label: "Seesaw plank", part: true },
   );
   bench("playground-bench-north", PLAYGROUND.z[0] + 0.17, 20.6, "x");
   bench("playground-bench-south", PLAYGROUND.z[1] - 0.35, 25.6, "x");
 
-  // The kids' arrows, scratched in the earth with a stick: one off the
-  // lane, one before the bridge.
+  // The kids' arrows, trailed on the earth in powdered chalk, white as
+  // their chalk marks on paving are: one off the lane, one before the bridge.
   (
     [
       [{ x: sweepFrom.x, z: sweepFrom.z }, 45],
@@ -921,64 +1272,145 @@ export function buildLongeronCrossingBlockout() {
       y: 0.002,
       z: at.z + reach * Math.sin(radians(south)) + off * Math.cos(radians(south)),
     });
-    placed(`playground-arrow-${arrow + 1}`, "line", point(0, 0), { x: 1, y: 0.004, z: 0.06 }, { x: 0, y: south, z: 0 }, { label: "Arrow scratched in the earth", role: null });
+    placed(`playground-arrow-${arrow + 1}`, "line", point(0, 0), { x: 1, y: 0.004, z: 0.06 }, { x: 0, y: south, z: 0 }, { label: "Arrow of powdered chalk", role: null });
     for (const [stroke, lean] of [["north", -1], ["south", 1]] as const) {
       const head = point(0.5 - 0.2 * Math.cos(radians(40)), lean * 0.2 * Math.sin(radians(40)));
-      placed(`playground-arrow-${arrow + 1}-${stroke}`, "line", head, { x: 0.4, y: 0.004, z: 0.06 }, { x: 0, y: south - lean * 40, z: 0 }, { label: "Arrow scratched in the earth", role: null });
+      placed(`playground-arrow-${arrow + 1}-${stroke}`, "line", head, { x: 0.4, y: 0.004, z: 0.06 }, { x: 0, y: south - lean * 40, z: 0 }, { label: "Arrow of powdered chalk", role: null });
     }
   });
 
   // ------------------------------------------------------------- 3 The Long Table
-  // The market hall: open sides, a flat roof on posts. The kids have pushed
-  // its supper tables together into one deck down the middle and leaned
-  // six table tops against its end as a ramp. Up the ramp, along the
+  // The market hall: open sides, a flat roof on posts, and its supper
+  // tables standing down the middle on their own trestles. The kids' only
+  // work is the ramp leaned against the tables' end. Up the ramp, along the
   // table tops with nothing to stop a kart falling off, and off the far
   // end into the square. The floor either side is the other way through,
-  // under the tables' benches.
+  // under the benches, and a kart can cross from one side to the other
+  // under the tables, between their trestles.
   const HALL = { roof: 3, x: [-10, 14], z: [29.2, 38.8] } as const;
   const HEDGE = { height: 1, thick: 0.6 };
   const POST = 0.1;
   /** The hall's sides stand flush with the inner faces of its posts. */
   const face = { east: HALL.x[1] - POST, north: HALL.z[0] + POST, south: HALL.z[1] - POST };
-  for (let bay = 0; HALL.x[0] + bay * 2.4 <= HALL.x[1] + 0.01; bay += 1) {
-    for (const [name, z] of [["north", HALL.z[0]], ["south", HALL.z[1]]] as const) {
-      post(`hall-post-${name}-${bay + 1}`, "timber", { x: HALL.x[0] + bay * 2.4, z }, POST, HALL.roof, {
-        label: "Hall post",
-      });
-    }
+  const BAY = 2.4;
+  // Each post shows one of its four faces to the hall, in a fixed, mixed
+  // order: the top two bits of a small running sum.
+  let turn = 5;
+  const hallPost = (name: string, x: number, z: number) => {
+    turn = (turn * 13 + 7) % 64;
+    placed(`hall-post-${name}`, "kerb", vector(x, HALL.roof / 2, z), COURSE_MODELS["hall-post"].size, vector(0, 90 * (turn >> 4), 0), {
+      label: "Hall post",
+      model: "hall-post",
+    });
+  };
+  for (let bay = 0; HALL.x[0] + bay * BAY <= HALL.x[1] + 0.01; bay += 1) {
+    hallPost(`north-${bay + 1}`, HALL.x[0] + bay * BAY, HALL.z[0]);
+    hallPost(`south-${bay + 1}`, HALL.x[0] + bay * BAY, HALL.z[1]);
   }
   // The east end has two more posts, in its hedges. The west end has none:
   // the floor's two ways out pass where they would stand.
-  [EXIT.z - 2.4, EXIT.z + 2.4].forEach((z, index) => {
-    post(`hall-post-east-${index + 1}`, "timber", { x: HALL.x[1], z }, POST, HALL.roof, { label: "Hall post" });
-  });
-  box("hall-roof", "timber", [HALL.x[0] - 0.5, HALL.x[1] + 0.5], [HALL.roof, HALL.roof + 0.15], [HALL.z[0] - 0.5, HALL.z[1] + 0.5], {
+  hallPost("east-1", HALL.x[1], EXIT.z - BAY);
+  hallPost("east-2", HALL.x[1], EXIT.z + BAY);
+  box("hall-roof", "obstacleBlock", [HALL.x[0] - 0.5, HALL.x[1] + 0.5], [HALL.roof, HALL.roof + 0.15], [HALL.z[0] - 0.5, HALL.z[1] + 0.5], {
+    kit: "hall",
     label: "Market hall roof",
     overhead: true,
   });
+  // Five lamps hang down the hall's middle, every other bay, on short drops
+  // from the underside of the beams across it, 0.25 m below the roof: above
+  // the chase camera of a kart on the Long Table, in the air or not.
+  const LAMP = COURSE_MODELS["pendant-lamp"].size;
+  [-7.6, -2.8, 2, 6.8, 11.6].forEach((x, index) => {
+    placed(`hall-lamp-${index + 1}`, "kerb", vector(x, HALL.roof - 0.25 - LAMP.y / 2, EXIT.z), LAMP, ZERO, {
+      label: "Pendant lamp, off by day",
+      model: "pendant-lamp",
+      role: null,
+    });
+  });
   // Planter hedges close both long sides: people see over them, karts do
-  // not. A shut wicket gate in each. The east end's hedges run on to the
-  // walls of the way in from the playground; the west end is open to the square.
-  const WICKET: Span = [1.55, 2.45];
-  for (const [name, z] of [
-    ["north", [face.north - HEDGE.thick, face.north]],
-    ["south", [face.south, face.south + HEDGE.thick]],
-  ] as const) {
-    box(`hall-hedge-${name}-west`, "verge", [HALL.x[0] - 0.5, WICKET[0]], [0, HEDGE.height], z, { label: "Planter hedge" });
-    box(`hall-hedge-${name}-east`, "verge", [WICKET[1], HALL.x[1] + 0.5], [0, HEDGE.height], z, { label: "Planter hedge" });
-    // Flush with the hedge's face on the hall's side, so a kart sliding along it meets no pocket.
-    box(`hall-wicket-${name}`, "timber", WICKET, [0, HEDGE.height], name === "north" ? [z[0] + 0.25, z[1]] : [z[0], z[1] - 0.25], {
-      label: "Wicket gate, shut",
+  // not. A wicket gate in each, hung on the hall's post beside it and left
+  // off its latch: it rests shut, and a kart's hit swings it outward. The
+  // east end's hedges run on to the walls of the way in from the playground;
+  // the west end is open to the square. Each hedge is one solid, drawn as
+  // the privet clipped over it and the troughs it grows in, set end to end.
+  const TROUGH = {
+    240: COURSE_MODELS["planter-trough-240"].size,
+    140: COURSE_MODELS["planter-trough-140"].size,
+    80: COURSE_MODELS["planter-trough-80"].size,
+    50: COURSE_MODELS["planter-trough-50"].size,
+  };
+  /** The privet's foot, about level with the troughs' soil. */
+  const PRIVET = 0.3;
+  /** A hedge, and its troughs from `from` along x, or along z at the east end. */
+  function planterHedge(id: string, x: Span, z: Span, from: number, troughs: readonly (keyof typeof TROUGH)[]) {
+    const label = "Planter hedge";
+    box(id, "verge", x, [0, HEDGE.height], z, { label, part: true });
+    box(`${id}-privet`, "hedge", x, [PRIVET, HEDGE.height], z, { label: "Clipped privet", role: null });
+    const alongX = x[1] - x[0] > z[1] - z[0];
+    let start = from;
+    troughs.forEach((length, index) => {
+      const size = TROUGH[length];
+      const middle = start + size.x / 2;
+      // Every other one is turned end for end, so a row does not repeat.
+      const yaw = (alongX ? 0 : 90) + (index % 2) * 180;
+      const at = alongX ? vector(middle, size.y / 2, (z[0] + z[1]) / 2) : vector((x[0] + x[1]) / 2, size.y / 2, middle);
+      placed(`${id}-trough-${index + 1}`, "kerb", at, size, vector(0, yaw, 0), { label: "Planter trough", model: `planter-trough-${length}`, role: null });
+      start += size.x;
     });
   }
+  const WICKET = { gap: 0.01, jamb: COURSE_MODELS["wicket-jamb"].size, leaf: COURSE_MODELS["wicket-gate"].size };
+  /** From the hedge's end to the hall's post: the latch post, a gap, the leaf, and a gap. */
+  const GATEWAY = WICKET.jamb.x + WICKET.leaf.x + 2 * WICKET.gap;
+  // Both gates hang on the sixth pair of posts, to the east of each, so
+  // their hinges are at their west ends. A kart comes down the hall from the
+  // east: one sliding along a hedge meets a gate's free end first, and the
+  // light leaf gives and turns it back in along itself to the post (at 8 m/s
+  // and 20° to the hedge it loses about 1 m/s). Hung at its near end, the
+  // leaf let the kart's nose in onto the latch post, which stopped it dead.
+  // To go out, a kart drives at a gate square.
+  const hung = HALL.x[0] + 5 * BAY;
+  const ends: Span = [HALL.x[0] - 0.5, HALL.x[1] + 0.5];
+  const gateway: Span = [hung + POST, hung + POST + GATEWAY];
+  const northHedge: Span = [face.north - HEDGE.thick, face.north];
+  const southHedge: Span = [face.south, face.south + HEDGE.thick];
+  for (const [side, hedge] of [["north", northHedge], ["south", southHedge]] as const) {
+    // The gate's post fills the hall's side of the gap after the last trough.
+    planterHedge(`hall-hedge-${side}-west`, [ends[0], gateway[0]], hedge, ends[0], [50, 240, 240, 240, 240, 240]);
+    planterHedge(`hall-hedge-${side}-east`, [gateway[1], ends[1]], hedge, gateway[1], [140, 240, 240, 240, 240, 50]);
+  }
   const eastHedge: Span = [face.east, face.east + HEDGE.thick];
-  box("hall-hedge-east-north", "verge", eastHedge, [0, HEDGE.height], [face.north, EXIT.z - EXIT.half], { label: "Planter hedge" });
-  box("hall-hedge-east-south", "verge", eastHedge, [0, HEDGE.height], [EXIT.z + EXIT.half, face.south], { label: "Planter hedge" });
+  planterHedge("hall-hedge-east-north", eastHedge, [face.north, EXIT.z - EXIT.half], face.north, [240, 80]);
+  planterHedge("hall-hedge-east-south", eastHedge, [EXIT.z + EXIT.half, face.south], EXIT.z + EXIT.half, [80, 240]);
+  // Each gate's latch post and its leaf's solid are flush with the hedge's
+  // face on the hall's side, so a kart sliding along a shut one meets no
+  // pocket. Each leaf shows the hall its laths' fronts and has its strap
+  // hinges outside, on the side it opens to: the south one is the model
+  // turned half round, hung on its right, and the north one stands unturned
+  // and is hung on its left, so it is drawn as the model's mirror image.
+  for (const [name, flush, out, turn, hinge] of [
+    ["north", face.north, -1, ZERO, "left"],
+    ["south", face.south, 1, vector(0, 180, 0), "right"],
+  ] as const) {
+    const { gap, jamb, leaf } = WICKET;
+    // The latch post is the one model either side, turned so its keeper
+    // faces the leaf.
+    placed(`hall-wicket-${name}-jamb`, "kerb", vector(gateway[1] - jamb.x / 2, jamb.y / 2, flush + (out * jamb.z) / 2), jamb, vector(0, 180, 0), {
+      label: "Wicket gate's latch post",
+      model: "wicket-jamb",
+    });
+    // Timber: it sounds as wood, and the editor shows its box. Its solid is
+    // as thick as a solid must be, behind its laths' fronts. Open, it lies
+    // along the hedge's end beside the post.
+    placed(`hall-wicket-${name}`, "timber", vector(gateway[0] + gap + leaf.x / 2, leaf.y / 2, flush + (out * leaf.z) / 2), leaf, turn, {
+      door: { hinge, opens: "back", stop: 90, type: { id: "door.wicket-gate", version: 1 } },
+      label: "Wicket gate, off its latch",
+    });
+  }
 
-  // The deck: six tables, three abreast and two long, each 3.6 m by 0.9 m
-  // with its top 0.76 m up, and apple crates stacked beneath so nothing
-  // gets under. Six karts wide, and no edge to it.
-  const TABLE = { length: 3.6, top: 0.76, width: 0.9 };
+  // The deck: six tables as the hall keeps them, three abreast and two long,
+  // each 3.6 m by 0.9 m with its top 0.76 m up on two folding trestles of
+  // its own. Six karts wide, and no edge to it.
+  const TABLE = { length: 3.6, top: 0.76, trestle: { depth: 0.4, inset: 0.54 }, width: 0.9 };
   /** The deck and the ramp are each two tables long. */
   const RUN = 2 * TABLE.length;
   const DECK = {
@@ -987,43 +1419,55 @@ export function buildLongeronCrossingBlockout() {
     x: [-5, -5 + RUN] as Span,
     z: [EXIT.z - 1.5 * TABLE.width, EXIT.z + 1.5 * TABLE.width] as Span,
   };
+  // Two models draw the deck and the ramp, over the solids a kart meets.
+  for (const [model, label, at] of [
+    ["table-deck", "The Long Table", DECK.x[0]],
+    ["table-ramp", "The Long Table's ramp", DECK.x[1]],
+  ] as const) {
+    const size = COURSE_MODELS[model].size;
+    placed(`hall-${model}`, "kerb", vector(at + size.x / 2, size.y / 2, EXIT.z), size, ZERO, { label, model, role: null });
+  }
   box("hall-deck", "timber", DECK.x, [TABLE.top - THIN, TABLE.top], DECK.z, {
     label: "The Long Table: six table tops",
+    part: true,
     role: "drivable-surface",
   });
-  box("hall-deck-crates", "kerb", DECK.x, [0, TABLE.top - THIN], DECK.z, { label: "Apple crates beneath the tables" });
-  const middle = DECK.x[0] + TABLE.length;
-  box("hall-deck-join-across", "steel", [middle - 0.01, middle + 0.01], [TABLE.top, TABLE.top + 0.002], DECK.z, {
-    label: "Where two tables meet",
-    role: null,
-  });
-  for (const join of [1, 2]) {
-    const z = DECK.z[0] + join * TABLE.width;
-    box(`hall-deck-join-along-${join}`, "steel", DECK.x, [TABLE.top, TABLE.top + 0.002], [z - 0.01, z + 0.01], {
-      label: "Where two tables meet",
-      role: null,
+  // Four rows of trestles stand across the whole deck, so a kart crosses
+  // under it between them, never along it. Behind the last row, empty crates
+  // packed under the tables' edge carry the ramp's top end.
+  const { depth, inset } = TABLE.trestle;
+  [inset, TABLE.length - inset, TABLE.length + inset, RUN - inset].forEach((at, index) => {
+    const last = index === 3;
+    const x = DECK.x[0] + at;
+    box(`hall-deck-trestles-${index + 1}`, "timber", [x - depth / 2, last ? DECK.x[1] : x + depth / 2], [0, TABLE.top - THIN], DECK.z, {
+      label: last ? "The tables' trestles, and empty apple crates under the ramp's top end" : "The tables' trestles",
+      part: true,
     });
-  }
+  });
   // The ramp: six more tops lifted off their trestles and laid end to end in
-  // three rows from the floor to the deck's east edge, on crates stacked
-  // beneath. At 6° a kart at full speed stays on it; at 12° it bounced off
-  // the foot and flew off the top.
+  // three rows from the floor to the deck's east edge, propped on empty
+  // apple crates borrowed after market. At 6° a kart at full speed stays on
+  // it; at 12° it bounced off the foot and flew off the top.
   const RAMP_FOOT = DECK.x[1] + RUN;
   slope("hall-ramp", "timber", "x", { at: DECK.x[1], y: TABLE.top }, { at: RAMP_FOOT, y: 0 }, DECK.z, {
     label: "Ramp: six table tops off their trestles",
+    part: true,
   });
   const rampTop = (x: number) => (TABLE.top * (RAMP_FOOT - x)) / RUN;
   for (let index = 0; ; index += 1) {
     const from = DECK.x[1] + index * 1.2;
     const height = rampTop(from + 1.2) - THIN - 0.01;
     if (height < 0.08) break;
-    box(`hall-ramp-crates-${index + 1}`, "kerb", [from, from + 1.2], [0, height], DECK.z, {
-      label: "Apple crates propping the ramp",
+    box(`hall-ramp-crates-${index + 1}`, "timber", [from, from + 1.2], [0, height], DECK.z, {
+      label: "Empty apple crates propping the ramp",
+      part: true,
     });
   }
   // The trestles those six tops came off, folded against the hedge.
-  box("hall-spare-trestles", "timber", [2.9, 3.8], [0, 0.75], [face.north, face.north + 0.5], {
+  const TRESTLES = COURSE_MODELS["folded-trestles"].size;
+  placed("hall-spare-trestles", "kerb", vector(3.65, TRESTLES.y / 2, face.north + TRESTLES.z / 2), TRESTLES, ZERO, {
     label: "Twelve spare trestles, folded",
+    model: "folded-trestles",
   });
   // The kids' chalk arrow at the ramp's foot.
   const tip = RAMP_FOOT + 0.5;
@@ -1061,23 +1505,21 @@ export function buildLongeronCrossingBlockout() {
     ["pot", 6.38, 1.15],
     ["plates", 6.78, -1.13],
   ];
-  const CROCK = {
-    bowl: { height: 0.1, width: 0.26 },
-    cup: { height: 0.09, width: 0.08 },
-    jug: { height: 0.28, width: 0.15 },
-    pot: { height: 0.16, width: 0.18 },
-  };
-  // Plates stand in stacks of two or three, 2 cm a plate, 26 cm across.
-  const PLATES = [2, 3, 2];
+  // Each is its loose type's model's size, so it is drawn as that model
+  // (course-moving-models.ts).
+  const CROCK = { bowl: "bowl", cup: "cup", jug: "jug", pot: "teapot" } as const;
+  // Plates stand in stacks of two or three.
+  const PLATES = [2, 3, 2] as const;
   let stack = 0;
   CROCKERY.forEach(([kind, along, across], index) => {
     const plates = kind === "plates" ? PLATES[stack++]! : 0;
-    const { height, width } = kind === "plates" ? { height: plates * 0.02, width: 0.26 } : CROCK[kind];
+    const type = kind === "plates" ? (`plates-${plates as 2 | 3}` as const) : CROCK[kind];
+    const { x: width, y: height } = COURSE_MODELS[`crock-${type}`].size;
     const x = DECK.x[1] - along;
     const z = EXIT.z + across;
     box(`hall-crockery-${index + 1}`, "line", [x - width / 2, x + width / 2], [TABLE.top, TABLE.top + height], [z - width / 2, z + width / 2], {
       label: plates ? `Left on the table: ${plates} plates` : `Left on the table: ${kind}`,
-      loose: kind === "plates" ? `plates-${plates}` : { bowl: "bowl", cup: "cup", jug: "jug", pot: "teapot" }[kind],
+      loose: type,
     });
   });
   // The tables' benches, stood across the side aisles, alternately out
@@ -1092,15 +1534,24 @@ export function buildLongeronCrossingBlockout() {
   });
   // Handcarts parked in the east corners with the cleared cloths, and the
   // clock turret outside the corner nearest the square.
-  for (const [name, z] of [
-    ["north", [face.north + 0.2, face.north + 1.3]],
-    ["south", [face.south - 1.3, face.south - 0.2]],
+  const HANDCART = COURSE_MODELS.handcart.size;
+  for (const [name, z, yaw] of [
+    ["north", face.north + 0.2 + HANDCART.z / 2, 0],
+    ["south", face.south - 0.2 - HANDCART.z / 2, 180],
   ] as const) {
-    box(`hall-handcart-${name}`, "steel", [11.6, 13.6], [0, 0.9], z, { label: "Handcart" });
+    placed(`hall-handcart-${name}`, "kerb", vector(12.6, HANDCART.y / 2, z), HANDCART, vector(0, yaw, 0), { label: "Handcart", model: "handcart" });
   }
-  box("hall-clock-turret", "obstacleBlock", [HALL.x[0], HALL.x[0] + 2.6], [0, 7], [face.north - HEDGE.thick - 2.6, face.north - HEDGE.thick], {
-    label: "Clock turret",
-  });
+  // It stands over the roofs, 12 m to its finial, one dial to the square
+  // and the other back along the hall.
+  const TURRET = { height: 12, width: 2.6 };
+  placed(
+    "hall-clock-turret",
+    "obstacleBlock",
+    vector(HALL.x[0] + TURRET.width / 2, TURRET.height / 2, face.north - HEDGE.thick - TURRET.width / 2),
+    vector(TURRET.width, TURRET.height, TURRET.width),
+    vector(0, 90, 0),
+    { kit: "turret", label: "Clock turret" },
+  );
 
   // ------------------------------------------------------------- 4 The carousel
   // The square. One long left-hand bend half way round the lime: its round
@@ -1121,29 +1572,83 @@ export function buildLongeronCrossingBlockout() {
     x: LIME.x - radius * Math.sin(radians(angle)),
     z: LIME.z - radius * Math.cos(radians(angle)),
   });
-  /** A row of apple crates from one point to another, its body to the side `out` points. */
-  function crates(id: string, from: Point, to: Point, out: Point) {
+  // The square's crates are lugs from the orchard, full of fruit, each
+  // drawn over its solid: red apples, green, or russets.
+  const LUG = COURSE_MODELS["lug-red-apples"].size;
+  const LUG_KINDS = ["lug-red-apples", "lug-green-apples", "lug-russets"] as const;
+  type Lug = { model: (typeof LUG_KINDS)[number]; turned: boolean };
+  /**
+   * A run of lugs set down one after another, from its own seed: each of
+   * a kind other than the last one's, the less used of those two once it
+   * is two behind, and about half turned end for end, never three in a
+   * row alike.
+   */
+  function lugs(seed: string, count: number) {
+    const next = random(hashString(seed));
+    const used = LUG_KINDS.map(() => 0);
+    const run: Lug[] = [];
+    for (let k = 0; k < count; k++) {
+      const [one, other] = [0, 1, 2].filter((kind) => LUG_KINDS[kind] !== run[k - 1]?.model) as [number, number];
+      const kind = Math.abs(used[one]! - used[other]!) > 1 ? (used[one]! < used[other]! ? one : other) : next() < 0.5 ? one : other;
+      used[kind]! += 1;
+      const turned = k >= 2 && run[k - 1]!.turned === run[k - 2]!.turned ? !run[k - 1]!.turned : next() < 0.5;
+      run.push({ model: LUG_KINDS[kind]!, turned });
+    }
+    return run;
+  }
+  /**
+   * A row of apple crates from one point to another, its body to the side
+   * `out` points: one solid, drawn as it is or, given its lugs, by them,
+   * end to end over it, the first and last flush with its ends and the
+   * gaps between them equal.
+   */
+  function crates(id: string, from: Point, to: Point, out: Point, row: Lug[] = []) {
     const length = Math.hypot(to.x - from.x, to.z - from.z);
     const along = { x: (to.x - from.x) / length, z: (to.z - from.z) / length };
     // `out` squared off to the row, so the face a kart meets is the line given.
     const side = Math.sign(out.x * -along.z + out.z * along.x) || 1;
     const normal = { x: -along.z * side, z: along.x * side };
+    const centre = {
+      x: (from.x + to.x) / 2 + (normal.x * CRATE.thick) / 2,
+      z: (from.z + to.z) / 2 + (normal.z * CRATE.thick) / 2,
+    };
+    const yaw = degrees(Math.atan2(-along.z, along.x));
     placed(
       id,
       "timber",
-      {
-        x: (from.x + to.x) / 2 + (normal.x * CRATE.thick) / 2,
-        y: CRATE.height / 2,
-        z: (from.z + to.z) / 2 + (normal.z * CRATE.thick) / 2,
-      },
+      { x: centre.x, y: CRATE.height / 2, z: centre.z },
       { x: length, y: CRATE.height, z: CRATE.thick },
-      { x: 0, y: degrees(Math.atan2(-along.z, along.x)), z: 0 },
+      { x: 0, y: yaw, z: 0 },
       // Rough slatted wood: rubbing along it costs speed.
-      { friction: 2, label: "Apple crates" },
+      { friction: 2, label: "Apple crates", part: row.length > 0 },
     );
+    // Each lug stands on the ground, its fruit heaped 4 cm above the solid.
+    const gap = row.length > 1 ? (length - row.length * LUG.x) / (row.length - 1) : 0;
+    row.forEach(({ model, turned }, k) => {
+      const u = row.length > 1 ? (LUG.x - length) / 2 + k * (LUG.x + gap) : 0;
+      placed(
+        `${id}-lug-${k + 1}`,
+        "kerb",
+        { x: centre.x + u * along.x, y: LUG.y / 2, z: centre.z + u * along.z },
+        LUG,
+        { x: 0, y: turned ? (yaw > 0 ? yaw - 180 : yaw + 180) : yaw, z: 0 },
+        { label: "Lug of apples", model, role: null },
+      );
+    });
   }
   park("square-lime", "shade-tree", LIME);
-  post("square-lime-seat", "kerb", LIME, SEAT, 0.45, { label: "The lime's round stone seat", round: true });
+  // The seat's solid is the round post; the modelled seat draws it.
+  post("square-lime-seat", "kerb", LIME, SEAT, 0.45, { label: "The lime's round stone seat", part: true, round: true });
+  const SEAT_MODEL = COURSE_MODELS["lime-seat"].size;
+  placed("square-lime-seat-stones", "kerb", { x: LIME.x, y: SEAT_MODEL.y / 2, z: LIME.z }, SEAT_MODEL, ZERO, {
+    label: "The lime's round stone seat",
+    model: "lime-seat",
+    role: null,
+  });
+  // One run of lugs from the hall's north aisle round the arc and back
+  // east (seven in, thirty round, eight out), so the rows' ends and the
+  // arc's differ too, and another for the gap's four.
+  const chain = lugs("square-crates", 7 + 30 + 8);
   // The arc: thirty crates set down in echelon, each turned so its far end
   // stands in toward the lime. A kart that tries to slide round the outside
   // meets one slanting face after another: each turns it back into the lane
@@ -1159,17 +1664,168 @@ export function buildLongeronCrossingBlockout() {
       about(ARC + OUT[crate % 4], angle),
       about(ARC - IN[crate % 4], angle + 6.4),
       { x: middle.x - LIME.x, z: middle.z - LIME.z },
+      [chain[7 + crate]!],
     );
   }
   // A row funnels the hall's north aisle in to the arc, a row runs on east
   // from its end to the way up to the roofs, and a row closes the gap
   // between the hall and the lime.
-  crates("square-crates-in", { x: HALL.x[0] - 0.5, z: face.north }, about(ARC, 0), { x: -1, z: -1 });
-  crates("square-crates-out", about(ARC, 180), { x: HALL.x[0] + 0.6, z: LIME.z + ARC }, { x: 0, z: 1 });
-  crates("square-crates-gap", { x: HALL.x[0] - 0.5, z: face.south + HEDGE.thick }, about(SEAT - 0.05, -90), { x: 0, z: 1 });
-  // House fronts along the square's west side.
-  box("square-houses-west", "obstacleBlock", [GROUND.x[0], GROUND.x[0] + 1], [0, HOUSE], [24, 50], {
-    label: "Terrace, west side of the square",
+  crates("square-crates-in", { x: HALL.x[0] - 0.5, z: face.north }, about(ARC, 0), { x: -1, z: -1 }, chain.slice(0, 7));
+  crates("square-crates-out", about(ARC, 180), { x: HALL.x[0] + 0.6, z: LIME.z + ARC }, { x: 0, z: 1 }, chain.slice(37));
+  crates(
+    "square-crates-gap",
+    { x: HALL.x[0] - 0.5, z: face.south + HEDGE.thick },
+    about(SEAT - 0.05, -90),
+    { x: 0, z: 1 },
+    lugs("square-crates-gap", 4),
+  );
+  // The kids chalked arrows on the paving round the lime, where the way
+  // on is not plain: three on the racing line 4.6 m out, at 25°, 90°, and
+  // 155°, each a 1 m shaft along the way round with a two-stroke head at
+  // its leading end, drawn as the hall's arrow is.
+  const RACING_LINE = 4.6;
+  [25, 90, 155].forEach((angle, arrow) => {
+    const at = about(RACING_LINE, angle);
+    // The way round there, and out from the lime.
+    const ahead = { x: -Math.cos(radians(angle)), z: Math.sin(radians(angle)) };
+    const out = { x: -Math.sin(radians(angle)), z: -Math.cos(radians(angle)) };
+    /** A chalk stroke centered `reach` ahead of the line's point and `off` out from it, its length along `along`. */
+    const stroke = (id: string, reach: number, off: number, length: number, along: Point) =>
+      placed(
+        id,
+        "line",
+        { x: at.x + reach * ahead.x + off * out.x, y: 0.002, z: at.z + reach * ahead.z + off * out.z },
+        { x: length, y: 0.004, z: 0.06 },
+        { x: 0, y: degrees(Math.atan2(-along.z, along.x)), z: 0 },
+        { label: "Chalk arrow", role: null },
+      );
+    stroke(`square-arrow-${arrow + 1}`, 0, 0, 1, ahead);
+    // Each stroke of the head runs 0.4 m back from the tip, 40° off the shaft.
+    for (const [side, lean] of [["inside", -1], ["outside", 1]] as const) {
+      const back = {
+        x: -ahead.x * Math.cos(radians(40)) + lean * out.x * Math.sin(radians(40)),
+        z: -ahead.z * Math.cos(radians(40)) + lean * out.z * Math.sin(radians(40)),
+      };
+      const reach = 0.5 + 0.2 * (back.x * ahead.x + back.z * ahead.z);
+      const off = 0.2 * (back.x * out.x + back.z * out.z);
+      stroke(`square-arrow-${arrow + 1}-${side}`, reach, off, 0.4, back);
+    }
+  });
+  // The terrace along the square's west side, a kit house row, its front
+  // doors onto the square: its front where the house fronts have always
+  // stood, 1 m in from the cells' edge, its back on the strip of ground
+  // laid west of them.
+  const westRowFront = GROUND.x[0] + 1;
+  placed(
+    "square-houses-west",
+    "obstacleBlock",
+    { x: westRowFront - 3.6, y: EAVES / 2, z: 37 },
+    { x: 26, y: EAVES, z: 7.2 },
+    { x: 0, y: 90, z: 0 },
+    { kit: "house-row", label: "Terrace, west side of the square" },
+  );
+  // Along the terrace's front, what the people who live there keep there,
+  // against the wall: each thing beside a door or on blank wall, never
+  // across a door, a downpipe, or a window where it would cover the glass.
+  // The kit plans the row's front doors at z 27.4, 31.6, 36.25, 41.8, and
+  // 48.4, its ground-floor windows at 25.75, 29.05, 33.7, 37.75, 40.15,
+  // 43.45, and 46.3, and downpipes at 30.4 and 44.8. Where the arc comes
+  // nearest, 0.7 m from the wall (z 35 to 41.5), nothing is deeper than a
+  // pot's 0.5 m. At a yaw of 90° a model's front (+Z) faces east; `out` is
+  // its center's distance from the wall.
+  const TERRACE_PROPS = {
+    "bicycle-a": "Bicycle",
+    "bicycle-b": "Bicycle",
+    "climbing-rose": "Climbing rose",
+    "notice-board": "Notice board",
+    "pot-geraniums": "Geraniums in a pot",
+    "tub-lavender": "Lavender in a half barrel",
+  } as const;
+  const TERRACE: Array<[id: string, model: keyof typeof TERRACE_PROPS, z: number, yaw: number, out: number]> = [
+    // The village's notice board, 5 cm clear of the wall, at the end people
+    // coming in past the market hall reach first.
+    ["notice-board", "notice-board", 24.65, 90, 0.13],
+    ["lavender-1", "tub-lavender", 26.52, 35, 0.35],
+    ["geraniums-1", "pot-geraniums", 28.18, 20, 0.25],
+    ["rose-1", "climbing-rose", 32.66, 90, 0.15],
+    ["bicycle-1", "bicycle-a", 34.75, 90, 0.25],
+    ["geraniums-2", "pot-geraniums", 36.99, 150, 0.25],
+    ["geraniums-3", "pot-geraniums", 37.42, -95, 0.25],
+    ["bicycle-2", "bicycle-b", 39.15, 90, 0.25],
+    ["lavender-2", "tub-lavender", 42.67, -155, 0.35],
+    ["rose-2", "climbing-rose", 47.345, 90, 0.15],
+    ["geraniums-4", "pot-geraniums", 49.2, 75, 0.25],
+  ];
+  // What a kart can touch of each, in the model's own frame, from its mesh:
+  // a pot or a tub by its rim, not its leaves or flowers; a bicycle from the
+  // wall out to its tires, as long as they are and as tall as its saddle,
+  // and its lower pedal standing out past them; each of the board's posts,
+  // 89 by 96 mm, as thick as a solid must be; and the rose's canes below
+  // 0.4 m, back to the wall.
+  type TerraceSolid = { finish: Finish; height: number; name: string } & ({ radius: number } | { x: Span; z: Span });
+  const bicycleSolid = (saddle: number): TerraceSolid[] => [
+    { finish: "steel", height: saddle, name: "frame", x: [-0.866, 0.866], z: [-0.25, 0.11] },
+    { finish: "steel", height: 0.3, name: "pedal", x: [-0.205, -0.105], z: [0.11, 0.25] },
+  ];
+  const TERRACE_SOLIDS: Record<keyof typeof TERRACE_PROPS, TerraceSolid[]> = {
+    "bicycle-a": bicycleSolid(0.944),
+    "bicycle-b": bicycleSolid(0.899),
+    "climbing-rose": [{ finish: "timber", height: 0.4, name: "canes", x: [-0.083, 0.097], z: [-0.15, -0.002] }],
+    "notice-board": [-0.4515, 0.4515].map((x, k) => ({
+      finish: "timber",
+      height: 1.841,
+      name: `post-${k + 1}`,
+      x: [x - THIN / 2, x + THIN / 2],
+      z: [-0.007 - THIN / 2, -0.007 + THIN / 2],
+    })),
+    "pot-geraniums": [{ finish: "kerb", height: 0.3, name: "pot", radius: 0.17 }],
+    "tub-lavender": [{ finish: "timber", height: 0.4, name: "tub", radius: 0.275 }],
+  };
+  for (const [id, model, z, yaw, out] of TERRACE) {
+    const size = COURSE_MODELS[model].size;
+    const x = westRowFront + out;
+    const label = TERRACE_PROPS[model];
+    placed(`square-terrace-${id}`, "kerb", { x, y: size.y / 2, z }, size, { x: 0, y: yaw, z: 0 }, { label, model, role: null });
+    for (const solid of TERRACE_SOLIDS[model]) {
+      const partId = `square-terrace-${id}-${solid.name}`;
+      if ("radius" in solid) {
+        post(partId, solid.finish, { x, z }, solid.radius, solid.height, { label, part: true, round: true });
+        continue;
+      }
+      // The box's middle, turned with the model.
+      const [u, v] = [(solid.x[0] + solid.x[1]) / 2, (solid.z[0] + solid.z[1]) / 2];
+      const [cos, sin] = [Math.cos(radians(yaw)), Math.sin(radians(yaw))];
+      placed(
+        partId,
+        solid.finish,
+        { x: x + u * cos + v * sin, y: solid.height / 2, z: z - u * sin + v * cos },
+        { x: solid.x[1] - solid.x[0], y: solid.height, z: solid.z[1] - solid.z[0] },
+        { x: 0, y: yaw, z: 0 },
+        { label, part: true },
+      );
+    }
+  }
+  // The village pump in the square's south-west corner, its back to the
+  // terrace on the blank wall between the downpipe at z 44.8 and the
+  // window at 46.3, its spout east over the trough, which lies along the
+  // wall 5 cm in front of the pump's column. The column and its plinth
+  // are stone to a kart.
+  const PUMP = COURSE_MODELS["village-pump"].size;
+  const PUMP_Z = 45.5;
+  const STONE_TROUGH = COURSE_MODELS["stone-trough"].size;
+  placed("square-pump", "kerb", { x: westRowFront + PUMP.z / 2, y: PUMP.y / 2, z: PUMP_Z }, PUMP, vector(0, 90, 0), {
+    label: "Village pump",
+    model: "village-pump",
+    role: null,
+  });
+  // In the model's own frame the solid is x ±0.15, y 0 to 1.2, z −0.40 to −0.10.
+  box("square-pump-column", "kerb", [westRowFront + 0.05, westRowFront + 0.35], [0, 1.2], [PUMP_Z - 0.15, PUMP_Z + 0.15], {
+    label: "Village pump",
+    part: true,
+  });
+  placed("square-trough", "kerb", { x: westRowFront + 0.4 + STONE_TROUGH.z / 2, y: STONE_TROUGH.y / 2, z: PUMP_Z }, STONE_TROUGH, vector(0, 90, 0), {
+    label: "Stone trough",
+    model: "stone-trough",
   });
 
   // ------------------------------------------------------------- 5 The roofs

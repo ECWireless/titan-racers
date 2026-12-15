@@ -8,9 +8,12 @@ import {
 } from "../enclosure/island-three";
 import { getApprovedSurfaceMaterial } from "../kart/kart-material-registry";
 import { COURSE_ARC_MAXIMUM_WIDTH_RATIO } from "./course-arc";
+import { houseRowRoof, planHouseRow } from "./course-building-kit-geometry";
+import { KIT_PASSAGE } from "./course-building-kit-passage";
 import { getCourseDoorType } from "./course-door-types";
 import { getCourseLooseType } from "./course-loose-types";
-import { COURSE_MODELS, type CourseModel } from "./course-models";
+import { COURSE_MODELS, planMarketStallGoods, type CourseModel } from "./course-models";
+import { getCourseMovingModel } from "./course-moving-models";
 import { getCoursePoster } from "./course-posters";
 import fallsViewParkDocumentJson from "./falls-view-park.v16.json";
 import type { OfficialCourseId } from "./course-ids";
@@ -218,6 +221,8 @@ export const COURSE_KITS = ["crowd-barrier", "elbow", "handwheel"] as const;
 /**
  * From version fifteen, the Old Valley's building kit: a box naming its
  * piece, drawn as that building in the box's place (course-building-kit.ts).
+ * The yard wall and the arch house came with version sixteen's first
+ * course; no stored version-fifteen document names either.
  */
 export const COURSE_BUILDING_KITS = [
   "house-row",
@@ -226,6 +231,8 @@ export const COURSE_BUILDING_KITS = [
   "turret",
   "lean-to",
   "market-stall",
+  "yard-wall",
+  "arch-house",
 ] as const;
 export type CourseBuildingKit = (typeof COURSE_BUILDING_KITS)[number];
 /**
@@ -233,7 +240,9 @@ export type CourseBuildingKit = (typeof COURSE_BUILDING_KITS)[number];
  * a house row's length, eaves height, and depth; a workshop's height is to
  * its roof's top; a hall's box is its roof slab; a turret is square in
  * plan (x = z), its height to its finial's top; a lean-to's height is its
- * roof's high back edge; a market stall's box is its counter.
+ * roof's high back edge; a market stall's box is its counter; a yard
+ * wall's is the wall to its coping's top, its length along whichever of x
+ * and z is the longer; an arch house's is a house row's.
  */
 export const COURSE_BUILDING_KIT_LIMITS = {
   "house-row": { name: "A house row", axes: "length, eaves height, and depth", x: { min: 7.2, max: 60 }, y: { min: 5.1, max: 6 }, z: { min: 6, max: 9 } },
@@ -241,7 +250,9 @@ export const COURSE_BUILDING_KIT_LIMITS = {
   hall: { name: "A hall's roof", axes: "length, thickness, and depth", x: { min: 4.8, max: 36 }, y: { min: 0.15, max: 0.3 }, z: { min: 4.8, max: 14.4 } },
   turret: { name: "A turret", axes: "width, height, and width again", x: { min: 2.4, max: 3 }, y: { min: 7, max: 13 }, z: { min: 2.4, max: 3 } },
   "lean-to": { name: "A lean-to", axes: "length, height, and depth", x: { min: 2.4, max: 7.2 }, y: { min: 2.4, max: 3 }, z: { min: 2.4, max: 4.8 } },
-  "market-stall": { name: "A market stall", axes: "length, counter height, and depth", x: { min: 1.8, max: 3.6 }, y: { min: 0.7, max: 0.9 }, z: { min: 0.9, max: 1.5 } },
+  "market-stall": { name: "A market stall", axes: "length, counter height, and depth", x: { min: 1.8, max: 4.5 }, y: { min: 0.7, max: 0.9 }, z: { min: 0.9, max: 1.5 } },
+  "yard-wall": { name: "A yard wall", axes: "length, height, and thickness", x: { min: 0.5, max: 30 }, y: { min: 1, max: 2.4 }, z: { min: 0.15, max: 0.9 } },
+  "arch-house": { name: "An arch house", axes: "length, eaves height, and depth", x: { min: 12, max: 20 }, y: { min: 5.1, max: 6 }, z: { min: 6, max: 9 } },
 } as const satisfies Record<CourseBuildingKit, { name: string; axes: string; x: Range; y: Range; z: Range }>;
 type Range = { readonly min: number; readonly max: number };
 /**
@@ -249,31 +260,76 @@ type Range = { readonly min: number; readonly max: number };
  * this many triangles, each counted by its estimate below.
  */
 export const COURSE_BUILDING_KIT_TRIANGLE_LIMIT = 150_000;
+/** The costliest modelled display crate's triangles, and its block's two. */
+const STALL_DISPLAY_CRATE =
+  Math.max(
+    ...Object.entries(COURSE_MODELS)
+      .filter(([model]) => model.startsWith("crate-"))
+      .map(([, { triangles }]) => triangles),
+  ) + 2;
 /**
- * A kit piece's triangles in the main view at most, from its kind and box
- * (course-building-kit.spec.ts holds every estimate above what is built):
- * a house row about 190 a metre and up to 270 for the shortest rows,
- * which are mostly gable; a workshop by its bays; a hall's roof by its
- * bay lines; a lean-to and a stall by their length; a turret whole. Each
- * bounds the piece's costliest plan at its size (tests/course-building-kit.spec.ts).
+ * A kit piece's triangles in the main view at most, from its kind, box,
+ * and ID: a house row by its houses and roof, and a stall by its frame
+ * and the goods beneath its counter, each from its plan (which its ID
+ * seeds); a workshop by its bays; a hall's roof by its bay lines; a
+ * lean-to by its length; a turret and a yard wall whole; an arch house by
+ * the houses either side of its passage. Each bounds the piece's costliest
+ * plan at its size, or a row's or stall's own plan however its other
+ * choices fall (tests/course-building-kit.spec.ts).
  */
 export function estimateCourseBuildingKitTriangles(
   kit: CourseBuildingKit,
   size: { x: number; y: number; z: number },
+  id: string,
 ) {
   switch (kit) {
-    case "house-row":
-      return 270 * size.x;
+    case "house-row": {
+      // Each house's walls, doors, windows, and vent by its width, its
+      // lamp, and up to five replaced tiles above a repair; each shared
+      // wall's downpipes and vent stack; then the roof's rows of tiles,
+      // its ridge, eaves, and verges, the gable walls, and their windows,
+      // with a dozen spare for the sliver of wall a row's length can cut
+      // where two windows' edges all but meet.
+      const plan = planHouseRow(size, id);
+      const houses = plan.houses.reduce(
+        (sum, house) =>
+          sum + (house.width < 4 ? 604 : house.width < 5 ? 618 : 662) + (house.lamp ? 90 : 0) + (house.repair ? 20 : 0),
+        0,
+      );
+      const pipes = [...plan.pipes.front, ...plan.pipes.back].filter(Boolean).length;
+      const gableWindows = plan.gableWindows.filter(Boolean).length;
+      return houses + 68 * pipes + 64 * (plan.houses.length - 1) + 124 + 8 * houseRowRoof(size.z).rows + 24 * gableWindows;
+    }
     case "workshop":
       return 240 + 140 * Math.ceil(size.x / 2.4);
     case "hall":
-      return 100 + 8 * (Math.ceil(size.x / 2.4) + Math.ceil(size.z / 2.4));
+      // Its beams, and three knee braces at each post of its long sides.
+      return 60 + 80 * Math.ceil(size.x / 2.4) + 8 * Math.ceil(size.z / 2.4);
     case "turret":
       return 2_900;
     case "lean-to":
       return 450 + 125 * size.x;
-    case "market-stall":
-      return 220 + 190 * size.x;
+    case "yard-wall":
+      return 60;
+    case "arch-house":
+      // A house to every 3.6 m at most of each side of its passage.
+      return 600 + 850 * 2 * Math.floor((size.x - KIT_PASSAGE.width) / 2 / 3.6 + 1e-6);
+    case "market-stall": {
+      // Its frame and cloths, then the modelled goods beneath its counter:
+      // a display crate as the costliest produce's, on its block, since
+      // the produce follows the awning, which a neighbor's can change.
+      const goods = planMarketStallGoods(size, id).goods.reduce(
+        (sum, good) =>
+          sum +
+          (good.kind === "display"
+            ? STALL_DISPLAY_CRATE
+            : good.kind === "crate"
+              ? COURSE_MODELS["crate-empty"].triangles * (good.tall ? 2 : 1)
+              : COURSE_MODELS[good.open ? (`sack-${good.open}` as const) : "sack-tied"].triangles),
+        0,
+      );
+      return 240 + 20 * size.x + goods;
+    }
   }
 }
 export function countCourseLamps(
@@ -1044,6 +1100,7 @@ const primitiveVisualV11Schema = visualSchema.extend({
 const UNBEVELLED_FINISHES = new Set<string>([
   "asphalt",
   "concrete",
+  "earth",
   "gravel",
   "ground",
   "hazard",
@@ -1051,6 +1108,7 @@ const UNBEVELLED_FINISHES = new Set<string>([
   "lawn",
   "line",
   "mulch",
+  "sand",
   "timber",
   "verge",
   "water",
@@ -1605,23 +1663,51 @@ export function isDrawnByCourseKit(object: { kit?: string; model?: string }) {
   return isCourseBuildingKit(object) || object.model !== undefined;
 }
 
-/** A standard outdoor box colliding as that solid box, that is nothing else. */
-function isPlainSolidBox({
-  visual,
-  collision,
-  ...object
-}: z.infer<typeof courseDocumentV15BaseSchema>["objects"][number]) {
+type CourseObjectV15 = z.infer<typeof courseDocumentV15BaseSchema>["objects"][number];
+
+/** Whether an object collides as its own box: solid, or, if `driven`, perhaps driven on. */
+function collidesAsItsBox({ visual, collision }: CourseObjectV15, driven = false) {
   return (
     visual.shape === "box" &&
-    object.availability === "standard" &&
     collision?.shape === "box" &&
-    collision.role === "solid-obstacle" &&
+    (driven || collision.role === "solid-obstacle") &&
     (["x", "y", "z"] as const).every(
       (axis) =>
         Math.abs(collision.halfExtents[axis] - visual.scale[axis] / 2) <= 1e-6 &&
         collision.offset.position[axis] === 0 &&
         collision.offset.rotation[axis] === 0,
-    ) &&
+    )
+  );
+}
+
+/**
+ * Whether an object is an upright round post colliding as itself, solid:
+ * a cylinder as wide across X as across Z, its collider that cylinder
+ * standing on its local Y.
+ */
+function collidesAsItsPost({ visual, collision, transform }: CourseObjectV15) {
+  return (
+    visual.shape === "cylinder" &&
+    collision?.shape === "cylinder" &&
+    collision.axis === 1 &&
+    collision.role === "solid-obstacle" &&
+    isUpright(transform.rotation) &&
+    Math.abs(visual.scale.x - visual.scale.z) <= 1e-6 &&
+    Math.abs(collision.radius - visual.scale.x / 2) <= 1e-6 &&
+    Math.abs(collision.height - visual.scale.y) <= 1e-6 &&
+    (["x", "y", "z"] as const).every(
+      (axis) => collision.offset.position[axis] === 0 && collision.offset.rotation[axis] === 0,
+    )
+  );
+}
+
+/** A standard outdoor box that is nothing else, of any finish, however it collides. */
+const isBareOutdoorBox = (object: CourseObjectV15) => object.visual.shape === "box" && isBareOutdoorObject(object);
+
+/** A standard outdoor object that is nothing else, of any shape and finish, however it collides. */
+function isBareOutdoorObject(object: CourseObjectV15) {
+  return (
+    object.availability === "standard" &&
     !object.indoors &&
     !object.lamp &&
     !object.planting &&
@@ -1631,10 +1717,13 @@ function isPlainSolidBox({
     !object.loose &&
     object.attachedTo === undefined &&
     object.sign === undefined &&
-    !object.poster &&
-    !["hedge", "water", "line", "hazard", "timber"].includes(visual.material)
+    !object.poster
   );
 }
+
+/** A standard outdoor box that is nothing else, of a plain finish, however it collides. */
+const isPlainBox = (object: CourseObjectV15) =>
+  isBareOutdoorBox(object) && !["hedge", "water", "line", "hazard", "timber"].includes(object.visual.material);
 
 /**
  * Version fifteen's rules. The kit's estimated triangles, with the given
@@ -1655,10 +1744,11 @@ function validateCourseObjectsV15(
     if (!isCourseBuildingKit(object)) return;
     const kit = object.kit as CourseBuildingKit;
     const { visual } = object;
-    if (visual.shape === "box") triangles += estimateCourseBuildingKitTriangles(kit, visual.scale);
     if (
       visual.shape !== "box" ||
-      !isPlainSolidBox(object) ||
+      !isPlainBox(object) ||
+      // An arch house does not collide: its solid walls are parts.
+      !(kit === "arch-house" ? object.collision === null : collidesAsItsBox(object)) ||
       !isUpright(object.transform.rotation) ||
       // A hall's roof alone may stand overhead.
       (object.overhead && kit !== "hall")
@@ -1666,18 +1756,21 @@ function validateCourseObjectsV15(
       context.addIssue({
         code: "custom",
         message:
-          "A building of the kit is a standard, upright outdoor box, colliding as that solid box, that is nothing else: not loose, a door, lamp, sign, or park piece, and not overhead unless it is a hall's roof",
+          "A building of the kit is a standard, upright outdoor box, colliding as that solid box (an arch house not at all: its solid walls are parts), that is nothing else: not loose, a door, lamp, sign, or park piece, and not overhead unless it is a hall's roof",
         path: ["objects", index, "kit"],
       });
       return;
     }
     const limits = COURSE_BUILDING_KIT_LIMITS[kit];
     const range = (axis: "x" | "y" | "z") => `${limits[axis].min}–${limits[axis].max} m`;
+    // A yard wall runs along its box's longer side.
+    const { x, y, z } = visual.scale;
+    const scale = kit === "yard-wall" && z > x ? { x: z, y, z: x } : visual.scale;
     if (
       (["x", "y", "z"] as const).some(
         (axis) =>
-          visual.scale[axis] < limits[axis].min - 1e-6 ||
-          visual.scale[axis] > limits[axis].max + 1e-6,
+          scale[axis] < limits[axis].min - 1e-6 ||
+          scale[axis] > limits[axis].max + 1e-6,
       ) ||
       (kit === "turret" && Math.abs(visual.scale.x - visual.scale.z) > 1e-6)
     ) {
@@ -1686,7 +1779,10 @@ function validateCourseObjectsV15(
         message: `${limits.name}'s box is its ${limits.axes} (${range("x")}, ${range("y")}, ${range("z")})${kit === "turret" ? ", square in plan" : ""}`,
         path: ["objects", index, "visual", "scale"],
       });
+      return;
     }
+    // Counted only at a size the kit builds: the count plans the piece.
+    triangles += estimateCourseBuildingKitTriangles(kit, visual.scale, object.id);
   });
   if (triangles > COURSE_BUILDING_KIT_TRIANGLE_LIMIT) {
     context.addIssue({
@@ -1695,6 +1791,28 @@ function validateCourseObjectsV15(
       path: ["objects"],
     });
   }
+}
+
+/**
+ * The triangles of the mesh an object is drawn as: the model it names, or
+ * its loose or door type's (course-moving-models.ts), which counts as a
+ * placed one does though it is drawn apart.
+ */
+function estimateCourseModelTriangles(object: CourseObject) {
+  const model = object.model ?? getCourseMovingModel(object);
+  return model ? COURSE_MODELS[model].triangles : 0;
+}
+
+/**
+ * A valid course object's triangles toward the kit's limit: its kit
+ * piece's estimate and its model's mesh.
+ */
+export function estimateCourseObjectTriangles(object: CourseObject) {
+  return (
+    (isCourseBuildingKit(object) && object.visual.shape === "box"
+      ? estimateCourseBuildingKitTriangles(object.kit as CourseBuildingKit, object.visual.scale, object.id)
+      : 0) + estimateCourseModelTriangles(object)
+  );
 }
 
 const courseDocumentV15Schema = courseDocumentV15BaseSchema.superRefine(
@@ -1706,12 +1824,26 @@ const courseDocumentV15Schema = courseDocumentV15BaseSchema.superRefine(
 // object (course-models.ts): upright if its model only stands, at any
 // rotation otherwise. A race and the editor draw its committed mesh in the
 // box's place, with the kit; the box keeps its collision, which is the box
-// itself, solid.
+// itself, solid, unless the model is not solid (a climbing frame a kart
+// drives through, or a gate flush in a wall): then the box is upright and
+// does not collide, and a frame's solids are parts. It also adds two level
+// ground finishes: a playground's beaten earth and a sandpit's play sand. And
+// `part: true` marks a box another piece draws whole, solid (an arch
+// house's walls, say) or driven on (a deck of table tops), or an upright
+// round post a modelled object draws, solid (a square's round stone seat):
+// a race and the editor do not draw it, and it casts no shadow, but it
+// collides, sounds, and travels in rooms as the plain box or post it is.
+const visualMaterialV16Schema = z.enum([...visualMaterialV11Schema.options, "earth", "sand"]);
 const courseDocumentV16BaseSchema = courseDocumentV15BaseSchema.extend({
   schemaVersion: z.literal(16),
   objects: courseDocumentV15BaseSchema.shape.objects.element
     .extend({
       model: z.enum(Object.keys(COURSE_MODELS) as [CourseModel, ...CourseModel[]]).optional(),
+      part: z.literal(true).optional(),
+      visual: z.discriminatedUnion("shape", [
+        primitiveVisualV14Schema.extend({ material: visualMaterialV16Schema }),
+        arcVisualSchema.extend({ material: visualMaterialV16Schema }),
+      ]),
     })
     .array()
     .min(1)
@@ -1722,28 +1854,59 @@ export const courseDocumentSchema = courseDocumentV16BaseSchema.superRefine(
   (document, context) => {
     // A modelled object's mesh counts toward the kit's triangles.
     const modelTriangles = document.objects.reduce(
-      (sum, object) => sum + (object.model ? COURSE_MODELS[object.model].triangles : 0),
+      (sum, object) => sum + estimateCourseModelTriangles(object as CourseObject),
       0,
     );
-    // The earlier rules read no model that version sixteen adds.
-    validateCourseObjectsV15(document, context, modelTriangles);
+    // The earlier rules read no model or finish that version sixteen adds.
+    validateCourseObjectsV15(
+      document as unknown as Parameters<typeof validateCourseObjectsV15>[0],
+      context,
+      modelTriangles,
+    );
     document.objects.forEach((object, index) => {
       if (!object.model) return;
-      const { size, standing } = COURSE_MODELS[object.model];
+      const model = COURSE_MODELS[object.model];
+      const { size, standing } = model;
+      // A frame or a prop does not collide: a frame's solids are parts.
+      const solid = !("solid" in model && model.solid === false);
+      const box = object as unknown as CourseObjectV15;
       const { visual } = object;
       if (
         visual.shape !== "box" ||
         visual.bevel ||
-        !isPlainSolidBox(object) ||
-        (standing && !isUpright(object.transform.rotation)) ||
+        !isPlainBox(box) ||
+        (solid ? !collidesAsItsBox(box) : object.collision !== null) ||
+        ((standing || !solid) && !isUpright(object.transform.rotation)) ||
         object.overhead ||
         object.kit ||
         (["x", "y", "z"] as const).some((axis) => Math.abs(visual.scale[axis] - size[axis]) > 1e-6)
       ) {
         context.addIssue({
           code: "custom",
-          message: `A modelled object is a standard outdoor box of its model's size (${size.x} × ${size.y} × ${size.z} m)${standing ? ", upright" : ""}, colliding as that solid box, that is nothing else: not bevelled, a kit piece, loose, a door, lamp, sign, or park piece, and not overhead`,
+          message: solid
+            ? `A modelled object is a standard outdoor box of its model's size (${size.x} × ${size.y} × ${size.z} m)${standing ? ", upright" : ""}, colliding as that solid box, that is nothing else: not bevelled, a kit piece, loose, a door, lamp, sign, or park piece, and not overhead`
+            : `A modelled frame or prop is a standard, upright outdoor box of its model's size (${size.x} × ${size.y} × ${size.z} m) with no collision, that is nothing else: not bevelled, a kit piece, loose, a door, lamp, sign, or park piece, and not overhead`,
           path: ["objects", index, "model"],
+        });
+      }
+    });
+    document.objects.forEach((object, index) => {
+      if (!object.part) return;
+      const part = object as unknown as CourseObjectV15;
+      if (
+        object.visual.shape === "arc" ||
+        object.visual.bevel ||
+        !isBareOutdoorObject(part) ||
+        ["hedge", "water", "line", "hazard"].includes(object.visual.material) ||
+        !(collidesAsItsBox(part, true) || collidesAsItsPost(part)) ||
+        object.kit ||
+        object.model
+      ) {
+        context.addIssue({
+          code: "custom",
+          message:
+            "A part is a standard outdoor box of a solid's finish, upright or tilted, colliding as that box, solid or driven on, or an upright round post colliding as itself, solid, that is nothing else: not bevelled, a kit piece, modelled object, loose, a door, lamp, sign, park piece, bicycle, or planting",
+          path: ["objects", index, "part"],
         });
       }
     });

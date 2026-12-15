@@ -104,7 +104,7 @@ test("keeps the orchard clear of the village, its lane, its headland, and the fe
   // No row on the lane: trunks stand at least 2.5 m off its edge.
   expect(nearestRow).toBeGreaterThanOrEqual(lane.width / 2 + 2.5);
   // Those inside the fence have trunks that stop a kart.
-  expect(getCourseOrchardTrunks(trees)).toHaveLength(2515);
+  expect(getCourseOrchardTrunks(trees)).toHaveLength(2495);
   // The course's own trees, and everything else of it, stand in the
   // footprint, so the margin clears them all.
   const { frame } = getClearingFloor(enclosure);
@@ -231,7 +231,7 @@ test("validates a lane: a village's only, on a footprint edge clear of its corne
     enclosure: { ...village.enclosure, clearing: { ...village.enclosure.clearing!, ...clearing } },
   });
   expect(courseDocumentSchema.safeParse(withClearing({})).success).toBe(true);
-  expect(courseDocumentSchema.safeParse(withClearing({ lane: { x: -25, z: 30 } })).success).toBe(true);
+  expect(courseDocumentSchema.safeParse(withClearing({ lane: { x: -31.6, z: 30 } })).success).toBe(true);
   expect(courseDocumentSchema.safeParse(withClearing({ setting: "park" })).success).toBe(false);
   expect(courseDocumentSchema.safeParse(withClearing({ lane: { x: 155.9, z: 60 } })).success).toBe(false);
   expect(courseDocumentSchema.safeParse(withClearing({ lane: { x: 168, z: 70 } })).success).toBe(false);

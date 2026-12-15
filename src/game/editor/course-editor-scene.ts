@@ -31,6 +31,7 @@ import {
 } from "../course/course-document";
 import { isCourseHedge } from "../course/course-hedge-geometry";
 import { getCourseElbowCollisionCylinders } from "../course/course-kits";
+import { areCourseModelMeshesLoaded, loadCourseModelMeshes } from "../course/course-model-meshes";
 import { createCourseSurfaceMaterials } from "../course/course-surface-materials";
 import { loadCourseKitImages, type CourseSurfaceImages } from "../course/course-surface-textures";
 import { COURSE_EDITOR_CAMERA_NEAR_CLIP } from "../course/course-visual-policy";
@@ -138,6 +139,7 @@ export class CourseEditorScene {
   private lampCleanup: (() => void) | null = null;
   private treeMaterials: CourseTreeMaterials;
   private trees: ReturnType<typeof addCourseTrees> | null = null;
+  private loadingModelMeshes = false;
   // Unseen plates that pick each sign between its letters.
   private pickPlates: pc.Entity[] = [];
   private selections: CourseEditorSelections;
@@ -391,12 +393,33 @@ export class CourseEditorScene {
         if (images && !this.destroyed) this.courseSurfaces.useKitScans(images);
       });
     }
+    // The kit's buildings and modelled objects stand once their mesh files load.
+    const kitStands = drawsKit && areCourseModelMeshesLoaded();
+    if (drawsKit && !kitStands) this.loadModelMeshes();
     this.trees = addCourseTrees(this.app, this.currentDocument, {
       colliders: false,
-      kit: drawsKit ? this.courseSurfaces.kitMaterials() : undefined,
+      kit: kitStands ? this.courseSurfaces.kitMaterials() : undefined,
       materials: this.treeMaterials,
       surfaces: this.materials,
     });
+  }
+
+  /** Loads the mesh files, then replants; after a failure, the next planting asks again. */
+  private loadModelMeshes() {
+    if (this.loadingModelMeshes) return;
+    this.loadingModelMeshes = true;
+    loadCourseModelMeshes().then(
+      () => {
+        this.loadingModelMeshes = false;
+        if (this.destroyed) return;
+        this.plantTrees();
+        this.showRoofs();
+      },
+      (error: unknown) => {
+        this.loadingModelMeshes = false;
+        console.error("Unable to load the modelled objects' meshes", error);
+      },
+    );
   }
 
   setDocument(document: CourseDocument) {
@@ -830,10 +853,10 @@ export class CourseEditorScene {
     this.updateCamera();
   }
 
-  /** Selection boxes for bicycles, the permanent park kit, and what the kit draws. */
+  /** Selection boxes for bicycles, the permanent park kit, and what the kit draws, parts too. */
   private pieceBoxes() {
     return this.currentDocument.objects.flatMap((object) => {
-      const entity = object.bicycle || object.park || isDrawnByCourseKit(object)
+      const entity = object.bicycle || object.park || isDrawnByCourseKit(object) || object.part
         ? this.documentEntities.get(
             selectionKey({ id: object.id, kind: "object" }),
           )

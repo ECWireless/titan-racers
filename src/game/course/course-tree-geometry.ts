@@ -8,6 +8,7 @@ import {
   getCoursePlantingGrid,
   rotateCourseDirection,
 } from "./course-document";
+import { add, cross, hashString, normalize, scale } from "./course-math";
 
 export type TreeMeshData = {
   colors?: number[];
@@ -38,23 +39,6 @@ function createRandom(seed: number) {
     return state / 4294967296;
   };
 }
-
-export function hashString(value: string) {
-  let hash = 2166136261;
-  for (let i = 0; i < value.length; i++) {
-    hash = Math.imul(hash ^ value.charCodeAt(i), 16777619);
-  }
-  return hash >>> 0;
-}
-
-export const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-export const scale = (a: Vec3, s: number): Vec3 => [a[0] * s, a[1] * s, a[2] * s];
-export const cross = (a: Vec3, b: Vec3): Vec3 => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  a[0] * b[1] - a[1] * b[0],
-];
-export const normalize = (a: Vec3): Vec3 => scale(a, 1 / Math.hypot(...a));
 
 // A tapered tube through points, each ring perpendicular to the path.
 function addTube(

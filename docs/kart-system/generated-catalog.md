@@ -3199,6 +3199,19 @@ Dry, longer uncut lawn grass over firm soil.
 }
 ```
 
+### Sand — `surface.sand@1`
+
+Dry, loose play sand a wheel sinks into.
+
+```json
+{
+  "id": "surface.sand",
+  "label": "Sand",
+  "summary": "Dry, loose play sand a wheel sinks into.",
+  "version": 1
+}
+```
+
 ## Tire And Surface Interactions
 
 ```json
@@ -3253,6 +3266,22 @@ Dry, longer uncut lawn grass over firm soil.
   },
   {
     "derivationVersion": 1,
+    "peakGripCoefficient": 0.7,
+    "peakSlipAngleDegrees": 10,
+    "rollingResistanceCoefficient": 0.28,
+    "slidingGripCoefficient": 0.58,
+    "slidingSlipAngleDegrees": 28,
+    "surfaceMaterial": {
+      "id": "surface.sand",
+      "version": 1
+    },
+    "tireCompound": {
+      "id": "tire-compound.standard-rubber",
+      "version": 1
+    }
+  },
+  {
+    "derivationVersion": 1,
     "peakGripCoefficient": 1.85,
     "peakSlipAngleDegrees": 5,
     "rollingResistanceCoefficient": 0.05,
@@ -3292,6 +3321,22 @@ Dry, longer uncut lawn grass over firm soil.
     "slidingSlipAngleDegrees": 24,
     "surfaceMaterial": {
       "id": "surface.lawn-grass",
+      "version": 1
+    },
+    "tireCompound": {
+      "id": "tire-compound.soft-rubber",
+      "version": 1
+    }
+  },
+  {
+    "derivationVersion": 1,
+    "peakGripCoefficient": 0.7,
+    "peakSlipAngleDegrees": 10,
+    "rollingResistanceCoefficient": 0.28,
+    "slidingGripCoefficient": 0.58,
+    "slidingSlipAngleDegrees": 28,
+    "surfaceMaterial": {
+      "id": "surface.sand",
       "version": 1
     },
     "tireCompound": {

@@ -8,6 +8,8 @@ export const COURSE_LAWN_COLOR = "#56644b";
 // grass colour without its scan's baked occlusion (about 85%).
 export const COURSE_TURF_CLIPPING_COLOR = "#6d7c61";
 export const COURSE_LAWN_CLIPPING_COLOR = "#5d6c51";
+// Play sand, lying in a sandpit or thrown from it by a wheel.
+export const COURSE_SAND_SPRAY_COLOR = "#b5a384";
 export const COURSE_BASE_GROUND_OBJECT_ID = "ground";
 export const COURSE_EDITOR_CAMERA_NEAR_CLIP = 0.5;
 
@@ -59,8 +61,11 @@ function getCourseSurfaceLayer(
   objectId: string,
 ): CourseSurfaceLayer | null {
   if (material === "asphalt" || material === "verge") return material;
-  // Paving edges the road from beneath, as verge turf does.
-  if (material === "concrete") return "verge";
+  // Paving edges the road from beneath, as verge turf does; a playground's
+  // earth lies level with its paving.
+  if (material === "concrete" || material === "earth") return "verge";
+  // Soil spread in a thin layer, such as a bed's top, lies on the earth.
+  if (material === "mulch") return "ground";
   if (material === "ground" || material === "lawn") {
     return isCourseBaseGround(material, objectId) ? null : material;
   }
@@ -79,6 +84,70 @@ export function drawsCourseTopFaceOnly(object: {
     getCourseSurfaceLayer(object.visual.material, object.id) !== null &&
     object.visual.scale !== undefined &&
     object.visual.scale.y <= COURSE_SURFACE_OVERLAY_MAX_THICKNESS &&
+    object.transform.rotation.x === 0 &&
+    object.transform.rotation.z === 0
+  );
+}
+
+/**
+ * Whether a village's ground slab draws only its top face: a level surface
+ * outdoors whose top is the ground. A village's ground is laid in slabs
+ * side by side, and their hidden sides, drawn, show along every joint as a
+ * dotted line, through whatever is laid over them.
+ */
+export function drawsCourseGroundTopOnly(
+  object: {
+    category: string;
+    indoors?: true;
+    transform: { position: { y: number }; rotation: { x: number; z: number } };
+    visual: { bevel?: number; scale?: { y: number }; shape: string };
+  },
+  village: boolean,
+) {
+  return (
+    village &&
+    object.category === "surface" &&
+    object.visual.shape === "box" &&
+    object.visual.scale !== undefined &&
+    Math.abs(object.transform.position.y + object.visual.scale.y / 2) <= 0.001 &&
+    !object.visual.bevel &&
+    !object.indoors &&
+    object.transform.rotation.x === 0 &&
+    object.transform.rotation.z === 0
+  );
+}
+
+/** The side of a precast paving flag, in meters. */
+export const COURSE_FLAG_SIZE = 0.6;
+
+/**
+ * Whether a village's paved ground draws as precast flags: a level, plain
+ * concrete box outdoors that stands on the ground or in it, solid or a thin
+ * layer. A park's concrete, a floor raised inside a building, and tilted,
+ * bevelled, lettered, or kit pieces keep the plain finish.
+ */
+export function drawsCourseFlags(
+  object: {
+    indoors?: true;
+    kit?: string;
+    poster?: unknown;
+    sign?: unknown;
+    transform: { position: { y: number }; rotation: { x: number; z: number } };
+    visual: { bevel?: number; material: CourseVisualMaterial; scale?: { y: number }; shape: string };
+  },
+  village: boolean,
+) {
+  return (
+    village &&
+    object.visual.material === "concrete" &&
+    object.visual.shape === "box" &&
+    object.visual.scale !== undefined &&
+    object.transform.position.y - object.visual.scale.y / 2 <= 0.001 &&
+    !object.visual.bevel &&
+    !object.indoors &&
+    object.kit === undefined &&
+    object.sign === undefined &&
+    object.poster === undefined &&
     object.transform.rotation.x === 0 &&
     object.transform.rotation.z === 0
   );

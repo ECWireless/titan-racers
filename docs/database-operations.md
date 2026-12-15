@@ -167,10 +167,21 @@ seven (planted beds, hedges, and twelve floodlights, before PR 4.4.3), version
 six (before PR 4.4.2), version five (course lamps and mirror angles up to 90°,
 before PR 4.3.5), and more than four lamps (before PR 4.4.1). Editors from
 before PR 4.4.8 also refuse courses of more than 1,000 objects, and Falls View
-Park's seed has 1,616. A database
-serves its existing `rough-course` revision, not the walled Starter Course
-seed, until the guarded seed reset below appends the seed and an admin
-publishes it.
+Park's seed has 1,616.
+
+PR 8.8.3 kept version sixteen but added to what it may hold: more models and
+kit pieces, parts, the `earth` and `sand` finishes, `surface.sand@1`, and
+`door.wicket-gate@1`. Longeron Crossing uses each of these. A build from
+before that PR writes version sixteen too, but cannot read such a course. So
+deploy the app before publishing the course, and expect a page left open
+across that deploy, or a rollback after the publish, to behave as above. The
+sizes in `COURSE_MODELS` are part of every published course: a change to one
+stops each stored revision that names the model from loading. Give a new
+size a new model name.
+
+A database serves its existing `rough-course` revision, not the walled
+Starter Course seed, until the guarded seed reset below appends the seed and
+an admin publishes it.
 
 ## Google OAuth
 

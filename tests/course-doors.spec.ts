@@ -4,7 +4,11 @@ import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-import { FALLS_VIEW_PARK_DOCUMENT } from "../src/game/course/course-document";
+import {
+  type CourseObject,
+  FALLS_VIEW_PARK_DOCUMENT,
+  LONGERON_CROSSING_DOCUMENT,
+} from "../src/game/course/course-document";
 import {
   type CourseDoorType,
   getCourseDoorType,
@@ -48,19 +52,23 @@ const doorObject = FALLS_VIEW_PARK_DOCUMENT.objects.find(
 // Version 1 has a latch; version 2, door 4's now, has none.
 const withLatch = getCourseDoorType({ id: "door.worn-steel", version: 1 })!;
 const withoutLatch = getCourseDoorType({ id: "door.worn-steel", version: 2 })!;
-const doorCollision = doorObject.collision as Extract<
-  NonNullable<typeof doorObject.collision>,
-  { shape: "box" }
->;
+/** A door's box collider. */
+const colliderOf = (object: CourseObject) =>
+  object.collision as Extract<NonNullable<typeof object.collision>, { shape: "box" }>;
+const doorCollision = colliderOf(doorObject);
 const frame = getCourseDoorFrame(doorObject);
+// Longeron Crossing's market hall's south gate, whose front faces the hall.
+const gateObject = LONGERON_CROSSING_DOCUMENT.objects.find(
+  (object) => object.id === "hall-wicket-south",
+)!;
 const KART = { halfExtents: [0.19, 0.0815, 0.2325], mass: 1.849 } as const;
 
-function hang(door: any, type: CourseDoorType) {
+function hang(door: any, type: CourseDoorType, hinge = frame) {
   return new CourseDoorJoint(
     ammo as unknown as AmmoDoorApi,
     world,
     door as AmmoDoorBody,
-    frame,
+    hinge,
     type,
   );
 }
@@ -90,14 +98,19 @@ function body(
 }
 
 /**
- * Door 4's body as PlayCanvas builds it for a leaf at `leaf`, turned `yaw`
- * about up: its box collider, at the collider's offset from the leaf.
+ * A door's body (door 4's unless given) as PlayCanvas builds it for a leaf at
+ * `leaf`, turned `yaw` about up: its box collider, at the collider's offset
+ * from the leaf.
  */
-function doorBody(leaf: [number, number, number], yaw = 0) {
-  const { x, y, z } = doorCollision.halfExtents;
-  const offset = doorCollision.offset.position;
+function doorBody(
+  leaf: [number, number, number],
+  yaw = 0,
+  { collision, mass } = { collision: doorCollision, mass: withLatch.mass },
+) {
+  const { x, y, z } = collision.halfExtents;
+  const offset = collision.offset.position;
   return body(
-    withLatch.mass,
+    mass,
     new ammo.btBoxShape(new ammo.btVector3(x, y, z)),
     [
       leaf[0] + offset.x * Math.cos(yaw) + offset.z * Math.sin(yaw),
@@ -126,13 +139,18 @@ function onLeaf(door: any, point: { x: number; y: number; z: number }) {
   };
 }
 
-/** A hung door 4, and a kart that drives into it square at `x` across it. */
-function scene(type = withLatch) {
-  const door = doorBody([0, 0, 0]);
-  door.setFriction(0.5);
-  const joint = hang(door, type);
+/** A hung door (door 4 unless given), and a kart that drives into it square at `x` across it. */
+function scene(type = withLatch, object = doorObject) {
+  if (object.visual.shape !== "box") throw new Error(object.id);
+  const { scale } = object.visual;
+  const collision = colliderOf(object);
+  const door = doorBody([0, 0, 0], 0, { collision, mass: type.mass });
+  door.setFriction(collision.friction);
+  const joint = hang(door, type, getCourseDoorFrame(object));
+  // The kart's centre, 15 cm above the leaf's foot.
+  const height = 0.15 - scale.y / 2;
   const kart = body(KART.mass, new ammo.btBoxShape(new ammo.btVector3(...KART.halfExtents)), [
-    0, -0.9, 5,
+    0, height, 5,
   ]);
   kart.setFriction(0.12);
   kart.setRestitution(0.04);
@@ -144,7 +162,7 @@ function scene(type = withLatch) {
   const place = (x: number) => {
     const transform = new ammo.btTransform();
     transform.setIdentity();
-    transform.setOrigin(new ammo.btVector3(x, -0.9, 0.0225 + KART.halfExtents[2] + 0.05));
+    transform.setOrigin(new ammo.btVector3(x, height, scale.z / 2 + KART.halfExtents[2] + 0.05));
     kart.setWorldTransform(transform);
     kart.getMotionState().setWorldTransform(transform);
     kart.setAngularVelocity(new ammo.btVector3(0, 0, 0));
@@ -294,6 +312,38 @@ test("without a latch, harder hits swing it wider, and a reset closes it at rest
   expect(run(1, 1)).toEqual([]);
   expect(Math.abs(joint.openAngle)).toBeLessThan(0.002);
   expect(hit(0, 3)[0]).toMatchObject({ kind: "opened", latch: false });
+  remove();
+});
+
+// A bare box coasting into the leaf: it shows the leaf rests shut and swings wide. The leaf's mass was set by drives
+// in the game, where a throttled kart that stalls against a heavier leaf is swung round with it (see the door type).
+test("the market hall's gate rests shut until a kart at 3 m/s or more swings it wide enough to drive through", () => {
+  const type = getCourseDoorType(gateObject.door!.type)!;
+  expect(type).toEqual({ hingeFriction: 0.3, latchImpulse: null, mass: 3 });
+  // Its latch is at −X and its hinges at +X. Across its latch side, and at its middle.
+  for (const x of [-0.2, 0]) {
+    for (const speed of [3, 6, 10]) {
+      const { joint, kart, place, remove, run } = scene(type, gateObject);
+      expect(run(2, 1)).toEqual([]);
+      expect(Math.abs(joint.openAngle)).toBeLessThan(0.002);
+      place(x);
+      kart.setLinearVelocity(new ammo.btVector3(0, 0, -speed));
+      // A leaf this light may rebound from its stop: what counts is how wide it swung.
+      let widest = 0;
+      const events = run(3, 4, () => {
+        widest = Math.max(widest, joint.openAngle);
+      });
+      expect(events[0]).toMatchObject({ kind: "opened", latch: false });
+      // The widest kart, 0.46 m, clears a 0.82 m leaf's end past 64°.
+      expect(widest, `${speed} m/s at ${x}`).toBeGreaterThan((66 * Math.PI) / 180);
+      remove();
+    }
+  }
+  // A touch at 1 m/s leaves it ajar, under half open.
+  const { hit, joint, remove } = scene(type, gateObject);
+  hit(0, 1);
+  expect(joint.openAngle).toBeGreaterThan((5 * Math.PI) / 180);
+  expect(joint.openAngle).toBeLessThan((45 * Math.PI) / 180);
   remove();
 });
 

@@ -18,11 +18,14 @@ from mathutils.bvhtree import BVHTree
 
 # ------------------------------------------------------------------ finishes
 # KIT_MINERAL_CODE and KIT_CLOTH in src/game/course/course-building-kit-geometry.ts.
+CONCRETE = 4
 TIMBER = 6
 CLOTH = 7
 CLOTH_PLAIN = 0
 CLOTH_APPLES = 2000
+CLOTH_PEARS = 4000
 CLOTH_BURLAP = 5000
+CLOTH_GRAIN = 6000
 # Timber's UV1 y: boards' width, plus 20 where they are slats with gaps.
 SLATS = 20
 
@@ -53,6 +56,8 @@ PRODUCE_RED = linear("#8e1e16")
 PRODUCE_GREEN = linear("#78a832")
 PRODUCE_PEAR = linear("#b8a640")
 STEEL = linear("#34404a")
+# The kit's concrete (CONCRETE in course-building-kit-geometry.ts).
+CONCRETE_GREY = linear("#a9a395")
 
 
 def weathered(silver: float, tone: float = 1.0):
@@ -77,6 +82,10 @@ def timber(board: float = 0.0) -> Finish:
 
 def slatted(board: float) -> Finish:
     return Finish("mineral", TIMBER, board + SLATS)
+
+
+def concrete() -> Finish:
+    return Finish("mineral", CONCRETE)
 
 
 def cloth(pattern: int = CLOTH_PLAIN) -> Finish:

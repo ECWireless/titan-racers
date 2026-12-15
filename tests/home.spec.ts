@@ -3228,7 +3228,9 @@ test.describe("home screen", () => {
   test("recovers a tumbled kart upright at Longeron Crossing's reset point", async ({
     page,
   }, testInfo) => {
-    testInfo.setTimeout(120_000);
+    // Loading Longeron Crossing and stepping its race to the first
+    // checkpoint takes close to two minutes here.
+    testInfo.setTimeout(240_000);
     test.skip(
       testInfo.project.name !== "desktop",
       "Race recovery integration only needs to run once.",

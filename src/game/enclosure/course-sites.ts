@@ -25,7 +25,7 @@ export const COURSE_SITES: readonly CourseSite[] = [
     courseId: "longeron-crossing",
     enclosure: {
       clearing: {
-        footprint: { max: { x: 170, z: 70 }, min: { x: -25, z: -20 } },
+        footprint: { max: { x: 170, z: 70 }, min: { x: -31.6, z: -20 } },
         lane: { x: 155.9, z: 70 },
         setting: "village",
       },

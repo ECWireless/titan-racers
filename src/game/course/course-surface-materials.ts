@@ -6,7 +6,9 @@ import type {
 } from "./build-rough-course";
 import {
   COURSE_ASPHALT_COLOR,
+  COURSE_FLAG_SIZE,
   COURSE_LAWN_COLOR,
+  COURSE_SAND_SPRAY_COLOR,
   COURSE_TURF_COLOR,
   getCourseSurfaceLayerDepthBias,
   getCourseSurfaceLayerSlopeDepthBias,
@@ -390,6 +392,253 @@ void getNormal() {
 }
 `;
 
+// A village's precast paving flags, 0.6 m square, in rows offset by half a
+// flag, over the smooth concrete scan. The mesh's first UVs are the flags'
+// coordinates in meters (x along the rows, y across them) and its second
+// the rows' direction on the ground (build-rough-course.ts). Each flag takes
+// its own tone, and about one in twelve is a paler replacement; joints are
+// 8 mm, darker, and the arrises either side lean into them. Joints and
+// arrises are box-filtered over the pixel's footprint and fade into the
+// flags' mean once a joint is thinner than a pixel, and flag tones once a
+// flag is a few pixels long, so the far field reads as calm paving. The
+// constants keep the paving's mean at the finish's color. Faces turned up
+// only.
+const FLAG = {
+  arris: 0.005,
+  // How much darker a joint is.
+  dark: 0.35,
+  joint: 0.008,
+  // A replacement's brightness over its neighbors'.
+  pale: 1.12,
+  replaced: 11 / 12,
+  size: COURSE_FLAG_SIZE,
+  // The arris's slope.
+  slope: 0.5,
+  // Each flag's tone, either side of its mean.
+  spread: 0.06,
+};
+const FLAG_JOINT_SHARE = FLAG.joint / FLAG.size;
+const FLAG_MEAN_TONE =
+  1 / (1 - FLAG.dark * (2 * FLAG_JOINT_SHARE - FLAG_JOINT_SHARE ** 2));
+const FLAG_BASE_TONE = (FLAG_MEAN_TONE * 12) / (11 + FLAG.pale);
+const glsl = (value: number) => value.toFixed(6);
+const FLAGS_SURFACE_ALBEDO = `
+uniform vec3 material_diffuse;
+uniform sampler2D courseGrain;
+uniform vec3 courseFinish;
+uniform sampler2D courseScanAlbedo;
+uniform sampler2D courseScanSurface;
+uniform vec4 courseScan;
+vec4 courseScanSample;
+// The arrises' slope toward the nearest joints, along and across the rows.
+vec2 courseFlagTilt;
+float courseFlagHash(vec2 id) {
+    vec3 p = fract(id.xyx * 0.1031);
+    p += dot(p, p.yzx + 33.33);
+    return fract((p.x + p.y) * p.z);
+}
+void getAlbedo() {
+    vec2 flag = {STD_DIFFUSE_TEXTURE_UV};
+    vec2 uv = flag * courseScan.x;
+    vec3 ratio = texture2D(courseScanAlbedo, uv).rgb * 4.0;
+    courseScanSample = texture2D(courseScanSurface, uv);
+    float broad = texture2D(courseGrain, mat2(0.8, -0.6, 0.6, 0.8) * vPositionW.xz / 48.0).g;
+    float brightness = dot(ratio, vec3(0.2126, 0.7152, 0.0722));
+    vec3 tint = mix(vec3(1.0), ratio / max(brightness, 0.002), courseScan.z);
+    // Stretcher bond: each row is offset by half a flag.
+    vec2 cell = flag / ${glsl(FLAG.size)};
+    float row = floor(cell.y);
+    cell.x += 0.5 * mod(row, 2.0);
+    vec2 id = vec2(floor(cell.x), row);
+    vec2 within = cell - id;
+    // Distance to the nearest joint's center line, in meters.
+    vec2 edge = (0.5 - abs(within - 0.5)) * ${glsl(FLAG.size)};
+    // The pixel's footprint in meters, along and across the rows.
+    vec2 footprint = max(fwidth(flag), vec2(0.00001));
+    vec2 reach = 0.5 * footprint;
+    vec2 visible = 1.0 - smoothstep(vec2(${glsl(FLAG.joint)}), vec2(${glsl(3 * FLAG.joint)}), footprint);
+    // The share of the pixel each joint, and each pair of arrises, covers.
+    vec2 joint = max(min(edge + reach, vec2(${glsl(FLAG.joint / 2)}))
+        - max(edge - reach, vec2(${glsl(-FLAG.joint / 2)})), 0.0) / footprint;
+    vec2 arris = max(min(edge + reach, vec2(${glsl(FLAG.joint / 2 + FLAG.arris)}))
+        - max(edge - reach, vec2(${glsl(-FLAG.joint / 2 - FLAG.arris)})), 0.0) / footprint - joint;
+    joint = mix(vec2(${glsl(FLAG_JOINT_SHARE)}), joint, visible);
+    float covered = joint.x + joint.y - joint.x * joint.y;
+    float face = smoothstep(0.8, 0.95, dVertexNormalW.y);
+    courseFlagTilt = sign(within - 0.5) * arris * visible * ${glsl(FLAG.slope)} * face;
+    float tone = courseFlagHash(id);
+    tone = tone < ${glsl(FLAG.replaced)}
+        ? 1.0 + (tone / ${glsl(FLAG.replaced)} - 0.5) * ${glsl(FLAG.spread)}
+        : ${glsl(FLAG.pale)};
+    tone = mix(tone * ${glsl(FLAG_BASE_TONE)}, ${glsl(FLAG_MEAN_TONE)},
+        smoothstep(${glsl(FLAG.size / 4)}, ${glsl(FLAG.size / 2)}, max(footprint.x, footprint.y)));
+    float flags = mix(1.0, tone * (1.0 - ${glsl(FLAG.dark)} * covered), face);
+    dAlbedo = material_diffuse * brightness * tint * flags * (1.0 + (broad - 0.5) * courseFinish.y);
+}
+`;
+
+// The scan's relief (x along the rows, the image's up toward falling y, as
+// the top-down finishes lay it) and the arrises' lean, turned onto the
+// ground by the rows' direction.
+const FLAGS_SURFACE_NORMAL = `
+void getNormal() {
+    vec2 scan = (courseScanSample.rg * 2.0 - 1.0) * courseScan.y;
+    vec2 slope = vec2(scan.x, -scan.y) + courseFlagTilt;
+    float up = sqrt(max(0.0, 1.0 - dot(slope, slope)));
+    vec2 rows = {STD_DIFFUSEDETAIL_TEXTURE_UV};
+    vec3 n = dVertexNormalW;
+    dNormalW = n.y > 0.9
+        ? normalize(vec3(rows.x, 0.0, rows.y) * slope.x + vec3(-rows.y, 0.0, rows.x) * slope.y + n * up)
+        : n;
+}
+`;
+
+// A playground's level ground, drawn from above in world space, so the
+// floor's strips show one continuous ground with no seams at their edges.
+// Each layer is turned off the world's axes, and sized so that no repeat
+// lines up with another or with the floor's half-meter squares.
+//
+// Beaten earth (`earth`): warm ochre-brown, compacted and fairly smooth.
+// The soil scan gives it fine grit, its variation softened because the
+// earth is trodden flat; broad patches a few meters across are paler and
+// smoother where feet have polished it, darker and looser elsewhere; and
+// small stones lie scattered through it, each a few texels of the gravel
+// scan. Matte.
+const EARTH_COLOR = "#8a7d6e";
+const EARTH_STONE_COLOR = "#8f8676";
+const EARTH = {
+  // The share of the soil scan's variation kept where the earth lies loose
+  // and where it is polished.
+  grit: { loose: 0.8, polished: 0.35 },
+  // How much paler the polished patches are, and darker the loose earth.
+  pale: 0.1,
+  dark: 0.08,
+  // The share of the soil's relief, and of its roughness, left where it is
+  // polished.
+  polishedRelief: 0.4,
+  polishedRoughness: 0.9,
+  // Stones: where the world grain's fine noise (texels this far apart, in
+  // meters) rises through this band, which covers about 1% of the ground.
+  // Once a stone is smaller than a pixel, the ground takes that share of
+  // stone color instead.
+  stone: { from: 0.82, share: 0.011, spacing: 0.025, to: 0.88 },
+};
+// A sandpit's play sand (`sand`): pale and warm, soft and matte, its fine
+// grain the asphalt scan's aggregate drawn small and faint, with no
+// pebbles. Play leaves dimples and scuffs a few decimeters across: the
+// soil scan's relief, drawn ten times its size and three and a half.
+const SAND = {
+  // The share of the fine grain's variation kept.
+  grain: 0.3,
+  // Broad paler and darker patches either side of the mean, and how much
+  // the dimples darken the sand around them.
+  patches: 0.4,
+  shade: 0.14,
+  // Where it was last dug the sand is damp from below: darker and browner,
+  // over about a third of the pit.
+  damp: [0.8, 0.76, 0.68],
+  // The smaller scuffs' relief, as a share of the dimples'.
+  scuffs: 0.6,
+};
+const GROUND_COMMON = `
+uniform vec3 material_diffuse;
+uniform sampler2D courseGrain;
+uniform vec3 courseFinish;
+uniform sampler2D courseScanAlbedo;
+uniform sampler2D courseScanSurface;
+uniform vec4 courseScan;
+// A second scan: x repeats per metre, y normal strength, z share of its
+// hue kept, w its mean roughness.
+uniform sampler2D courseScanSecondAlbedo;
+uniform sampler2D courseScanSecondSurface;
+uniform vec4 courseScanSecond;
+vec4 courseScanSample;
+// The ground's relief, as its slope along world x and z.
+vec2 courseGroundSlope;
+// Two turns, by a 3-4-5 and a 7-24-25 triangle's angles.
+const mat2 courseTurnA = mat2(0.8, -0.6, 0.6, 0.8);
+const mat2 courseTurnB = mat2(0.28, 0.96, -0.96, 0.28);
+const vec3 courseLuminance = vec3(0.2126, 0.7152, 0.0722);
+// A sample's relief turned back into the world: x along the image's u, and
+// the image's up (OpenGL green) toward falling v.
+vec2 courseWorldSlope(vec4 surface, float strength, mat2 turn) {
+    vec2 slope = (surface.rg * 2.0 - 1.0) * strength;
+    return slope.x * vec2(turn[0][0], turn[1][0]) - slope.y * vec2(turn[0][1], turn[1][1]);
+}
+float courseBroad(vec2 world) {
+    return texture2D(courseGrain, courseTurnA * world / 48.0).g;
+}
+`;
+const EARTH_SURFACE_ALBEDO = `${GROUND_COMMON}
+uniform vec3 courseEarthStone;
+void getAlbedo() {
+    vec2 world = vPositionW.xz;
+    // Two smooth layers of the world grain, 9 m and 4.3 m across: their
+    // sum is about 0.98 at its median, 0.85 to 1.12 between its tenths.
+    float field = texture2D(courseGrain, courseTurnA * world / 9.0).g
+        + texture2D(courseGrain, courseTurnB * world / 4.3 + vec2(0.37, 0.71)).g;
+    float polish = smoothstep(0.99, 1.1, field);
+    float tone = mix(${glsl(1 - EARTH.dark)}, ${glsl(1 + EARTH.pale)}, smoothstep(0.88, 1.1, field));
+    // The grit, from the soil scan, and once more at 2.3 times its size,
+    // so its repeat never shows.
+    vec2 uv = courseTurnA * world * courseScan.x;
+    vec3 ratio = texture2D(courseScanAlbedo, uv).rgb * 4.0;
+    vec3 coarse = texture2D(courseScanAlbedo, courseTurnB * world * courseScan.x * 0.43).rgb * 4.0;
+    courseScanSample = texture2D(courseScanSurface, uv);
+    float brightness = dot(mix(ratio, coarse, 0.35), courseLuminance);
+    vec3 tint = mix(vec3(1.0), ratio / max(dot(ratio, courseLuminance), 0.002), courseScan.z);
+    float grit = 1.0 + (brightness - 1.0) * mix(${glsl(EARTH.grit.loose)}, ${glsl(EARTH.grit.polished)}, polish);
+    vec3 earth = material_diffuse * grit * tint * tone * (1.0 + (courseBroad(world) - 0.5) * courseFinish.y);
+    // The stones, in the grain's fine noise.
+    float noise = texture2D(courseGrain, courseTurnB * world / ${glsl(GRAIN_SIZE * EARTH.stone.spacing)}).r;
+    float footprint = max(fwidth(world.x), fwidth(world.y));
+    float stone = mix(smoothstep(${glsl(EARTH.stone.from)}, ${glsl(EARTH.stone.to)}, noise), ${glsl(EARTH.stone.share)},
+        smoothstep(${glsl(EARTH.stone.spacing / 2)}, ${glsl(EARTH.stone.spacing * 2)}, footprint));
+    vec2 stoneUv = courseTurnB * world * courseScanSecond.x;
+    vec3 pebbles = texture2D(courseScanSecondAlbedo, stoneUv).rgb * 4.0;
+    vec4 pebbleSurface = texture2D(courseScanSecondSurface, stoneUv);
+    float pebbleBrightness = dot(pebbles, courseLuminance);
+    vec3 stones = courseEarthStone * pebbleBrightness
+        * mix(vec3(1.0), pebbles / max(pebbleBrightness, 0.002), courseScanSecond.z);
+    dAlbedo = mix(earth, stones, stone);
+    courseGroundSlope = mix(
+        courseWorldSlope(courseScanSample, courseScan.y * mix(1.0, ${glsl(EARTH.polishedRelief)}, polish), courseTurnA),
+        courseWorldSlope(pebbleSurface, courseScanSecond.y, courseTurnB),
+        stone);
+    courseScanSample.b *= mix(1.0, ${glsl(EARTH.polishedRoughness)}, polish);
+    courseScanSample = mix(courseScanSample, pebbleSurface, stone);
+}
+`;
+const SAND_SURFACE_ALBEDO = `${GROUND_COMMON}
+void getAlbedo() {
+    vec2 world = vPositionW.xz;
+    vec2 uv = courseTurnA * world * courseScan.x;
+    courseScanSample = texture2D(courseScanSurface, uv);
+    float grain = 1.0 + (dot(texture2D(courseScanAlbedo, uv).rgb * 4.0, courseLuminance) - 1.0) * ${glsl(SAND.grain)};
+    // Dimples, and smaller scuffs, from the second scan's relief.
+    vec2 dimpleUv = courseTurnB * world * courseScanSecond.x;
+    vec2 scuffUv = courseTurnA * world * courseScanSecond.x * 2.9;
+    float shade = dot(texture2D(courseScanSecondAlbedo, dimpleUv).rgb * 4.0, courseLuminance);
+    // One smooth layer of the world grain, 2.6 m across, about 0.49 at its mean.
+    float field = texture2D(courseGrain, courseTurnB * world / 2.6).g;
+    float tone = 1.0 + (field - 0.49) * ${glsl(SAND.patches)} + (shade - 1.0) * ${glsl(SAND.shade)};
+    vec3 damp = mix(vec3(1.0), vec3(${SAND.damp.map(glsl).join(", ")}), smoothstep(0.53, 0.6, field));
+    dAlbedo = material_diffuse * damp * grain * tone * (1.0 + (courseBroad(world) - 0.5) * courseFinish.y);
+    courseGroundSlope = courseWorldSlope(courseScanSample, courseScan.y, courseTurnA)
+        + courseWorldSlope(texture2D(courseScanSecondSurface, dimpleUv), courseScanSecond.y, courseTurnB)
+        + courseWorldSlope(texture2D(courseScanSecondSurface, scuffUv), courseScanSecond.y * ${glsl(SAND.scuffs)}, courseTurnA);
+}
+`;
+// Only faces turned up carry the ground's relief.
+const GROUND_SURFACE_NORMAL = `
+void getNormal() {
+    vec2 slope = courseGroundSlope;
+    float up = sqrt(max(0.0, 1.0 - dot(slope, slope)));
+    vec3 n = dVertexNormalW;
+    dNormalW = n.y > 0.9 ? normalize(vec3(slope.x, 0.0, slope.y) + n * up) : n;
+}
+`;
+
 // Each finish keeps its tuned gloss on average; the scan's roughness only
 // varies it, because scanned roughness levels differ between sources.
 const SCANNED_SURFACE_GLOSS = `
@@ -404,11 +653,14 @@ type ScannedFinish =
   | "asphalt"
   | "castConcrete"
   | "concrete"
+  | "earth"
+  | "flags"
   | "gravel"
   | "kerb"
   | "lawn"
   | "mulch"
   | "paint"
+  | "sand"
   | "steel"
   | "timber"
   | "turf";
@@ -425,9 +677,13 @@ const SCANNED_SURFACES: Record<
   ScannedFinish,
   ScanLayer & {
     // How the scan is laid: from above, along each axis, along a timber
-    // piece's grain, or as road paint.
-    projection: "grain" | "paint" | "top" | "triplanar";
+    // piece's grain, as road paint, as paving flags, or as a playground's
+    // earth or sand.
+    projection: "earth" | "flags" | "grain" | "paint" | "sand" | "top" | "triplanar";
     tint: number;
+    // Earth's stones, or sand's dimples: a second scan, keeping this share
+    // of its hue.
+    second?: ScanLayer & { tint: number };
     // A triplanar finish's faces turned up or down: their own scan, keeping
     // its whole variation; without one, a softened share of the sides'.
     top?: ScanLayer;
@@ -442,6 +698,19 @@ const SCANNED_SURFACES: Record<
   // A coarse broom finish, its ridges about 2 cm apart, brushed across the
   // nursery's lanes.
   concrete: { image: "concrete", projection: "top", metres: 2, normal: 0.6, tint: 0.12, roughness: 0.608 },
+  // Beaten earth: the soil scan's grit at 1.13 m, keeping a little of its
+  // hue, and pebbles from the gravel scan, at 0.47 m, as its stones.
+  earth: {
+    image: "soil",
+    projection: "earth",
+    metres: 1.13,
+    normal: 0.7,
+    tint: 0.1,
+    roughness: 0.669,
+    second: { image: "gravel", metres: 0.47, normal: 0.8, roughness: 0.56, tint: 0.35 },
+  },
+  // Precast flags' smooth pressed faces, laid along each piece's rows.
+  flags: { image: "smoothConcrete", projection: "flags", metres: 1, normal: 0.5, tint: 0.12, roughness: 0.627 },
   // Rounded river pebbles a few centimetres across, on a 0.5 m scan; their
   // mixed greys keep more of the scan's hue.
   gravel: { image: "gravel", projection: "top", metres: 0.5, normal: 1, tint: 0.35, roughness: 0.56 },
@@ -470,6 +739,17 @@ const SCANNED_SURFACES: Record<
   },
   // Road paint over the asphalt's scan.
   paint: { image: "asphalt", projection: "paint", metres: 2.2, normal: 0.9, tint: 0, roughness: 0.612 },
+  // Play sand: the asphalt scan's aggregate at a third of its size for its
+  // grain, and the soil scan's relief, ten times its size, for dimples.
+  sand: {
+    image: "asphalt",
+    projection: "sand",
+    metres: 0.7,
+    normal: 0.25,
+    tint: 0,
+    roughness: 0.612,
+    second: { image: "soil", metres: 10, normal: 0.7, roughness: 0.669, tint: 0 },
+  },
   // Powder-coated or painted steel's fine orange peel, on a 512² scan
   // (about 1 mm a texel).
   steel: { image: "steel", projection: "triplanar", metres: 0.6, normal: 0.5, tint: 0, roughness: 0.298 },
@@ -481,8 +761,11 @@ const SCANNED_SURFACES: Record<
 };
 
 const SCANNED_CHUNKS = {
+  earth: { diffusePS: EARTH_SURFACE_ALBEDO, normalMapPS: GROUND_SURFACE_NORMAL },
+  flags: { diffusePS: FLAGS_SURFACE_ALBEDO, normalMapPS: FLAGS_SURFACE_NORMAL },
   grain: { diffusePS: GRAIN_SURFACE_ALBEDO, normalMapPS: GRAIN_SURFACE_NORMAL },
   paint: { diffusePS: PAINT_SURFACE_ALBEDO, normalMapPS: SCANNED_SURFACE_NORMAL },
+  sand: { diffusePS: SAND_SURFACE_ALBEDO, normalMapPS: GROUND_SURFACE_NORMAL },
   top: { diffusePS: SCANNED_SURFACE_ALBEDO, normalMapPS: SCANNED_SURFACE_NORMAL },
   triplanar: { diffusePS: TRIPLANAR_SURFACE_ALBEDO, normalMapPS: TRIPLANAR_SURFACE_NORMAL },
 };
@@ -583,6 +866,28 @@ export function createCourseSurfaceMaterials(
   const turf = () => hex(COURSE_TURF_COLOR);
   // Uncut lawn has stronger broad patches and no stripes.
   const lawn = () => hex(COURSE_LAWN_COLOR);
+  // The flags' maps are never sampled: they give the shader the mesh's two
+  // UV sets (the flags' coordinates and their rows' direction).
+  const flags = () => {
+    const material = finish(hex("#a89f90"), 0.16, [0.3, 0.2, 0], "verge", "flags");
+    material.diffuseMap = grain;
+    material.diffuseDetailMap = grain;
+    material.diffuseDetailMapUv = 1;
+    material.update();
+    return material;
+  };
+  // A playground's beaten earth, its stones' color set apart.
+  const earth = (layer?: CourseSurfaceLayer) => {
+    const material = finish(hex(EARTH_COLOR), 0.08, [0.35, 0.3, 0], layer, "earth");
+    const stone = hex(EARTH_STONE_COLOR).linear();
+    material.setParameter("courseEarthStone", [stone.r, stone.g, stone.b]);
+    return material;
+  };
+  // Play sand, about 40%.
+  const sand = () => finish(hex(COURSE_SAND_SPRAY_COLOR), 0.05, [0.12, 0.2, 0], undefined, "sand");
+  // The nursery beds' moist, dark brown soil (about 5%), and the same soil
+  // spread in a thin layer, such as a bed's top.
+  const soil = (layer?: CourseSurfaceLayer) => finish(hex("#4d4136"), 0.06, [0.7, 0.35, 0], layer, "mulch");
   const createFinishes = (): RoughCourseMaterials => ({
     asphalt: finish(new pc.Color(...COURSE_ASPHALT_COLOR), 0.18, [0.65, 0.28, 0], "asphalt", "asphalt"),
     baseAsphalt: finish(new pc.Color(...COURSE_ASPHALT_COLOR), 0.18, [0.65, 0.28, 0], undefined, "asphalt"),
@@ -605,17 +910,25 @@ export function createCourseSurfaceMaterials(
     // Sidewalk concrete, weathered to a light buff grey (about 35%).
     kerb: finish(hex("#a9a395"), 0.16, [0.3, 0.16, 0], undefined, "kerb"),
     ramp: finish(hex("#54646b"), 0.26, [0.25, 0.12, 0], undefined, "steel"),
-    // The nursery: weathered treated softwood, its beds' moist, dark brown
-    // soil (about 5%), and the shaded inside of a clipped hedge, behind its
-    // leaves.
+    // The nursery: weathered treated softwood, its beds' soil, and the
+    // shaded inside of a clipped hedge, behind its leaves.
     timber: finish(hex("#857661"), 0.14, [0.3, 0.18, 0], undefined, "timber"),
-    mulch: finish(hex("#4d4136"), 0.06, [0.7, 0.35, 0], undefined, "mulch"),
+    mulch: soil(),
+    mulchLayer: soil("ground"),
     hedge: finish(hex("#232b18"), 0.08, [0.35, 0.25, 0]),
     // A working nursery's brushed-concrete trolley lanes, weathered to about
     // 30% reflectance.
     concrete: finish(hex("#8e8d88"), 0.16, [0.3, 0.2, 0], "verge", "concrete"),
     // The stream's bed of clean river gravel, under the water.
     gravel: finish(hex(GRAVEL_COLOR), 0.2, [0.2, 0.1, 0], undefined, "gravel"),
+    // A village's footways and squares, in precast flags (Flag, about 35%),
+    // edging the road from beneath as the plain paving does.
+    flags: flags(),
+    // Solid earth, and earth in a thin layer on the ground, level with its
+    // paving; and a sandpit's sand.
+    earth: earth(),
+    earthLayer: earth("verge"),
+    sand: sand(),
     water: water(),
   });
   const materials = createFinishes();
@@ -780,9 +1093,9 @@ export function createCourseSurfaceMaterials(
     topFaces,
     /**
      * Switches the scanned finishes (asphalt, cast and brushed concrete,
-     * kerbs, gravel, turf, lawn, soil, steel, timber, and road paint) to
-     * their scans. Until then (or if the scans never load) they keep the
-     * code-built grain.
+     * kerbs, paving flags, gravel, turf, lawn, soil, earth, sand, steel,
+     * timber, and road paint) to their scans. Until then (or if the scans never load)
+     * they keep the code-built grain.
      */
     useScans(images: CourseSurfaceImages) {
       if (scansUsed) return;
@@ -821,6 +1134,16 @@ export function createCourseSurfaceMaterials(
             top.roughness,
           ]);
           material.setParameter("courseGrime", scan.grime ?? 0);
+        }
+        if (scan.second) {
+          material.setParameter("courseScanSecondAlbedo", textures[scan.second.image].albedo);
+          material.setParameter("courseScanSecondSurface", textures[scan.second.image].surface);
+          material.setParameter("courseScanSecond", [
+            1 / scan.second.metres,
+            scan.second.normal,
+            scan.second.tint,
+            scan.second.roughness,
+          ]);
         }
         material.setParameter("courseScan", [
           1 / scan.metres,

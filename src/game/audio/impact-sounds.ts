@@ -1,11 +1,16 @@
 import { seededRandom } from "./audio-synthesis";
-import type { AudioSurface, ImpactMaterial } from "./race-audio-mapping";
+import {
+  type AudioSurface,
+  getLooseLayers,
+  type ImpactMaterial,
+  type LooseStruck,
+} from "./race-audio-mapping";
 
 /**
  * Impacts by what the kart hit, and landings by what it landed on.
  *
  * Every sound is modal or granular synthesis, rendered once per context into
- * one mono buffer of short segments (about 3 s in total). A contact force
+ * one mono buffer of short segments (about 3.3 s in total). A contact force
  * pulse (a half-sine, shorter for harder pairs) drives banks of inharmonic
  * two-pole resonators, one per vibration mode, each with its own decay.
  * Granular parts (leaves, stones, bubbles) are many tiny damped modes. Each
@@ -37,8 +42,10 @@ const SEGMENTS = [
   ["gravelHeavy", 0.25],
   ["waterLight", 0.12],
   ["waterHeavy", 0.32],
-  // Last, so adding it left every earlier segment's random draws unchanged.
+  // Each new one last, so the earlier segments' random draws stay unchanged.
   ["knock", 0.09],
+  ["clink", 0.13],
+  ["pot", 0.2],
 ] as const;
 type SegmentName = (typeof SEGMENTS)[number][0];
 
@@ -702,6 +709,67 @@ const SYNTH: Record<SegmentName, Synth> = {
     resonate(x, y, sampleRate, damped(kart.shell, 0.5), random);
     resonate(x2, y, sampleRate, damped(kart.plate, 0.2), random);
   },
+  // A 0.4 kg bowl, mug, or plate of glazed stoneware, knocked by something
+  // as hard: the rim's bending modes, each split into a close pair by a
+  // handle or an uneven wall, over the foot's short knock. Stoneware's loss
+  // factor is some ten times glass's, so it clinks and stops.
+  clink(y, sampleRate, random) {
+    const x = zeros(y);
+    pulse(x, sampleRate, 0.0008, 0.00009, 1);
+    // The two rock together once more as they part.
+    pulse(x, sampleRate, 0.006 + random() * 0.002, 0.00012, 0.16);
+    resonate(
+      x,
+      y,
+      sampleRate,
+      table(
+        random,
+        [
+          [760, 0.004, 0.5],
+          [1310, 0.006, 0.4],
+          [2180, 0.021, 0.75],
+          [2236, 0.019, 0.5],
+          [3470, 0.014, 0.5],
+          [4890, 0.011, 0.6],
+          [4985, 0.01, 0.4],
+          [6720, 0.007, 0.35],
+          [8550, 0.005, 0.25],
+          [10900, 0.0035, 0.15],
+        ],
+        0.02,
+      ),
+      random,
+    );
+  },
+  // A 1.2 kg jug, hollow and thicker in the wall: the same modes lower,
+  // with the knock of its belly and of the air inside.
+  pot(y, sampleRate, random) {
+    const x = zeros(y);
+    pulse(x, sampleRate, 0.0008, 0.00016, 1);
+    pulse(x, sampleRate, 0.009 + random() * 0.003, 0.0002, 0.14);
+    resonate(
+      x,
+      y,
+      sampleRate,
+      table(
+        random,
+        [
+          [290, 0.011, 0.45],
+          [540, 0.009, 0.5],
+          [1015, 0.03, 0.8],
+          [1042, 0.028, 0.55],
+          [1690, 0.02, 0.5],
+          [2470, 0.015, 0.55],
+          [2525, 0.014, 0.35],
+          [3680, 0.009, 0.35],
+          [5150, 0.006, 0.22],
+          [7200, 0.004, 0.12],
+        ],
+        0.02,
+      ),
+      random,
+    );
+  },
 };
 
 type Segment = { offset: number; duration: number };
@@ -815,21 +883,24 @@ const KART_CUTOFF: Record<
   Exclude<ImpactMaterial, "metal">,
   [number, number]
 > = {
+  ceramic: [1000, 3500],
   concrete: [1000, 3500],
   soft: [450, 1400],
   wood: [700, 2000],
 };
 // What the struck object lets through: dull on concrete, a soil-backed
-// board duller still, and the leaves of a hedge left bright.
+// board duller still, and the leaves of a hedge and a glaze left bright.
 const STRUCK_CUTOFF: Record<
   Exclude<ImpactMaterial, "metal">,
   [number, number]
 > = {
+  ceramic: [5000, 12000],
   concrete: [1200, 3000],
   soft: [2500, 5000],
   wood: [500, 1200],
 };
 const KART_LEVEL: Record<Exclude<ImpactMaterial, "metal">, number> = {
+  ceramic: 0.6,
   concrete: 0.85,
   soft: 0.35,
   wood: 0.5,
@@ -838,6 +909,7 @@ const STRUCK: Record<
   Exclude<ImpactMaterial, "metal">,
   [SegmentName, number]
 > = {
+  ceramic: ["pot", 0.7],
   concrete: ["concrete", 0.55],
   soft: ["foliage", 0.28],
   wood: ["wood", 0.7],
@@ -955,6 +1027,110 @@ export function playImpactSound(
       level * (material === "soft" ? 0.1 : 0.25) * shake,
     );
   }
+}
+
+// A loose thing's own voice: the segment, the mass it sounds of at its own
+// pitch (kg), and its level. A smaller thing of the same make sounds higher,
+// and shorter, as one over its size, the cube root of its mass.
+const LOOSE_VOICE: Record<ImpactMaterial, [SegmentName, number, number]> = {
+  ceramic: ["clink", 0.4, 0.8],
+  concrete: ["concrete", 5, 0.6],
+  metal: ["drum", 8, 0.7],
+  // Only the low whump of it: no leaves (LOOSE_SOFT_CUTOFF).
+  soft: ["foliage", 0.4, 0.8],
+  wood: ["wood", 4.5, 0.8],
+};
+/** Ceramic from this mass up, kg, is a pot rather than a cup or a plate. */
+const LOOSE_POT_MASS = 0.7;
+const LOOSE_POT_VOICE: [SegmentName, number, number] = ["pot", 1.2, 0.8];
+const LOOSE_SOFT_CUTOFF = 500;
+
+// What a loose thing strikes: the segment, its rate, its level, and what of
+// it is let through, Hz. A table's planks and a drum's sheet are free to
+// sound, where a nursery's edging boards are bedded in soil.
+const LOOSE_STRUCK: Record<
+  Exclude<NonNullable<LooseStruck>, "soft">,
+  [SegmentName, number, number, number]
+> = {
+  ceramic: ["pot", 1, 0.8, 9000],
+  concrete: ["concrete", 1.2, 0.8, 4500],
+  kart: ["knock", 1.05, 0.8, 2500],
+  metal: ["drum", 1.2, 0.7, 3500],
+  wood: ["wood", 1.3, 0.9, 2600],
+};
+
+export type LooseHitSound = {
+  /** 0–1.3: how loud a thing of its size is, from as far off as it is. */
+  level: number;
+  /** The whole thing's, kg. */
+  mass: number;
+  material: ImpactMaterial;
+  /** A stack of more than one chatters. */
+  pieces: number;
+  /** 0–1: how hard. */
+  strength: number;
+  struck: LooseStruck;
+};
+
+/**
+ * A loose thing hit by a kart, or hitting something itself: the thing's own
+ * voice, and what it struck.
+ */
+export function playLooseSound(
+  context: BaseAudioContext,
+  output: AudioNode,
+  { level, mass, material, pieces, strength, struck }: LooseHitSound,
+  time: number,
+) {
+  const bank = prepareImpactSounds(context);
+  const s = Math.min(1, Math.max(0, strength));
+  const loudness = level * Math.pow(s, 0.85);
+  const layers = getLooseLayers(material, struck);
+  // A harder hit is a shorter contact, and so a brighter one.
+  const filtered = (cutoff: number, gain: number) => {
+    const lowpass = context.createBiquadFilter();
+    lowpass.type = "lowpass";
+    lowpass.Q.setValueAtTime(0, time);
+    lowpass.frequency.setValueAtTime(cutoff * (0.45 + 0.55 * s), time);
+    lowpass.connect(
+      gainInto(context, loudness * gain * between(0.8, 1.1), output, time),
+    );
+    return lowpass;
+  };
+
+  const piece = mass / pieces;
+  const [segment, ownMass, own] =
+    material === "ceramic" && piece >= LOOSE_POT_MASS
+      ? LOOSE_POT_VOICE
+      : LOOSE_VOICE[material];
+  const rate = Math.min(2, Math.max(0.55, Math.cbrt(ownMass / piece)));
+  const voice = filtered(
+    Math.min(layers.brightness, material === "soft" ? LOOSE_SOFT_CUTOFF : Infinity),
+    own * layers.thing,
+  );
+  playSegment(context, bank, segment, voice, time, rate * between(0.95, 1.05));
+  if (pieces > 1) {
+    // The plates above land on the one below.
+    playSegment(
+      context,
+      bank,
+      segment,
+      gainInto(context, 0.55, voice, time),
+      time + between(0.012, 0.03),
+      rate * between(1.04, 1.14),
+    );
+  }
+
+  if (struck === null || struck === "soft" || layers.struck === 0) return;
+  const [surface, surfaceRate, surfaceLevel, cutoff] = LOOSE_STRUCK[struck];
+  playSegment(
+    context,
+    bank,
+    surface,
+    filtered(cutoff, surfaceLevel * layers.struck),
+    time,
+    surfaceRate * between(0.94, 1.06),
+  );
 }
 
 const TIRE_LEVEL: Record<AudioSurface, number> = {

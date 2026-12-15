@@ -8,10 +8,11 @@ import {
   buildHouseRowShell,
   createEmptyKitMeshes,
   createEmptyKitShadow,
-  KIT_FINISHES,
+  mergeKitMeshes,
+  mergeKitShadow,
+  planArchHouse,
   planHouseRow,
   stream,
-  type KitCollider,
   type KitMeshes,
   type KitShadowData,
 } from "./course-building-kit-geometry";
@@ -21,12 +22,14 @@ import {
   buildMarketStall,
   buildTurret,
   buildWorkshop,
+  buildYardWall,
   KIT_AWNINGS,
   planHall,
   planLeanTo,
   planMarketStall,
   planTurret,
   planWorkshop,
+  planYardWall,
   type KitAwning,
 } from "./course-building-kit-pieces";
 import { getCourseModelMesh } from "./course-model-meshes";
@@ -48,16 +51,15 @@ export type CourseKitGeometry = {
   blocks: CourseKitBlock[];
   /** Every building's shadow stand-in, as one mesh. */
   standIn: KitShadowData;
-  colliders: Array<{ halfExtents: V; id: string; position: V; yaw: number }>;
 };
 
-type Built = { meshes: KitMeshes; colliders: KitCollider[]; standIn: KitShadowData };
+type Built = { meshes: KitMeshes; standIn: KitShadowData };
 /**
  * A piece of building work: a house of a row, a row's shell, or a whole
  * smaller piece; or a modelled object, placed about its box's centre by
  * the object's full rotation.
  */
-type Unit = { object: CourseDocument["objects"][number]; build: () => Built; turned?: true };
+type Unit = { object: CourseDocument["objects"][number]; build: () => Built; turned?: true; seed?: number };
 
 /** Stalls nearer than this are neighbours, whose awnings differ. */
 const STALL_NEIGHBOUR = 4;
@@ -98,8 +100,8 @@ let cached:
 
 /**
  * Builds more of a course's kit buildings and modelled objects in place,
- * merged by material and street block, with their shadow stand-ins and
- * colliders (course-trees.ts draws them), a house or piece at a time for up
+ * merged by material and street block, with their shadow stand-ins
+ * (course-trees.ts draws them), a house or piece at a time for up
  * to `budgetMs`, and returns them once every one stands: null until then.
  * Only the last document asked for keeps its progress; callers read the
  * result and never change it.
@@ -107,7 +109,8 @@ let cached:
 export function growCourseKitGeometry(document: CourseDocument, budgetMs: number) {
   if (cached?.document !== document) {
     const objects = document.objects.filter(isDrawnByCourseKit);
-    const key = JSON.stringify(objects);
+    const { mirrorAngle } = document.enclosure;
+    const key = JSON.stringify([mirrorAngle, objects]);
     if (cached?.key === key) {
       cached.document = document;
     } else {
@@ -121,30 +124,23 @@ export function growCourseKitGeometry(document: CourseDocument, budgetMs: number
           units.push({
             object,
             turned: true,
-            build: () => {
-              const { meshes, standIn } = getCourseModelMesh(model);
-              // Each placed object adds its own seed to its mineral finish's code.
-              const seed = Math.min(stream(object.id, "seed")(), 0.998);
-              const mineral = {
-                ...meshes.mineral,
-                uvs1: meshes.mineral.uvs1.map((value, i) => (i % 2 === 0 ? value + seed : value)),
-              };
-              return { meshes: { ...meshes, mineral }, standIn, colliders: [] };
-            },
+            build: () => getCourseModelMesh(model),
+            // Each placed object adds its own seed to its mineral finish's code.
+            seed: Math.min(stream(object.id, "seed")(), 0.998),
           });
           continue;
         }
-        const piece = (build: () => { meshes: KitMeshes; standIn: KitShadowData }) =>
-          units.push({ object, build: () => ({ ...build(), colliders: [] }) });
+        const piece = (build: () => Built) => units.push({ object, build });
         switch (object.kit) {
-          case "house-row": {
-            const plan = planHouseRow(size, object.id);
+          case "house-row":
+          case "arch-house": {
+            const plan = object.kit === "arch-house" ? planArchHouse(size, object.id) : planHouseRow(size, object.id);
             plan.houses.forEach((_, house) =>
               units.push({
                 object,
                 build: () => {
-                  const built = { meshes: createEmptyKitMeshes(), colliders: [], standIn: createEmptyKitShadow() };
-                  buildHouseRowHouse(plan, house, built.meshes, built.colliders);
+                  const built = { meshes: createEmptyKitMeshes(), standIn: createEmptyKitShadow() };
+                  buildHouseRowHouse(plan, house, built.meshes);
                   return built;
                 },
               }),
@@ -152,7 +148,7 @@ export function growCourseKitGeometry(document: CourseDocument, budgetMs: number
             units.push({
               object,
               build: () => {
-                const built = { meshes: createEmptyKitMeshes(), colliders: [], standIn: createEmptyKitShadow() };
+                const built = { meshes: createEmptyKitMeshes(), standIn: createEmptyKitShadow() };
                 buildHouseRowShell(plan, built.meshes, built.standIn);
                 return built;
               },
@@ -166,10 +162,15 @@ export function growCourseKitGeometry(document: CourseDocument, budgetMs: number
             piece(() => buildHall(planHall(size, object.id)));
             break;
           case "turret":
-            piece(() => buildTurret(planTurret(size, object.id)));
+            // Its hand stands where the sun does: overhead, at noon, with the
+            // mirror at 45°, and moving twice as far as the mirror.
+            piece(() => buildTurret(planTurret(size, object.id, ((2 * mirrorAngle - 90) * Math.PI) / 180)));
             break;
           case "lean-to":
             piece(() => buildLeanTo(planLeanTo(size, object.id)));
+            break;
+          case "yard-wall":
+            piece(() => buildYardWall(planYardWall(size, object.id)));
             break;
           case "market-stall": {
             const awning = awnings.get(object.id);
@@ -183,7 +184,7 @@ export function growCourseKitGeometry(document: CourseDocument, budgetMs: number
         key,
         units,
         built: 0,
-        geometry: { blocks: [], standIn: createEmptyKitShadow(), colliders: [] },
+        geometry: { blocks: [], standIn: createEmptyKitShadow() },
       };
     }
   }
@@ -197,8 +198,8 @@ export function growCourseKitGeometry(document: CourseDocument, budgetMs: number
   return cached.built === units.length ? geometry : null;
 }
 
-function addUnit(geometry: CourseKitGeometry, { object, build, turned }: Unit) {
-  const { meshes, colliders, standIn } = build();
+function addUnit(geometry: CourseKitGeometry, { object, build, turned, seed }: Unit) {
+  const { meshes, standIn } = build();
   // The editor can express an upright yaw as (180, 180 - y, 180).
   const right = rotateByEulerAngles(object.transform.rotation, { x: 1, y: 0, z: 0 });
   const angle = Math.atan2(-right.z, right.x);
@@ -235,33 +236,6 @@ function addUnit(geometry: CourseKitGeometry, { object, build, turned }: Unit) {
     block = { key, meshes: createEmptyKitMeshes() };
     geometry.blocks.push(block);
   }
-  for (const finish of KIT_FINISHES) {
-    const source = meshes[finish];
-    const target = block.meshes[finish];
-    const first = target.positions.length / 3;
-    const { positions, normals } = source;
-    for (let i = 0; i < positions.length; i += 3) {
-      target.positions.push(...place(positions[i]!, positions[i + 1]!, positions[i + 2]!));
-      target.normals.push(...turn(normals[i]!, normals[i + 1]!, normals[i + 2]!));
-    }
-    for (const index of source.indices) target.indices.push(first + index);
-    for (const value of source.colors) target.colors.push(value);
-    for (const value of source.uvs) target.uvs.push(value);
-    for (const value of source.uvs1) target.uvs1.push(value);
-  }
-  const shadow = geometry.standIn;
-  const first = shadow.positions.length / 3;
-  for (let i = 0; i < standIn.positions.length; i += 3) {
-    shadow.positions.push(...place(standIn.positions[i]!, standIn.positions[i + 1]!, standIn.positions[i + 2]!));
-    shadow.normals.push(...turn(standIn.normals[i]!, standIn.normals[i + 1]!, standIn.normals[i + 2]!));
-  }
-  for (const index of standIn.indices) shadow.indices.push(first + index);
-  for (const box of colliders) {
-    geometry.colliders.push({
-      halfExtents: box.halfExtents,
-      id: object.id,
-      position: place(...box.center),
-      yaw: (angle * 180) / Math.PI,
-    });
-  }
+  mergeKitMeshes(block.meshes, meshes, place, turn, { seed });
+  mergeKitShadow(geometry.standIn, standIn, place, turn);
 }

@@ -1,16 +1,17 @@
 # Course Interactables System
 
 **Maturity:** Candidate (PR 6.9, 2026-11-08; loose things, PR 8.5.4,
-2026-12-06).
+2026-12-06; shared in rooms, PR 8.6.1, 2026-12-07).
 
 ## Purpose And Scope
 
 How Titan Racers builds course objects that change state during a race, by
-the [course interactables standard](../../game-concepts/course-interactables/README.md)
-on [Ammo constraints](../../tools/playcanvas-ammo/constraints/README.md).
-So far there are two kinds: the hung door (one door, Falls View Park's
-door 4) and loose things (53 on Longeron Crossing, 6 in Falls View
-Park's store room). Read it before adding
+the [course interactables
+standard](../../game-concepts/course-interactables/README.md) on [Ammo
+constraints](../../tools/playcanvas-ammo/constraints/README.md). So far
+there are two kinds: the hung door (Falls View Park's door 4, and the two
+wicket gates of Longeron Crossing's market hall) and loose things (53 on
+Longeron Crossing, 6 in Falls View Park's store room). Read it before adding
 either, or changing how they are built, sound, light, or reset.
 
 ## Source Ownership
@@ -20,29 +21,41 @@ either, or changing how they are built, sound, light, or reset.
 - `src/game/course/course-document.ts`: `door`, `loose`, and `attachedTo`
   (`door` from schema version twelve, `loose` from fourteen; see
   [course data](../course-data/README.md)).
-- `src/game/course/course-loose-types.ts`: the versioned loose types, each
-  a real thing's mass, friction, and restitution.
+- `src/game/course/course-loose-types.ts`: the versioned loose types, each a
+  real thing's mass, friction, and restitution, and beside them what each
+  sounds of (`COURSE_LOOSE_SOUNDS`).
+- `src/game/course/course-moving-models.ts`: the door and loose types drawn
+  as a modelled object in place of their box
+  ([course data](../course-data/README.md)).
 - `src/game/course/course-loose-objects.ts`: `getCourseLooseBodies` (each
   loose thing and its attached parts as one compound body about its center
-  of volume), `CourseLooseWorld` (the bodies' gravity, stops, reset, and
-  poses), and `addCourseLooseObjects`, which frees a built course's loose
+  of volume), `CourseLooseWorld` (the bodies' gravity, stops, hits, reset,
+  and poses), and `addCourseLooseObjects`, which frees a built course's loose
   things.
 - `src/game/course/kart-wheel-pushers.ts`: the kart's tires as solids for
   light loose things.
 - `src/game/course/course-doors.ts`: each door's frame from its document
   (`getCourseDoorFrame`), its hinge and any latch (`CourseDoorJoint`), and
   `addCourseDoors`, which hangs a built course's doors.
-- `src/game/audio/impact-sounds.ts` (`playDoorSound`) and
-  `src/game/audio/race-audio.ts` (`playDoor`): the latch's clack and the
-  stop's thud.
+- `src/game/audio/impact-sounds.ts` (`playDoorSound`, `playLooseSound`)
+  and `src/game/audio/race-audio.ts` (`playDoor`, `playLooseHit`): the
+  latch's clack, the stop's thud, and a loose thing's hit, with the bank's
+  two ceramic sounds (`clink` for cups, bowls, and plates, `pot` for jugs,
+  teapots, and clay pots).
+- `src/game/audio/race-audio-mapping.ts`: how a loose hit mixes the thing
+  with what it struck (`getLooseLayers`), how loud it is for its size and
+  distance, and which hits play (`LooseAudioGate`).
 - `src/components/solo-time-trial-canvas.tsx`: hangs the doors after the
   course and its lamps are built, keeps them out of the static batch, sets
-  their hinge friction from each step's substeps, plays their events, and
-  closes them on Restart and Race again.
+  their hinge friction from each step's substeps, plays their events and
+  the loose things' hits, and closes the doors on Restart and Race again.
 - `src/game/room/room-doors.ts`: when a page applies another's opening;
   `room-rules.ts` keeps each door's first claim, `room-protocol.ts` carries
   the claim (`open`) and the race's openings, and `room-connection.ts`
   resends a claim with the states the room missed (protocol 4).
+- `src/game/room/page-things.ts` and `room-things.ts`: whose each loose
+  thing is in a room (protocol 7,
+  [multiplayer rooms](../multiplayer-rooms/README.md)).
 - `src/game/course/falls-view-park.v16.json`: door 4, its parts, and the
   store room.
 - `src/game/course/longeron-crossing-blockout.ts`: which of Longeron
@@ -78,6 +91,16 @@ either, or changing how they are built, sound, light, or reset.
 - `door.worn-steel@1` is the same leaf held by a worn latch that gives at
   5.5 N·s, about 6 m/s square at its middle. Stored revisions of the course
   still race it.
+- `door.wicket-gate@1` is the market hall's: a 3 kg lath leaf, 0.82 × 0.96 m,
+  on dry strap hinges (0.3 N·m) with no latch. It rests shut, swings
+  outward to a 90° stop, and stays where it is pushed. The leaf has to be
+  that light: a kart at 3 m/s stalled against a 5 kg one. Both gates hang
+  with their hinges at the west end, so a kart racing west that scrapes a
+  hedge meets the free end first and is turned back in along the leaf; hung
+  the other way, the latch post stops it dead. The Speed and Handling karts
+  are sometimes swung round with the leaf, which then stands open.
+- Each door is drawn on its own, outside every batch. One whose type has a
+  model is drawn as it; hung on its left, as its mirror image.
 - Door 4 is the north tunnel's, 1.0 × 2.1 m and 45 mm thick, flush with the
   wall's tunnel face. It hangs on its north edge and opens 90° into the
   store room, to rest by the room's north wall. Its handle on each face,
@@ -120,8 +143,9 @@ either, or changing how they are built, sound, light, or reset.
 - `addCourseLooseObjects` takes each loose thing the builder made as a
   static box (or sphere), strips its static body, and makes it and its
   `attachedTo` parts one dynamic body named for it, with its type's mass.
-  A chair is one body of six parts. Solo races only: in a room the course
-  keeps them static, as built.
+  A chair is one body of six parts. In a solo race every thing is this
+  page's to move; in a room, whoever touches one owns it until it rests
+  ([multiplayer rooms](../multiplayer-rooms/README.md)).
 - A thing of 1.2 kg or less (`LOOSE_LIGHT_MASS`) is light, and the tires
   meet it: 39 of Longeron Crossing's 53 (crockery, shoes, boots, ball,
   cushions, nursery pots, the plastic watering can) and the store room's
@@ -151,7 +175,27 @@ either, or changing how they are built, sound, light, or reset.
   `getPose`/`setPose` read and set a thing's pose from outside, so a room
   can share it.
 - Loose things are drawn through one moving batch group (`course-loose`),
-  like the kart's, outside the static batch. They have no impact sound.
+  like the kart's, outside the static batch: one draw for each finish, all
+  the crockery together in the kit's coat.
+- **Sound.** A thing sounds when the kart hits it, and when it hits
+  anything else after being knocked. Its sound mixes its own material
+  (ceramic, metal, wood, or soft, by type) with what it struck, louder for
+  a bigger thing, full within 3 m of the kart and silent from 15 m. Nothing
+  shatters. No body changes to be heard:
+  - `CourseLooseWorld.contact` reads the contact reports PlayCanvas already
+    makes. A contact that pushes, between things closing at 0.25 m/s or
+    more as the step began, is a hit, so a thing at rest, sliding, or
+    rolling is silent. A point's arm is measured from the thing's center as
+    the physics substep began; from the step's start, a rolling ball would
+    sound as hitting.
+  - A tire's shove has no named contact, so a jolt of over 0.5 m/s that
+    nothing else explains, within 1.5 m of the kart, is the kart's.
+  - Each thing sounds at most once in 0.15 s unless hit half as hard again,
+    and all of them at most six times in 0.25 s. The kart's hits on loose
+    things have a gate of their own, so a cup cannot hush a wall hit a
+    moment later.
+  - In a room a page hears the things it moves itself. A thing another
+    racer moves is heard only when this page's kart touches it.
 - **Tires** (`KartWheelPushers`): four dynamic cylinders at the tires'
   true size, axis along the axle, without gravity, that meet only light
   loose things. Before every Bullet substep (a
@@ -176,12 +220,16 @@ either, or changing how they are built, sound, light, or reset.
   six bodies rest where authored, the broom stays asleep beside woken
   neighbors, a walking-pace shove slides it along the wall still leaning,
   a push at its top lays it on the floor, and a reset stands it back up.
+  A hit is heard as a thing lands, not as it rests, slides, or rolls.
+- `tests/loose-audio.spec.ts`: every loose type has a material, the mix
+  with what it struck, loudness by size and distance, and the gate.
 - `tests/longeron-crossing.spec.ts`: the seed's 53 loose bodies.
-- `tests/course-doors.spec.ts`: both door types on the vendored Ammo build
-  in Node: without a latch, the door stays shut at rest and swings wider to
-  harder hits; with one, a turned door hangs closed, the latch's strength at
-  1–8 substeps, a push and a hit near the hinge, the stop, a reset, and
-  another page's opening, swinging or at rest.
+- `tests/course-doors.spec.ts`: the door types on the vendored Ammo build in
+  Node: the wicket gate rests shut until a kart at 3 m/s or more swings it
+  wide enough to drive through; without a latch, the door stays shut at rest
+  and swings wider to harder hits; with one, a turned door hangs closed, the
+  latch's strength at 1–8 substeps, a push and a hit near the hinge, the
+  stop, a reset, and another page's opening, swinging or at rest.
 - `tests/course-document.spec.ts`: the schema's door, lamp, and part rules.
 - `tests/home.spec.ts` ("opens tunnel door 4 to a hard hit"): a kart driven
   into door 4 in a race opens it and lights the store room.
@@ -202,8 +250,10 @@ either, or changing how they are built, sound, light, or reset.
   asleep. Woken without being knocked over, it creeps along the wall, about
   1 mm/s for up to half a minute before it sleeps again, as measured once
   by hand ([why](../../tools/playcanvas-ammo/README.md#known-limitations)).
-- Door 4 meets only karts, so a loose thing shoved into it passes into the
-  leaf, and one shoved hard enough can leave the store room through the
+- Every door's stop thuds alike, loud by its swing's speed and not its
+  leaf's weight, so a wicket gate thuds as a steel door does.
+- A door meets only karts, so a loose thing shoved into door 4 passes into
+  the leaf, and one shoved hard enough can leave the store room through the
   doorway into the tunnel, where it stays until the race restarts.
 
 - A ghost drives through a closed door, and an opponent in a room is drawn
@@ -213,8 +263,6 @@ either, or changing how they are built, sound, light, or reset.
   there hides it.
 - The chase camera has little room in the store room and pulls in close.
 - No damage, and no door that opens a route.
-- Loose things are solo only until rooms share them (PR 8.6.1); a room
-  races them fixed.
 - A toy wagon shoved about 6 m, to the foot of Longeron Crossing's yard
   ramp, blocks the line there until the race restarts.
 - A tire meets a light thing as a smooth, unspinning cylinder; heavy

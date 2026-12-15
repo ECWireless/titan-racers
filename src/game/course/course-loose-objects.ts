@@ -1,5 +1,6 @@
 import * as pc from "playcanvas";
 
+import { getContactObjectId } from "../audio/race-audio-mapping";
 import { PHYSICS_GROUP, PHYSICS_MASK } from "../physics/collision-groups";
 import {
   type CourseDocument,
@@ -254,6 +255,38 @@ export const COURSE_LOOSE_FALL_LIMIT = 5;
  * meets only the kart's body.
  */
 export const LOOSE_LIGHT_MASS = 1.2;
+/**
+ * A hit on a thing is heard from this closing speed, m/s: a 3 mm drop. One
+ * at rest, sliding, or rolling closes on what it touches far slower.
+ */
+const LOOSE_HIT_SPEED = 0.25;
+/**
+ * A change of velocity in one step this large, m/s, which no other hit
+ * explains, is this page's kart: its tires' contacts carry no name. Gravity
+ * gives a sixth of it, and a light thing shoved at walking pace takes twice it.
+ */
+const LOOSE_JOLT_SPEED = 0.5;
+
+/** What a thing met, for its sound: the entity its contact names, and how a rival's box moves. */
+type CourseLooseMet = { name: string; velocity?: Vec3 };
+/** One contact point of a substep, as PlayCanvas reports it: its normal points from b toward a. */
+type CourseLooseContact = {
+  a: CourseLooseMet;
+  b: CourseLooseMet;
+  impulse: number;
+  normal: Vec3;
+  pointA: Vec3;
+};
+/**
+ * One thing's hardest hit in a step, by index, at its closing speed (m/s):
+ * on a fixed solid, the ground, or a rival's box; on another thing at least
+ * as heavy ("loose"); or by this page's kart, told by its jolt ("kart").
+ */
+type CourseLooseHit = (
+  index: number,
+  speed: number,
+  met: CourseLooseMet | "loose" | "kart",
+) => void;
 
 /**
  * Loose things as Ammo bodies in a dynamics world. Each takes the course's
@@ -272,6 +305,8 @@ export class CourseLooseWorld {
     light: boolean;
     role: CourseLooseRole;
     source: CourseLooseBody;
+    /** Awake as the last step began: `before` holds its motion. */
+    stirred: boolean;
     /** Out of the world, under the fall limit, until put back. */
     stopped: boolean;
   }>;
@@ -284,6 +319,14 @@ export class CourseLooseWorld {
   private stale = true;
   /** This page's kart and tires pass through every thing (a room's finisher). */
   private kartPasses = false;
+  /** Each thing's center, velocity, and spin as the step began, xyz each; still if asleep. */
+  private readonly before: Float64Array;
+  /** Something was awake as the step began, so things may hit things. */
+  private stirring = false;
+  /** Each thing's hardest hit this step: its speed, what it met, and that one's rank. */
+  private readonly hitSpeeds: Float64Array;
+  private readonly hitMet: Array<CourseLooseMet | "loose" | null>;
+  private readonly hitRanks: Float64Array;
 
   constructor(
     private readonly ammo: AmmoLooseApi,
@@ -292,6 +335,10 @@ export class CourseLooseWorld {
     private readonly field: () => CourseLooseField,
     /** Under this height, a thing has left the world. */
     private readonly fallLimit: number,
+    /** How long the physics substep now running is, s: a step may be cut into several. */
+    private readonly substep: () => number,
+    /** Of ground pieces that overlap, by name, the highest is what shows, and sounds. */
+    private readonly rank: (name: string) => number = () => 0,
   ) {
     this.vector = new ammo.btVector3(0, 0, 0);
     this.transform = new ammo.btTransform();
@@ -299,6 +346,10 @@ export class CourseLooseWorld {
     this.turn = new ammo.btQuaternion(0, 0, 0, 1) as typeof this.turn;
     this.bodies = bodies.map((source) => this.build(source));
     this.index = new Map(bodies.map(({ id }, at) => [id, at]));
+    this.before = new Float64Array(9 * bodies.length);
+    this.hitSpeeds = new Float64Array(bodies.length);
+    this.hitMet = bodies.map(() => null);
+    this.hitRanks = new Float64Array(bodies.length);
     this.reset();
   }
 
@@ -423,16 +474,39 @@ export class CourseLooseWorld {
     const field = this.field();
     const all = this.stale;
     this.stale = false;
-    for (const { body, role, source, stopped } of this.bodies) {
-      // A rival's thing is placed each step, and falls on its owner's page.
-      if (stopped || role === "theirs" || (!all && !body.isActive())) continue;
+    this.stirring = false;
+    const { before } = this;
+    for (let at = 0; at < this.bodies.length; at += 1) {
+      const entry = this.bodies[at]!;
+      const { body, role, source, stopped } = entry;
+      const awake = !stopped && body.isActive();
+      const b = 9 * at;
+      if (awake) {
+        this.stirring = entry.stirred = true;
+        const v = body.getLinearVelocity();
+        before[b + 3] = v.x();
+        before[b + 4] = v.y();
+        before[b + 5] = v.z();
+        const w = body.getAngularVelocity();
+        before[b + 6] = w.x();
+        before[b + 7] = w.y();
+        before[b + 8] = w.z();
+      } else {
+        if (entry.stirred) before.fill(0, b + 3, b + 9);
+        entry.stirred = false;
+        if (stopped || !all) continue;
+      }
       const origin = body.getWorldTransform().getOrigin();
-      const g = field.gravity({ x: origin.x(), y: origin.y(), z: origin.z() });
+      before[b] = origin.x();
+      before[b + 1] = origin.y();
+      before[b + 2] = origin.z();
+      // A rival's thing is placed each step, and falls on its owner's page.
+      if (role === "theirs") continue;
+      const g = field.gravity({ x: before[b]!, y: before[b + 1]!, z: before[b + 2]! });
       this.vector.setValue(g.x, g.y, g.z);
       body.setGravity(this.vector);
-      if (!body.isActive()) continue;
-      const v = body.getLinearVelocity();
-      const c = field.coriolis({ x: v.x(), y: v.y(), z: v.z() });
+      if (!awake) continue;
+      const c = field.coriolis({ x: before[b + 3]!, y: before[b + 4]!, z: before[b + 5]! });
       const { mass } = source.type;
       this.vector.setValue(c.x * mass, c.y * mass, c.z * mass);
       body.applyCentralForce(this.vector);
@@ -442,17 +516,110 @@ export class CourseLooseWorld {
   /**
    * After each fixed step: a thing that has fallen out of the world stops
    * where it is, taken out of the world. Calls `moved` with each thing that
-   * may have moved, and its body's pose.
+   * may have moved, and its body's pose, and `hit` with each one's hardest
+   * hit.
    */
-  afterStep(moved?: (index: number, pose: CourseLoosePose) => void) {
+  afterStep(moved?: (index: number, pose: CourseLoosePose) => void, hit?: CourseLooseHit) {
     this.bodies.forEach((entry, at) => {
+      const met = this.hitMet[at];
+      const speed = this.hitSpeeds[at]!;
+      if (speed > 0) {
+        this.hitMet[at] = null;
+        this.hitSpeeds[at] = 0;
+      }
       if (entry.stopped || !entry.body.isActive()) return;
       const pose = this.readPose(entry.body);
+      const jolt = speed > 0 || !hit ? 0 : this.jolt(at);
       if (pose.position.y < this.fallLimit) {
         this.stop(entry);
       }
       moved?.(at, pose);
+      if (met) hit?.(at, speed, met);
+      else if (jolt > LOOSE_JOLT_SPEED) hit?.(at, jolt, "kart");
     });
+  }
+
+  /**
+   * How fast a point of a thing, by index, moved along `normal` (m/s) as
+   * the step began, before the step's hits changed it. The point is one a
+   * substep just met, so its arm is from the thing's center as that substep
+   * began: from where the step began, a rolling thing's spin over the way
+   * it has since gone would read as closing. (The race reads the kart's
+   * own contacts once a step, so for those the arm is exact only for the
+   * last substep: a thing already spinning can sound a little hard.) Index
+   * -1 is what is no thing: a rival's box moves as it was placed, and all
+   * else counts as fixed (this page's kart too, whose hits the race hears
+   * from its own contacts and from a jolt nothing else explains).
+   */
+  speedAlong(index: number, point: Vec3, normal: Vec3, met?: CourseLooseMet) {
+    if (index < 0) {
+      const v = met?.velocity;
+      return v ? v.x * normal.x + v.y * normal.y + v.z * normal.z : 0;
+    }
+    const { before } = this;
+    const b = 9 * index;
+    const { body } = this.bodies[index]!;
+    const center = body.getWorldTransform().getOrigin();
+    const moving = body.getLinearVelocity();
+    const substep = this.substep();
+    const x = point.x - center.x() + moving.x() * substep;
+    const y = point.y - center.y() + moving.y() * substep;
+    const z = point.z - center.z() + moving.z() * substep;
+    const wx = before[b + 6]!;
+    const wy = before[b + 7]!;
+    const wz = before[b + 8]!;
+    return (
+      (before[b + 3]! + wy * z - wz * y) * normal.x +
+      (before[b + 4]! + wz * x - wx * z) * normal.y +
+      (before[b + 5]! + wx * y - wy * x) * normal.z
+    );
+  }
+
+  /**
+   * Hears one contact point: a thing closing on what it touched as the step
+   * began is a hit. One with no push is only near, and with every thing
+   * asleep as the step began, only the kart can have hit one (afterStep).
+   */
+  readonly contact = ({ a, b, impulse, normal, pointA }: CourseLooseContact) => {
+    if (!this.stirring || !(impulse > 0)) return;
+    const first = this.index.get(a.name) ?? -1;
+    const second = this.index.get(b.name) ?? -1;
+    if (first < 0 && second < 0) return;
+    const speed =
+      this.speedAlong(second, pointA, normal, b) - this.speedAlong(first, pointA, normal, a);
+    if (speed < LOOSE_HIT_SPEED) return;
+    if (first < 0 || second < 0) {
+      const met = first < 0 ? a : b;
+      this.hear(Math.max(first, second), speed, met, this.rank(met.name));
+      return;
+    }
+    // Between two things, it is the lighter one's, and explains the jolt
+    // of the heavier.
+    const { bodies, hitSpeeds } = this;
+    const heavier = bodies[first]!.source.type.mass > bodies[second]!.source.type.mass;
+    const other = heavier ? first : second;
+    hitSpeeds[other] = Math.max(hitSpeeds[other]!, Number.MIN_VALUE);
+    this.hear(heavier ? second : first, speed, "loose", 0);
+  };
+
+  /** Keeps a thing's hardest hit; of hits about as hard, the one on what ranks highest. */
+  private hear(at: number, speed: number, met: CourseLooseMet | "loose", rank: number) {
+    const hardest = this.hitSpeeds[at]!;
+    if (speed <= 0.8 * hardest || (speed <= 1.25 * hardest && rank <= this.hitRanks[at]!)) return;
+    this.hitSpeeds[at] = speed;
+    this.hitMet[at] = met;
+    this.hitRanks[at] = rank;
+  }
+
+  /** How much the step just run changed a thing's velocity, m/s. */
+  private jolt(at: number) {
+    const v = this.bodies[at]!.body.getLinearVelocity();
+    const b = 9 * at;
+    return Math.hypot(
+      v.x() - this.before[b + 3]!,
+      v.y() - this.before[b + 4]!,
+      v.z() - this.before[b + 5]!,
+    );
   }
 
   /** A thing's body's pose, by index, for drawing it. */
@@ -560,7 +727,7 @@ export class CourseLooseWorld {
       : PHYSICS_GROUP.looseObject;
     const mask = light ? PHYSICS_MASK.looseLight : PHYSICS_MASK.looseObject;
     this.world.addRigidBody(body, group, mask);
-    return { allocations, body, group, mask, light, role: "rest" as CourseLooseRole, source, stopped: false };
+    return { allocations, body, group, mask, light, role: "rest" as CourseLooseRole, source, stirred: false, stopped: false };
   }
 
   /** What a thing meets, by its role. At rest, it is what it meets in a solo race. */
@@ -647,6 +814,9 @@ const DISABLE_DEACTIVATION = 4;
  */
 const RIVAL_BOX_MASS = 1_000;
 
+/** What a thing's contact with a rival's box names. */
+export const COURSE_LOOSE_RIVAL = "course-loose-rival";
+
 /**
  * In a room, another kart's contact box where it is drawn on this page:
  * only this page's own moving things meet it, so they bounce off a rival
@@ -660,6 +830,8 @@ export class CourseLooseRivalBox {
   private readonly origin: InstanceType<AmmoLooseApi["btVector3"]>;
   private readonly turn: { setValue(x: number, y: number, z: number, w: number): void };
   private readonly vector: InstanceType<AmmoLooseApi["btVector3"]>;
+  /** What names its contacts (addCourseLooseObjects), and how it moves. */
+  private readonly entity = { name: COURSE_LOOSE_RIVAL, velocity: { x: 0, y: 0, z: 0 } };
   private inWorld = false;
 
   constructor(
@@ -681,6 +853,7 @@ export class CourseLooseRivalBox {
       zero,
     );
     this.body = new ammo.btRigidBody(info);
+    (this.body as AmmoLooseBody & { entity?: object }).entity = this.entity;
     ammo.destroy(info);
     ammo.destroy(zero);
     this.allocations.push(shape);
@@ -715,6 +888,9 @@ export class CourseLooseRivalBox {
     this.vector.setValue(velocity.x, velocity.y, velocity.z);
     this.body.setLinearVelocity(this.vector);
     this.body.setInterpolationLinearVelocity(this.vector);
+    this.entity.velocity.x = velocity.x;
+    this.entity.velocity.y = velocity.y;
+    this.entity.velocity.z = velocity.z;
   }
 
   /** Out of the world, while its rival isn't drawn or is see-through. */
@@ -777,9 +953,12 @@ export type CourseLooseObjects = {
   beforeStep(): void;
   /**
    * After each fixed step of `seconds`: stops things out of the world, draws
-   * them where they are, and calls `moved` with the index of each awake one.
+   * them where they are, and calls `moved` with the index of each awake one,
+   * and `hit` with each one's hardest hit.
    */
-  afterStep(seconds?: number, moved?: (index: number) => void): void;
+  afterStep(seconds?: number, moved?: (index: number) => void, hit?: CourseLooseHit): void;
+  /** See CourseLooseWorld.speedAlong. */
+  speedAlong(index: number, point: Vec3, normal: Vec3): number;
   /** Every thing where it was authored, asleep: a race's start. */
   reset(): void;
   describe(): ReturnType<CourseLooseWorld["describe"]>;
@@ -823,17 +1002,25 @@ export function addCourseLooseObjects(
     });
     return root;
   });
+  // Of overlapping ground pieces, the later authored shows.
+  const authoredOrder = new Map(document.objects.map(({ id }, at) => [id, at]));
   const loose = new CourseLooseWorld(
     ammo,
     world,
     bodies,
     field,
     getCourseLowestGround(document) - COURSE_LOOSE_FALL_LIMIT,
+    () => app.systems.rigidbody!.fixedTimeStep,
+    (name) => authoredOrder.get(getContactObjectId(name)) ?? -1,
   );
   // PlayCanvas names a contact by its body's entity, as it does its own.
   bodies.forEach(({ id }, at) => {
     (loose.body(id) as AmmoLooseBody & { entity?: pc.Entity }).entity = roots[at];
   });
+  // PlayCanvas reports every contact point of every substep, for the kart's
+  // collision observer; the things' own are heard from the same reports.
+  const onContact = loose.contact as (contact: pc.SingleContactResult) => void;
+  app.systems.rigidbody!.on("contact", onContact);
   // Things easing to where a room's record put them: how far off each is
   // drawn, fading out.
   const eases = new Map<number, { offset: Vec3; turn: Quaternion; left: number }>();
@@ -901,9 +1088,10 @@ export function addCourseLooseObjects(
     movingIds,
     roots,
     beforeStep: () => loose.beforeStep(),
-    afterStep(seconds = 0, onMoved) {
+    speedAlong: (index, point, normal) => loose.speedAlong(index, point, normal),
+    afterStep(seconds = 0, onMoved, onHit) {
       moved = onMoved;
-      loose.afterStep(drawMoved);
+      loose.afterStep(drawMoved, onHit);
       moved = undefined;
       if (eases.size === 0) return;
       for (const [at, ease] of eases) {
@@ -918,6 +1106,9 @@ export function addCourseLooseObjects(
       drawAll();
     },
     describe: () => loose.describe(),
-    destroy: () => loose.destroy(),
+    destroy() {
+      app.systems.rigidbody?.off("contact", onContact);
+      loose.destroy();
+    },
   };
 }

@@ -1,38 +1,62 @@
 // The modelled objects' meshes, decoded from their files' whole numbers into
 // the kit's mesh data, once per model, about the box's centre in its own
-// frame (blender/ writes them; see course-models.ts).
+// frame (blender/ writes them; see course-models.ts). The files are large, so
+// a course that draws them loads them first (course-model-mesh-files.ts).
 import {
   createEmptyKitMeshes,
   type KitMeshes,
   type KitShadowData,
 } from "./course-building-kit-geometry";
+import { isDrawnByCourseKit, type CourseDocument } from "./course-document";
 import type { CourseModel } from "./course-models";
-import appleBasketJson from "./model-meshes/apple-basket.json";
-import ladderJson from "./model-meshes/ladder.json";
-import sackJson from "./model-meshes/sack.json";
+import { getCourseMovingModel } from "./course-moving-models";
 
-type EncodedMesh = { positions: number[]; normals: number[]; colors: number[]; uvs: number[]; uvs1: number[]; indices: number[] };
-type ModelMeshFile = {
-  model: string;
-  size: number[];
-  triangles: number;
-  pieces: { mineral?: EncodedMesh; coat?: EncodedMesh };
-  standIn: { positions: number[]; normals: number[]; indices: number[] };
-};
+let files: typeof import("./course-model-mesh-files").COURSE_MODEL_MESH_FILES | undefined;
+let loading: Promise<void> | undefined;
 
-const COURSE_MODEL_MESH_FILES: Record<CourseModel, ModelMeshFile> = {
-  sack: sackJson,
-  "apple-basket": appleBasketJson,
-  ladder: ladderJson,
-};
+/**
+ * Loads the mesh files once per page. Rejects if they fail to load; the next
+ * call asks again, though a production bundle may give the same failure
+ * until the page reloads.
+ */
+export function loadCourseModelMeshes() {
+  loading ??= import("./course-model-mesh-files").then(
+    (module) => {
+      files = module.COURSE_MODEL_MESH_FILES;
+    },
+    (error: unknown) => {
+      loading = undefined;
+      throw error;
+    },
+  );
+  return loading;
+}
+
+/** Whether `getCourseModelMesh` can be called. */
+export function areCourseModelMeshesLoaded() {
+  return files !== undefined;
+}
+
+/**
+ * Whether drawing a course takes the mesh files: it has a piece of the
+ * building kit (a stall's goods and a hall's posts are modelled), a modelled
+ * object, or a loose thing or door drawn as one.
+ */
+export function needsCourseModelMeshes(document: CourseDocument) {
+  return document.objects.some((object) => isDrawnByCourseKit(object) || getCourseMovingModel(object) !== null);
+}
 
 const decoded = new Map<CourseModel, { meshes: KitMeshes; standIn: KitShadowData }>();
 
-/** A model's mesh in metres, by kit finish, with its shadow stand-in; callers never change it. */
+/**
+ * A model's mesh in metres, by kit finish, with its shadow stand-in; callers
+ * never change it. Throws until `loadCourseModelMeshes` has finished.
+ */
 export function getCourseModelMesh(model: CourseModel) {
   let mesh = decoded.get(model);
   if (!mesh) {
-    const file = COURSE_MODEL_MESH_FILES[model];
+    if (!files) throw new Error(`Course model meshes are not loaded: "${model}" was asked for before loadCourseModelMeshes finished`);
+    const file = files[model];
     const meshes = createEmptyKitMeshes();
     for (const finish of ["mineral", "coat"] as const) {
       const source = file.pieces[finish];

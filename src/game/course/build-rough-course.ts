@@ -35,6 +35,9 @@ import {
   getCourseElbowCollisionCylinders,
   getCourseKit,
 } from "./course-kits";
+import { getCourseModelMesh } from "./course-model-meshes";
+import type { CourseModel } from "./course-models";
+import { getCourseMovingModel, isCourseMovingModelMirrored, mirrorCourseModelMesh } from "./course-moving-models";
 import { createCourseSignGeometry, type CourseSignGlyphs } from "./course-sign";
 import {
   createCoursePosterGeometry,
@@ -43,12 +46,16 @@ import {
 import { CourseSurfaceResolver } from "./course-surface-resolver";
 import { getCourseOrchardLane } from "./course-orchard";
 import { createCourseTimberGeometry } from "./course-timber";
+import { createKitMesh } from "./course-trees";
 import {
   createCourseWaterSurfaceGeometry,
   isCourseWater,
 } from "./course-water";
 import {
+  COURSE_FLAG_SIZE,
   drawsCourseAsphaltUnlayered,
+  drawsCourseFlags,
+  drawsCourseGroundTopOnly,
   drawsCourseGrassUnlayered,
   drawsCourseTopFaceOnly,
 } from "./course-visual-policy";
@@ -70,7 +77,16 @@ export type RoughCourseMaterials = Record<
   orchardGrass: pc.StandardMaterial;
   // Solid asphalt decks, which draw with no layer bias.
   baseAsphalt: pc.StandardMaterial;
+  // A village's paved ground, as precast flags (drawsCourseFlags).
+  flags: pc.StandardMaterial;
+  // Soil and earth in a thin layer on the ground, which lies over it. A
+  // solid of the same finish draws with no layer bias, which would pull its
+  // side faces through the walls beside it.
+  mulchLayer: pc.StandardMaterial;
+  earthLayer: pc.StandardMaterial;
 };
+
+const LAYER_FINISHES = { earth: "earthLayer", mulch: "mulchLayer" } as const;
 
 export type CourseTopFaceMeshes = Record<"box" | "cylinder", pc.Mesh>;
 
@@ -80,8 +96,8 @@ export type CourseObjectProjection = ReturnType<typeof projectCourseObject>;
 // attachment so the complete course batch can be committed atomically. A
 // generated mesh replaces the visual primitive: an arc's surface, a timber
 // box or round with its grain laid along it, a bevelled solid, a handwheel, a
-// sign's lettering, a poster's print, a water surface, or the top face of a
-// thin surface layer.
+// sign's lettering, a poster's print, a water surface, a modelled moving
+// thing, or the top face of a thin surface layer.
 type CourseEntityFactory = (
   projection: CourseObjectProjection,
   material: pc.StandardMaterial,
@@ -90,9 +106,10 @@ type CourseEntityFactory = (
 
 /**
  * A generated mesh, and whether it casts as its primitive would: a solid's
- * does; a thin layer's top face, a water surface, and lettering do not.
+ * does; a thin layer's top face, a water surface, and lettering do not. One
+ * built to its real size (`toSize`) is not scaled by its entity.
  */
-export type CourseObjectMesh = { castShadows: boolean; mesh: pc.Mesh };
+export type CourseObjectMesh = { castShadows: boolean; mesh: pc.Mesh; toSize?: true };
 
 /** Signs' letters and their paint, from the course's finishes. */
 type CourseSignFinishes = {
@@ -115,6 +132,11 @@ type BuildRoughCourseOptions = {
    */
   indoorMaterials?: RoughCourseMaterials | null;
   materials: RoughCourseMaterials;
+  /**
+   * The kit's coat, which modelled moving things (crockery, a gate's leaf)
+   * are drawn in. Without it, each draws as its plain box.
+   */
+  movingCoat?: () => pc.StandardMaterial;
   /** Without them, a poster draws as its plain box. */
   posters?: CoursePosterFinishes;
   /** Without them, a sign draws as its plain box. */
@@ -183,6 +205,7 @@ export function buildRoughCourse(
     includeCollisionFixtures = false,
     indoorMaterials = null,
     materials,
+    movingCoat,
     posters,
     signs,
     topFaces,
@@ -197,6 +220,7 @@ export function buildRoughCourse(
   const stagedEntities: pc.Entity[] = [];
   const objects = selectCourseObjectsForBuild(document, includeCollisionFixtures);
   const surfaceResolver = new CourseSurfaceResolver(objects);
+  const village = document.enclosure.clearing?.setting === "village";
 
   try {
     objects.forEach(
@@ -206,31 +230,39 @@ export function buildRoughCourse(
         const indoors = finishes !== materials;
         const lettered = object.sign !== undefined && signs !== undefined;
         const printed = object.poster !== undefined && posters !== undefined;
-        const generated = createCourseObjectMesh(
-          app.graphicsDevice,
-          object,
-          signs,
-          printed,
-        );
+        const flags = drawsCourseFlags(object, village);
+        const topOnly = drawsCourseTopFaceOnly(object) || drawsCourseGroundTopOnly(object, village);
+        const movingModel = movingCoat ? getCourseMovingModel(object) : null;
+        const generated = movingModel
+          ? createCourseMovingMesh(app.graphicsDevice, movingModel, isCourseMovingModelMirrored(object))
+          : flags
+          ? createCourseFlagsMesh(app.graphicsDevice, object, topOnly)
+          : createCourseObjectMesh(app.graphicsDevice, object, signs, printed);
         let entity: pc.Entity;
         try {
           entity = createEntity(
             projection,
-            printed
+            movingModel
+              ? movingCoat!()
+              : printed
               ? posters.material(object.poster!, indoors)
               : lettered
               ? signs.material(projection.visual.material, indoors)
+              : flags
+              ? finishes.flags
               : drawsCourseGrassUnlayered(object)
                 ? projection.visual.material === "lawn"
                   ? finishes.baseLawn
                   : finishes.baseGround
                 : drawsCourseAsphaltUnlayered(object)
                   ? finishes.baseAsphalt
-                  : finishes[projection.visual.material],
+                  : projection.visual.material in LAYER_FINISHES && drawsCourseTopFaceOnly(object)
+                    ? finishes[LAYER_FINISHES[projection.visual.material as keyof typeof LAYER_FINISHES]]
+                    : finishes[projection.visual.material],
             generated ??
               (object.visual.shape !== "arc" &&
               object.visual.shape !== "sphere" &&
-              drawsCourseTopFaceOnly(object) &&
+              topOnly &&
               topFaces
                 ? { castShadows: false, mesh: topFaces[object.visual.shape] }
                 : undefined),
@@ -259,8 +291,9 @@ export function buildRoughCourse(
         // keeps their unseen selection boxes.
         if (object.bicycle || object.park) entity.enabled = false;
         // A building of the kit draws with them too, but keeps its box's
-        // collision: only its box's visual goes. So does a modelled object.
-        if (isDrawnByCourseKit(object)) {
+        // collision: only its box's visual goes. So does a modelled object,
+        // and a part, which a kit piece or modelled object draws whole.
+        if (isDrawnByCourseKit(object) || object.part) {
           const visual = entity.render ?? entity.model;
           if (visual) visual.enabled = false;
         }
@@ -337,7 +370,7 @@ function configureCourseEntity(
   entity.setPosition(toVec3(projection.transform.position));
   entity.setEulerAngles(toVec3(projection.transform.rotation));
   // An arc's mesh is built to size.
-  if (visual.shape !== "arc") entity.setLocalScale(toVec3(visual.scale));
+  if (visual.shape !== "arc" && !generated?.toSize) entity.setLocalScale(toVec3(visual.scale));
 
   const collision = projection.collision;
   const physics = projection.physics;
@@ -499,6 +532,100 @@ function createCourseObjectMesh(
   // A hedge draws its dark core; course-trees.ts covers it in boughs.
   if (isCourseHedge(object)) return solid(createCourseHedgeCoreGeometry(visual.scale));
   return undefined;
+}
+
+/**
+ * A modelled moving thing's mesh, in meters about its box's center. It is
+ * built to size because the moving batch that draws loose things turns their
+ * normals by their entities' matrices as they are, which a squashed one
+ * would bend. It casts its own shadow, since the kit's shadow stand-in is
+ * fixed in place. `mirrored` draws its mirror image (a door hung on its
+ * left).
+ */
+function createCourseMovingMesh(device: pc.GraphicsDevice, model: CourseModel, mirrored = false): CourseObjectMesh {
+  const { coat } = getCourseModelMesh(model).meshes;
+  return { castShadows: true, mesh: createKitMesh(device, mirrored ? mirrorCourseModelMesh(coat) : coat), toSize: true };
+}
+
+// A unit box's faces: each outward normal, then two edges whose cross
+// product it is, so its triangles wind outward.
+const BOX_FACES = [
+  [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+  [[-1, 0, 0], [0, 0, 1], [0, 1, 0]],
+  [[0, 1, 0], [0, 0, 1], [1, 0, 0]],
+  [[0, -1, 0], [1, 0, 0], [0, 0, 1]],
+  [[0, 0, 1], [1, 0, 0], [0, 1, 0]],
+  [[0, 0, -1], [0, 1, 0], [1, 0, 0]],
+] as const;
+
+type Vector3 = { x: number; y: number; z: number };
+
+/**
+ * A flagged box, unit-sized for its entity to scale: the whole box, or its
+ * top face alone (`topOnly`: a thin layer, `strip`, or a slab set in the
+ * ground). Its first UVs are the flags' own
+ * coordinates in meters, along the rows and across them, anchored to the
+ * world so neighboring pieces stay continuous; its second, the rows'
+ * direction on the ground (world x, z). A solid slab's rows run along its
+ * own x, so a cut grid of ground stays one pavement; a strip's along its
+ * longer side, with whole flags at its edge, as a footway is laid.
+ */
+export function getCourseFlagsGeometry(
+  transform: { position: Vector3; rotation: Vector3 },
+  scale: Vector3,
+  strip: boolean,
+  topOnly = strip,
+) {
+  const yaw = (transform.rotation.y * Math.PI) / 180;
+  const cos = Math.cos(yaw);
+  const sin = Math.sin(yaw);
+  // A turn about y takes the object's +x to (cos, -sin) and +z to (sin, cos).
+  const rows = strip && scale.z > scale.x ? { x: sin, z: cos } : { x: cos, z: -sin };
+  const flagAt = (x: number, z: number) => {
+    const worldX = transform.position.x + x * scale.x * cos + z * scale.z * sin;
+    const worldZ = transform.position.z - x * scale.x * sin + z * scale.z * cos;
+    return [worldX * rows.x + worldZ * rows.z, worldZ * rows.x - worldX * rows.z];
+  };
+  let offset = 0;
+  if (strip) {
+    const edge = Math.min(
+      ...[[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]].map(([x, z]) => flagAt(x!, z!)[1]!),
+    );
+    offset = (((-edge) % COURSE_FLAG_SIZE) + COURSE_FLAG_SIZE) % COURSE_FLAG_SIZE;
+  }
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const rowUvs: number[] = [];
+  const indices: number[] = [];
+  for (const [normal, a, b] of topOnly ? [BOX_FACES[2]] : BOX_FACES) {
+    const base = positions.length / 3;
+    for (const [sa, sb] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
+      const corner = [0, 1, 2].map((axis) => (normal[axis]! + sa * a[axis]! + sb * b[axis]!) / 2);
+      positions.push(...corner);
+      normals.push(...normal);
+      const [along, across] = flagAt(corner[0]!, corner[2]!);
+      uvs.push(along!, across! + offset);
+      rowUvs.push(rows.x, rows.z);
+    }
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+  return { indices, normals, positions, rowUvs, uvs };
+}
+
+/** A flagged object's mesh; its mesh instance frees it on destroy. */
+function createCourseFlagsMesh(device: pc.GraphicsDevice, object: CourseObject, topOnly: boolean): CourseObjectMesh {
+  if (object.visual.shape !== "box") throw new Error("Flags are laid on boxes");
+  const geometry = getCourseFlagsGeometry(object.transform, object.visual.scale, drawsCourseTopFaceOnly(object), topOnly);
+  const mesh = new pc.Mesh(device);
+  mesh.setPositions(geometry.positions);
+  mesh.setNormals(geometry.normals);
+  mesh.setUvs(0, geometry.uvs);
+  mesh.setUvs(1, geometry.rowUvs);
+  mesh.setIndices(geometry.indices);
+  mesh.update();
+  // A slab casts as its primitive would; a lone top face does not.
+  return { castShadows: !topOnly, mesh };
 }
 
 // The engine primitives' streams (positions, normals, two UV sets), so the

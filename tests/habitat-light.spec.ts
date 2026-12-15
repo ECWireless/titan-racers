@@ -163,7 +163,7 @@ test("only the ground inside a village's footprint is the village's, at every he
       const length = Math.hypot(ray.x, ray.y, ray.z);
       return light.radiance({ x: ray.x / length, y: ray.y / length, z: ray.z / length });
     };
-    // Either side of the footprint's edges (x -25 to 170, z -20 to 70),
+    // Either side of the footprint's edges (x -31.6 to 170, z -20 to 70),
     // all inside the clearing's lawn.
     const probes: Array<[[number, number], [number, number]]> = [
       [[160, 0], [185, 0]],
