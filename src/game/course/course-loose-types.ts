@@ -1,3 +1,5 @@
+import type { ImpactMaterial } from "../audio/race-audio-mapping";
+
 /** A loose thing's build: what it weighs and how it meets what it touches. */
 export type CourseLooseType = {
   /** Sliding friction, combined with the surface's as Bullet does. */
@@ -25,9 +27,7 @@ const solid = (mass: number, friction: number, restitution: number) => ({
 // True weights: a light thing flies because it is light, never because it
 // was lightened. A published type version never changes; new values are a
 // new version.
-const COURSE_LOOSE_TYPES: Readonly<
-  Record<string, Readonly<Record<number, CourseLooseType>>>
-> = {
+const COURSE_LOOSE_TYPES = {
   // A grown-up's leather shoe, 28 cm long, rubber-soled.
   "loose.shoe": { 1: solid(0.35, 0.7, 0.2) },
   // A rubber garden boot, 30 cm tall.
@@ -89,14 +89,60 @@ const COURSE_LOOSE_TYPES: Readonly<
   // (0.5 kg) of stiff plastic bristles (0.15 kg). It leans on a wall by the
   // friction of its bristles on the floor.
   "loose.yard-broom": { 1: solid(1.1, 0.5, 0.1) },
+} satisfies Record<string, Record<number, CourseLooseType>>;
+
+/** What a loose thing sounds of, and how many like pieces it is stacked from. */
+export type CourseLooseSound = { material: ImpactMaterial; pieces: number };
+
+const sound = (material: ImpactMaterial, pieces = 1): CourseLooseSound => ({
+  material,
+  pieces,
+});
+
+// How each type sounds, whatever its version.
+const COURSE_LOOSE_SOUNDS: Record<keyof typeof COURSE_LOOSE_TYPES, CourseLooseSound> = {
+  "loose.shoe": sound("soft"),
+  "loose.boot": sound("soft"),
+  "loose.ball": sound("soft"),
+  "loose.cushion": sound("soft"),
+  // Thin plastic has no ring of its own: a dull pat.
+  "loose.nursery-pot": sound("soft"),
+  "loose.clay-pot-small": sound("ceramic"),
+  "loose.clay-pot-medium": sound("ceramic"),
+  "loose.clay-pot-wide": sound("ceramic"),
+  "loose.watering-can": sound("soft"),
+  "loose.toy-wagon": sound("metal"),
+  "loose.toy-box": sound("wood"),
+  "loose.chair": sound("wood"),
+  "loose.cup": sound("ceramic"),
+  "loose.bowl": sound("ceramic"),
+  "loose.jug": sound("ceramic"),
+  "loose.teapot": sound("ceramic"),
+  "loose.plates-2": sound("ceramic", 2),
+  "loose.plates-3": sound("ceramic", 3),
+  "loose.galvanized-watering-can": sound("metal"),
+  "loose.steel-jerrycan": sound("metal"),
+  "loose.apple-crate": sound("wood"),
+  "loose.yard-broom": sound("wood"),
 };
+
+export const COURSE_LOOSE_TYPE_IDS = Object.keys(COURSE_LOOSE_TYPES);
+
+export function getCourseLooseSound(id: string): CourseLooseSound | null {
+  return Object.hasOwn(COURSE_LOOSE_SOUNDS, id)
+    ? COURSE_LOOSE_SOUNDS[id as keyof typeof COURSE_LOOSE_SOUNDS]
+    : null;
+}
 
 export function getCourseLooseType({
   id,
   version,
 }: CourseLooseTypeReference): CourseLooseType | null {
-  const versions = Object.hasOwn(COURSE_LOOSE_TYPES, id)
-    ? COURSE_LOOSE_TYPES[id]
+  const versions: Record<number, CourseLooseType> | undefined = Object.hasOwn(
+    COURSE_LOOSE_TYPES,
+    id,
+  )
+    ? COURSE_LOOSE_TYPES[id as keyof typeof COURSE_LOOSE_TYPES]
     : undefined;
   return versions && Object.hasOwn(versions, version) ? versions[version] : null;
 }

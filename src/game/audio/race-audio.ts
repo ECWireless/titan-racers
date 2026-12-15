@@ -8,7 +8,9 @@ import {
   playDoorSound,
   playImpactSound,
   playLandingSound,
+  playLooseSound,
   prepareImpactSounds,
+  type LooseHitSound,
 } from "./impact-sounds";
 import { createParameterSmoother } from "./audio-synthesis";
 import { createMotorVoice } from "./motor-voice";
@@ -369,6 +371,7 @@ export type RaceAudioDebugState = {
   doors: Array<{ kind: "latch" | "stop"; strength: number }>;
   impacts: Array<{ material: ImpactMaterial; strength: number }>;
   landings: Array<{ strength: number; surface: AudioSurface }>;
+  looseHits: LooseHitSound[];
   motor: MotorAudioState;
   /** Sound effects are switched off, so the context stays suspended. */
   muted: boolean;
@@ -395,6 +398,8 @@ export type RaceAudio = {
   playDoor: (kind: "latch" | "stop", strength: number) => void;
   playImpact: (strength: number, material: ImpactMaterial) => void;
   playLanding: (strength: number, surface: AudioSurface) => void;
+  /** The kart hits a loose thing, or one it has knocked hits something. */
+  playLooseHit: (hit: LooseHitSound) => void;
   /**
    * Builds the tire voices, renders the impact and landing sounds (tens of
    * ms each), starts the recordings downloading, and lets the context run.
@@ -559,6 +564,7 @@ export function createRaceAudio(soundOn: boolean): RaceAudio | null {
   const doors: RaceAudioDebugState["doors"] = [];
   const impacts: RaceAudioDebugState["impacts"] = [];
   const landings: RaceAudioDebugState["landings"] = [];
+  const looseHits: LooseHitSound[] = [];
   let wheels: readonly AudioWheel[] = [];
   // Cues sent while the context is not yet running wait at its frozen clock.
   // Keep only one, so a resume refused until a tap cannot release a pile.
@@ -644,6 +650,7 @@ export function createRaceAudio(soundOn: boolean): RaceAudio | null {
       doors: [...doors],
       impacts: [...impacts],
       landings: [...landings],
+      looseHits: [...looseHits],
       motor,
       muted: !soundEnabled,
       continuousVoices: continuousOpen,
@@ -695,6 +702,11 @@ export function createRaceAudio(soundOn: boolean): RaceAudio | null {
         surface,
         context.currentTime,
       );
+    },
+    playLooseHit(hit) {
+      if (context.state !== "running") return;
+      remember(looseHits, hit);
+      playLooseSound(context, buses.impact, hit, context.currentTime);
     },
     // Unchanged values send nothing, so a resume made inside a gesture is
     // not undone by a suspend on the way to the next state.

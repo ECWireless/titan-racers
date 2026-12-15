@@ -57,10 +57,14 @@ import {
   getAudioWheel,
   getBodyScrapeLevel,
   getContactObjectId,
+  getLooseDistanceLevel,
+  getLooseSizeLevel,
+  getLooseStrength,
   getMotorAudioState,
   getRaceCue,
   ImpactAudioGate,
   LandingAudioDetector,
+  LooseAudioGate,
   getObjectImpactMaterial,
   PARK_IMPACT_MATERIALS,
   resolveImpactMaterial,
@@ -68,6 +72,7 @@ import {
   TIPPED_UPRIGHTNESS,
   type AudioWheel,
   type ImpactMaterial,
+  type LooseStruck,
 } from "@/game/audio/race-audio-mapping";
 import {
   DEFAULT_KART_COLLISION_CONSTRUCTION,
@@ -127,7 +132,11 @@ import {
 import { getHabitatLight } from "@/game/enclosure/habitat-light";
 import { getApprovedEnclosure, sceneLux } from "@/game/enclosure/island-three";
 import { addCourseDoors } from "@/game/course/course-doors";
-import { addCourseLooseObjects } from "@/game/course/course-loose-objects";
+import {
+  addCourseLooseObjects,
+  COURSE_LOOSE_RIVAL,
+} from "@/game/course/course-loose-objects";
+import { getCourseLooseSound, getCourseLooseType } from "@/game/course/course-loose-types";
 import {
   addKartWheelPushers,
   type AmmoKartBody,
@@ -597,6 +606,8 @@ function setTouchJoystickPresentation(
 const ROOM_FINISH_REPEAT_MS = 500;
 /** Opponents further than this from the camera cast no shadow. */
 const OPPONENT_SHADOW_METRES = 40;
+/** A kart's tire can shove a loose thing whose middle is within this of the kart's. */
+const LOOSE_KART_REACH_METRES = 1.5;
 
 type RoomKartStateMessage = Extract<RoomClientMessage, { type: "state" }>;
 
@@ -2478,7 +2489,7 @@ export function SoloTimeTrialCanvas({
         { material: ImpactMaterial; order: number }
       >();
       COURSE_DOCUMENT.objects.forEach((object, order) => {
-        // Loose things have no sound of their own yet.
+        // Loose things sound of themselves (below).
         if (courseLoose?.movingIds.has(object.id)) return;
         // A park piece's colliders are its own (see course-park.ts).
         if (object.park) {
@@ -2502,6 +2513,80 @@ export function SoloTimeTrialCanvas({
       let bodyScrapeLevel = 0;
       let bodyScrapeHard = false;
       const impactAudioGate = new ImpactAudioGate();
+      // The kart's hits on loose things, judged apart: a cup must not hush
+      // the wall hit a moment later.
+      const looseImpactAudioGate = new ImpactAudioGate();
+      // Each loose thing's own sound, in the order of their bodies, whose
+      // contacts carry the things' ids.
+      const looseNames = courseLoose?.ids() ?? [];
+      const looseOrder = new Map(looseNames.map((id, index) => [id, index]));
+      const looseObjects = new Map(
+        COURSE_DOCUMENT.objects.flatMap(({ id, loose }) =>
+          loose ? [[id, loose] as const] : [],
+        ),
+      );
+      const looseSounds = looseNames.map((id) => {
+        const type = looseObjects.get(id)!;
+        const { mass } = getCourseLooseType(type)!;
+        return { ...getCourseLooseSound(type.id)!, mass, size: getLooseSizeLevel(mass) };
+      });
+      const looseAudioGate = new LooseAudioGate(looseSounds.length);
+      // Things this step's kart jolted, by index: how fast, m/s. A tire's
+      // contacts reach no observer, so this is how its hits are heard.
+      const looseJolts = new Map<number, number>();
+      const playLooseHit = (
+        index: number,
+        strength: number,
+        struck: LooseStruck,
+        reach = 1,
+      ) => {
+        const { mass, material, pieces, size } = looseSounds[index]!;
+        raceAudio?.playLooseHit({
+          level: size * reach,
+          mass,
+          material,
+          pieces,
+          strength,
+          struck,
+        });
+      };
+      // A loose thing hits something that is not this kart: heard from where
+      // it is, whatever the race is doing.
+      const hearLooseHit: Parameters<
+        NonNullable<typeof courseLoose>["afterStep"]
+      >[2] = (index, speed, met) => {
+        if (!raceAudio || met === kart) return;
+        const away = courseLoose!.roots[index]!
+          .getPosition()
+          .distance(kart.getPosition());
+        if (met === "kart") {
+          // A jolt nothing explains is the kart's tire only within its
+          // reach: further off, one thing knocked another within the step.
+          if (away < LOOSE_KART_REACH_METRES) looseJolts.set(index, speed);
+          return;
+        }
+        const reach = getLooseDistanceLevel(away);
+        const strength = looseAudioGate.admit(
+          index,
+          speed,
+          reach * looseSounds[index]!.size,
+        );
+        if (strength === null) return;
+        playLooseHit(
+          index,
+          strength,
+          met === "loose"
+            ? null
+            : met.name === COURSE_LOOSE_RIVAL
+              ? "kart"
+              : (resolveImpactMaterial(met.name, solidImpactMaterials) ??
+                // Off the course's objects, the habitat floor is turf.
+                groundImpactMaterials.get(getContactObjectId(met.name))
+                  ?.material ??
+                "soft"),
+          reach,
+        );
+      };
       const landingAudioDetector = new LandingAudioDetector();
       // Objects touched this step and last, swapped each step, so scraping
       // along a wall (even across an arc's boxes) is told from a fresh hit.
@@ -2528,9 +2613,11 @@ export function SoloTimeTrialCanvas({
         const raceState = raceSession.snapshot.state;
         if (raceState === "countdown" || raceState === "recovering") {
           impactAudioGate.reset();
+          looseImpactAudioGate.reset();
           landingAudioDetector.reset();
           touchedObjects.clear();
           previouslyTouchedObjects.clear();
+          looseJolts.clear();
           bodyScrapeLevel = 0;
           return;
         }
@@ -2541,6 +2628,7 @@ export function SoloTimeTrialCanvas({
         const tipped = uprightness < TIPPED_UPRIGHTNESS;
         let groundContact = false;
         impactAudioGate.advance(stepSeconds);
+        looseImpactAudioGate.advance(stepSeconds);
         [previouslyTouchedObjects, touchedObjects] = [
           touchedObjects,
           previouslyTouchedObjects,
@@ -2568,6 +2656,24 @@ export function SoloTimeTrialCanvas({
             continuingMaterial = material;
           }
         };
+        // The same of loose things, each by its index.
+        let freshLooseSpeed = 0;
+        let freshLoose = -1;
+        let continuingLooseSpeed = 0;
+        let continuingLoose = -1;
+        const considerLoose = (loose: number, approachSpeed: number) => {
+          const objectId = looseNames[loose]!;
+          touchedObjects.add(objectId);
+          if (!previouslyTouchedObjects.has(objectId)) {
+            if (approachSpeed > freshLooseSpeed) {
+              freshLooseSpeed = approachSpeed;
+              freshLoose = loose;
+            }
+          } else if (approachSpeed > continuingLooseSpeed) {
+            continuingLooseSpeed = approachSpeed;
+            continuingLoose = loose;
+          }
+        };
         // A tipped kart's ground contacts count as one surface: the topmost
         // authored piece under it, off the course's objects (the habitat
         // floor) turf, hit at the hardest approach among them.
@@ -2576,13 +2682,18 @@ export function SoloTimeTrialCanvas({
         let groundHit: ImpactMaterial = "soft";
         for (const contact of collisionObserver.lastFrame?.contacts ??
           noContacts) {
-          // Loose things have no sound of their own yet, and a kart resting
-          // on a chair or a cushion is not on the ground.
-          if (
-            courseLoose?.movingIds.has(
-              getContactObjectId(contact.otherEntityName),
-            )
-          ) {
+          // A loose thing is hit only as hard as the kart gains on it, and
+          // only if pushed. A kart resting on a chair or a cushion is not on
+          // the ground.
+          const loose = looseOrder.get(contact.otherEntityName);
+          if (loose !== undefined) {
+            if (contact.impulse > 0) {
+              considerLoose(
+                loose,
+                contact.approachSpeed +
+                  courseLoose!.speedAlong(loose, contact.point, contact.normal),
+              );
+            }
             continue;
           }
           const material = resolveImpactMaterial(
@@ -2620,6 +2731,10 @@ export function SoloTimeTrialCanvas({
           // Not a course object id, so it can never merge with one.
           consider("\u0000ground", groundSpeed, groundHit);
         }
+        if (looseJolts.size > 0) {
+          for (const [loose, speed] of looseJolts) considerLoose(loose, speed);
+          looseJolts.clear();
+        }
         // Another kart, chassis plate on chassis plate.
         for (const { id, closingSpeed } of kartTouches) {
           consider(`\u0000kart:${id}`, closingSpeed, "metal");
@@ -2632,6 +2747,21 @@ export function SoloTimeTrialCanvas({
         } else if (continuingMaterial) {
           const harder = impactAudioGate.admit(continuingSpeed, false);
           if (harder !== null) raceAudio.playImpact(harder, continuingMaterial);
+        }
+        if (
+          freshLoose >= 0 &&
+          looseImpactAudioGate.admit(freshLooseSpeed, true) !== null
+        ) {
+          playLooseHit(freshLoose, getLooseStrength(freshLooseSpeed), "kart");
+        } else if (
+          continuingLoose >= 0 &&
+          looseImpactAudioGate.admit(continuingLooseSpeed, false) !== null
+        ) {
+          playLooseHit(
+            continuingLoose,
+            getLooseStrength(continuingLooseSpeed),
+            "kart",
+          );
         }
 
         const velocity = kart.rigidbody?.linearVelocity;
@@ -4236,7 +4366,8 @@ export function SoloTimeTrialCanvas({
 
       runtime.onPostFixedStep((dt) => {
         collisionObserver.endStep();
-        courseLoose?.afterStep(dt, roomThingWoke);
+        looseAudioGate.advance(dt);
+        courseLoose?.afterStep(dt, roomThingWoke, hearLooseHit);
         afterRoomThingsStep();
         wheelPushers?.afterStep();
         captureCollisionMetrics();

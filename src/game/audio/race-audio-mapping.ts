@@ -140,7 +140,8 @@ export function getMotorAudioState(input: MotorAudioInput): MotorAudioState {
 
 export type AudioSurface =
   "asphalt" | "concrete" | "grass" | "gravel" | "water";
-export type ImpactMaterial = "concrete" | "metal" | "wood" | "soft";
+/** `ceramic` is fired clay: glazed stoneware, and terracotta. */
+export type ImpactMaterial = "ceramic" | "concrete" | "metal" | "wood" | "soft";
 export type RaceCue =
   | "count-1"
   | "count-2"
@@ -233,7 +234,7 @@ export const BUILDING_KIT_IMPACT_MATERIALS: Record<CourseBuildingKit, ImpactMate
  * What a kart hits of a modelled object: a sack's cloth, the timber of a
  * basket, ladder, crate, shed, post, handcart, or gate, a phone's metal and
  * glass, the market cross's concrete or the trough's stone, or crockery's
- * hard glaze. A model that is not solid is never hit: a frame's parts sound
+ * stoneware. A model that is not solid is never hit: a frame's parts sound
  * as the boxes they are.
  */
 const MODEL_IMPACT_MATERIALS: Record<SolidCourseModel, ImpactMaterial> = {
@@ -259,12 +260,12 @@ const MODEL_IMPACT_MATERIALS: Record<SolidCourseModel, ImpactMaterial> = {
   "folded-trestles": "wood",
   "wicket-gate": "wood",
   "wicket-jamb": "wood",
-  "crock-cup": "concrete",
-  "crock-jug": "concrete",
-  "crock-bowl": "concrete",
-  "crock-teapot": "concrete",
-  "crock-plates-2": "concrete",
-  "crock-plates-3": "concrete",
+  "crock-cup": "ceramic",
+  "crock-jug": "ceramic",
+  "crock-bowl": "ceramic",
+  "crock-teapot": "ceramic",
+  "crock-plates-2": "ceramic",
+  "crock-plates-3": "ceramic",
   "stone-trough": "concrete",
 };
 
@@ -387,6 +388,108 @@ export class ImpactAudioGate {
   reset() {
     this.sinceLast = Number.POSITIVE_INFINITY;
     this.lastStrength = 0;
+  }
+}
+
+/** What a loose thing hit: a surface, a kart, or another loose thing, null. */
+export type LooseStruck = ImpactMaterial | "kart" | null;
+
+/**
+ * How much a hit on a loose thing sounds of the thing itself and of what it
+ * hit, 0–1, and how much of the thing's brightness the contact lets through,
+ * Hz. Stone rings the thing out; timber knocks louder than what lands on it;
+ * turf only muffles it. Two things sound as the one given, the lighter.
+ */
+export function getLooseLayers(thing: ImpactMaterial, struck: LooseStruck) {
+  const layers = LOOSE_LAYERS[struck ?? "loose"];
+  // Cloth and rubber never excite a hard surface much.
+  return thing === "soft" ? { ...layers, struck: layers.struck * 0.4 } : layers;
+}
+
+const LOOSE_LAYERS: Record<
+  ImpactMaterial | "kart" | "loose",
+  { brightness: number; struck: number; thing: number }
+> = {
+  ceramic: { brightness: 14000, struck: 0.6, thing: 0.9 },
+  concrete: { brightness: 14000, struck: 0.3, thing: 1 },
+  kart: { brightness: 9000, struck: 0.5, thing: 1 },
+  loose: { brightness: 14000, struck: 0, thing: 1 },
+  metal: { brightness: 11000, struck: 0.6, thing: 0.7 },
+  soft: { brightness: 900, struck: 0, thing: 0.45 },
+  wood: { brightness: 4000, struck: 0.8, thing: 0.4 },
+};
+
+/** Closing speed of a loose thing's full-strength hit, m/s: a 1.8 m drop. */
+const LOOSE_FULL_SPEED = 6;
+
+/** How hard a hit on a loose thing is, 0–1, at a closing speed in m/s. */
+export function getLooseStrength(closingSpeed: number) {
+  return clamp(closingSpeed / LOOSE_FULL_SPEED, 0, 1);
+}
+
+/** A loose thing is heard full within this of the kart, m, and not at all past the next. */
+const LOOSE_NEAR_METERS = 3;
+const LOOSE_FAR_METERS = 15;
+
+/** How loud a thing of `mass` kg is for its size, beside a 1.2 kg jug's 1. */
+export function getLooseSizeLevel(mass: number) {
+  return clamp(Math.cbrt(mass / 1.2), 0.5, 1.3);
+}
+
+/** How loud a loose thing's hit is from the kart, 0–1, `distance` m away. */
+export function getLooseDistanceLevel(distance: number) {
+  return (
+    Math.min(1, LOOSE_NEAR_METERS / Math.max(distance, 1e-6)) *
+    clamp((LOOSE_FAR_METERS - distance) / (LOOSE_FAR_METERS / 3), 0, 1)
+  );
+}
+
+/** A thing's hits this close together sound as one, unless clearly harder. */
+const LOOSE_REPEAT_SECONDS = 0.15;
+/** At most this many hits start, over all the things, in any span this long. */
+const LOOSE_VOICES = 6;
+const LOOSE_VOICE_SECONDS = 0.25;
+/** A hit fainter than this is not worth a voice. */
+const LOOSE_FAINTEST = 0.01;
+
+/**
+ * Turns loose things' hits into sounds. At rest, sliding, or rolling, a
+ * thing closes on nothing, so it never gets here; a hit that does plays
+ * unless the same thing just sounded about as hard, or enough things are
+ * sounding already.
+ */
+export class LooseAudioGate {
+  private time = 0;
+  private readonly times: Float64Array;
+  private readonly strengths: Float64Array;
+  /** When the last few hits played, the oldest at `next`. */
+  private readonly voices = new Float64Array(LOOSE_VOICES).fill(-Infinity);
+  private next = 0;
+
+  constructor(things: number) {
+    this.times = new Float64Array(things).fill(-Infinity);
+    this.strengths = new Float64Array(things);
+  }
+
+  advance(seconds: number) {
+    this.time += seconds;
+  }
+
+  /**
+   * The strength to play a thing's hit at, by index, its closing speed
+   * (m/s), and how loud it is for its size and distance; null for silence.
+   */
+  admit(index: number, closingSpeed: number, level: number) {
+    const strength = getLooseStrength(closingSpeed);
+    if (!(strength * level >= LOOSE_FAINTEST)) return null;
+    const repeat = this.time - this.times[index]! < LOOSE_REPEAT_SECONDS;
+    if (repeat && strength < this.strengths[index]! * 1.5) return null;
+    if (this.time - this.voices[this.next]! < LOOSE_VOICE_SECONDS) return null;
+    this.times[index] = this.time;
+    this.strengths[index] = strength;
+    this.voices[this.next] = this.time;
+    this.next = (this.next + 1) % LOOSE_VOICES;
+    return strength;
   }
 }
 
