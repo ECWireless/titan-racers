@@ -1,4 +1,4 @@
-// Every modelled object's mesh file (blender/ writes them), some 3.4 MB in
+// Every modelled object's mesh file (blender/ writes them), some 4.5 MB in
 // all. Imported only by course-model-meshes.ts's dynamic import, so the files
 // load in a chunk of their own, for a course that draws them.
 import type { CourseModel } from "./course-models";
@@ -56,6 +56,18 @@ import noticeBoardJson from "./model-meshes/notice-board.json";
 import potGeraniumsJson from "./model-meshes/pot-geraniums.json";
 import tubLavenderJson from "./model-meshes/tub-lavender.json";
 import climbingRoseJson from "./model-meshes/climbing-rose.json";
+import scaffoldRampJson from "./model-meshes/scaffold-ramp.json";
+import doorKickerJson from "./model-meshes/door-kicker.json";
+import carpetJson from "./model-meshes/carpet.json";
+import timberStackJson from "./model-meshes/timber-stack.json";
+import sackPileJson from "./model-meshes/sack-pile.json";
+import wheelbarrowJson from "./model-meshes/wheelbarrow.json";
+import solarPanelJson from "./model-meshes/solar-panel.json";
+import waterTankJson from "./model-meshes/water-tank.json";
+import rooflightJson from "./model-meshes/rooflight.json";
+import roofBedJson from "./model-meshes/roof-bed.json";
+import roofBedEmptyJson from "./model-meshes/roof-bed-empty.json";
+import stairHeadJson from "./model-meshes/stair-head.json";
 
 type EncodedMesh = { positions: number[]; normals: number[]; colors: number[]; uvs: number[]; uvs1: number[]; indices: number[] };
 type ModelMeshFile = {
@@ -121,4 +133,16 @@ export const COURSE_MODEL_MESH_FILES: Record<CourseModel, ModelMeshFile> = {
   "pot-geraniums": potGeraniumsJson,
   "tub-lavender": tubLavenderJson,
   "climbing-rose": climbingRoseJson,
+  "scaffold-ramp": scaffoldRampJson,
+  "door-kicker": doorKickerJson,
+  carpet: carpetJson,
+  "timber-stack": timberStackJson,
+  "sack-pile": sackPileJson,
+  wheelbarrow: wheelbarrowJson,
+  "solar-panel": solarPanelJson,
+  "water-tank": waterTankJson,
+  rooflight: rooflightJson,
+  "roof-bed": roofBedJson,
+  "roof-bed-empty": roofBedEmptyJson,
+  "stair-head": stairHeadJson,
 };

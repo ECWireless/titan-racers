@@ -767,3 +767,97 @@ test("the pump stands over its column, its trough before it, and the terrace's t
   const square = triangles(document.objects.filter(({ id }: CourseObject) => id.startsWith("square-")));
   console.log(`the square's kit and models: ${square} triangles of the course's ${triangles(document.objects)} (limit ${COURSE_BUILDING_KIT_TRIANGLE_LIMIT})`);
 });
+
+test("the roofs' workshops are kit workshops on the blocks' boxes", () => {
+  // By x then z, each from the ground to 2.5 m, under its roof's slabs.
+  const blocks = [
+    ["workshop-a-west", [-3, 20], [45.6, 56]],
+    ["workshop-a-east", [20, 40], [43.2, 56]],
+    ["workshop-b", [42, 72], [43.2, 56]],
+  ] as const;
+  for (const [name, x, z] of blocks) {
+    const piece = byId(`${name}-block`);
+    expect(piece.kit, piece.id).toBe("workshop");
+    expect(piece.visual, piece.id).toEqual({ material: "kerb", scale: { x: x[1] - x[0], y: 2.5, z: +(z[1] - z[0]).toFixed(6) }, shape: "box" });
+    expect(piece.transform, piece.id).toEqual({ position: { x: (x[0] + x[1]) / 2, y: 1.25, z: (z[0] + z[1]) / 2 }, rotation: { x: 0, y: 0, z: 0 } });
+  }
+});
+
+test("the roofs' scaffold and kicker stand over their solid parts, the carpet collides with nothing, and the fittings stand on the roofs clear of the lane", () => {
+  const foot = (object: CourseObject) => (object.visual.shape === "box" ? object.transform.position.y - object.visual.scale.y / 2 : NaN);
+  // The scaffold ramp draws all of the ramp, its planks, toe board, outer uprights, and packing its parts: no box of it is drawn.
+  const ramp = document.objects.filter(({ id }: CourseObject) => /^roofs-(ramp|scaffold)-/.test(id));
+  const kicker = ["roofs-kicker", "roofs-kicker-apple-crates", "roofs-kicker-baulk"].map(byId);
+  expect(ramp).toHaveLength(17);
+  for (const [model, parts] of [["scaffold-ramp", ramp], ["door-kicker", kicker]] as const) {
+    const frames = document.objects.filter((object: CourseObject) => object.model === model);
+    expect(frames, model).toHaveLength(1);
+    const frame = frames[0]!;
+    if (frame.visual.shape !== "box") throw new Error(frame.id);
+    const { scale } = frame.visual;
+    for (const part of parts) {
+      expect([part.part, part.collision === null], part.id).toEqual([true, false]);
+      // A slope's underside, 0.1 m below its top, dips under what the frame stands on at its foot and reaches
+      // past the frame's end under its top's high edge, where nothing sees it.
+      const tilted = part.transform.rotation.z !== 0;
+      for (const { corner, x, y, z } of local(frame, part)) {
+        const slack = tilted && corner[1] === -1 ? 0.1 : 1e-6;
+        expect(Math.abs(x), part.id).toBeLessThanOrEqual(scale.x / 2 + slack);
+        expect(Math.abs(z), part.id).toBeLessThanOrEqual(scale.z / 2 + 1e-6);
+        expect(y - foot(frame), part.id).toBeGreaterThanOrEqual(-slack);
+        expect(y - foot(frame), part.id).toBeLessThanOrEqual(scale.y + 1e-6);
+      }
+    }
+  }
+  const carpet = byId("roofs-carpet");
+  expect([carpet.model, carpet.collision, foot(carpet)]).toEqual(["carpet", null, 2.6]);
+  // Each fitting stands on a roof, its whole plan inside one roof's, and 1 m or more south of the lane (z 43.5 to 47.9).
+  const blocks = document.objects.filter(({ id }: CourseObject) => /^workshop-.*-block$/.test(id));
+  const under = (point: { x: number; z: number }) =>
+    blocks.find(({ transform: { position }, visual }: CourseObject) => {
+      if (visual.shape !== "box") throw new Error("box");
+      return Math.abs(point.x - position.x) <= visual.scale.x / 2 + 1e-6 && Math.abs(point.z - position.z) <= visual.scale.z / 2 + 1e-6;
+    })?.id;
+  const fittings = document.objects.filter(({ id, model }: CourseObject) => id.startsWith("roofs-") && model && !["scaffold-ramp", "door-kicker", "carpet", "timber-stack", "sack-pile"].includes(model));
+  expect(fittings.map(({ model }: CourseObject) => model).sort()).toEqual(
+    ["roof-bed", "roof-bed", "roof-bed-empty", ...Array(4).fill("rooflight"), ...Array(9).fill("solar-panel"), "stair-head", "water-tank", "water-tank", "wheelbarrow"],
+  );
+  for (const fitting of fittings) {
+    if (fitting.visual.shape !== "box") throw new Error(fitting.id);
+    expect(fitting.collision?.role, fitting.id).toBe("solid-obstacle");
+    expect(foot(fitting), fitting.id).toBeCloseTo(2.6, 9);
+    const { scale } = fitting.visual;
+    const corners = [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([a, c]) => {
+      const corner = rotateByEulerAngles(fitting.transform.rotation, { x: (a! * scale.x) / 2, y: 0, z: (c! * scale.z) / 2 });
+      return { x: fitting.transform.position.x + corner.x, z: fitting.transform.position.z + corner.z };
+    });
+    expect(new Set(corners.map(under)).size, fitting.id).toBe(1);
+    expect(under(corners[0]!), fitting.id).toBeDefined();
+    expect(Math.min(...corners.map(({ z }) => z)), fitting.id).toBeGreaterThanOrEqual(47.9 + 1);
+  }
+  // The roofs' kit buildings' and models' triangles, of the course's.
+  const triangles = (objects: CourseObject[]) => objects.reduce((sum, object) => sum + estimateCourseObjectTriangles(object), 0);
+  const area = triangles(document.objects.filter(({ id }: CourseObject) => id.startsWith("roofs-") || id.startsWith("workshop-")));
+  console.log(`the roofs' kit and models: ${area} triangles of the course's ${triangles(document.objects)} (limit ${COURSE_BUILDING_KIT_TRIANGLE_LIMIT})`);
+});
+
+test("a chalk arrow lies on the ground before the scaffold ramp's foot, pointing up it, colliding with nothing", () => {
+  const shaft = byId("roofs-arrow");
+  const strokes = ["north", "south"].map((side) => byId(`roofs-arrow-${side}`));
+  // The ramp's foot: x −3, from z 43.2 to 45.6.
+  for (const object of [shaft, ...strokes]) {
+    if (object.visual.shape !== "box") throw new Error(object.id);
+    expect(object.collision, object.id).toBeNull();
+    expect(object.visual.material, object.id).toBe("line");
+    expect(object.transform.position.y - object.visual.scale.y / 2, object.id).toBeCloseTo(0, 9);
+    const dir = rotateByEulerAngles(object.transform.rotation, { x: 1, y: 0, z: 0 });
+    for (const sign of [1, -1]) expect(object.transform.position.x + (sign * object.visual.scale.x * dir.x) / 2, object.id).toBeLessThan(-3.5);
+  }
+  // Its leading end, straight on, meets the foot.
+  const ahead = rotateByEulerAngles(shaft.transform.rotation, { x: 1, y: 0, z: 0 });
+  const tip = { x: shaft.transform.position.x + 0.5 * ahead.x, z: shaft.transform.position.z + 0.5 * ahead.z };
+  expect(ahead.x).toBeGreaterThan(0);
+  const meets = tip.z + ((-3 - tip.x) / ahead.x) * ahead.z;
+  expect(meets).toBeGreaterThan(43.2);
+  expect(meets).toBeLessThan(45.6);
+});

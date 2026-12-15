@@ -43,13 +43,14 @@ sun shadow, and how far its soft shadowing reaches.
 
 A frame (the climbing frame, the swing set, the seesaw, the bench, the Long
 Table's deck and ramp, the planter troughs, the square's apple lugs and
-pump) is drawn over boxes the course already has, solid or driven on, which
-stay its collision as parts the game does not draw (the lime's seat is
-drawn over a round post). Where a kart drives through the rest of its box,
-or a camera sees into it, it is exported with `cull=False` to keep the
-faces seen from inside. A prop (the back gate, the garden beds' planting,
-the pendant lamp) does not collide at all; planting is exported with
-`cull=False` too, its leaves being seen from both sides. What stands along
+pump, the roofs' scaffold ramp and door kicker) is drawn over boxes the
+course already has, solid or driven on, which stay its collision as parts
+the game does not draw (the lime's seat is drawn over a round post). Where
+a kart drives through the rest of its box, or a camera sees into it, it is
+exported with `cull=False` to keep the faces seen from inside. A prop (the
+back gate, the garden beds' planting, the pendant lamp, the roofs' carpet)
+does not collide at all; planting is exported with `cull=False` too, its
+leaves being seen from both sides. What stands along
 the square's terrace is a prop with a part or two where a kart can touch
 it: a pot by its rim, a bicycle by its wheels and lower pedal.
 
@@ -79,7 +80,8 @@ A module whose name starts with an underscore is shared code, not an object:
 `_kit.py` (finishes, the bake, the cut, and packing the file),
 `_shapes.py` (lofts through rings and tubes along paths), and what a family
 of objects shares: `_crates.py`, `_play.py`, `_yard.py`, `_garden.py`,
-`_hall.py`, `_planter.py`, `_crockery.py`, `_lugs.py`, and `_square.py`.
+`_hall.py`, `_planter.py`, `_crockery.py`, `_lugs.py`, `_square.py`,
+`_scaffold.py`, and `_roofs.py`.
 
 The export refuses a mesh over its cap, any vertex outside its box, a
 stand-in over 160 triangles, or a part whose finish names no piece.

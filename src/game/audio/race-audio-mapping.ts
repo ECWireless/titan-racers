@@ -232,10 +232,12 @@ export const BUILDING_KIT_IMPACT_MATERIALS: Record<CourseBuildingKit, ImpactMate
 
 /**
  * What a kart hits of a modelled object: a sack's cloth, the timber of a
- * basket, ladder, crate, shed, post, handcart, or gate, a phone's metal and
- * glass, the market cross's concrete or the trough's stone, or crockery's
- * stoneware. A model that is not solid is never hit: a frame's parts sound
- * as the boxes they are.
+ * basket, ladder, crate, shed, post, handcart, or gate, of a timber stack,
+ * a roof bed, or a water tank's stand, a phone's, wheelbarrow's, or solar
+ * panel's metal, the market cross's concrete or the trough's stone, a stair
+ * head's or rooflight's walling as a workshop's, a pile of soil sacks packed
+ * hard as a block, or crockery's stoneware. A model that is not
+ * solid is never hit: a frame's parts sound as the boxes they are.
  */
 const MODEL_IMPACT_MATERIALS: Record<SolidCourseModel, ImpactMaterial> = {
   sack: "soft",
@@ -267,6 +269,15 @@ const MODEL_IMPACT_MATERIALS: Record<SolidCourseModel, ImpactMaterial> = {
   "crock-plates-2": "ceramic",
   "crock-plates-3": "ceramic",
   "stone-trough": "concrete",
+  "timber-stack": "wood",
+  "sack-pile": "concrete",
+  wheelbarrow: "metal",
+  "solar-panel": "metal",
+  "water-tank": "wood",
+  rooflight: "concrete",
+  "roof-bed": "wood",
+  "roof-bed-empty": "wood",
+  "stair-head": "concrete",
 };
 
 /**

@@ -30,6 +30,7 @@ import {
   planTurret,
   planWorkshop,
   planYardWall,
+  type CappingRunOn,
   type KitAwning,
 } from "./course-building-kit-pieces";
 import { getCourseModelMesh } from "./course-model-meshes";
@@ -88,6 +89,51 @@ export function getCourseStallAwnings(document: CourseDocument) {
   return awnings;
 }
 
+/**
+ * Where workshops of one height stand end to end with their fronts (or
+ * backs) in one line, each one's capping along it runs on into the next's:
+ * turning the corner, the two would overlap in one plane and flicker. The
+ * cappings along the walls they share are left to overlap, out of sight
+ * under whatever roofs the pair.
+ */
+function getWorkshopCappingRunOns(objects: CourseDocument["objects"]) {
+  type Face = { id: string; side: keyof CappingRunOn; from: V; to: V; out: V; top: number };
+  const faces: Face[] = [];
+  for (const object of objects) {
+    if (object.kit !== "workshop" || object.visual.shape !== "box") continue;
+    const { x, z } = object.visual.scale;
+    const at = (px: number, pz: number) => {
+      const p = rotateByEulerAngles(object.transform.rotation, { x: px, y: 0, z: pz });
+      return [p.x + object.transform.position.x, 0, p.z + object.transform.position.z] as V;
+    };
+    const out = rotateByEulerAngles(object.transform.rotation, { x: 0, y: 0, z: 1 });
+    // Each wall from its start (u 0) to its end, seen from outside.
+    const top = object.transform.position.y + object.visual.scale.y / 2;
+    faces.push({ id: object.id, side: "front", from: at(-x / 2, z / 2), to: at(x / 2, z / 2), out: [out.x, 0, out.z], top });
+    faces.push({ id: object.id, side: "back", from: at(x / 2, -z / 2), to: at(-x / 2, -z / 2), out: [-out.x, 0, -out.z], top });
+  }
+  const runOns = new Map<string, CappingRunOn>();
+  const runOn = (id: string) => {
+    let found = runOns.get(id);
+    if (!found) runOns.set(id, (found = { front: [false, false], back: [false, false] }));
+    return found;
+  };
+  for (const a of faces) {
+    for (const b of faces) {
+      if (
+        a.id !== b.id &&
+        Math.abs(a.top - b.top) < 1e-3 &&
+        Math.hypot(a.to[0] - b.from[0], a.to[2] - b.from[2]) < 1e-3 &&
+        a.out[0] * b.out[0] + a.out[2] * b.out[2] > 0.9999
+      ) {
+        runOn(a.id)[a.side][1] = true;
+        runOn(b.id)[b.side][0] = true;
+      }
+    }
+  }
+  return runOns;
+}
+
 let cached:
   | {
       document: CourseDocument;
@@ -116,6 +162,7 @@ export function growCourseKitGeometry(document: CourseDocument, budgetMs: number
     } else {
       const units: Unit[] = [];
       const awnings = getCourseStallAwnings(document);
+      const runOns = getWorkshopCappingRunOns(objects);
       for (const object of objects) {
         if (object.visual.shape !== "box") continue;
         const size = object.visual.scale;
@@ -156,7 +203,7 @@ export function growCourseKitGeometry(document: CourseDocument, budgetMs: number
             break;
           }
           case "workshop":
-            piece(() => buildWorkshop(planWorkshop(size, object.id)));
+            piece(() => buildWorkshop(planWorkshop(size, object.id), runOns.get(object.id)));
             break;
           case "hall":
             piece(() => buildHall(planHall(size, object.id)));

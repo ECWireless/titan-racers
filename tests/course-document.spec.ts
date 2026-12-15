@@ -2012,17 +2012,15 @@ test("validates the kit's house rows in v15, and older versions upgrade unchange
     }
     return { ...object, id: `row-${k}`, transform: { ...object.transform, position: { x: 0, y: 2.7, z: 20 * k } } };
   };
+  // The rows, and what else counts: the moving things drawn as models.
+  const others = LONGERON_CROSSING_DOCUMENT.objects.filter((object) => !isCourseBuildingKit(object) && !object.model);
   const rows = (count: number) =>
     courseDocumentSchema.safeParse({
       ...LONGERON_CROSSING_DOCUMENT,
-      objects: [
-        // The rows alone: the lane's modelled objects count too (v16 below).
-        ...LONGERON_CROSSING_DOCUMENT.objects.filter((object) => !isCourseBuildingKit(object) && !object.model),
-        ...Array.from({ length: count }, (_, k) => row(k)),
-      ],
+      objects: [...others, ...Array.from({ length: count }, (_, k) => row(k))],
     });
   let fits = 0;
-  for (let used = 0; ; fits++) {
+  for (let used = others.reduce((sum, object) => sum + estimateCourseObjectTriangles(object), 0); ; fits++) {
     const { id, visual } = row(fits);
     if (visual.shape !== "box") break;
     used += estimateCourseBuildingKitTriangles("house-row", visual.scale, id);
@@ -2147,7 +2145,7 @@ test("validates the kit's smaller pieces in v15: their sizes, collision, and the
   expect(issuePaths(piece("arch-house", arch))).toContainEqual(["objects", at, "kit"]);
   expect(issuePaths({ ...piece("arch-house", { ...arch, x: 11.9 }), collision: null })).toContainEqual(["objects", at, "visual", "scale"]);
   // Enough workshops pass the course's triangle limit.
-  const workshop = { x: 36, y: 3, z: 9 };
+  const workshop = { x: 36, y: 3, z: 13 };
   // Its modelled objects count too.
   const room = COURSE_BUILDING_KIT_TRIANGLE_LIMIT -
     LONGERON_CROSSING_DOCUMENT.objects.reduce((sum, object) => sum + estimateCourseObjectTriangles(object), 0);

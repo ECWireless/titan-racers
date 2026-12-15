@@ -412,15 +412,24 @@ const cappedShade = (top: number) => (_u: number, v: number) => {
   return foot * head;
 };
 
+/**
+ * Where a front or back capping runs on into a neighbour's, at the start
+ * (u 0) or end of its wall: it stops at its wall's end there, rather than
+ * turning the corner into the neighbour's capping.
+ */
+export type CappingRunOn = { front: [boolean, boolean]; back: [boolean, boolean] };
+const NO_RUN_ON: CappingRunOn = { front: [false, false], back: [false, false] };
+
 /** A flat felt roof at `height` over a box, and its tar capping round the walls' tops. */
-function addFeltRoof(m: KitMeshData, hx: number, hz: number, height: number, seed: number) {
+function addFeltRoof(m: KitMeshData, hx: number, hz: number, height: number, seed: number, runOn = NO_RUN_ON) {
   polygon(m, [[-hx, height, -hz], [hx, height, -hz], [hx, height, hz], [-hx, height, hz]], UP,
     [[0, 0], [2 * hx, 0], [2 * hx, 2 * hz], [0, 2 * hz]], mineral(KIT_MINERAL_CODE.felt, KIT_TAR, seed));
   const frames = walls(hx, hz);
   const capping = tar(seed, 0.85);
   const under = (face: string) => (face === "d" ? 0.7 : 1);
   for (const side of ["front", "back"] as const) {
-    box(m, frames[side], [-CAPPING_PROUD, 2 * hx + CAPPING_PROUD], [height - CAPPING, height], [0, CAPPING_PROUD], capping, "udlrf", under);
+    const [start, end] = runOn[side];
+    box(m, frames[side], [start ? 0 : -CAPPING_PROUD, 2 * hx + (end ? 0 : CAPPING_PROUD)], [height - CAPPING, height], [0, CAPPING_PROUD], capping, "udlrf", under);
   }
   for (const side of ["left", "right"] as const) {
     box(m, frames[side], [0, 2 * hz], [height - CAPPING, height], [0, CAPPING_PROUD], capping, "udf", under);
@@ -440,7 +449,7 @@ function addHopperPipe(ctx: RowContext, f: Frame, u: number, top: number) {
   }
 }
 
-export function buildWorkshop(plan: WorkshopPlan): KitPiece {
+export function buildWorkshop(plan: WorkshopPlan, runOn = NO_RUN_ON): KitPiece {
   const meshes = createEmptyKitMeshes();
   const standIn = createEmptyKitShadow();
   const { size, end, bays, seed, color } = plan;
@@ -494,7 +503,7 @@ export function buildWorkshop(plan: WorkshopPlan): KitPiece {
   for (const side of ["left", "right"] as const) {
     grid(meshes.mineral, frames[side], size.z, top, [], [0.4, top - 0.35], stucco, shade);
   }
-  addFeltRoof(meshes.mineral, hx, hz, size.y, seed);
+  addFeltRoof(meshes.mineral, hx, hz, size.y, seed, runOn);
   shadowBox(standIn, hx, hz, 0, size.y);
   return { meshes, standIn };
 }

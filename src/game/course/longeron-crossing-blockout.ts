@@ -21,7 +21,7 @@
 import { ORCHARD_LANE_WIDTH } from "../enclosure/habitat-land";
 import { KIT_PASSAGE } from "./course-building-kit-passage";
 import { hashString, random } from "./course-math";
-import { COURSE_MODELS, type CourseModel } from "./course-models";
+import { COURSE_MODELS, type CourseModel, type SolidCourseModel } from "./course-models";
 
 type Vector = { x: number; y: number; z: number };
 
@@ -42,7 +42,7 @@ type Finish =
 
 type Role = "drivable-surface" | "solid-obstacle";
 
-type BuildingKit = "arch-house" | "hall" | "house-row" | "lean-to" | "market-stall" | "turret" | "yard-wall";
+type BuildingKit = "arch-house" | "hall" | "house-row" | "lean-to" | "market-stall" | "turret" | "workshop" | "yard-wall";
 
 /** A leaf's hinge edge and opening face, as seen from its front, and its type (course-door-types.ts). */
 type Door = { hinge: "left" | "right"; opens: "front" | "back"; stop: number; type: { id: string; version: number } };
@@ -355,6 +355,42 @@ export function buildLongeronCrossingBlockout() {
     [from, from + BENCH.length - BENCH.leg].forEach((start, leg) => {
       part(`leg-${leg + 1}`, [start, start + BENCH.leg], [0, BENCH.seat[0]], { label: "Bench leg" });
     });
+  }
+
+  /**
+   * A chalk arrow the kids drew on the ground where the way is not plain,
+   * pointing `heading` degrees about y (0 is +x, 90 is −z): a 1 m shaft
+   * centred on `at`, and a head of two 0.4 m strokes running back from its
+   * tip, 40° off the shaft, each named with its side of the arrow (−1 its
+   * left, 1 its right). All are thin `line` boxes that collide with nothing.
+   * A stroke looks the same turned end for end, so each box's turn is kept
+   * within a half turn.
+   */
+  function chalkArrow(
+    id: string,
+    at: { x: number; z: number },
+    heading: number,
+    strokes: readonly (readonly [name: string, side: -1 | 1])[],
+    label = "Chalk arrow",
+  ) {
+    const halfTurn = (angle: number) => 90 - ((((90 - angle) % 180) + 180) % 180);
+    const ahead = { x: Math.cos(radians(heading)), z: -Math.sin(radians(heading)) };
+    const right = { x: -ahead.z, z: ahead.x };
+    placed(id, "line", { x: at.x, y: 0.002, z: at.z }, { x: 1, y: 0.004, z: 0.06 }, { x: 0, y: halfTurn(heading), z: 0 }, { label, role: null });
+    for (const [name, side] of strokes) {
+      const back = {
+        x: -ahead.x * Math.cos(radians(40)) + side * right.x * Math.sin(radians(40)),
+        z: -ahead.z * Math.cos(radians(40)) + side * right.z * Math.sin(radians(40)),
+      };
+      placed(
+        `${id}-${name}`,
+        "line",
+        { x: at.x + 0.5 * ahead.x + 0.2 * back.x, y: 0.002, z: at.z + 0.5 * ahead.z + 0.2 * back.z },
+        { x: 0.4, y: 0.004, z: 0.06 },
+        { x: 0, y: halfTurn(heading + 180 + 40 * side), z: 0 },
+        { label, role: null },
+      );
+    }
   }
 
   // ------------------------------------------------------------- ground
@@ -1265,19 +1301,10 @@ export function buildLongeronCrossingBlockout() {
       [{ x: sweepFrom.x, z: sweepFrom.z }, 45],
       [{ x: FRAME.x + 1.6, z: sweepAt(FRAME.x + 1.6) }, 22],
     ] as const
-  ).forEach(([at, south], arrow) => {
+  ).forEach(([at, south], arrow) =>
     // `south`: how far the arrow points south of west, in degrees.
-    const point = (reach: number, off: number) => ({
-      x: at.x - reach * Math.cos(radians(south)) + off * Math.sin(radians(south)),
-      y: 0.002,
-      z: at.z + reach * Math.sin(radians(south)) + off * Math.cos(radians(south)),
-    });
-    placed(`playground-arrow-${arrow + 1}`, "line", point(0, 0), { x: 1, y: 0.004, z: 0.06 }, { x: 0, y: south, z: 0 }, { label: "Arrow of powdered chalk", role: null });
-    for (const [stroke, lean] of [["north", -1], ["south", 1]] as const) {
-      const head = point(0.5 - 0.2 * Math.cos(radians(40)), lean * 0.2 * Math.sin(radians(40)));
-      placed(`playground-arrow-${arrow + 1}-${stroke}`, "line", head, { x: 0.4, y: 0.004, z: 0.06 }, { x: 0, y: south - lean * 40, z: 0 }, { label: "Arrow of powdered chalk", role: null });
-    }
-  });
+    chalkArrow(`playground-arrow-${arrow + 1}`, at, 180 + south, [["north", 1], ["south", -1]], "Arrow of powdered chalk"),
+  );
 
   // ------------------------------------------------------------- 3 The Long Table
   // The market hall: open sides, a flat roof on posts, and its supper
@@ -1470,19 +1497,7 @@ export function buildLongeronCrossingBlockout() {
     model: "folded-trestles",
   });
   // The kids' chalk arrow at the ramp's foot.
-  const tip = RAMP_FOOT + 0.5;
-  box("hall-arrow", "line", [tip, tip + 1], [0, 0.004], [EXIT.z - 0.03, EXIT.z + 0.03], { label: "Chalk arrow", role: null });
-  for (const [stroke, lean] of [["north", -1], ["south", 1]] as const) {
-    const reach = { x: 0.2 * Math.cos(radians(40)), z: lean * 0.2 * Math.sin(radians(40)) };
-    placed(
-      `hall-arrow-${stroke}`,
-      "line",
-      { x: tip + reach.x, y: 0.002, z: EXIT.z + reach.z },
-      { x: 0.4, y: 0.004, z: 0.06 },
-      { x: 0, y: -lean * 40, z: 0 },
-      { label: "Chalk arrow", role: null },
-    );
-  }
+  chalkArrow("hall-arrow", { x: RAMP_FOOT + 1, z: EXIT.z }, 180, [["north", 1], ["south", -1]]);
   // What was left on the tables: crockery a kart knocks off, pushed to the
   // tables' outer edges. A lane 2 m wide runs clear down the middle.
   type Crock = readonly [kind: "bowl" | "cup" | "jug" | "plates" | "pot", along: number, across: number];
@@ -1681,36 +1696,12 @@ export function buildLongeronCrossingBlockout() {
   );
   // The kids chalked arrows on the paving round the lime, where the way
   // on is not plain: three on the racing line 4.6 m out, at 25°, 90°, and
-  // 155°, each a 1 m shaft along the way round with a two-stroke head at
-  // its leading end, drawn as the hall's arrow is.
+  // 155°, each a 1 m shaft along the way round with its head at the
+  // leading end; the lime is on each arrow's left.
   const RACING_LINE = 4.6;
-  [25, 90, 155].forEach((angle, arrow) => {
-    const at = about(RACING_LINE, angle);
-    // The way round there, and out from the lime.
-    const ahead = { x: -Math.cos(radians(angle)), z: Math.sin(radians(angle)) };
-    const out = { x: -Math.sin(radians(angle)), z: -Math.cos(radians(angle)) };
-    /** A chalk stroke centered `reach` ahead of the line's point and `off` out from it, its length along `along`. */
-    const stroke = (id: string, reach: number, off: number, length: number, along: Point) =>
-      placed(
-        id,
-        "line",
-        { x: at.x + reach * ahead.x + off * out.x, y: 0.002, z: at.z + reach * ahead.z + off * out.z },
-        { x: length, y: 0.004, z: 0.06 },
-        { x: 0, y: degrees(Math.atan2(-along.z, along.x)), z: 0 },
-        { label: "Chalk arrow", role: null },
-      );
-    stroke(`square-arrow-${arrow + 1}`, 0, 0, 1, ahead);
-    // Each stroke of the head runs 0.4 m back from the tip, 40° off the shaft.
-    for (const [side, lean] of [["inside", -1], ["outside", 1]] as const) {
-      const back = {
-        x: -ahead.x * Math.cos(radians(40)) + lean * out.x * Math.sin(radians(40)),
-        z: -ahead.z * Math.cos(radians(40)) + lean * out.z * Math.sin(radians(40)),
-      };
-      const reach = 0.5 + 0.2 * (back.x * ahead.x + back.z * ahead.z);
-      const off = 0.2 * (back.x * out.x + back.z * out.z);
-      stroke(`square-arrow-${arrow + 1}-${side}`, reach, off, 0.4, back);
-    }
-  });
+  [25, 90, 155].forEach((angle, arrow) =>
+    chalkArrow(`square-arrow-${arrow + 1}`, about(RACING_LINE, angle), 180 + angle, [["inside", -1], ["outside", 1]]),
+  );
   // The terrace along the square's west side, a kit house row, its front
   // doors onto the square: its front where the house fronts have always
   // stood, 1 m in from the cells' edge, its back on the strip of ground
@@ -1843,9 +1834,15 @@ export function buildLongeronCrossingBlockout() {
   const GINNEL: Span = [40, 42];
   const WORKSHOP_B: Span = [GINNEL[1], 72];
   const roofTop: Span = [ROOF.height - THIN, ROOF.height];
-  /** A workshop block: solid walls to just under its roof, and the roof laid in slabs no longer than 13 m. */
+  /**
+   * A workshop block: the kit's workshop, solid to just under its roof, its
+   * doors facing south onto the yard and its felt roof and capping hidden
+   * under the driven roof, laid in slabs no longer than 13 m. The kit plans
+   * it from its ID: `workshop-a-west-block`'s hopper pipe stands at its
+   * back wall's east end, under the top of the scaffold ramp.
+   */
   function workshop(id: string, x: Span, z: Span) {
-    box(`${id}-walls`, "kerb", x, [0, roofTop[0]], z, { label: "Workshop" });
+    box(`${id}-block`, "kerb", x, [0, roofTop[0]], z, { kit: "workshop", label: "Workshop" });
     const columns = Math.ceil((x[1] - x[0]) / 13);
     for (let column = 0; column < columns; column += 1) {
       const from = x[0] + ((x[1] - x[0]) * column) / columns;
@@ -1866,15 +1863,22 @@ export function buildLongeronCrossingBlockout() {
   // wheelbarrow. Planks on steel tube, stood against the workshop's north
   // wall in bays, with a doubled toe board and two rails down its open
   // side. Its foot is packed up on stacked boards; further up it is open
-  // underneath.
+  // underneath. The modelled ramp draws all of it, its foot at the ramp's
+  // foot and its back against the wall; the planks, the toe board, the
+  // outer uprights, and the packing are its solid parts.
   const climbAt = (x: number) => ((x - CLIMB.x[0]) / (CLIMB.x[1] - CLIMB.x[0])) * ROOF.height;
   const climbMiddle = (CLIMB.x[0] + CLIMB.x[1]) / 2;
-  const SCAFFOLD = { bay: 2.3, rails: [0.55, 1.05], toe: 0.3, tube: 0.06 };
+  const SCAFFOLD_RAMP = COURSE_MODELS["scaffold-ramp"].size;
+  placed("roofs-scaffold", "kerb", vector(climbMiddle, SCAFFOLD_RAMP.y / 2, CLIMB.z[1] - SCAFFOLD_RAMP.z / 2), SCAFFOLD_RAMP, ZERO, {
+    label: "Scaffold ramp",
+    model: "scaffold-ramp",
+    role: null,
+  });
+  // The model's rails run this far above the planks; each outer upright rises 0.1 m past the top one.
+  const SCAFFOLD = { bay: 2.3, rails: [0.55, 1.05], toe: 0.3 };
   const climbPitch = Math.atan2(ROOF.height, CLIMB.x[1] - CLIMB.x[0]);
-  // The open side: the toe board stands on the planks' edge. The upright
-  // tubes and the rails are just outside it.
+  // The open side: the toe board stands on the planks' edge, the uprights just outside it.
   const toeZ: Span = [CLIMB.z[0], CLIMB.z[0] + THIN];
-  const tubeZ: Span = [toeZ[0] - SCAFFOLD.tube, toeZ[0]];
   /** A straight length running up beside the ramp, `above` the planks. */
   const alongRamp = (id: string, finish: Finish, x: Span, above: Span, z: Span, options: BoxOptions) => {
     const middle = (above[0] + above[1]) / 2;
@@ -1895,64 +1899,85 @@ export function buildLongeronCrossingBlockout() {
   ).forEach((x, length) => {
     slope(`roofs-ramp-${length + 1}`, "timber", "x", { at: x[0], y: climbAt(x[0]) }, { at: x[1], y: climbAt(x[1]) }, CLIMB.z, {
       label: "Scaffold ramp, planked",
+      part: true,
     });
-    alongRamp(`roofs-ramp-toe-board-${length + 1}`, "timber", x, [0, SCAFFOLD.toe], toeZ, { label: "Toe board, two planks high" });
-    SCAFFOLD.rails.forEach((height, rail) => {
-      alongRamp(`roofs-ramp-rail-${length + 1}-${rail + 1}`, "steel", x, [height - SCAFFOLD.tube / 2, height + SCAFFOLD.tube / 2], tubeZ, {
-        label: "Scaffold rail",
-        role: null,
-      });
-    });
+    alongRamp(`roofs-ramp-toe-board-${length + 1}`, "timber", x, [0, SCAFFOLD.toe], toeZ, { label: "Toe board, two planks high", part: true });
   });
   const bays = Math.round((CLIMB.x[1] - CLIMB.x[0]) / SCAFFOLD.bay);
   for (let bay = 0; bay <= bays; bay += 1) {
     const x = CLIMB.x[0] + bay * SCAFFOLD.bay;
-    const tubeX: Span = [x - SCAFFOLD.tube / 2, x + SCAFFOLD.tube / 2];
-    const under = climbAt(x) - THIN;
     // The outer uprights are solid, so they are as thick as kart physics needs.
     box(`roofs-scaffold-upright-${bay + 1}`, "steel", [x - THIN / 2, x + THIN / 2], [0, climbAt(x) + SCAFFOLD.rails[1] + 0.1], [toeZ[0] - THIN, toeZ[0]], {
       label: "Scaffold upright",
+      part: true,
     });
-    if (under > 0.3) {
-      // Against the workshop wall, and across under the planks.
-      box(`roofs-scaffold-upright-${bay + 1}-wall`, "steel", tubeX, [0, under], [CLIMB.z[1] - SCAFFOLD.tube, CLIMB.z[1]], { label: "Scaffold upright", role: null });
-      box(`roofs-scaffold-bearer-${bay + 1}`, "steel", tubeX, [under - SCAFFOLD.tube, under], [tubeZ[0], CLIMB.z[1]], { label: "Scaffold bearer", role: null });
-    }
     if (bay === bays) continue;
     // Packed up solid where a kart could wedge itself under the planks.
-    const packed = under - 0.02;
+    const packed = climbAt(x) - THIN - 0.02;
     if (packed > 0.08 && packed < 0.5) {
-      box(`roofs-ramp-packing-${bay + 1}`, "timber", [x, x + SCAFFOLD.bay], [0, packed], CLIMB.z, { label: "Stacked boards packing up the ramp's foot" });
-    } else if (packed >= 0.5) {
-      // A brace across the bay's open face.
-      const rise = climbAt(x + SCAFFOLD.bay) - THIN;
-      placed(
-        `roofs-scaffold-brace-${bay + 1}`,
-        "steel",
-        { x: x + SCAFFOLD.bay / 2, y: rise / 2, z: (tubeZ[0] + tubeZ[1]) / 2 },
-        { x: Math.hypot(SCAFFOLD.bay, rise), y: SCAFFOLD.tube, z: SCAFFOLD.tube },
-        { x: 0, y: 0, z: degrees(Math.atan2(rise, SCAFFOLD.bay)) },
-        { label: "Scaffold brace", role: null },
-      );
+      box(`roofs-ramp-packing-${bay + 1}`, "timber", [x, x + SCAFFOLD.bay], [0, packed], CLIMB.z, { label: "Stacked boards packing up the ramp's foot", part: true });
     }
   }
   // What is going up: timber for the beds at the ramp's foot, soil on the roof.
-  box("roofs-timber-stack", "timber", [CLIMB.x[0] + 0.4, CLIMB.x[0] + 2.8], [0, 0.45], [CLIMB.z[0] - 1.5, CLIMB.z[0] - 0.6], { label: "Stack of timber for the roof beds" });
-  box("roofs-soil-bags", "obstacleBlock", [CLIMB.x[1] + 3.5, CLIMB.x[1] + 4.7], [ROOF.height, ROOF.height + 0.5], [48.6, 49.5], { label: "Bags of soil for the roof beds" });
-  // The kids' kicker: two doors side by side, propped on crates at the
-  // ginnel's edge, and an old carpet on the far roof where karts land.
+  box("roofs-timber-stack", "kerb", [CLIMB.x[0] + 0.4, CLIMB.x[0] + 2.8], [0, 0.45], [CLIMB.z[0] - 1.5, CLIMB.z[0] - 0.6], { label: "Stack of timber for the roof beds", model: "timber-stack" });
+  // The kids' chalk arrow before the ramp's foot, for karts coming from the
+  // square: pointing up the ramp, 24° south of east.
+  chalkArrow("roofs-arrow", { x: -4.9, z: 43.5 }, -24, [["north", -1], ["south", 1]]);
+  box("roofs-soil-bags", "obstacleBlock", [CLIMB.x[1] + 3.5, CLIMB.x[1] + 4.7], [ROOF.height, ROOF.height + 0.5], [48.6, 49.5], { label: "Bags of soil for the roof beds", model: "sack-pile" });
+  // The kids' kicker: two doors side by side, propped on apple crates at
+  // the ginnel's edge and on a baulk under their middle, and an old carpet
+  // on the far roof where karts land. The modelled kicker draws the doors,
+  // the crates, and the baulk, its solid parts.
   const KICKER = { length: 2, rise: 0.5, z: [44, 45.5] as Span };
   const kickerFoot = GINNEL[0] - 0.1 - KICKER.length;
-  slope("roofs-kicker", "timber", "x", { at: kickerFoot, y: ROOF.height }, { at: kickerFoot + KICKER.length, y: ROOF.height + KICKER.rise }, KICKER.z, {
+  placed("roofs-door-kicker", "kerb", vector(kickerFoot + KICKER.length / 2, ROOF.height + KICKER.rise / 2, (KICKER.z[0] + KICKER.z[1]) / 2), COURSE_MODELS["door-kicker"].size, ZERO, {
     label: "Two doors propped as a kicker",
-  });
-  box("roofs-kicker-crates", "timber", [kickerFoot + 1.1, GINNEL[0] - 0.2], [ROOF.height, ROOF.height + 0.16], KICKER.z, {
-    label: "Apple crates propping the doors",
-  });
-  box("roofs-carpet", "line", [WORKSHOP_B[0] + 0.6, WORKSHOP_B[0] + 6.2], [ROOF.height, ROOF.height + 0.004], [43.8, 45.7], {
-    label: "Old carpet, where karts land",
+    model: "door-kicker",
     role: null,
   });
+  slope("roofs-kicker", "timber", "x", { at: kickerFoot, y: ROOF.height }, { at: kickerFoot + KICKER.length, y: ROOF.height + KICKER.rise }, KICKER.z, {
+    label: "Two doors propped as a kicker",
+    part: true,
+  });
+  box("roofs-kicker-apple-crates", "timber", [kickerFoot + 1.62, kickerFoot + 1.92], [ROOF.height, ROOF.height + 0.36], KICKER.z, {
+    label: "Apple crates propping the doors",
+    part: true,
+  });
+  box("roofs-kicker-baulk", "timber", [kickerFoot + 1.05, kickerFoot + 1.25], [ROOF.height, ROOF.height + 0.22], KICKER.z, {
+    label: "A baulk propping the doors' middle",
+    part: true,
+  });
+  const CARPET = COURSE_MODELS.carpet.size;
+  placed("roofs-carpet", "kerb", vector(WORKSHOP_B[0] + 3.4, ROOF.height + CARPET.y / 2, 44.75), CARPET, ZERO, {
+    label: "Old carpet, where karts land",
+    model: "carpet",
+    role: null,
+  });
+  // The roofs' fittings, south of the lane along their north edge (z 43.5
+  // to 47.9) and at least 1 m from it: garden beds on the first roof's
+  // west part, the third not yet filled, and a wheelbarrow left by them; a
+  // rooflight over each workshop's bays; a row of solar panels 0.25 m apart
+  // on each roof, too close for a kart between, their low edges to the
+  // north; a water tank on each roof for the beds; and the head of the
+  // first workshop's stair, its door to the north.
+  type RoofFitting = [id: string, model: SolidCourseModel, x: number, z: number, yaw: number, label: string];
+  const ROOF_FITTINGS: RoofFitting[] = [
+    ["roofs-bed-empty", "roof-bed-empty", 0.6, 53.9, 0, "Roof bed, not yet filled"],
+    ["roofs-bed-1", "roof-bed", 7, 53.9, 0, "Roof bed"],
+    ["roofs-bed-2", "roof-bed", 13.4, 53.9, 180, "Roof bed"],
+    ["roofs-wheelbarrow", "wheelbarrow", 17.6, 52.2, 200, "Wheelbarrow"],
+    ...[3.2, 10.7, 28.7, 56.7].map((x, k): RoofFitting => [`roofs-rooflight-${k + 1}`, "rooflight", x, 49.8, 0, "Rooflight"]),
+    ...[22.675, 24.825, 26.975, 29.125, 50.25, 52.4, 54.55, 56.7, 58.85].map(
+      (x, k): RoofFitting => [`roofs-solar-panel-${k + 1}`, "solar-panel", x, 53.5, 180, "Solar panel"],
+    ),
+    ["roofs-water-tank-1", "water-tank", 33.6, 52.6, 0, "Water tank"],
+    ["roofs-water-tank-2", "water-tank", 64.5, 52.6, 90, "Water tank"],
+    ["roofs-stair-head", "stair-head", 37.9, 54.3, 180, "Stair head"],
+  ];
+  for (const [id, model, x, z, yaw, label] of ROOF_FITTINGS) {
+    const size = COURSE_MODELS[model].size;
+    placed(id, "kerb", vector(x, ROOF.height + size.y / 2, z), size, vector(0, yaw, 0), { label, model });
+  }
 
   // ------------------------------------------------------------- 6 The drop
   // The second workshop's timber store, at its east end, looking onto the
@@ -2053,19 +2078,9 @@ export function buildLongeronCrossingBlockout() {
   // The kids' kit: chalk arrows on the path, pointing at the house, and a
   // row of apple crates set end to end across the forecourts from the
   // orchard's hedge to the cottages, so the only way on is up their ramp.
-  [90, 100, 108].forEach((tip, arrow) => {
-    box(`green-arrow-${arrow + 1}`, "line", [tip - 1, tip], [0, 0.004], [LINE_Z - 0.03, LINE_Z + 0.03], { label: "Chalk arrow", role: null });
-    for (const [stroke, lean] of [["north", -1], ["south", 1]] as const) {
-      placed(
-        `green-arrow-${arrow + 1}-${stroke}`,
-        "line",
-        { x: tip - 0.2 * Math.cos(radians(40)), y: 0.002, z: LINE_Z + lean * 0.2 * Math.sin(radians(40)) },
-        { x: 0.4, y: 0.004, z: 0.06 },
-        { x: 0, y: lean * 40, z: 0 },
-        { label: "Chalk arrow", role: null },
-      );
-    }
-  });
+  [90, 100, 108].forEach((tip, arrow) =>
+    chalkArrow(`green-arrow-${arrow + 1}`, { x: tip - 0.5, z: LINE_Z }, 0, [["north", -1], ["south", 1]]),
+  );
   crates("green-crates", { x: ORCHARD[0].x[1], z: ORCHARD_EDGE }, { x: ROW.front, z: ORCHARD_EDGE }, { x: 0, z: -1 });
 
   // ------------------------------------------------------------- the orchard
@@ -2593,20 +2608,7 @@ export function buildLongeronCrossingBlockout() {
   post("yard-3-birdbath", "obstacleBlock", { x: 147, z: 29.3 }, 0.1, 0.7, { label: "Birdbath", round: true });
   box("yard-3-birdbath-bowl", "obstacleBlock", [146.62, 147.38], [0.7, 0.82], [28.92, 29.68], { label: "Birdbath" });
   bench("yard-3-bench", 153, 28.4);
-  {
-    const tip = 30.5;
-    box("yard-3-arrow", "line", [THROUGH - 0.03, THROUGH + 0.03], [0, 0.004], [tip, tip + 1], { label: "Chalk arrow", role: null });
-    for (const [stroke, lean] of [["west", -1], ["east", 1]] as const) {
-      placed(
-        `yard-3-arrow-${stroke}`,
-        "line",
-        { x: THROUGH + lean * 0.2 * Math.sin(radians(40)), y: 0.002, z: tip + 0.2 * Math.cos(radians(40)) },
-        { x: 0.4, y: 0.004, z: 0.06 },
-        { x: 0, y: -lean * 50, z: 0 },
-        { label: "Chalk arrow", role: null },
-      );
-    }
-  }
+  chalkArrow("yard-3-arrow", { x: THROUGH, z: 31 }, 90, [["west", -1], ["east", 1]]);
 
   // 3 | 2: a clipped hedge, with a slot the kids cut through its foot on
   // their line, 0.45 m high; the hedge over it still stands.

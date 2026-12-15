@@ -246,7 +246,7 @@ export type CourseBuildingKit = (typeof COURSE_BUILDING_KITS)[number];
  */
 export const COURSE_BUILDING_KIT_LIMITS = {
   "house-row": { name: "A house row", axes: "length, eaves height, and depth", x: { min: 7.2, max: 60 }, y: { min: 5.1, max: 6 }, z: { min: 6, max: 9 } },
-  workshop: { name: "A workshop", axes: "length, height, and depth", x: { min: 4.8, max: 36 }, y: { min: 2.4, max: 3.6 }, z: { min: 4.8, max: 9 } },
+  workshop: { name: "A workshop", axes: "length, height, and depth", x: { min: 4.8, max: 36 }, y: { min: 2.4, max: 3.6 }, z: { min: 4.8, max: 13 } },
   hall: { name: "A hall's roof", axes: "length, thickness, and depth", x: { min: 4.8, max: 36 }, y: { min: 0.15, max: 0.3 }, z: { min: 4.8, max: 14.4 } },
   turret: { name: "A turret", axes: "width, height, and width again", x: { min: 2.4, max: 3 }, y: { min: 7, max: 13 }, z: { min: 2.4, max: 3 } },
   "lean-to": { name: "A lean-to", axes: "length, height, and depth", x: { min: 2.4, max: 7.2 }, y: { min: 2.4, max: 3 }, z: { min: 2.4, max: 4.8 } },
@@ -259,7 +259,7 @@ type Range = { readonly min: number; readonly max: number };
  * The kit is drawn in detail. A course's kit pieces together stay under
  * this many triangles, each counted by its estimate below.
  */
-export const COURSE_BUILDING_KIT_TRIANGLE_LIMIT = 150_000;
+export const COURSE_BUILDING_KIT_TRIANGLE_LIMIT = 225_000;
 /** The costliest modelled display crate's triangles, and its block's two. */
 const STALL_DISPLAY_CRATE =
   Math.max(

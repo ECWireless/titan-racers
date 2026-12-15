@@ -67,6 +67,18 @@ export const COURSE_MODELS = {
   "pot-geraniums": { size: { x: 0.5, y: 0.62, z: 0.5 }, standing: true, solid: false, triangles: 420 },
   "tub-lavender": { size: { x: 0.7, y: 0.9, z: 0.7 }, standing: true, solid: false, triangles: 448 },
   "climbing-rose": { size: { x: 1.3, y: 2.6, z: 0.3 }, standing: true, solid: false, triangles: 692 },
+  "scaffold-ramp": { size: { x: 23.1, y: 3.8, z: 2.5 }, standing: true, solid: false, triangles: 3_818 },
+  "door-kicker": { size: { x: 2, y: 0.5, z: 1.5 }, standing: true, solid: false, triangles: 572 },
+  carpet: { size: { x: 5.6, y: 0.03, z: 1.9 }, standing: true, solid: false, triangles: 296 },
+  "timber-stack": { size: { x: 2.4, y: 0.45, z: 0.9 }, standing: true, triangles: 370 },
+  "sack-pile": { size: { x: 1.2, y: 0.5, z: 0.9 }, standing: true, triangles: 594 },
+  wheelbarrow: { size: { x: 0.6, y: 0.55, z: 1.3 }, standing: true, triangles: 546 },
+  "solar-panel": { size: { x: 1.9, y: 1.2, z: 3.4 }, standing: true, triangles: 426 },
+  "water-tank": { size: { x: 2.2, y: 2.8, z: 2.2 }, standing: true, triangles: 734 },
+  rooflight: { size: { x: 2.4, y: 0.45, z: 1.2 }, standing: true, triangles: 176 },
+  "roof-bed": { size: { x: 5.2, y: 1.1, z: 2.6 }, standing: true, triangles: 1_792 },
+  "roof-bed-empty": { size: { x: 5.2, y: 0.45, z: 2.6 }, standing: true, triangles: 260 },
+  "stair-head": { size: { x: 3, y: 2.4, z: 2.6 }, standing: true, triangles: 262 },
 } as const;
 
 export type CourseModel = keyof typeof COURSE_MODELS;
