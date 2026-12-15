@@ -1206,9 +1206,21 @@ function createTopFaceMesh(
       indices.push(0, ((segment + 1) % TOP_FACE_DISC_SEGMENTS) + 1, segment + 1);
     }
   }
+  // The top of the engine's own primitive, UVs and all: with its streams a
+  // top face joins its finish's static batch of boxes and shares their
+  // shader, and a finish with a grain runs it as that box's top would.
+  const uvs: number[] = [];
+  for (let at = 0; at < positions.length; at += 3) {
+    const x = positions[at]!;
+    const z = positions[at + 2]!;
+    if (shape === "box") uvs.push(x + 0.5, z + 0.5);
+    else uvs.push(0.5 - x, 0.5 - z);
+  }
   const mesh = new pc.Mesh(device);
   mesh.setPositions(positions);
   mesh.setNormals(positions.map((_, index) => (index % 3 === 1 ? 1 : 0)));
+  mesh.setUvs(0, uvs);
+  mesh.setUvs(1, uvs);
   mesh.setIndices(indices);
   mesh.update();
   // Mesh instances free a mesh when its count reaches zero. The bundle holds

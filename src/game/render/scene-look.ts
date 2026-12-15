@@ -175,6 +175,27 @@ export function applyShadowPolicy(light: pc.LightComponent) {
 }
 
 /**
+ * How far from a camera a directional light's nearest shadow cascade is the
+ * only one read: the engine's own split (generateSplitDistances in its
+ * directional shadow renderer; re-verify it on an engine upgrade), less the
+ * stretch where that cascade blends into the next. Past every distance when
+ * the light has one cascade.
+ */
+export function getNearShadowCascadeReach(
+  light: pc.LightComponent,
+  camera: pc.CameraComponent,
+) {
+  if (light.numCascades < 2) return Number.POSITIVE_INFINITY;
+  const near = camera.nearClip;
+  const far = Math.min(camera.farClip, light.shadowDistance);
+  const fraction = 1 / light.numCascades;
+  const linear = near + (far - near) * fraction;
+  const logarithmic = near * (far / near) ** fraction;
+  const split = linear + (logarithmic - linear) * light.cascadeDistribution;
+  return split * (1 - light.cascadeBlend);
+}
+
+/**
  * Holds a camera's directional shadows at one size while its field of view
  * changes. PlayCanvas fits each shadow cascade to a sphere around the view
  * and snaps it to shadow texels, which holds still only while the sphere

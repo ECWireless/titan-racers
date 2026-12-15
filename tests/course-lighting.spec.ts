@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
-import type { Application, Entity } from "playcanvas";
+import type { Application, CameraComponent, Entity, LightComponent } from "playcanvas";
 
 import {
   buildCourseLighting,
   projectCourseLighting,
 } from "../src/game/course/build-course-lighting";
 import { FALLS_VIEW_PARK_DOCUMENT, ROUGH_COURSE_DOCUMENT } from "../src/game/course/course-document";
+import { getNearShadowCascadeReach } from "../src/game/render/scene-look";
 
 test("projects the enclosure sun from the course's mirror angle", () => {
   const [sun] = projectCourseLighting(ROUGH_COURSE_DOCUMENT).directionalLights;
@@ -30,6 +31,25 @@ test("projects the enclosure sun from the course's mirror angle", () => {
   noon.enclosure.mirrorAngle = 45;
   const [noonSun] = projectCourseLighting(noon).directionalLights;
   expect(noonSun.rotation.x).toBeCloseTo(0, 6);
+});
+
+test("the sun's near shadow cascade alone is read to 13 m from the race's camera", () => {
+  const [sun] = projectCourseLighting(ROUGH_COURSE_DOCUMENT).directionalLights;
+  // The engine's default split, halfway between even and logarithmic.
+  const light = {
+    cascadeBlend: sun.shadows!.cascadeBlend,
+    cascadeDistribution: 0.5,
+    numCascades: sun.shadows!.cascades,
+    shadowDistance: sun.shadows!.distance,
+  } as LightComponent;
+  const camera = { farClip: 1000, nearClip: 0.1 } as CameraComponent;
+
+  // Splits at 16.25 m, and blends into the far cascade over its last fifth.
+  expect(getNearShadowCascadeReach(light, camera)).toBeCloseTo(13, 1);
+  // One cascade is read at every distance.
+  expect(getNearShadowCascadeReach({ ...light, numCascades: 1 } as LightComponent, camera)).toBe(
+    Number.POSITIVE_INFINITY,
+  );
 });
 
 test("turns a directional light's rays away from the sun's image", () => {

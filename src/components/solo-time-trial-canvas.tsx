@@ -98,11 +98,14 @@ import { readFirstPersonView } from "@/game/camera/first-person-setting";
 import {
   buildCourseLighting,
   ENCLOSURE_SUN_ID,
+  projectCourseLighting,
 } from "@/game/course/build-course-lighting";
 import {
   addCourseClearing,
   buildRoughCourse,
 } from "@/game/course/build-rough-course";
+import { getCourseMovingModel } from "@/game/course/course-moving-models";
+import { addCourseStaticShadow } from "@/game/course/course-static-shadow";
 import {
   createCourseInteriorAtlas,
   createCourseInteriorTest,
@@ -241,6 +244,7 @@ import {
 import {
   applySceneLook,
   applyShadowPolicy,
+  getNearShadowCascadeReach,
   steadyShadowFit,
 } from "@/game/render/scene-look";
 import { FrameBudgetRecorder } from "@/game/runtime/frame-budget";
@@ -607,6 +611,11 @@ function setTouchJoystickPresentation(
 const ROOM_FINISH_REPEAT_MS = 500;
 /** Opponents further than this from the camera cast no shadow. */
 const OPPONENT_SHADOW_METRES = 40;
+/**
+ * Room left for a kart's shadow to fall away from it, as off a jump: only
+ * this far inside the sun's near cascade does the kart cast into no other.
+ */
+const KART_SHADOW_REACH_METRES = 4;
 /** A kart's tire can shove a loose thing whose middle is within this of the kart's. */
 const LOOSE_KART_REACH_METRES = 1.5;
 
@@ -1321,11 +1330,20 @@ export function SoloTimeTrialCanvas({
         });
       });
       // Loose things draw in one moving batch per finish, as the kart does,
-      // rather than one draw each.
-      const looseBatch = courseLoose
-        ? app.batcher.addGroup("course-loose", true, Number.POSITIVE_INFINITY)
-        : null;
-      courseLoose?.roots.forEach((root) =>
+      // rather than one draw each. A gate drawn as its model wears the same
+      // coat, so its leaf draws with them.
+      const modelledLeaves = COURSE_DOCUMENT.objects.flatMap((object) => {
+        const leaf =
+          object.door && courseDoors?.movingIds.has(object.id) && getCourseMovingModel(object)
+            ? courseEntities.get(object.id)
+            : undefined;
+        return leaf ? [leaf] : [];
+      });
+      const looseBatch =
+        courseLoose || modelledLeaves.length > 0
+          ? app.batcher.addGroup("course-loose", true, Number.POSITIVE_INFINITY)
+          : null;
+      [...(courseLoose?.roots ?? []), ...modelledLeaves].forEach((root) =>
         root.forEach((node) => {
           const visual = (node as pc.Entity).render ?? (node as pc.Entity).model;
           if (visual) visual.batchGroupId = looseBatch!.id;
@@ -1359,6 +1377,19 @@ export function SoloTimeTrialCanvas({
         // A village's floor slabs grow with the park; with no loading
         // screen, they stand from the start, as the park does.
         if (!parkLater) clearing.grow();
+      }
+      // Under a sun that casts shadows, the still course casts as one mesh
+      // (course-static-shadow.ts), not once per finish in each cascade.
+      if (projectCourseLighting(COURSE_DOCUMENT).directionalLights.some((light) => light.shadows)) {
+        const stillVisuals: (pc.RenderComponent | pc.ModelComponent)[] = [];
+        const collect = (node: pc.GraphNode) => {
+          const visual = (node as pc.Entity).render ?? (node as pc.Entity).model;
+          if (visual?.batchGroupId === courseBatch.id) stillVisuals.push(visual);
+        };
+        courseEntities.forEach((entity) => entity.forEach(collect));
+        clearing?.batched.forEach(collect);
+        const staticShadow = addCourseStaticShadow(app, stillVisuals);
+        if (staticShadow) runtime.addCleanup(() => staticShadow.destroy());
       }
 
       function syncObstacleCollision(
@@ -1851,6 +1882,25 @@ export function SoloTimeTrialCanvas({
       lightingEntities.forEach((entity) => {
         if (entity.light?.castShadows) applyShadowPolicy(entity.light);
       });
+      // The kart's own shadow falls beside it, a few meters from the camera,
+      // where only the sun's near cascade is read; so it is drawn into that
+      // one, not every one. A view from far off returns it to them all.
+      // Batches copy no cascade mask when built, so theirs is set each frame.
+      const sunLight = lightingEntities.get(ENCLOSURE_SUN_ID)?.light;
+      const castKartShadow = () => {
+        if (!sunLight?.castShadows) return;
+        const reach =
+          getNearShadowCascadeReach(sunLight, camera.camera!) -
+          KART_SHADOW_REACH_METRES;
+        const cascades =
+          camera.getPosition().distance(kartAssemblyFrame.getPosition()) < reach
+            ? pc.SHADOW_CASCADE_0
+            : pc.SHADOW_CASCADE_ALL;
+        for (const meshInstance of getBatchMeshInstances(app, kartBatchGroup.id)) {
+          meshInstance.shadowCascadeMask = cascades;
+        }
+      };
+      runtime.onRender(castKartShadow);
       runtime.addCleanup(applySceneLook(app, camera.camera!, habitatLight));
       if (initialGhost) {
         installRaceGhost({
