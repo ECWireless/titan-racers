@@ -20,7 +20,7 @@ accepted; the app, README, and durable docs take over from there.
   the Phase 6 closeout, the Phase 6 addendum #71–#76, and #77–#80 with
   Phase 7's integration review).
 - **Now:** Phase 8's second official course, Longeron Crossing; next,
-  PR 8.8.3, the village's beats 1 to 4.
+  PR 8.8.4, the village's beats 5 to 8.
 - **Next:** Phase 9, starting with PR 9.1, Steam Deck.
 
 ## Guiding Decisions
@@ -648,8 +648,8 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
     restarts mid-race forgets its records, and every page's things go back
     to where the course placed them.
   - **Limits.** A course carries at most 128 loose things (it was 100).
-    Two moving things of different owners pass through each other, and
-    loose things still make no sound.
+    Two moving things of different owners pass through each other. Loose
+    things made no sound until PR 8.8.3.
   - **Rollout:** no migration. Deploy the room server, then merge the
     app, back to back, with no race running; a page left open on protocol
     6 is told to refresh. Longeron Crossing may be published from here
@@ -705,7 +705,8 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
 - [ ] PR 8.8: Dressing, debriefed 2026-12-13 as four PRs, so both
       courses' races look unsanctioned and the village stops being a
       blockout. Nothing a kart can touch moves to suit the kit: where a box
-      does not fit, the kit widens a limit or gains a variant. The village
+      does not fit, the kit widens a limit or gains a variant. PR 8.8.3
+      lists the exceptions the feature lead approved. The village
       holds PR 8.7's phone allowances, and modelled objects share the
       kit's 150,000 triangles; if the race ready nears 1,500 ms, prepare
       the orchard while the home screen idles, then cut the village's
@@ -763,30 +764,102 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
     overhead, or tilted, the editor still offers the control and refuses
     it without a word, as it does for the kit's buildings and park
     pieces.
-- [ ] PR 8.8.3: The village, beats 1 to 4 (Market Lane, the back lane, the
+- [x] PR 8.8.3: The village, beats 1 to 4 (Market Lane, the back lane, the
       market hall, the square), built from the kit with the youth's
       borrowed objects dressed where they stand. Each beat is built,
       rendered, approved by the feature lead, and committed before the
       next.
-  - Market Lane's stalls move off the houses' doors and front steps,
-    where PR 8.7 left them standing.
-  - A kart fits under the ladder leaning by the start and stops against
-    the basket behind it. Open that pocket or close it when the lane is
-    dressed.
-  - The clock tower keeps its place outside the hall's north-west corner,
-    12 m tall, its dial to the square. Its hand still reads just past
-    noon; decide whether it follows PR 8.8.1's early afternoon.
-  - The youth add a phone propped on an apple crate at the chalk line, and
-    their rags are orange.
-  - Its phone sitting starts with a `main` race on the Balanced kart:
-    PR 8.8.1 read the village's CPU work at a 4 ms median with the
-    Handling kart, against PR 8.7's 3 ms with the Balanced kart.
+  - **Market Lane.** The weave's two terraces are kit house rows, and its
+    three end-on stalls kit stalls. The sprint's stalls, ten where there
+    were sixteen, stand between the houses' doors, and a front step sits
+    inside its doorway, so a kart rubbing along a house front no longer
+    stops on it. Paving is drawn as 0.6 m flags. The youth's phone stands on
+    an apple crate at the chalk line. The sack and the basket close the
+    pocket under the ladder.
+  - **The back lane and playground.** The end house is a kit house with
+    the lane through its archway, and the yard walls are the kit's. Behind
+    them, where a race camera sees over, stand two terraces, their yards,
+    and fruit trees that no kart can reach. The playground is beaten earth
+    with a sandpit, and sand is a new surface: it drags as lawn does and
+    grips less.
+  - **The market hall.** The Long Table stands on its own folding
+    trestles, with empty crates only under the ramp, so a kart can cross
+    beneath it. The long hedges are clipped privet over planters, and a
+    kart can push the two wicket gates in them open. The clock tower keeps
+    its place, 12 m tall, its dial to the square; its hand shows the
+    course's time of day on a 24-hour dial.
+  - **The square.** Its west side is a terrace of five houses. The lime's
+    stone seat and the kids' 49 crates of apples are modelled, and a pump,
+    a trough, bicycles, a notice board, and pots stand along the house
+    fronts. Three chalk arrows show the way round the lime.
+  - **What a kart can touch that changed,** approved by the feature lead
+    with each beat:
+    - On Market Lane: the sprint's stalls, and the phone's crate among
+      them; the front steps, no longer solid; the sack and the basket,
+      about half a meter east; the market cross, one solid 3.2 m tall over
+      its steps' 1.8 m square, where a kart met the same steps below a
+      thin shaft; and the weave's terraces, 5.4 m tall for
+      6.4 m, the south one starting at the sprint terrace's corner so no
+      corner stands out at the kink.
+    - The archway house's top, from 6.4 m to 5.4 m; and the sandpit, its
+      sand 3 cm down.
+    - In the hall: the tower's height (from 7 m); each gate, 0.55 m east to
+      hang on a post, with a latch post beside it and the long hedges
+      resized to meet it; the spare trestles, 0.3 m east; and four rows of
+      trestles in place of the block of crates under the table.
+    - In the square: the west terrace, its front where it was, 7.2 m deep
+      for 1 m and 5.4 m tall for 6.4 m, on new ground that moves the
+      course's west edge from x −25 to −31.6; the pump and trough; and
+      small solids under the things along the house fronts, which make the
+      strip behind the crates a dead end.
+  - **Loose things make a sound,** asked for at beat 4: when a kart hits
+    one, and when it lands on or knocks into something. Crockery and clay
+    pots are a new material, ceramic. Nothing shatters, and nothing moves
+    differently.
+  - **On a phone,** the Balanced kart on `main` and then on the branch:
+    frame time, CPU work (3 ms on both), and hitches are unchanged, and
+    the first frame took 362 ms against 361 ms. Draws are a 98 median and
+    129 at most against 91 and 106, inside the allowance of 117 and 134,
+    and the race was ready after 1,181 ms against 666 ms, inside 1,500 ms
+    ([phone budget](docs/visual-identity.md#phone-performance-budget)).
+    The course counts 134,018 of its 150,000 triangles.
+  - **The models' files load on demand.** The 54 mesh files are about
+    610 KB compressed, in a chunk of their own that a page fetches once,
+    when Longeron Crossing is chosen or opened; a Falls View Park race
+    never does.
+  - **Rollout:** deploy only. The course format stays 16 and stored courses
+    load as they were. PR 8.10 publishes Longeron Crossing, after this is
+    deployed, since an earlier build cannot read it
+    ([database operations](docs/database-operations.md#local-postgres)).
+  - **Left as it is:** the Speed and Handling karts are sometimes swung
+    round by a wicket gate they push, which then stands open.
 - [ ] PR 8.8.4: The village, beats 5 to 8 (the roofs, the way down, the
       house, the back yards).
   - The house's rooms become true interiors, drawn as an eye adjusted to
     them sees them: no sun, daylight from their openings, and three
     household lamps (the living room, over the kitchen table, the back
     hall), on by day. The sunroom stays on daylight.
+  - The youth's rags, all in the back yards, are orange.
+  - **The triangle limit, first.** The course counts 134,018 of 150,000
+    with four beats to dress. Open the PR by deciding whether to raise the
+    limit, on PR 8.8.3's phone reading: frame time, CPU work, and the
+    first frame did not move.
+  - **Draw calls are the tighter budget** on the phone: 98 median and 129
+    at most, of 117 and 134. Find where PR 8.8.3's extra draws come from
+    before choosing what to merge. The kit draws its street blocks in up to
+    17, each of the new ground finishes adds its own, and each wicket gate
+    is drawn alone. The loose things are already batched, the crockery all
+    in one.
+  - **The race-ready gap.** PR 8.8.3 read 666 ms on `main`'s bundled
+    course and 1,181 ms on the branch's published one. PR 8.7's sitting
+    compared the same two and showed much the same gap with a fifth of the
+    kit. Find out whether the gap is the published course's loading and
+    not the village's size, before spending effort on PR 8.8's two levers.
+  - **One chalk arrow.** The generator writes the kids' arrow out five
+    times (the playground, the hall, the square, the green, the third
+    yard). Make it one helper when this PR adds its own.
+  - **The play yard's sandbox** (the second back yard) is drawn in white
+    paint and still sounds and drives as lawn. Give it PR 8.8.3's sand.
 - [ ] PR 8.9: The back road. An easter egg, built before the course is
       published: knock the orchard's gate open and drive the lane and a
       back road from Longeron Crossing to Falls View Park. The courses
@@ -800,7 +873,9 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
 - [ ] PR 8.10: Publish and close. Thumbnail, publication, leaderboard, and
       the phase's integration review. Before publication, one warm
       two-player iPhone room race on Longeron Crossing with `?perf=1`
-      holds the phone budget: the reading owed since PR 8.6.1.
+      holds the phone budget: the reading owed since PR 8.6.1. In it, each
+      player also listens for the loose things (PR 8.8.3): their own
+      wherever they land, the other's only when their own kart touches one.
 - [ ] PR 8.11: Automated course QA. On request ("run QA on a course for
       an hour"), drive a course without a person, give a short report, and
       fix what the feature lead picks from it. It covers three things:

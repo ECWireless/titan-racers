@@ -57,7 +57,7 @@ own editor commands or persistence UI.
   official kart fits through; its crowd barriers are kits, each its kick
   plank; its north tunnel's door 4 hangs on its hinge before a store room
   that leads nowhere, where The Lucky Lady's poster hangs and the things
-  on its floor come loose in a solo race
+  on its floor come loose in a race
   ([course interactables](../course-interactables/README.md));
   and its levee kicker, centred on the crest in its first quarter,
   lands the slowest and fastest official karts back on the crest
@@ -66,10 +66,12 @@ own editor commands or persistence UI.
   `src/components/home-steps.tsx`.
   `BUNDLED_COURSE_DOCUMENTS` maps each official course to its seed.
 - `src/game/course/longeron-crossing.v16.json` seeds the village course,
-  `longeron-crossing`: a blockout of boxes at the agreed layout's sizes,
-  Market Lane's two terraces drawn as house rows, with a sack, a basket of
-  apples, and a ladder by the start drawn as modelled objects. Players are offered it once it is published; until
-  then only development builds offer it, from this seed.
+  `longeron-crossing`, at the agreed layout's sizes. Its first four beats
+  (Market Lane, the back lane and playground, the market hall, the square)
+  are drawn by the building kit and modelled objects over the layout's
+  solids; the rest is still a blockout of boxes. Players are offered it
+  once it is published; until then only development builds offer it, from
+  this seed.
   It is never edited by hand: `src/game/course/longeron-crossing-blockout.ts`
   builds it from the layout's coordinates, section by section in lap
   order, then the gates and their recovery poses, and
@@ -163,24 +165,45 @@ own editor commands or persistence UI.
   collides it, behind a race's loading screen once its first frame is
   drawn (see [scene lighting](../scene-lighting/README.md)). Only a tree's trunk
   omits the `obstacle` tag.
-- `src/game/course/course-building-kit-geometry.ts` builds a house row (no
+- `src/game/course/course-building-kit-geometry.ts` builds a house row or arch house (no
   PlayCanvas, so node specs run it): the row split on a 1.2 m grid into
   seeded houses, never two alike nor neighbours in one wash, each house's
-  walls, openings, door, fixtures, and front step (its one collider), then
-  the shared roof, gables, and a low-triangle shadow stand-in.
-  `course-building-kit.ts` grows a document's rows house by house, merged
-  by finish in 60 m blocks (offset half a block, so a street on a course
-  axis keeps both sides in one), with the steps' boxes in place;
+  walls, openings, door, fixtures, and front step (set into its doorway,
+  flush with the wall), then the shared roof, gables, and a low-triangle
+  shadow stand-in. `course-building-kit-pieces.ts` builds the other pieces.
+  The kit has no colliders of its own: a piece collides as its box, or an
+  arch house as its parts, placed round the passage
+  `course-building-kit-passage.ts` gives. `course-building-kit.ts` grows a
+  document's rows house by house, merged by finish in 60 m blocks (offset
+  half a block, so a street on a course axis keeps both sides in one);
   `course-prewarm.ts` prepares it and `course-trees.ts` draws it after the
   park pieces.
-- `src/game/course/course-models.ts` lists the modelled objects
-  (`COURSE_MODELS`): each one's box in metres, its mesh's triangles, and
-  whether it only stands upright. It has no PlayCanvas and no mesh import,
-  so the document module reads it. `course-model-meshes.ts` decodes each
-  committed mesh file (`model-meshes/<name>.json`, written by the Blender
-  scripts in [`blender/`](../../../blender/README.md)) once, and
-  `course-building-kit.ts` merges each placed object into the kit's
-  blocks, turned as its box is (`tests/course-models.spec.ts`).
+- `src/game/course/course-math.ts` has the vector and seeded-random helpers
+  the geometry builders share. It imports nothing, so the document module
+  can plan a kit piece, to count its triangles, without an import cycle.
+- `src/game/course/course-models.ts` is the one list of modelled objects
+  (`COURSE_MODELS`): each one's box in metres, its mesh's triangles, whether
+  it only stands upright, and whether it is solid. It also plans the goods
+  beneath a market stall's counter (`planMarketStallGoods`), so the stall's
+  build and its triangle count share one plan. It has no PlayCanvas and no
+  mesh import, so the document module reads it. `course-model-meshes.ts`
+  decodes each committed mesh file (`model-meshes/<name>.json`, written by
+  the Blender scripts in [`blender/`](../../../blender/README.md)) once. The
+  files are large (about 610 KB compressed), so only its dynamic import
+  reaches `course-model-mesh-files.ts`, which lists them: whatever builds
+  kit geometry or a moving model's mesh first awaits
+  `loadCourseModelMeshes()` when `needsCourseModelMeshes(document)`. The
+  race awaits it beside its textures and Ammo, the home screen starts it
+  as the course is chosen, the editor plants the kit when it arrives, and
+  a Node spec calls it in `beforeAll`. Falls View Park never fetches them.
+  `course-building-kit.ts` merges each placed object into the kit's blocks,
+  turned as its box is (`tests/course-models.spec.ts`).
+- `src/game/course/course-moving-models.ts` names the loose and door types
+  drawn as a model (`COURSE_MOVING_MODELS`: the crockery and the wicket
+  gate). The document keeps each as a plain loose box or door; where that
+  box is outdoors and its model's size, the race draws the model on the
+  thing's own entity, in the kit's coat. A door hung on its left is drawn
+  as its model's mirror image. The editor draws the box.
 - `src/game/course/course-water.ts` finds a document's water boxes and their
   flow, and tells the race when a kart's centre of mass is under water, so
   it is drowned and recovered.
@@ -219,8 +242,11 @@ own editor commands or persistence UI.
 - `tests/course-water.spec.ts` owns water volumes and drowning;
   `tests/course-bicycle-geometry.spec.ts` owns the bicycles' build, poses,
   colliders, and their contact with the crest's rail and wall.
-- `tests/longeron-crossing.spec.ts` owns the village blockout: the seed is
-  what its layout builds, and recovery and the grid are on open pavement.
+- `tests/longeron-crossing.spec.ts` owns the village: the seed is what its
+  layout builds, recovery and the grid are on open pavement, and the
+  dressed beats' models stand over their parts.
+- `tests/course-building-kit.spec.ts` owns the kit: its pieces' build, their
+  triangle estimates, and the dressed beats' triangles and draws.
 - `tests/course-document.spec.ts` owns schema, seed, catalog, stable-ID,
   checkpoint-order, canonical round-trip, invalid-input, and retained-geometry
   assertions.
@@ -378,53 +404,74 @@ documents upgrade unchanged.
 
 Version fourteen adds `loose: { id, version }`, a versioned loose type
 (`course-loose-types.ts`: a real thing's mass, friction, and restitution),
-which a kart knocks about in a solo race
+which a kart knocks about in a race
 ([course interactables](../course-interactables/README.md)). A loose
 object collides as a solid box, cylinder, or sphere, is not attached, and
 is nothing else (no door, lamp, park piece, kit, or the like). Its parts
 name it in `attachedTo`: they move with it as one body, and may collide as
 part of it or not at all; the type's mass is the whole body's. A course
-has at most 100 loose things (`COURSE_LOOSE_OBJECT_LIMIT`), and only a
+has at most 128 loose things (`COURSE_LOOSE_OBJECT_LIMIT`), and only a
 standard object (not a collision-test fixture) may be loose or a loose
 thing's part. Version fourteen also adds the sphere: drawn at its uniform
 visual scale (its diameter), colliding at its collider's `radius`, which
 is authored to match. It is round, unbeveled, and not timber, a hedge, or
 water. Version-thirteen documents upgrade unchanged.
 
-Version fifteen adds the Old Valley's building kit to the same `kit`
-field (`COURSE_BUILDING_KITS`): `house-row`, `workshop`, `hall` (an open
-hall's roof slab), `turret`, `lean-to`, and `market-stall`. Each is a
-standard, upright box, at any yaw, drawn as that building
-(`course-building-kit-geometry.ts` builds the house row and
-`course-building-kit-pieces.ts` the rest, from the box's size and the
-object's ID; its +Z face is the front, its foot the box's foot) while it
-collides as that solid box, its collider matching it. Sizes keep to each
-piece's limits, one table for every piece (`COURSE_BUILDING_KIT_LIMITS`,
-a turret's x = z) that validation and the specs both read; a course's
-pieces together stay under `COURSE_BUILDING_KIT_TRIANGLE_LIMIT` (150,000), each
-counted by `estimateCourseBuildingKitTriangles`, which the kit spec holds
-above each piece's costliest plan at its limits and above what the planner
-plans. A piece is nothing else: not indoors, overhead (but a
-hall's roof), a lamp, planting, a park piece, door, loose thing, part, or
-sign, nor a hedge, water, line, hazard, or timber. The race hides the box
-and draws the building (`course-building-kit.ts`, which also keeps
-neighbouring stalls' awnings apart); the editor keeps the box to select,
-move, turn about Y, and resize, its collider following exactly and a
-turret staying square. Version-fourteen documents upgrade unchanged.
+Version fifteen adds the Old Valley's building kit to the same `kit` field
+(`COURSE_BUILDING_KITS`): `house-row`, `workshop`, `hall` (an open hall's
+roof slab), `turret`, `lean-to`, `market-stall`, `yard-wall` (along its
+box's longer side), and `arch-house` (a short house row with a passage
+through its middle). Each is a standard, upright box, at any yaw, drawn as
+that building (`course-building-kit-geometry.ts` builds the house row and
+the arch house, `course-building-kit-pieces.ts` the rest, from the box's
+size and the object's ID; its +Z face is the front, its foot the box's foot)
+while it collides as that solid box, its collider matching it; an arch house
+does not collide, its solid walls being parts (below). Sizes keep to each
+piece's limits, one table for every piece (`COURSE_BUILDING_KIT_LIMITS`, a
+turret's x = z) that validation and the specs both read; a course's pieces
+together stay under `COURSE_BUILDING_KIT_TRIANGLE_LIMIT` (150,000), each
+counted by `estimateCourseBuildingKitTriangles`: a house row and a market
+stall from the plan their ID seeds, the others from their size alone, as the
+costliest plan of that size. The kit spec holds every estimate above what is
+built. A piece is nothing else: not indoors, overhead (but a hall's roof), a
+lamp, planting, a park piece, door, loose thing, part, or sign, nor a hedge,
+water, line, hazard, or timber. The race hides the box and draws the
+building (`course-building-kit.ts`, which also keeps neighbouring stalls'
+awnings apart); the editor keeps the box to select, move, turn about Y, and
+resize, its collider following exactly and a turret staying square.
+Version-fourteen documents upgrade unchanged.
 
-Version sixteen adds modelled objects: `model: "sack"`, `"apple-basket"`,
-or `"ladder"` (`COURSE_MODELS`) marks a standard outdoor box of exactly
-its model's size as that object, colliding as that solid box, its collider
-matching it. A model marked `standing` (a sack, a basket) only stands
-upright, at any yaw; a ladder takes any rotation. A modelled
-object is nothing else: not a kit piece, bevelled, overhead, loose, a
-door, lamp, sign, or park piece. Its mesh's triangles count toward
-`COURSE_BUILDING_KIT_TRIANGLE_LIMIT` with the kit's pieces. The race hides
-the box and draws the mesh with the kit; the editor keeps the box to
-select, move, and turn as its model allows, never resizes it, and offers
-none to add (a seed's generator places them, as
-`longeron-crossing-blockout.ts` does by the start). Version-fifteen documents
-upgrade unchanged.
+Version sixteen adds modelled objects: `model`, a name from `COURSE_MODELS`,
+marks a standard outdoor box of exactly its model's size as that object. A
+**solid** model (a sack, a crate, the market cross) collides as that solid
+box, its collider matching it. One marked `solid: false` does not collide: a
+**frame** (the climbing frame, the Long Table's deck) is drawn over parts a
+kart meets, and a **prop** (a back gate flush in its wall, a hanging lamp)
+has none, or one or two where a kart can touch it. A model that is not
+solid, or is marked `standing` (a sack, a basket), only stands upright, at
+any yaw; the others, such as the ladder, take any rotation. A modelled
+object is nothing else: not a kit piece, bevelled, overhead, loose, a door,
+lamp, sign, or park piece. Its mesh's triangles count toward
+`COURSE_BUILDING_KIT_TRIANGLE_LIMIT` with the kit's pieces, as does a model
+drawn on a moving thing (`estimateCourseObjectTriangles`). The race hides the box and draws the mesh
+with the kit; the editor keeps the box to select, move, and turn as its
+model allows, never resizes it, and offers none to add (a seed's generator
+places them, as `longeron-crossing-blockout.ts` does). **A published model's
+size never changes:** a stored document naming it at the old size no longer
+validates, so the course fails to load. A new size is a new model.
+
+`part: true` marks a solid that another piece draws whole: an arch house's
+walls, a climbing frame's legs, a table's top. It is a standard outdoor
+box, upright or tilted, solid or driven on, or an upright round post,
+solid, colliding as itself. It is nothing else, and its finish is not
+hedge, water, line, or hazard. The race and editor do not draw it and it
+casts no shadow, but it collides, sounds (as its own finish), and travels
+in rooms as the plain box or post it is. Validation cannot tell whether a
+mesh covers it, so a course's own spec does.
+
+Version sixteen also adds two level ground finishes: `earth`, beaten bare,
+which drives as paving, and `sand`, which goes with `surface.sand@1`.
+Version-fifteen documents upgrade unchanged.
 
 Coordinates and dimensions are finite and bounded to the accepted authoring
 envelope. Unknown fields and unsupported enum values fail rather than being
@@ -435,17 +482,16 @@ silently stripped. The complete document validates before scene construction.
 Stored revisions are immutable, so `parseCourseDocument` keeps strict
 version-one to version-fifteen schemas and normalizes them in memory to
 version sixteen; canonical serialization and every new save use version
-sixteen. Version
-four allows mirror angles only up to 85° and no lamps, version five no
-indoor, overhead, or arc objects and no tunnel lamps, and version six no
-planting or hedges and at most eight floodlights, and version seven no
-water, gravel, concrete, work lamps, or bicycles and at most sixteen indoor
-lamps, and version eight no street lamps, and version nine no clearing, and
-version ten no kits, kerbs, bevels, or signs, and version eleven no doors
-and at most twenty indoor lamps, and version twelve no park pieces, and
-version thirteen no loose things or spheres, and version fourteen no
-house rows, and version fifteen no modelled objects; all upgrade unchanged.
-Version two adds
+sixteen. Version four allows mirror angles only up to 85° and no lamps,
+version five no indoor, overhead, or arc objects and no tunnel lamps, and
+version six no planting or hedges and at most eight floodlights, and version
+seven no water, gravel, concrete, work lamps, or bicycles and at most
+sixteen indoor lamps, and version eight no street lamps, and version nine no
+clearing, and version ten no kits, kerbs, bevels, or signs, and version
+eleven no doors and at most twenty indoor lamps, and version twelve no park
+pieces, and version thirteen no loose things or spheres, and version
+fourteen no house rows, and version fifteen no modelled objects, parts,
+earth, or sand; all upgrade unchanged. Version two adds
 `start.gateHalfExtents`, `checkpoints[].forward`, and
 `checkpoints[].recovery`.
 
@@ -468,16 +514,17 @@ Version two adds
   version consistently.
 
 Every legacy collider normalizes to `surface.standard-course@1`, including
-visually green surfaces. The rough-course seed layers lawn grass on the base ground, 2 m
-short-turf verges (edge strips and cap discs) under the asphalt edge, short-turf
-infield cutouts, and an infield lawn leaving 1.5 m turf bands. Coplanar visual
-layers follow the material order in `course-visual-policy.ts`, while physics
-follows document order, so authored surfaces must list in that same layer order
-and pair each grass finish with its matching surface material. Collider surface
-identity survives editor transforms, history, save/load, and export; presets use
-standard-course identity and there is no surface inspector control. Per-wheel
-resolution and coplanar-layer precedence are owned by
-[environment contact interaction](../../../docs/kart-system/environment.md).
+visually green surfaces. The rough-course seed layers lawn grass on the base
+ground, 2 m short-turf verges (edge strips and cap discs) under the asphalt
+edge, short-turf infield cutouts, and an infield lawn leaving 1.5 m turf
+bands. Coplanar visual layers follow the material order in
+`course-visual-policy.ts`, while physics follows document order, so authored
+surfaces must list in that same layer order and pair each grass finish, and
+sand, with its matching surface material. Collider surface identity survives
+editor transforms, history, save/load, and export; presets use
+standard-course identity and there is no surface inspector control.
+Per-wheel resolution and coplanar-layer precedence are owned by [environment
+contact interaction](../../../docs/kart-system/environment.md).
 
 In the editor, moving a checkpoint translates its recovery pose, rotating it
 rotates the gate direction, and scaling changes only face bounds; new

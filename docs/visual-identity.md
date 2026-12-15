@@ -268,6 +268,9 @@ OpenGL normal's x and y with roughness.
 | Powder-coated steel | Metal028 (halved to 512²) | 0.6 m |
 | Nursery bed soil | Ground048 (halved to 512²) | 1 m |
 | Sawn timber | Wood061 (halved to 512²) | 0.6 m, along each piece's grain |
+| Paving flags (a village's) | Concrete016 (the kerb faces' scan) | 1 m; the 0.6 m flags, their joints, and tones are drawn by the shader |
+| Beaten earth | Ground048 (the bed soil), its stones Rocks022 (the river gravel) | 1.13 m, its stones 0.47 m |
+| Play sand | Asphalt030 (the asphalt) for its grain, Ground048 for its dimples | 0.7 m, its dimples 10 m |
 | Old Valley stucco | Plaster001 (halved to 512²) | 1.5 m, laid along each wall |
 | Old Valley tar roof tiles | Asphalt030 (the asphalt) | 0.55 m |
 
@@ -313,9 +316,9 @@ never burns, so nothing structural is timber or plastic.
 | Walls | Concrete block under smooth stucco, on the 1.2 m formwork grid. Each house keeps its own neutral wash: cream, buff, off-white, or pale warm grey (about 60% reflectance), never its neighbour's. The bottom 0.6 m is a tar-painted band. No stone, brick, or colour on walls. |
 | Homes | Joined in rows, each house 3.6, 4.8, or 6 m wide and 7.2 m deep, under one 36° gable roof: eaves 5.4 m, ridge 8 m. |
 | Roofs | Lapped tar tiles, 0.6 m wide with 0.3 m showing, gritted and matte. One block vent stack with a louvred cap on each shared wall; open fire is banned, so stacks draw out warm air, not smoke. Work buildings and the hall carry flat tar felt in 1.2 m laps, flush, with a 15 cm tar capping on the wall's face. |
-| Doors | One timber door a house, 0.9 × 2.1 m, painted Steel or Sage, with an aluminium kick plate, above one 15 cm step. |
+| Doors | One timber door a house, 0.9 × 2.1 m, painted Steel or Sage, with an aluminium kick plate, above one 15 cm step set into the doorway, flush with the wall. |
 | Windows | 0.9 × 1.35 m, nine panes in Steel-painted bars, sill 0.9 m up, set back in a reveal over a plain concrete sill. Most have a blind or curtains behind the glass, and a room shows behind that. |
-| Ground | Asphalt lanes, the park's 15 cm kerb, and footways and squares in 0.6 m precast flags. |
+| Ground | Asphalt lanes, the park's 15 cm kerb, and footways and squares in 0.6 m precast flags, each its own tone and about one in twelve a paler replacement. A playground is earth beaten bare where feet go, with grass where they don't, and a sandpit edged with sleepers level with the ground. |
 | Timber | Only where it is shared: the hall and its turret, doors, furniture, crates, and what the youth borrow. Hardwood silvers with age. |
 | Stalls | A timber frame over a counter, under a cloth awning that overhangs the lane. Colour lives on the cloth: Rust and Ice stripes, faded blue-grey, ochre, faded teal, or plain canvas, never a neighbour's. At noon the counters are covered. |
 | Fittings | Plain and few: wall-bracket lamps 3 m up, grey downpipes, a louvred air vent low in the tar band. No ornamental iron, hanging signs, or cobbles. |
@@ -332,21 +335,27 @@ never burns, so nothing structural is timber or plastic.
 - **No two houses alike, and none hand-built.** A building is one box in the
   course, drawn as a kit piece. A row takes each house's width, wash, door,
   windows, fittings, and repair from its ID and the house's place in the
-  row. The kit is six pieces: the house row, the workshop, the hall's roof
-  (its posts are the course's own), the turret, the lean-to, and the market
-  stall.
-- **What the youth borrow is modelled.** A sack, a basket of apples, and
-  a ladder are too round or too fine to build from boxes, so each is a
-  small mesh modelled in Blender at its real size, in the kit's own
-  timber, cloth, and paint, with the soft shadow where its parts meet
-  baked in. Each is a few hundred triangles (the basket about 1,700),
-  counts toward the kit's 150,000, and is merged into the kit's draws.
-  Buildings, the orchard, and kart parts stay built in code and CAD.
+  row. The kit is eight pieces: the house row, the workshop, the hall's roof
+  (its posts are modelled), the turret, the lean-to, the market stall, the
+  yard wall, and the arch house, a short row with the lane through its
+  middle.
+- **What people put there is modelled.** What is too round or too fine to
+  build from boxes is a mesh modelled in Blender at its real size, in the
+  kit's own timber, cloth, concrete, and paint, with the soft shadow where
+  its parts meet baked in: the village's own things (the market cross, the
+  climbing frame, the hall's tables, the pump, bicycles, pots of
+  geraniums), its market's crates and sacks, and what the youth borrow.
+  Most are a few hundred triangles and the largest about 3,500, each
+  counts toward the kit's 150,000, and all are merged into the kit's draws.
+  Crockery and the hall's wicket gates are modelled too, but move, so they
+  draw apart; they count all the same. Buildings, the orchard, and kart
+  parts stay built in code and CAD.
 - **The turret is the village's clock.** A board-and-batten shaft of oiled
   larch, a clock stage, and a louvred belfry under a tiled cap. Its dials
   are painted as a signwriter paints one: a pale day half and a dark night
-  half, a gilt sun, gilt hour marks, and one gilt hand. Gilt is used
-  nowhere else.
+  half, a gilt sun, gilt hour marks, and one gilt hand, which shows the
+  course's own time of day on a 24-hour dial: it turns with the mirror, as
+  the sun does. Gilt is used nowhere else.
 - **Orchard.** A village stands in apple orchard, not a park: unmown
   grass, straight rows, a tarred lane, and a five-bar timber gate in the
   fence. Its grass is graded to meet the village's paving level, as the
@@ -373,6 +382,8 @@ Its palette extends the site's:
 | Sage | `#70806a` | The second door colour, beside Steel. |
 | Timber | `#b08347` | Oiled hardwood, silvering toward Muted. |
 | Gilt | `#c9a24a` | Gold leaf on the turret clock's dials only. |
+| Earth | `#8a7d6e` | Ground beaten bare by feet. |
+| Sand | `#b5a384` | Play sand, lying in a sandpit or thrown by a wheel (about 40%). |
 
 ## Phone Performance Budget
 
@@ -737,5 +748,28 @@ Balanced kart: inside the 5 ms median budget, its cause not pinned down.
 The PR adds no work that runs each frame, and the park's reading did not
 move, so the kart is the likeliest difference. A desktop comparison of the
 village with and without the park in view could not resolve a millisecond
-under software rendering. PR 8.8.3's sitting starts with a `main` race on
-the Balanced kart, which settles it.
+under software rendering. PR 8.8.3's sitting, with the Balanced kart, read
+3 ms and 4 ms on both `main` and the branch.
+
+PR 8.8.3 was measured on the iPhone with one warm two-lap race on Longeron
+Crossing with the Balanced kart on a production build of `main`, then one on
+the branch. `main` raced its bundled course without a ghost. The branch
+raced a course published locally, most likely beside the racer's own ghost
+(the board already held a run), which adds about two draws. The village's first four beats leave frame time (17 ms
+median, p95 19 ms against 18 ms), CPU work (3 ms, p95 4 ms), and hitches
+(none) unchanged. The first frame took 362 ms against 361 ms (229 against
+223 ms building, 133 against 137 ms rendering), inside the 436 ms budget.
+Draws are a 98 median and 129 at most (76 forward and 52 in shadow) against
+91 and 106 (50 and 53), inside the village's allowance of 30 more than its
+boxes drew (117 and 134); the most, five short of its limit, is the tightest
+of the village's allowances. The kit's estimate for the course, modelled
+objects included, is 134,018 triangles of the 150,000 allowed, the square
+27,819 of them. On a desktop the way in to the square draws 81 calls and
+422,431 triangles, against 81 and 396,120 for its blockout.
+
+The race was ready after 1,181 ms against 666 ms, inside the 1,500 ms
+allowed, and both were revealed at 2,500–2,501 ms. PR 8.7's sitting showed
+much the same gap, 566 ms, with a fifth of the kit's triangles, and there
+too `main` raced its bundled course and the branch a published one. So the
+gap may come from loading a published course and not from the village's
+size; neither sitting tells them apart.

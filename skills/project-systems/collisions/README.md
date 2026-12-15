@@ -219,11 +219,12 @@ fixed step, but `maximumImpulse` is the largest single-substep impulse;
   contact in rooms (PR 6.6) runs outside Ammo, once a fixed step, sweeping
   the step's motion itself; see the
   [multiplayer rooms system](../multiplayer-rooms/README.md).
-- Other dynamic bodies ([course interactables](../course-interactables/README.md)):
-  course doors, a hung leaf in the solid obstacle group that only karts
-  touch, so it swings past its frame and walls; and, in solo races, loose
-  things and the kart's four tire shapes, which are placed at the hubs
-  before each substep and meet only light loose things.
+- Other dynamic bodies ([course
+  interactables](../course-interactables/README.md)): course doors, a hung
+  leaf in the solid obstacle group that only karts touch, so it swings past
+  its frame and walls; and loose things and the kart's four tire shapes,
+  which are placed at the hubs before each substep and meet only light loose
+  things.
 - Not implemented: damage and detachable parts, physical wheels that
   support the kart, per-child kart materials, and per-surface material
   authoring.

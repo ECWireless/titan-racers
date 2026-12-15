@@ -87,7 +87,7 @@ stand-in over 160 triangles, or a part whose finish names no piece.
 A new object also needs, in the game: its entry in
 `src/game/course/course-models.ts` (box, triangles, `standing`, and
 `solid: false` for a frame or a prop), its mesh file's import in
-`course-model-meshes.ts` and `tests/course-models.spec.ts`, and, if it is
+`course-model-mesh-files.ts`, and, if it is
 solid, its hit sound in `src/game/audio/race-audio-mapping.ts` (a frame's
 parts sound as their own finish). The course format lists its name from the
 table. A frame's parts are boxes, or upright round posts, marked

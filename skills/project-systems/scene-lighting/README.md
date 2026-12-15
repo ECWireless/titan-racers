@@ -49,8 +49,12 @@ phone budget. Art direction and the budget itself live in
   normal, and roughness) the same way: from above for asphalt, turf, lawn,
   brushed concrete, and river gravel; along each face's axis (triplanar)
   for cast concrete, kerbs (their tops in the brushed concrete), steel, and
-  the nursery beds' soil; and as road paint, over the asphalt's scan on
-  faces turned up. Timber alone follows its mesh's UVs, metres with u along
+  the nursery beds' soil; as road paint, over the asphalt's scan on
+  faces turned up; as a village's precast paving flags, whose joints and
+  tones the shader draws (`drawsCourseFlags` says which boxes); and as a
+  playground's beaten earth and a sandpit's sand, each from two scans. Flags
+  follow their mesh's UVs, laid along each piece's rows
+  (`getCourseFlagsGeometry`). Timber follows its own, metres with u along
   the grain, anchored to the world along and across it: `course-timber.ts`
   builds each timber box and round with them, arcs and the trees' stakes
   carry their own, and the static batch keeps them. Water is another
@@ -114,7 +118,8 @@ phone budget. Art direction and the budget itself live in
 - `course-trees.ts` also draws the Old Valley kit's buildings
   ([course data](../course-data/README.md) owns their geometry) in
   `course-building-kit-materials.ts`'s three materials, at most three draws
-  per street block: **mineral** (stucco, tar tiles and felt, concrete,
+  per street block (an overhead piece, the hall's roof, is a block of its
+  own, so the editor can hide it): **mineral** (stucco, tar tiles and felt, concrete,
   timber over the course's wood scan, matte cloth, and the turret clock's
   painted dial, drawn from its disc's own coordinates, told apart by a
   finish code in UV1, tinted per vertex, soft shadowing in vertex alpha),
