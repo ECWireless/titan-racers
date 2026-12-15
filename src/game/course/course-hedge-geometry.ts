@@ -14,15 +14,8 @@ import {
   getCourseHedgeSprayCounts,
   rotateCourseDirection,
 } from "./course-document";
-import {
-  add,
-  addLeafCard,
-  cross,
-  hashString,
-  normalize,
-  scale,
-  type TreeMeshData,
-} from "./course-tree-geometry";
+import { add, cross, hashString, normalize, scale } from "./course-math";
+import { addLeafCard, type TreeMeshData } from "./course-tree-geometry";
 
 type Vec3 = [number, number, number];
 type Size = { x: number; y: number; z: number };

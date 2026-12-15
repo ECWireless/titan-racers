@@ -11,12 +11,14 @@ import {
 import { COURSE_PARK_SIZES } from "./course-document";
 import {
   add,
-  addLeafCard,
   cross,
+  dot,
   normalize as unit,
+  random,
   scale as mul,
-  type TreeMeshData,
-} from "./course-tree-geometry";
+  sub,
+} from "./course-math";
+import { addLeafCard, type TreeMeshData } from "./course-tree-geometry";
 
 type V = [number, number, number];
 type ParkCollider = { center: V; halfExtents: V };
@@ -57,18 +59,10 @@ const piece = (): ParkGeometry => ({
 });
 
 const ONE = { x: 1, y: 1, z: 1 };
-export const sub = (a: V, b: V): V => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-export const dot = (a: V, b: V) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const smooth = (from: number, to: number, value: number) => {
   const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
   return t * t * (3 - 2 * t);
 };
-export function random(seed: number) {
-  // Scrambled, so neighbouring seeds grow nothing alike.
-  let state = Math.imul(seed ^ 0x9e3779b9, 2654435761) >>> 0 || 1;
-  return () =>
-    (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296;
-}
 
 // Linear albedo of the coated solids.
 const STEEL: V = [0.055, 0.065, 0.07];

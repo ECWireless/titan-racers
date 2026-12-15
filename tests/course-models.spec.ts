@@ -53,6 +53,18 @@ import crockBowl from "../src/game/course/model-meshes/crock-bowl.json";
 import crockTeapot from "../src/game/course/model-meshes/crock-teapot.json";
 import crockPlates2 from "../src/game/course/model-meshes/crock-plates-2.json";
 import crockPlates3 from "../src/game/course/model-meshes/crock-plates-3.json";
+import limeSeat from "../src/game/course/model-meshes/lime-seat.json";
+import lugRedApples from "../src/game/course/model-meshes/lug-red-apples.json";
+import lugGreenApples from "../src/game/course/model-meshes/lug-green-apples.json";
+import lugRussets from "../src/game/course/model-meshes/lug-russets.json";
+import villagePump from "../src/game/course/model-meshes/village-pump.json";
+import stoneTrough from "../src/game/course/model-meshes/stone-trough.json";
+import bicycleA from "../src/game/course/model-meshes/bicycle-a.json";
+import bicycleB from "../src/game/course/model-meshes/bicycle-b.json";
+import noticeBoard from "../src/game/course/model-meshes/notice-board.json";
+import potGeraniums from "../src/game/course/model-meshes/pot-geraniums.json";
+import tubLavender from "../src/game/course/model-meshes/tub-lavender.json";
+import climbingRose from "../src/game/course/model-meshes/climbing-rose.json";
 
 const FILES = {
   sack,
@@ -97,6 +109,18 @@ const FILES = {
   "crock-teapot": crockTeapot,
   "crock-plates-2": crockPlates2,
   "crock-plates-3": crockPlates3,
+  "lime-seat": limeSeat,
+  "lug-red-apples": lugRedApples,
+  "lug-green-apples": lugGreenApples,
+  "lug-russets": lugRussets,
+  "village-pump": villagePump,
+  "stone-trough": stoneTrough,
+  "bicycle-a": bicycleA,
+  "bicycle-b": bicycleB,
+  "notice-board": noticeBoard,
+  "pot-geraniums": potGeraniums,
+  "tub-lavender": tubLavender,
+  "climbing-rose": climbingRose,
 };
 const NAMES = Object.keys(COURSE_MODELS) as CourseModel[];
 // One object of a model, alone in a course, tilted on every axis.

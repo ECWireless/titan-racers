@@ -3,6 +3,7 @@
 // its collision unless the model is a frame or a prop. No PlayCanvas and no
 // mesh import, so the document module reads it; tests/course-models.spec.ts
 // holds it equal to the files.
+import { stream } from "./course-building-kit-geometry";
 
 /**
  * Each modelled object's box in metres (x, y, z) and its mesh's triangles.
@@ -54,6 +55,18 @@ export const COURSE_MODELS = {
   "crock-teapot": { size: { x: 0.18, y: 0.16, z: 0.18 }, standing: false, triangles: 216 },
   "crock-plates-2": { size: { x: 0.26, y: 0.04, z: 0.26 }, standing: false, triangles: 90 },
   "crock-plates-3": { size: { x: 0.26, y: 0.06, z: 0.26 }, standing: false, triangles: 120 },
+  "lime-seat": { size: { x: 4.8, y: 0.45, z: 4.8 }, standing: true, solid: false, triangles: 800 },
+  "lug-red-apples": { size: { x: 0.8, y: 0.34, z: 0.36 }, standing: true, solid: false, triangles: 336 },
+  "lug-green-apples": { size: { x: 0.8, y: 0.34, z: 0.36 }, standing: true, solid: false, triangles: 336 },
+  "lug-russets": { size: { x: 0.8, y: 0.34, z: 0.36 }, standing: true, solid: false, triangles: 336 },
+  "village-pump": { size: { x: 0.5, y: 1.4, z: 0.9 }, standing: true, solid: false, triangles: 514 },
+  "stone-trough": { size: { x: 1.2, y: 0.45, z: 0.55 }, standing: true, triangles: 210 },
+  "bicycle-a": { size: { x: 1.75, y: 1.05, z: 0.5 }, standing: true, solid: false, triangles: 650 },
+  "bicycle-b": { size: { x: 1.75, y: 1.05, z: 0.5 }, standing: true, solid: false, triangles: 648 },
+  "notice-board": { size: { x: 1.1, y: 1.9, z: 0.16 }, standing: true, solid: false, triangles: 161 },
+  "pot-geraniums": { size: { x: 0.5, y: 0.62, z: 0.5 }, standing: true, solid: false, triangles: 420 },
+  "tub-lavender": { size: { x: 0.7, y: 0.9, z: 0.7 }, standing: true, solid: false, triangles: 448 },
+  "climbing-rose": { size: { x: 1.3, y: 2.6, z: 0.3 }, standing: true, solid: false, triangles: 692 },
 } as const;
 
 export type CourseModel = keyof typeof COURSE_MODELS;
@@ -74,3 +87,86 @@ export const MARKET_STALL_GOODS = {
   end: 0.09,
   gap: 0.03,
 } as const;
+
+/**
+ * A market stall's frame where its goods meet it: its posts' square
+ * section, and the length past which it stands on a middle pair of posts
+ * too, which its goods stand either side of (course-building-kit-pieces.ts).
+ */
+export const MARKET_STALL_FRAME = { post: 0.07, bay: 3.6 } as const;
+export const marketStallBays = (size: { x: number }) => (size.x > MARKET_STALL_FRAME.bay + 1e-6 ? 2 : 1);
+
+/**
+ * Beneath a stall's counter: display crates tilted to the lane on a block,
+ * plain crates (one, or two stacked), each a modelled crate in a 0.52 m
+ * place, and modelled sacks in a 0.42 m place, a third of them open.
+ */
+export type MarketStallGood = {
+  kind: "display" | "crate" | "sack";
+  u0: number;
+  u1: number;
+  /** A plain crate stacked two high. */
+  tall: boolean;
+  /** A sack open, its rim rolled down: apples or grain showing. */
+  open: "apples" | "grain" | null;
+  tone: number;
+};
+
+/**
+ * A stall's goods, from its ID and length: crates and sacks along the
+ * counter, to its front; two to four of the crates display their produce
+ * to the lane, the kinds stepping along the stall by `step` from one its
+ * awning sets (planMarketStall). Here, apart from the stall's build, so a
+ * stall's triangle estimate counts what really stands beneath it.
+ */
+export function planMarketStallGoods(size: { x: number }, id: string) {
+  const nextGood = stream(id, "goods");
+  const goods: MarketStallGood[] = [];
+  const POST = MARKET_STALL_FRAME.post;
+  // A long stall's middle front post, which the goods stand either side of.
+  const post = marketStallBays(size) > 1 ? size.x / 2 : null;
+  // Each good stands in a place of its model's width (MARKET_STALL_GOODS).
+  const { crate: CRATE, sack: SACK, gap: GAP } = MARKET_STALL_GOODS;
+  const end = size.x - MARKET_STALL_GOODS.end;
+  let u: number = MARKET_STALL_GOODS.start;
+  let crates = 0;
+  while (u < size.x - 0.5) {
+    let kind: MarketStallGood["kind"] = nextGood() < 0.3 ? "sack" : "crate";
+    // Two crates at least, to display: a sack gives way to a crate where
+    // the room left after it, at the widest gaps (0.11 m), might not hold
+    // the crates still owed.
+    const owed = Math.max(0, 2 - crates);
+    const room = end - (u + SACK + 0.11) - (post !== null && u < post ? 2 * POST : 0);
+    if (kind === "sack" && room < owed * (CRATE + 0.11)) kind = "crate";
+    const width = kind === "sack" ? SACK : CRATE;
+    if (u + width > end) break;
+    if (post !== null && u < post + POST && u + width > post - POST) {
+      u = post + POST;
+      continue;
+    }
+    const draw = nextGood();
+    if (kind === "crate") crates++;
+    goods.push({
+      kind,
+      u0: u,
+      u1: u + width,
+      tall: nextGood() < 0.4 && kind === "crate",
+      open: kind === "sack" && draw < 0.34 ? (draw < 0.17 ? "apples" : "grain") : null,
+      tone: 0.88 + nextGood() * 0.24,
+    });
+    u += width + GAP + nextGood() * 0.08;
+  }
+  const target = 2 + Math.floor(nextGood() * 3);
+  const picks = goods
+    .filter((good) => good.kind === "crate")
+    .map((good) => ({ good, key: nextGood() }))
+    .sort((a, b) => a.key - b.key)
+    .slice(0, target)
+    .map(({ good }) => good);
+  for (const good of picks) {
+    good.kind = "display";
+    good.open = null;
+  }
+  const step: 1 | 2 = nextGood() < 0.5 ? 1 : 2;
+  return { goods, step };
+}

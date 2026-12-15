@@ -49,6 +49,18 @@ import crockBowlJson from "./model-meshes/crock-bowl.json";
 import crockTeapotJson from "./model-meshes/crock-teapot.json";
 import crockPlates2Json from "./model-meshes/crock-plates-2.json";
 import crockPlates3Json from "./model-meshes/crock-plates-3.json";
+import limeSeatJson from "./model-meshes/lime-seat.json";
+import lugRedApplesJson from "./model-meshes/lug-red-apples.json";
+import lugGreenApplesJson from "./model-meshes/lug-green-apples.json";
+import lugRussetsJson from "./model-meshes/lug-russets.json";
+import villagePumpJson from "./model-meshes/village-pump.json";
+import stoneTroughJson from "./model-meshes/stone-trough.json";
+import bicycleAJson from "./model-meshes/bicycle-a.json";
+import bicycleBJson from "./model-meshes/bicycle-b.json";
+import noticeBoardJson from "./model-meshes/notice-board.json";
+import potGeraniumsJson from "./model-meshes/pot-geraniums.json";
+import tubLavenderJson from "./model-meshes/tub-lavender.json";
+import climbingRoseJson from "./model-meshes/climbing-rose.json";
 
 type EncodedMesh = { positions: number[]; normals: number[]; colors: number[]; uvs: number[]; uvs1: number[]; indices: number[] };
 type ModelMeshFile = {
@@ -102,6 +114,18 @@ const COURSE_MODEL_MESH_FILES: Record<CourseModel, ModelMeshFile> = {
   "crock-teapot": crockTeapotJson,
   "crock-plates-2": crockPlates2Json,
   "crock-plates-3": crockPlates3Json,
+  "lime-seat": limeSeatJson,
+  "lug-red-apples": lugRedApplesJson,
+  "lug-green-apples": lugGreenApplesJson,
+  "lug-russets": lugRussetsJson,
+  "village-pump": villagePumpJson,
+  "stone-trough": stoneTroughJson,
+  "bicycle-a": bicycleAJson,
+  "bicycle-b": bicycleBJson,
+  "notice-board": noticeBoardJson,
+  "pot-geraniums": potGeraniumsJson,
+  "tub-lavender": tubLavenderJson,
+  "climbing-rose": climbingRoseJson,
 };
 
 const decoded = new Map<CourseModel, { meshes: KitMeshes; standIn: KitShadowData }>();

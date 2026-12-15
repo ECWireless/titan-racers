@@ -8,10 +8,11 @@ import {
 } from "../enclosure/island-three";
 import { getApprovedSurfaceMaterial } from "../kart/kart-material-registry";
 import { COURSE_ARC_MAXIMUM_WIDTH_RATIO } from "./course-arc";
+import { houseRowRoof, planHouseRow } from "./course-building-kit-geometry";
 import { KIT_PASSAGE } from "./course-building-kit-passage";
 import { getCourseDoorType } from "./course-door-types";
 import { getCourseLooseType } from "./course-loose-types";
-import { COURSE_MODELS, MARKET_STALL_GOODS, type CourseModel } from "./course-models";
+import { COURSE_MODELS, planMarketStallGoods, type CourseModel } from "./course-models";
 import { getCoursePoster } from "./course-posters";
 import fallsViewParkDocumentJson from "./falls-view-park.v16.json";
 import type { OfficialCourseId } from "./course-ids";
@@ -258,37 +259,46 @@ type Range = { readonly min: number; readonly max: number };
  * this many triangles, each counted by its estimate below.
  */
 export const COURSE_BUILDING_KIT_TRIANGLE_LIMIT = 150_000;
-/** The costliest modelled crate's triangles, and its block's two. */
+/** The costliest modelled display crate's triangles, and its block's two. */
 const STALL_DISPLAY_CRATE =
   Math.max(
     ...Object.entries(COURSE_MODELS)
       .filter(([model]) => model.startsWith("crate-"))
       .map(([, { triangles }]) => triangles),
   ) + 2;
-/** The costliest modelled sack's triangles. */
-const STALL_SACK = Math.max(
-  ...Object.entries(COURSE_MODELS)
-    .filter(([model]) => model.startsWith("sack-"))
-    .map(([, { triangles }]) => triangles),
-);
 /**
- * A kit piece's triangles in the main view at most, from its kind and box
- * (course-building-kit.spec.ts holds every estimate above what is built):
- * a house row about 190 a metre and up to 270 for the shortest rows,
- * which are mostly gable; a workshop by its bays; a hall's roof by its
- * bay lines; a lean-to by its length; a stall by its length and the
- * modelled crates and sacks that fit beneath its counter; a turret and a
- * yard wall whole; an arch house by the houses either side of its
- * passage. Each bounds the piece's costliest plan at its size
- * (tests/course-building-kit.spec.ts).
+ * A kit piece's triangles in the main view at most, from its kind, box,
+ * and ID: a house row by its houses and roof, and a stall by its frame
+ * and the goods beneath its counter, each from its plan (which its ID
+ * seeds); a workshop by its bays; a hall's roof by its bay lines; a
+ * lean-to by its length; a turret and a yard wall whole; an arch house by
+ * the houses either side of its passage. Each bounds the piece's costliest
+ * plan at its size, or a row's or stall's own plan however its other
+ * choices fall (tests/course-building-kit.spec.ts).
  */
 export function estimateCourseBuildingKitTriangles(
   kit: CourseBuildingKit,
   size: { x: number; y: number; z: number },
+  id: string,
 ) {
   switch (kit) {
-    case "house-row":
-      return 270 * size.x;
+    case "house-row": {
+      // Each house's walls, doors, windows, and vent by its width, its
+      // lamp, and up to five replaced tiles above a repair; each shared
+      // wall's downpipes and vent stack; then the roof's rows of tiles,
+      // its ridge, eaves, and verges, the gable walls, and their windows,
+      // with a dozen spare for the sliver of wall a row's length can cut
+      // where two windows' edges all but meet.
+      const plan = planHouseRow(size, id);
+      const houses = plan.houses.reduce(
+        (sum, house) =>
+          sum + (house.width < 4 ? 604 : house.width < 5 ? 618 : 662) + (house.lamp ? 90 : 0) + (house.repair ? 20 : 0),
+        0,
+      );
+      const pipes = [...plan.pipes.front, ...plan.pipes.back].filter(Boolean).length;
+      const gableWindows = plan.gableWindows.filter(Boolean).length;
+      return houses + 68 * pipes + 64 * (plan.houses.length - 1) + 124 + 8 * houseRowRoof(size.z).rows + 24 * gableWindows;
+    }
     case "workshop":
       return 240 + 140 * Math.ceil(size.x / 2.4);
     case "hall":
@@ -304,23 +314,19 @@ export function estimateCourseBuildingKitTriangles(
       // A house to every 3.6 m at most of each side of its passage.
       return 600 + 850 * 2 * Math.floor((size.x - KIT_PASSAGE.width) / 2 / 3.6 + 1e-6);
     case "market-stall": {
-      // Its frame and cloths, then the costliest goods that fit beneath
-      // its counter (MARKET_STALL_GOODS): up to four display crates on
-      // their blocks, the rest plain ones stacked two high, and sacks in
-      // the room left over. A sack costs a little more for its length than
-      // a stack of crates, so the costliest mix is found by trying each.
-      const { crate, sack, start, end, gap } = MARKET_STALL_GOODS;
-      const room = size.x - start - end + gap;
-      let goods = 0;
-      for (let crates = 0; (crate + gap) * crates <= room + 1e-6; crates++) {
-        const sacks = Math.floor((room - (crate + gap) * crates) / (sack + gap) + 1e-6);
-        goods = Math.max(
-          goods,
-          STALL_DISPLAY_CRATE * Math.min(4, crates) +
-            2 * COURSE_MODELS["crate-empty"].triangles * Math.max(0, crates - 4) +
-            STALL_SACK * sacks,
-        );
-      }
+      // Its frame and cloths, then the modelled goods beneath its counter:
+      // a display crate as the costliest produce's, on its block, since
+      // the produce follows the awning, which a neighbor's can change.
+      const goods = planMarketStallGoods(size, id).goods.reduce(
+        (sum, good) =>
+          sum +
+          (good.kind === "display"
+            ? STALL_DISPLAY_CRATE
+            : good.kind === "crate"
+              ? COURSE_MODELS["crate-empty"].triangles * (good.tall ? 2 : 1)
+              : COURSE_MODELS[good.open ? (`sack-${good.open}` as const) : "sack-tied"].triangles),
+        0,
+      );
       return 240 + 20 * size.x + goods;
     }
   }
@@ -1673,10 +1679,33 @@ function collidesAsItsBox({ visual, collision }: CourseObjectV15, driven = false
   );
 }
 
-/** A standard outdoor box that is nothing else, of any finish, however it collides. */
-function isBareOutdoorBox({ visual, ...object }: CourseObjectV15) {
+/**
+ * Whether an object is an upright round post colliding as itself, solid:
+ * a cylinder as wide across X as across Z, its collider that cylinder
+ * standing on its local Y.
+ */
+function collidesAsItsPost({ visual, collision, transform }: CourseObjectV15) {
   return (
-    visual.shape === "box" &&
+    visual.shape === "cylinder" &&
+    collision?.shape === "cylinder" &&
+    collision.axis === 1 &&
+    collision.role === "solid-obstacle" &&
+    isUpright(transform.rotation) &&
+    Math.abs(visual.scale.x - visual.scale.z) <= 1e-6 &&
+    Math.abs(collision.radius - visual.scale.x / 2) <= 1e-6 &&
+    Math.abs(collision.height - visual.scale.y) <= 1e-6 &&
+    (["x", "y", "z"] as const).every(
+      (axis) => collision.offset.position[axis] === 0 && collision.offset.rotation[axis] === 0,
+    )
+  );
+}
+
+/** A standard outdoor box that is nothing else, of any finish, however it collides. */
+const isBareOutdoorBox = (object: CourseObjectV15) => object.visual.shape === "box" && isBareOutdoorObject(object);
+
+/** A standard outdoor object that is nothing else, of any shape and finish, however it collides. */
+function isBareOutdoorObject(object: CourseObjectV15) {
+  return (
     object.availability === "standard" &&
     !object.indoors &&
     !object.lamp &&
@@ -1714,7 +1743,6 @@ function validateCourseObjectsV15(
     if (!isCourseBuildingKit(object)) return;
     const kit = object.kit as CourseBuildingKit;
     const { visual } = object;
-    if (visual.shape === "box") triangles += estimateCourseBuildingKitTriangles(kit, visual.scale);
     if (
       visual.shape !== "box" ||
       !isPlainBox(object) ||
@@ -1750,7 +1778,10 @@ function validateCourseObjectsV15(
         message: `${limits.name}'s box is its ${limits.axes} (${range("x")}, ${range("y")}, ${range("z")})${kit === "turret" ? ", square in plan" : ""}`,
         path: ["objects", index, "visual", "scale"],
       });
+      return;
     }
+    // Counted only at a size the kit builds: the count plans the piece.
+    triangles += estimateCourseBuildingKitTriangles(kit, visual.scale, object.id);
   });
   if (triangles > COURSE_BUILDING_KIT_TRIANGLE_LIMIT) {
     context.addIssue({
@@ -1775,9 +1806,10 @@ const courseDocumentV15Schema = courseDocumentV15BaseSchema.superRefine(
 // does not collide, and a frame's solids are parts. It also adds two level
 // ground finishes: a playground's beaten earth and a sandpit's play sand. And
 // `part: true` marks a box another piece draws whole, solid (an arch
-// house's walls, say) or driven on (a deck of table tops): a race and the
-// editor do not draw it, and it casts no shadow, but it collides, sounds,
-// and travels in rooms as the plain box it is.
+// house's walls, say) or driven on (a deck of table tops), or an upright
+// round post a modelled object draws, solid (a square's round stone seat):
+// a race and the editor do not draw it, and it casts no shadow, but it
+// collides, sounds, and travels in rooms as the plain box or post it is.
 const visualMaterialV16Schema = z.enum([...visualMaterialV11Schema.options, "earth", "sand"]);
 const courseDocumentV16BaseSchema = courseDocumentV15BaseSchema.extend({
   schemaVersion: z.literal(16),
@@ -1837,20 +1869,20 @@ export const courseDocumentSchema = courseDocumentV16BaseSchema.superRefine(
     });
     document.objects.forEach((object, index) => {
       if (!object.part) return;
-      const box = object as unknown as CourseObjectV15;
+      const part = object as unknown as CourseObjectV15;
       if (
-        object.visual.shape !== "box" ||
+        object.visual.shape === "arc" ||
         object.visual.bevel ||
-        !isBareOutdoorBox(box) ||
+        !isBareOutdoorObject(part) ||
         ["hedge", "water", "line", "hazard"].includes(object.visual.material) ||
-        !collidesAsItsBox(box, true) ||
+        !(collidesAsItsBox(part, true) || collidesAsItsPost(part)) ||
         object.kit ||
         object.model
       ) {
         context.addIssue({
           code: "custom",
           message:
-            "A part is a standard outdoor box of a solid's finish, upright or tilted, colliding as that box, solid or driven on, that is nothing else: not bevelled, a kit piece, modelled object, loose, a door, lamp, sign, park piece, bicycle, or planting",
+            "A part is a standard outdoor box of a solid's finish, upright or tilted, colliding as that box, solid or driven on, or an upright round post colliding as itself, solid, that is nothing else: not bevelled, a kit piece, modelled object, loose, a door, lamp, sign, park piece, bicycle, or planting",
           path: ["objects", index, "part"],
         });
       }

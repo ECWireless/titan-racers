@@ -19,14 +19,16 @@
 // The detailed meshes cast no shadows: `standIn`, the walls and both roof
 // slopes, casts them.
 import { KIT_PASSAGE } from "./course-building-kit-passage";
-import { dot, random, sub } from "./course-park-geometry";
 import {
   add,
   cross,
+  dot,
   hashString,
   scale as mul,
   normalize as unit,
-} from "./course-tree-geometry";
+  random,
+  sub,
+} from "./course-math";
 
 type V = [number, number, number];
 type UV = [number, number];
@@ -1026,6 +1028,12 @@ export function shadowFace(standIn: KitShadowData, corners: V[], normal: V) {
   }
 }
 
+/** A row's roof slope, from the eaves' edge up to the ridge, and the rows of tiles on it, by the row's depth. */
+export function houseRowRoof(depth: number) {
+  const slope = (depth / 2 + EAVES_OVERHANG) / COS;
+  return { slope, rows: Math.ceil(slope / TILE_ROW - 1e-6) };
+}
+
 /**
  * The row's shell: its roof of tile rows, ridge, verges, eaves, gutters,
  * vent stacks and their caps, the gable walls, and the replaced tiles above
@@ -1041,7 +1049,7 @@ export function buildHouseRowShell(
   const half = depth / 2;
   const ridge = eaves + half * TAN;
   const edgeY = eaves - EAVES_OVERHANG * TAN;
-  const slope = (half + EAVES_OVERHANG) / COS;
+  const { slope, rows } = houseRowRoof(depth);
   const xs: [number, number] = [-length / 2 - GABLE_OVERHANG, length / 2 + GABLE_OVERHANG];
   const { mineral: m, coat: c } = meshes;
   const tar = (code: number, k = 1, alpha = 1) => mineral(code, mul(TAR, k), houses[0]!.seed, 0, alpha);
@@ -1052,7 +1060,6 @@ export function buildHouseRowShell(
     const n: V = [0, COS, side * SIN];
     return { side, n, s, p: (x: number, along: number, h: number) => add(add(add(o, [x, 0, 0]), mul(s, along)), mul(n, h)) };
   });
-  const rows = Math.ceil(slope / TILE_ROW - 1e-6);
   for (const { n, s, p } of slopes) {
     for (let row = 0; row < rows; row++) {
       const s0 = row * TILE_ROW;

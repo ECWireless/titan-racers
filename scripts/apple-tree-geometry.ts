@@ -1,19 +1,19 @@
 // The orchard's apple tree, built leaf by leaf for its bake
 // (bake-apple-tree.ts); the race draws only the baked cards.
 import {
-  createEmptyParkMeshes,
-  dot,
-  random,
-  smooth,
-  sub,
-  tube,
-} from "../src/game/course/course-park-geometry";
-import {
   add,
   cross,
+  dot,
   normalize as unit,
+  random,
   scale as mul,
-} from "../src/game/course/course-tree-geometry";
+  sub,
+} from "../src/game/course/course-math";
+import {
+  createEmptyParkMeshes,
+  smooth,
+  tube,
+} from "../src/game/course/course-park-geometry";
 
 type V = [number, number, number];
 

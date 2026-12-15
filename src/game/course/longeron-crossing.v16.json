@@ -478,7 +478,7 @@
           "z": 70
         },
         "min": {
-          "x": -25,
+          "x": -31.6,
           "z": -20
         }
       },
@@ -6380,6 +6380,330 @@
         "material": "concrete",
         "scale": {
           "x": 12.6,
+          "y": 0.5,
+          "z": 15
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "surface",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 3.3,
+          "y": 0.25,
+          "z": 7.5
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "ground-0-1",
+      "transform": {
+        "position": {
+          "x": -28.3,
+          "y": -0.25,
+          "z": -12.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "concrete",
+        "scale": {
+          "x": 6.6,
+          "y": 0.5,
+          "z": 15
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "surface",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 3.3,
+          "y": 0.25,
+          "z": 7.5
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "ground-0-2",
+      "transform": {
+        "position": {
+          "x": -28.3,
+          "y": -0.25,
+          "z": 2.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "concrete",
+        "scale": {
+          "x": 6.6,
+          "y": 0.5,
+          "z": 15
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "surface",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 3.3,
+          "y": 0.25,
+          "z": 7.5
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "ground-0-3",
+      "transform": {
+        "position": {
+          "x": -28.3,
+          "y": -0.25,
+          "z": 17.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "concrete",
+        "scale": {
+          "x": 6.6,
+          "y": 0.5,
+          "z": 15
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "surface",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 3.3,
+          "y": 0.25,
+          "z": 7.5
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "ground-0-4",
+      "transform": {
+        "position": {
+          "x": -28.3,
+          "y": -0.25,
+          "z": 32.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "concrete",
+        "scale": {
+          "x": 6.6,
+          "y": 0.5,
+          "z": 15
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "surface",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 3.3,
+          "y": 0.25,
+          "z": 7.5
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "ground-0-5",
+      "transform": {
+        "position": {
+          "x": -28.3,
+          "y": -0.25,
+          "z": 47.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "concrete",
+        "scale": {
+          "x": 6.6,
+          "y": 0.5,
+          "z": 15
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "surface",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 3.3,
+          "y": 0.25,
+          "z": 7.5
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "ground-0-6",
+      "transform": {
+        "position": {
+          "x": -28.3,
+          "y": -0.25,
+          "z": 62.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "concrete",
+        "scale": {
+          "x": 6.6,
           "y": 0.5,
           "z": 15
         },
@@ -25018,6 +25342,7 @@
       "editable": true,
       "id": "square-lime-seat",
       "label": "The lime's round stone seat",
+      "part": true,
       "transform": {
         "position": {
           "x": -16,
@@ -25038,6 +25363,36 @@
           "z": 4.8
         },
         "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-lime-seat-stones",
+      "label": "The lime's round stone seat",
+      "model": "lime-seat",
+      "transform": {
+        "position": {
+          "x": -16,
+          "y": 0.225,
+          "z": 38.25
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 4.8,
+          "y": 0.45,
+          "z": 4.8
+        },
+        "shape": "box"
       }
     },
     {
@@ -25073,6 +25428,7 @@
       "editable": true,
       "id": "square-arc-1",
       "label": "Apple crates",
+      "part": true,
       "transform": {
         "position": {
           "x": -16.439403,
@@ -25090,6 +25446,36 @@
         "scale": {
           "x": 0.802868,
           "y": 0.3,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arc-1-lug-1",
+      "label": "Lug of apples",
+      "model": "lug-green-apples",
+      "transform": {
+        "position": {
+          "x": -16.439403,
+          "y": 0.17,
+          "z": 31.268219
+        },
+        "rotation": {
+          "x": 0,
+          "y": 21.313377,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
           "z": 0.36
         },
         "shape": "box"
@@ -25128,6 +25514,7 @@
       "editable": true,
       "id": "square-arc-2",
       "label": "Apple crates",
+      "part": true,
       "transform": {
         "position": {
           "x": -17.168986,
@@ -25145,6 +25532,36 @@
         "scale": {
           "x": 0.802483,
           "y": 0.3,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arc-2-lug-1",
+      "label": "Lug of apples",
+      "model": "lug-red-apples",
+      "transform": {
+        "position": {
+          "x": -17.168986,
+          "y": 0.17,
+          "z": 31.326748
+        },
+        "rotation": {
+          "x": 0,
+          "y": -153.426139,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
           "z": 0.36
         },
         "shape": "box"
@@ -25183,6 +25600,7 @@
       "editable": true,
       "id": "square-arc-3",
       "label": "Apple crates",
+      "part": true,
       "transform": {
         "position": {
           "x": -17.876289,
@@ -25200,6 +25618,36 @@
         "scale": {
           "x": 0.800746,
           "y": 0.3,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arc-3-lug-1",
+      "label": "Lug of apples",
+      "model": "lug-green-apples",
+      "transform": {
+        "position": {
+          "x": -17.876289,
+          "y": 0.17,
+          "z": 31.531501
+        },
+        "rotation": {
+          "x": 0,
+          "y": 33.363049,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
           "z": 0.36
         },
         "shape": "box"
@@ -25238,6 +25686,7 @@
       "editable": true,
       "id": "square-arc-4",
       "label": "Apple crates",
+      "part": true,
       "transform": {
         "position": {
           "x": -18.579313,
@@ -25255,6 +25704,36 @@
         "scale": {
           "x": 0.801418,
           "y": 0.3,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arc-4-lug-1",
+      "label": "Lug of apples",
+      "model": "lug-red-apples",
+      "transform": {
+        "position": {
+          "x": -18.579313,
+          "y": 0.17,
+          "z": 31.730439
+        },
+        "rotation": {
+          "x": 0,
+          "y": 38.597695,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
           "z": 0.36
         },
         "shape": "box"
@@ -25293,6 +25772,7 @@
       "editable": true,
       "id": "square-arc-5",
       "label": "Apple crates",
+      "part": true,
       "transform": {
         "position": {
           "x": -19.24116,
@@ -25310,6 +25790,36 @@
         "scale": {
           "x": 0.802868,
           "y": 0.3,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arc-5-lug-1",
+      "label": "Lug of apples",
+      "model": "lug-russets",
+      "transform": {
+        "position": {
+          "x": -19.24116,
+          "y": 0.17,
+          "z": 32.050547
+        },
+        "rotation": {
+          "x": 0,
+          "y": -134.686623,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
           "z": 0.36
         },
         "shape": "box"
@@ -25348,6 +25858,7 @@
       "editable": true,
       "id": "square-arc-6",
       "label": "Apple crates",
+      "part": true,
       "transform": {
         "position": {
           "x": -19.883862,
@@ -25365,6 +25876,36 @@
         "scale": {
           "x": 0.802483,
           "y": 0.3,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arc-6-lug-1",
+      "label": "Lug of apples",
+      "model": "lug-red-apples",
+      "transform": {
+        "position": {
+          "x": -19.883862,
+          "y": 0.17,
+          "z": 32.400764
+        },
+        "rotation": {
+          "x": 0,
+          "y": -129.426139,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
           "z": 0.36
         },
         "shape": "box"
@@ -25403,6 +25944,7 @@
       "editable": true,
       "id": "square-arc-7",
       "label": "Apple crates",
+      "part": true,
       "transform": {
         "position": {
           "x": -20.446735,
@@ -25420,6 +25962,36 @@
         "scale": {
           "x": 0.800746,
           "y": 0.3,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arc-7-lug-1",
+      "label": "Lug of apples",
+      "model": "lug-russets",
+      "transform": {
+        "position": {
+          "x": -20.446735,
+          "y": 0.17,
+          "z": 32.875501
+        },
+        "rotation": {
+          "x": 0,
+          "y": 57.363049,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
           "z": 0.36
         },
         "shape": "box"
@@ -25458,6 +26030,7 @@
       "editable": true,
       "id": "square-arc-8",
       "label": "Apple crates",
+      "part": true,
       "transform": {
         "position": {
           "x": -21.008064,
@@ -25475,6 +26048,36 @@
         "scale": {
           "x": 0.801418,
           "y": 0.3,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arc-8-lug-1",
+      "label": "Lug of apples",
+      "model": "lug-green-apples",
+      "transform": {
+        "position": {
+          "x": -21.008064,
+          "y": 0.17,
+          "z": 33.343186
+        },
+        "rotation": {
+          "x": 0,
+          "y": -117.402305,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
           "z": 0.36
         },
         "shape": "box"
@@ -25513,6 +26116,7 @@
       "editable": true,
       "id": "square-arc-9",
       "label": "Apple crates",
+      "part": true,
       "transform": {
         "position": {
           "x": -21.482492,
@@ -25530,6 +26134,36 @@
         "scale": {
           "x": 0.802868,
           "y": 0.3,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arc-9-lug-1",
+      "label": "Lug of apples",
+      "model": "lug-red-apples",
+      "transform": {
+        "position": {
+          "x": -21.482492,
+          "y": 0.17,
+          "z": 33.904817
+        },
+        "rotation": {
+          "x": 0,
+          "y": 69.313377,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
           "z": 0.36
         },
         "shape": "box"
@@ -25568,6 +26202,7 @@
       "editable": true,
       "id": "square-arc-10",
       "label": "Apple crates",
+      "part": true,
       "transform": {
         "position": {
           "x": -21.927183,
@@ -25585,6 +26220,36 @@
         "scale": {
           "x": 0.802483,
           "y": 0.3,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arc-10-lug-1",
+      "label": "Lug of apples",
+      "model": "lug-russets",
+      "transform": {
+        "position": {
+          "x": -21.927183,
+          "y": 0.17,
+          "z": 34.486166
+        },
+        "rotation": {
+          "x": 0,
+          "y": 74.573861,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
           "z": 0.36
         },
         "shape": "box"
@@ -25623,6 +26288,7 @@
       "editable": true,
       "id": "square-arc-11",
       "label": "Apple crates",
+      "part": true,
       "transform": {
         "position": {
           "x": -22.2483,
@@ -25640,6 +26306,36 @@
         "scale": {
           "x": 0.800746,
           "y": 0.3,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arc-11-lug-1",
+      "label": "Lug of apples",
+      "model": "lug-red-apples",
+      "transform": {
+        "position": {
+          "x": -22.2483,
+          "y": 0.17,
+          "z": 35.148801
+        },
+        "rotation": {
+          "x": 0,
+          "y": -98.636951,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
           "z": 0.36
         },
         "shape": "box"
@@ -25678,6 +26374,7 @@
       "editable": true,
       "id": "square-arc-12",
       "label": "Apple crates",
+      "part": true,
       "transform": {
         "position": {
           "x": -22.570875,
@@ -25695,6 +26392,36 @@
         "scale": {
           "x": 0.801418,
           "y": 0.3,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arc-12-lug-1",
+      "label": "Lug of apples",
+      "model": "lug-russets",
+      "transform": {
+        "position": {
+          "x": -22.570875,
+          "y": 0.17,
+          "z": 35.804366
+        },
+        "rotation": {
+          "x": 0,
+          "y": -93.402305,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
           "z": 0.36
         },
         "shape": "box"
@@ -25733,6 +26460,7 @@
       "editable": true,
       "id": "square-arc-13",
       "label": "Apple crates",
+      "part": true,
       "transform": {
         "position": {
           "x": -22.775851,
@@ -25750,6 +26478,36 @@
         "scale": {
           "x": 0.802868,
           "y": 0.3,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arc-13-lug-1",
+      "label": "Lug of apples",
+      "model": "lug-green-apples",
+      "transform": {
+        "position": {
+          "x": -22.775851,
+          "y": 0.17,
+          "z": 36.510408
+        },
+        "rotation": {
+          "x": 0,
+          "y": 93.313377,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
           "z": 0.36
         },
         "shape": "box"
@@ -25788,6 +26546,7 @@
       "editable": true,
       "id": "square-arc-14",
       "label": "Apple crates",
+      "part": true,
       "transform": {
         "position": {
           "x": -22.94564,
@@ -25805,6 +26564,36 @@
         "scale": {
           "x": 0.802483,
           "y": 0.3,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arc-14-lug-1",
+      "label": "Lug of apples",
+      "model": "lug-red-apples",
+      "transform": {
+        "position": {
+          "x": -22.94564,
+          "y": 0.17,
+          "z": 37.222369
+        },
+        "rotation": {
+          "x": 0,
+          "y": -81.426139,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
           "z": 0.36
         },
         "shape": "box"
@@ -25843,6 +26632,7 @@
       "editable": true,
       "id": "square-arc-15",
       "label": "Apple crates",
+      "part": true,
       "transform": {
         "position": {
           "x": -22.969477,
@@ -25860,6 +26650,36 @@
         "scale": {
           "x": 0.800746,
           "y": 0.3,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arc-15-lug-1",
+      "label": "Lug of apples",
+      "model": "lug-green-apples",
+      "transform": {
+        "position": {
+          "x": -22.969477,
+          "y": 0.17,
+          "z": 37.958327
+        },
+        "rotation": {
+          "x": 0,
+          "y": 105.363049,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
           "z": 0.36
         },
         "shape": "box"
@@ -25898,6 +26718,7 @@
       "editable": true,
       "id": "square-arc-16",
       "label": "Apple crates",
+      "part": true,
       "transform": {
         "position": {
           "x": -22.997522,
@@ -25915,6 +26736,36 @@
         "scale": {
           "x": 0.801418,
           "y": 0.3,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arc-16-lug-1",
+      "label": "Lug of apples",
+      "model": "lug-russets",
+      "transform": {
+        "position": {
+          "x": -22.997522,
+          "y": 0.17,
+          "z": 38.688418
+        },
+        "rotation": {
+          "x": 0,
+          "y": -69.402305,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
           "z": 0.36
         },
         "shape": "box"
@@ -25953,6 +26804,7 @@
       "editable": true,
       "id": "square-arc-17",
       "label": "Apple crates",
+      "part": true,
       "transform": {
         "position": {
           "x": -22.897604,
@@ -25970,6 +26822,36 @@
         "scale": {
           "x": 0.802868,
           "y": 0.3,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arc-17-lug-1",
+      "label": "Lug of apples",
+      "model": "lug-green-apples",
+      "transform": {
+        "position": {
+          "x": -22.897604,
+          "y": 0.17,
+          "z": 39.41679
+        },
+        "rotation": {
+          "x": 0,
+          "y": 117.313377,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
           "z": 0.36
         },
         "shape": "box"
@@ -26008,6 +26890,7 @@
       "editable": true,
       "id": "square-arc-18",
       "label": "Apple crates",
+      "part": true,
       "transform": {
         "position": {
           "x": -22.763133,
@@ -26025,6 +26908,36 @@
         "scale": {
           "x": 0.802483,
           "y": 0.3,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arc-18-lug-1",
+      "label": "Lug of apples",
+      "model": "lug-red-apples",
+      "transform": {
+        "position": {
+          "x": -22.763133,
+          "y": 0.17,
+          "z": 40.136259
+        },
+        "rotation": {
+          "x": 0,
+          "y": 122.573861,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
           "z": 0.36
         },
         "shape": "box"
@@ -26063,6 +26976,7 @@
       "editable": true,
       "id": "square-arc-19",
       "label": "Apple crates",
+      "part": true,
       "transform": {
         "position": {
           "x": -22.485569,
@@ -26080,6 +26994,36 @@
         "scale": {
           "x": 0.800746,
           "y": 0.3,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arc-19-lug-1",
+      "label": "Lug of apples",
+      "model": "lug-green-apples",
+      "transform": {
+        "position": {
+          "x": -22.485569,
+          "y": 0.17,
+          "z": 40.818285
+        },
+        "rotation": {
+          "x": 0,
+          "y": -50.636951,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
           "z": 0.36
         },
         "shape": "box"
@@ -26118,6 +27062,7 @@
       "editable": true,
       "id": "square-arc-20",
       "label": "Apple crates",
+      "part": true,
       "transform": {
         "position": {
           "x": -22.214234,
@@ -26135,6 +27080,36 @@
         "scale": {
           "x": 0.801418,
           "y": 0.3,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arc-20-lug-1",
+      "label": "Lug of apples",
+      "model": "lug-red-apples",
+      "transform": {
+        "position": {
+          "x": -22.214234,
+          "y": 0.17,
+          "z": 41.496663
+        },
+        "rotation": {
+          "x": 0,
+          "y": 134.597695,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
           "z": 0.36
         },
         "shape": "box"
@@ -26173,6 +27148,7 @@
       "editable": true,
       "id": "square-arc-21",
       "label": "Apple crates",
+      "part": true,
       "transform": {
         "position": {
           "x": -21.826698,
@@ -26190,6 +27166,36 @@
         "scale": {
           "x": 0.802868,
           "y": 0.3,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arc-21-lug-1",
+      "label": "Lug of apples",
+      "model": "lug-green-apples",
+      "transform": {
+        "position": {
+          "x": -21.826698,
+          "y": 0.17,
+          "z": 42.121424
+        },
+        "rotation": {
+          "x": 0,
+          "y": 141.313377,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
           "z": 0.36
         },
         "shape": "box"
@@ -26228,6 +27234,7 @@
       "editable": true,
       "id": "square-arc-22",
       "label": "Apple crates",
+      "part": true,
       "transform": {
         "position": {
           "x": -21.411219,
@@ -26245,6 +27252,36 @@
         "scale": {
           "x": 0.802483,
           "y": 0.3,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arc-22-lug-1",
+      "label": "Lug of apples",
+      "model": "lug-russets",
+      "transform": {
+        "position": {
+          "x": -21.411219,
+          "y": 0.17,
+          "z": 42.723997
+        },
+        "rotation": {
+          "x": 0,
+          "y": -33.426139,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
           "z": 0.36
         },
         "shape": "box"
@@ -26283,6 +27320,7 @@
       "editable": true,
       "id": "square-arc-23",
       "label": "Apple crates",
+      "part": true,
       "transform": {
         "position": {
           "x": -20.880246,
@@ -26300,6 +27338,36 @@
         "scale": {
           "x": 0.800746,
           "y": 0.3,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arc-23-lug-1",
+      "label": "Lug of apples",
+      "model": "lug-red-apples",
+      "transform": {
+        "position": {
+          "x": -20.880246,
+          "y": 0.17,
+          "z": 43.234164
+        },
+        "rotation": {
+          "x": 0,
+          "y": -26.636951,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
           "z": 0.36
         },
         "shape": "box"
@@ -26338,6 +27406,7 @@
       "editable": true,
       "id": "square-arc-24",
       "label": "Apple crates",
+      "part": true,
       "transform": {
         "position": {
           "x": -20.356449,
@@ -26355,6 +27424,36 @@
         "scale": {
           "x": 0.801418,
           "y": 0.3,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arc-24-lug-1",
+      "label": "Lug of apples",
+      "model": "lug-russets",
+      "transform": {
+        "position": {
+          "x": -20.356449,
+          "y": 0.17,
+          "z": 43.743531
+        },
+        "rotation": {
+          "x": 0,
+          "y": 158.597695,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
           "z": 0.36
         },
         "shape": "box"
@@ -26393,6 +27492,7 @@
       "editable": true,
       "id": "square-arc-25",
       "label": "Apple crates",
+      "part": true,
       "transform": {
         "position": {
           "x": -19.748303,
@@ -26410,6 +27510,36 @@
         "scale": {
           "x": 0.802868,
           "y": 0.3,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arc-25-lug-1",
+      "label": "Lug of apples",
+      "model": "lug-red-apples",
+      "transform": {
+        "position": {
+          "x": -19.748303,
+          "y": 0.17,
+          "z": 44.156653
+        },
+        "rotation": {
+          "x": 0,
+          "y": 165.313377,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
           "z": 0.36
         },
         "shape": "box"
@@ -26448,6 +27578,7 @@
       "editable": true,
       "id": "square-arc-26",
       "label": "Apple crates",
+      "part": true,
       "transform": {
         "position": {
           "x": -19.123656,
@@ -26465,6 +27596,36 @@
         "scale": {
           "x": 0.802483,
           "y": 0.3,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arc-26-lug-1",
+      "label": "Lug of apples",
+      "model": "lug-green-apples",
+      "transform": {
+        "position": {
+          "x": -19.123656,
+          "y": 0.17,
+          "z": 44.538141
+        },
+        "rotation": {
+          "x": 0,
+          "y": -9.426139,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
           "z": 0.36
         },
         "shape": "box"
@@ -26503,6 +27664,7 @@
       "editable": true,
       "id": "square-arc-27",
       "label": "Apple crates",
+      "part": true,
       "transform": {
         "position": {
           "x": -18.431085,
@@ -26520,6 +27682,36 @@
         "scale": {
           "x": 0.800746,
           "y": 0.3,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arc-27-lug-1",
+      "label": "Lug of apples",
+      "model": "lug-russets",
+      "transform": {
+        "position": {
+          "x": -18.431085,
+          "y": 0.17,
+          "z": 44.788235
+        },
+        "rotation": {
+          "x": 0,
+          "y": 177.363049,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
           "z": 0.36
         },
         "shape": "box"
@@ -26558,6 +27750,7 @@
       "editable": true,
       "id": "square-arc-28",
       "label": "Apple crates",
+      "part": true,
       "transform": {
         "position": {
           "x": -17.745393,
@@ -26575,6 +27768,36 @@
         "scale": {
           "x": 0.801418,
           "y": 0.3,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arc-28-lug-1",
+      "label": "Lug of apples",
+      "model": "lug-green-apples",
+      "transform": {
+        "position": {
+          "x": -17.745393,
+          "y": 0.17,
+          "z": 45.040518
+        },
+        "rotation": {
+          "x": 0,
+          "y": -177.402305,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
           "z": 0.36
         },
         "shape": "box"
@@ -26613,6 +27836,7 @@
       "editable": true,
       "id": "square-arc-29",
       "label": "Apple crates",
+      "part": true,
       "transform": {
         "position": {
           "x": -17.021793,
@@ -26630,6 +27854,36 @@
         "scale": {
           "x": 0.802868,
           "y": 0.3,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arc-29-lug-1",
+      "label": "Lug of apples",
+      "model": "lug-red-apples",
+      "transform": {
+        "position": {
+          "x": -17.021793,
+          "y": 0.17,
+          "z": 45.170569
+        },
+        "rotation": {
+          "x": 0,
+          "y": 9.313377,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
           "z": 0.36
         },
         "shape": "box"
@@ -26668,6 +27922,7 @@
       "editable": true,
       "id": "square-arc-30",
       "label": "Apple crates",
+      "part": true,
       "transform": {
         "position": {
           "x": -16.295984,
@@ -26685,6 +27940,36 @@
         "scale": {
           "x": 0.802483,
           "y": 0.3,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arc-30-lug-1",
+      "label": "Lug of apples",
+      "model": "lug-green-apples",
+      "transform": {
+        "position": {
+          "x": -16.295984,
+          "y": 0.17,
+          "z": 45.265008
+        },
+        "rotation": {
+          "x": 0,
+          "y": -165.426139,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
           "z": 0.36
         },
         "shape": "box"
@@ -26723,6 +28008,7 @@
       "editable": true,
       "id": "square-crates-in",
       "label": "Apple crates",
+      "part": true,
       "transform": {
         "position": {
           "x": -13.314206,
@@ -26740,6 +28026,216 @@
         "scale": {
           "x": 5.887274,
           "y": 0.3,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-crates-in-lug-1",
+      "label": "Lug of apples",
+      "model": "lug-red-apples",
+      "transform": {
+        "position": {
+          "x": -10.937894,
+          "y": 0.17,
+          "z": 29.274521
+        },
+        "rotation": {
+          "x": 0,
+          "y": -159.102235,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-crates-in-lug-2",
+      "label": "Lug of apples",
+      "model": "lug-russets",
+      "transform": {
+        "position": {
+          "x": -11.729998,
+          "y": 0.17,
+          "z": 29.576961
+        },
+        "rotation": {
+          "x": 0,
+          "y": -159.102235,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-crates-in-lug-3",
+      "label": "Lug of apples",
+      "model": "lug-green-apples",
+      "transform": {
+        "position": {
+          "x": -12.522102,
+          "y": 0.17,
+          "z": 29.879401
+        },
+        "rotation": {
+          "x": 0,
+          "y": 20.897765,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-crates-in-lug-4",
+      "label": "Lug of apples",
+      "model": "lug-russets",
+      "transform": {
+        "position": {
+          "x": -13.314206,
+          "y": 0.17,
+          "z": 30.181841
+        },
+        "rotation": {
+          "x": 0,
+          "y": 20.897765,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-crates-in-lug-5",
+      "label": "Lug of apples",
+      "model": "lug-green-apples",
+      "transform": {
+        "position": {
+          "x": -14.10631,
+          "y": 0.17,
+          "z": 30.48428
+        },
+        "rotation": {
+          "x": 0,
+          "y": -159.102235,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-crates-in-lug-6",
+      "label": "Lug of apples",
+      "model": "lug-russets",
+      "transform": {
+        "position": {
+          "x": -14.898415,
+          "y": 0.17,
+          "z": 30.78672
+        },
+        "rotation": {
+          "x": 0,
+          "y": -159.102235,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-crates-in-lug-7",
+      "label": "Lug of apples",
+      "model": "lug-red-apples",
+      "transform": {
+        "position": {
+          "x": -15.690519,
+          "y": 0.17,
+          "z": 31.08916
+        },
+        "rotation": {
+          "x": 0,
+          "y": 20.897765,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
           "z": 0.36
         },
         "shape": "box"
@@ -26778,6 +28274,7 @@
       "editable": true,
       "id": "square-crates-out",
       "label": "Apple crates",
+      "part": true,
       "transform": {
         "position": {
           "x": -12.7,
@@ -26795,6 +28292,246 @@
         "scale": {
           "x": 6.6,
           "y": 0.3,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-crates-out-lug-1",
+      "label": "Lug of apples",
+      "model": "lug-russets",
+      "transform": {
+        "position": {
+          "x": -15.6,
+          "y": 0.17,
+          "z": 45.28
+        },
+        "rotation": {
+          "x": 0,
+          "y": 180,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-crates-out-lug-2",
+      "label": "Lug of apples",
+      "model": "lug-green-apples",
+      "transform": {
+        "position": {
+          "x": -14.771429,
+          "y": 0.17,
+          "z": 45.28
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-crates-out-lug-3",
+      "label": "Lug of apples",
+      "model": "lug-red-apples",
+      "transform": {
+        "position": {
+          "x": -13.942857,
+          "y": 0.17,
+          "z": 45.28
+        },
+        "rotation": {
+          "x": 0,
+          "y": 180,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-crates-out-lug-4",
+      "label": "Lug of apples",
+      "model": "lug-russets",
+      "transform": {
+        "position": {
+          "x": -13.114286,
+          "y": 0.17,
+          "z": 45.28
+        },
+        "rotation": {
+          "x": 0,
+          "y": 180,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-crates-out-lug-5",
+      "label": "Lug of apples",
+      "model": "lug-green-apples",
+      "transform": {
+        "position": {
+          "x": -12.285714,
+          "y": 0.17,
+          "z": 45.28
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-crates-out-lug-6",
+      "label": "Lug of apples",
+      "model": "lug-red-apples",
+      "transform": {
+        "position": {
+          "x": -11.457143,
+          "y": 0.17,
+          "z": 45.28
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-crates-out-lug-7",
+      "label": "Lug of apples",
+      "model": "lug-russets",
+      "transform": {
+        "position": {
+          "x": -10.628571,
+          "y": 0.17,
+          "z": 45.28
+        },
+        "rotation": {
+          "x": 0,
+          "y": 180,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-crates-out-lug-8",
+      "label": "Lug of apples",
+      "model": "lug-green-apples",
+      "transform": {
+        "position": {
+          "x": -9.8,
+          "y": 0.17,
+          "z": 45.28
+        },
+        "rotation": {
+          "x": 0,
+          "y": 180,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
           "z": 0.36
         },
         "shape": "box"
@@ -26833,6 +28570,7 @@
       "editable": true,
       "id": "square-crates-gap",
       "label": "Apple crates",
+      "part": true,
       "transform": {
         "position": {
           "x": -12.131921,
@@ -26857,13 +28595,394 @@
     },
     {
       "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-crates-gap-lug-1",
+      "label": "Lug of apples",
+      "model": "lug-green-apples",
+      "transform": {
+        "position": {
+          "x": -10.936394,
+          "y": 0.17,
+          "z": 39.344272
+        },
+        "rotation": {
+          "x": 0,
+          "y": -18.434949,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-crates-gap-lug-2",
+      "label": "Lug of apples",
+      "model": "lug-red-apples",
+      "transform": {
+        "position": {
+          "x": -11.733412,
+          "y": 0.17,
+          "z": 39.078599
+        },
+        "rotation": {
+          "x": 0,
+          "y": 161.565051,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-crates-gap-lug-3",
+      "label": "Lug of apples",
+      "model": "lug-green-apples",
+      "transform": {
+        "position": {
+          "x": -12.53043,
+          "y": 0.17,
+          "z": 38.812927
+        },
+        "rotation": {
+          "x": 0,
+          "y": 161.565051,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-crates-gap-lug-4",
+      "label": "Lug of apples",
+      "model": "lug-red-apples",
+      "transform": {
+        "position": {
+          "x": -13.327448,
+          "y": 0.17,
+          "z": 38.547254
+        },
+        "rotation": {
+          "x": 0,
+          "y": -18.434949,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arrow-1",
+      "label": "Chalk arrow",
+      "transform": {
+        "position": {
+          "x": -17.944044,
+          "y": 0.002,
+          "z": 34.080984
+        },
+        "rotation": {
+          "x": 0,
+          "y": -155,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "line",
+        "scale": {
+          "x": 1,
+          "y": 0.004,
+          "z": 0.06
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arrow-1-inside",
+      "label": "Chalk arrow",
+      "transform": {
+        "position": {
+          "x": -18.204013,
+          "y": 0.002,
+          "z": 34.344057
+        },
+        "rotation": {
+          "x": 0,
+          "y": -15,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "line",
+        "scale": {
+          "x": 0.4,
+          "y": 0.004,
+          "z": 0.06
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arrow-1-outside",
+      "label": "Chalk arrow",
+      "transform": {
+        "position": {
+          "x": -18.312674,
+          "y": 0.002,
+          "z": 34.111032
+        },
+        "rotation": {
+          "x": 0,
+          "y": 65,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "line",
+        "scale": {
+          "x": 0.4,
+          "y": 0.004,
+          "z": 0.06
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arrow-2",
+      "label": "Chalk arrow",
+      "transform": {
+        "position": {
+          "x": -20.6,
+          "y": 0.002,
+          "z": 38.25
+        },
+        "rotation": {
+          "x": 0,
+          "y": -90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "line",
+        "scale": {
+          "x": 1,
+          "y": 0.004,
+          "z": 0.06
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arrow-2-inside",
+      "label": "Chalk arrow",
+      "transform": {
+        "position": {
+          "x": -20.471442,
+          "y": 0.002,
+          "z": 38.596791
+        },
+        "rotation": {
+          "x": 0,
+          "y": 50,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "line",
+        "scale": {
+          "x": 0.4,
+          "y": 0.004,
+          "z": 0.06
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arrow-2-outside",
+      "label": "Chalk arrow",
+      "transform": {
+        "position": {
+          "x": -20.728558,
+          "y": 0.002,
+          "z": 38.596791
+        },
+        "rotation": {
+          "x": 0,
+          "y": 130,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "line",
+        "scale": {
+          "x": 0.4,
+          "y": 0.004,
+          "z": 0.06
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arrow-3",
+      "label": "Chalk arrow",
+      "transform": {
+        "position": {
+          "x": -17.944044,
+          "y": 0.002,
+          "z": 42.419016
+        },
+        "rotation": {
+          "x": 0,
+          "y": -25,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "line",
+        "scale": {
+          "x": 1,
+          "y": 0.004,
+          "z": 0.06
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arrow-3-inside",
+      "label": "Chalk arrow",
+      "transform": {
+        "position": {
+          "x": -17.575414,
+          "y": 0.002,
+          "z": 42.449063
+        },
+        "rotation": {
+          "x": 0,
+          "y": 115,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "line",
+        "scale": {
+          "x": 0.4,
+          "y": 0.004,
+          "z": 0.06
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-arrow-3-outside",
+      "label": "Chalk arrow",
+      "transform": {
+        "position": {
+          "x": -17.684075,
+          "y": 0.002,
+          "z": 42.682089
+        },
+        "rotation": {
+          "x": 0,
+          "y": -165,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "line",
+        "scale": {
+          "x": 0.4,
+          "y": 0.004,
+          "z": 0.06
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
       "category": "obstacle",
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 0.5,
-          "y": 3.2,
-          "z": 13
+          "x": 13,
+          "y": 2.7,
+          "z": 3.6
         },
         "offset": {
           "position": {
@@ -26887,12 +29006,239 @@
       },
       "editable": true,
       "id": "square-houses-west",
+      "kit": "house-row",
       "label": "Terrace, west side of the square",
       "transform": {
         "position": {
-          "x": -24.5,
-          "y": 3.2,
+          "x": -27.6,
+          "y": 2.7,
           "z": 37
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "obstacleBlock",
+        "scale": {
+          "x": 26,
+          "y": 5.4,
+          "z": 7.2
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-terrace-notice-board",
+      "label": "Notice board",
+      "model": "notice-board",
+      "transform": {
+        "position": {
+          "x": -23.87,
+          "y": 0.95,
+          "z": 24.65
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.1,
+          "y": 1.9,
+          "z": 0.16
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.9205,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "square-terrace-notice-board-post-1",
+      "label": "Notice board",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": -23.877,
+          "y": 0.9205,
+          "z": 25.1015
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.1,
+          "y": 1.841,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.9205,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "square-terrace-notice-board-post-2",
+      "label": "Notice board",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": -23.877,
+          "y": 0.9205,
+          "z": 24.1985
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.1,
+          "y": 1.841,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-terrace-lavender-1",
+      "label": "Lavender in a half barrel",
+      "model": "tub-lavender",
+      "transform": {
+        "position": {
+          "x": -23.65,
+          "y": 0.45,
+          "z": 26.52
+        },
+        "rotation": {
+          "x": 0,
+          "y": 35,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.7,
+          "y": 0.9,
+          "z": 0.7
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "axis": 1,
+        "friction": 0.7,
+        "height": 0.4,
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "radius": 0.275,
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "cylinder",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "square-terrace-lavender-1-tub",
+      "label": "Lavender in a half barrel",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": -23.65,
+          "y": 0.2,
+          "z": 26.52
         },
         "rotation": {
           "x": 0,
@@ -26901,11 +29247,1029 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "timber",
         "scale": {
-          "x": 1,
-          "y": 6.4,
-          "z": 26
+          "x": 0.55,
+          "y": 0.4,
+          "z": 0.55
+        },
+        "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-terrace-geraniums-1",
+      "label": "Geraniums in a pot",
+      "model": "pot-geraniums",
+      "transform": {
+        "position": {
+          "x": -23.75,
+          "y": 0.31,
+          "z": 28.18
+        },
+        "rotation": {
+          "x": 0,
+          "y": 20,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.5,
+          "y": 0.62,
+          "z": 0.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "axis": 1,
+        "friction": 0.7,
+        "height": 0.3,
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "radius": 0.17,
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "cylinder",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "square-terrace-geraniums-1-pot",
+      "label": "Geraniums in a pot",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": -23.75,
+          "y": 0.15,
+          "z": 28.18
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.34,
+          "y": 0.3,
+          "z": 0.34
+        },
+        "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-terrace-rose-1",
+      "label": "Climbing rose",
+      "model": "climbing-rose",
+      "transform": {
+        "position": {
+          "x": -23.85,
+          "y": 1.3,
+          "z": 32.66
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.3,
+          "y": 2.6,
+          "z": 0.3
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.09,
+          "y": 0.2,
+          "z": 0.074
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "square-terrace-rose-1-canes",
+      "label": "Climbing rose",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": -23.926,
+          "y": 0.2,
+          "z": 32.653
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.18,
+          "y": 0.4,
+          "z": 0.148
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-terrace-bicycle-1",
+      "label": "Bicycle",
+      "model": "bicycle-a",
+      "transform": {
+        "position": {
+          "x": -23.75,
+          "y": 0.525,
+          "z": 34.75
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.75,
+          "y": 1.05,
+          "z": 0.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.866,
+          "y": 0.472,
+          "z": 0.18
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "square-terrace-bicycle-1-frame",
+      "label": "Bicycle",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": -23.82,
+          "y": 0.472,
+          "z": 34.75
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 1.732,
+          "y": 0.944,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.15,
+          "z": 0.07
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "square-terrace-bicycle-1-pedal",
+      "label": "Bicycle",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": -23.57,
+          "y": 0.15,
+          "z": 34.905
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 0.1,
+          "y": 0.3,
+          "z": 0.14
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-terrace-geraniums-2",
+      "label": "Geraniums in a pot",
+      "model": "pot-geraniums",
+      "transform": {
+        "position": {
+          "x": -23.75,
+          "y": 0.31,
+          "z": 36.99
+        },
+        "rotation": {
+          "x": 0,
+          "y": 150,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.5,
+          "y": 0.62,
+          "z": 0.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "axis": 1,
+        "friction": 0.7,
+        "height": 0.3,
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "radius": 0.17,
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "cylinder",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "square-terrace-geraniums-2-pot",
+      "label": "Geraniums in a pot",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": -23.75,
+          "y": 0.15,
+          "z": 36.99
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.34,
+          "y": 0.3,
+          "z": 0.34
+        },
+        "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-terrace-geraniums-3",
+      "label": "Geraniums in a pot",
+      "model": "pot-geraniums",
+      "transform": {
+        "position": {
+          "x": -23.75,
+          "y": 0.31,
+          "z": 37.42
+        },
+        "rotation": {
+          "x": 0,
+          "y": -95,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.5,
+          "y": 0.62,
+          "z": 0.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "axis": 1,
+        "friction": 0.7,
+        "height": 0.3,
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "radius": 0.17,
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "cylinder",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "square-terrace-geraniums-3-pot",
+      "label": "Geraniums in a pot",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": -23.75,
+          "y": 0.15,
+          "z": 37.42
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.34,
+          "y": 0.3,
+          "z": 0.34
+        },
+        "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-terrace-bicycle-2",
+      "label": "Bicycle",
+      "model": "bicycle-b",
+      "transform": {
+        "position": {
+          "x": -23.75,
+          "y": 0.525,
+          "z": 39.15
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.75,
+          "y": 1.05,
+          "z": 0.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.866,
+          "y": 0.4495,
+          "z": 0.18
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "square-terrace-bicycle-2-frame",
+      "label": "Bicycle",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": -23.82,
+          "y": 0.4495,
+          "z": 39.15
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 1.732,
+          "y": 0.899,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.15,
+          "z": 0.07
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "square-terrace-bicycle-2-pedal",
+      "label": "Bicycle",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": -23.57,
+          "y": 0.15,
+          "z": 39.305
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 0.1,
+          "y": 0.3,
+          "z": 0.14
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-terrace-lavender-2",
+      "label": "Lavender in a half barrel",
+      "model": "tub-lavender",
+      "transform": {
+        "position": {
+          "x": -23.65,
+          "y": 0.45,
+          "z": 42.67
+        },
+        "rotation": {
+          "x": 0,
+          "y": -155,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.7,
+          "y": 0.9,
+          "z": 0.7
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "axis": 1,
+        "friction": 0.7,
+        "height": 0.4,
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "radius": 0.275,
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "cylinder",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "square-terrace-lavender-2-tub",
+      "label": "Lavender in a half barrel",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": -23.65,
+          "y": 0.2,
+          "z": 42.67
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.55,
+          "y": 0.4,
+          "z": 0.55
+        },
+        "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-terrace-rose-2",
+      "label": "Climbing rose",
+      "model": "climbing-rose",
+      "transform": {
+        "position": {
+          "x": -23.85,
+          "y": 1.3,
+          "z": 47.345
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.3,
+          "y": 2.6,
+          "z": 0.3
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.09,
+          "y": 0.2,
+          "z": 0.074
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "square-terrace-rose-2-canes",
+      "label": "Climbing rose",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": -23.926,
+          "y": 0.2,
+          "z": 47.338
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.18,
+          "y": 0.4,
+          "z": 0.148
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-terrace-geraniums-4",
+      "label": "Geraniums in a pot",
+      "model": "pot-geraniums",
+      "transform": {
+        "position": {
+          "x": -23.75,
+          "y": 0.31,
+          "z": 49.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 75,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.5,
+          "y": 0.62,
+          "z": 0.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "axis": 1,
+        "friction": 0.7,
+        "height": 0.3,
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "radius": 0.17,
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "cylinder",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "square-terrace-geraniums-4-pot",
+      "label": "Geraniums in a pot",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": -23.75,
+          "y": 0.15,
+          "z": 49.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.34,
+          "y": 0.3,
+          "z": 0.34
+        },
+        "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "square-pump",
+      "label": "Village pump",
+      "model": "village-pump",
+      "transform": {
+        "position": {
+          "x": -23.55,
+          "y": 0.7,
+          "z": 45.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.5,
+          "y": 1.4,
+          "z": 0.9
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.15,
+          "y": 0.6,
+          "z": 0.15
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "square-pump-column",
+      "label": "Village pump",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": -23.8,
+          "y": 0.6,
+          "z": 45.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.3,
+          "y": 1.2,
+          "z": 0.3
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.6,
+          "y": 0.225,
+          "z": 0.275
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "square-trough",
+      "label": "Stone trough",
+      "model": "stone-trough",
+      "transform": {
+        "position": {
+          "x": -23.325,
+          "y": 0.225,
+          "z": 45.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.2,
+          "y": 0.45,
+          "z": 0.55
         },
         "shape": "box"
       }

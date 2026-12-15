@@ -2001,26 +2001,35 @@ test("validates the kit's house rows in v15, and older versions upgrade unchange
   expect(scale((size) => (size.x = 7.2))).toBeUndefined();
   expect(scale((size) => (size.y = 5.1))).toBeUndefined();
   // A course's kit stays under its triangle limit, each piece by its
-  // estimate: 270 a metre of house row.
-  const rows = (count: number, length: number) =>
+  // estimate, which counts a house row's own houses: as many 50 m rows as
+  // their estimates allow pass, and one more fails.
+  const row = (k: number) => {
+    const object = structuredClone(LONGERON_CROSSING_DOCUMENT.objects[north]!);
+    if (object.visual.shape === "box" && object.collision?.shape === "box") {
+      object.visual.scale.x = 50;
+      object.collision.halfExtents.x = 25;
+    }
+    return { ...object, id: `row-${k}`, transform: { ...object.transform, position: { x: 0, y: 2.7, z: 20 * k } } };
+  };
+  const rows = (count: number) =>
     courseDocumentSchema.safeParse({
       ...LONGERON_CROSSING_DOCUMENT,
       objects: [
         // The rows alone: the lane's modelled objects count too (v16 below).
         ...LONGERON_CROSSING_DOCUMENT.objects.filter((object) => !isCourseBuildingKit(object) && !object.model),
-        ...Array.from({ length: count }, (_, k) => {
-          const row = structuredClone(LONGERON_CROSSING_DOCUMENT.objects[north]!);
-          if (row.visual.shape === "box" && row.collision?.shape === "box") {
-            row.visual.scale.x = length;
-            row.collision.halfExtents.x = length / 2;
-          }
-          return { ...row, id: `row-${k}`, transform: { ...row.transform, position: { x: 0, y: 2.7, z: 20 * k } } };
-        }),
+        ...Array.from({ length: count }, (_, k) => row(k)),
       ],
     });
-  expect(estimateCourseBuildingKitTriangles("house-row", { x: 50, y: 5.4, z: 7.2 }) * 11).toBeLessThan(COURSE_BUILDING_KIT_TRIANGLE_LIMIT);
-  expect(rows(11, 50).success).toBe(true);
-  expect(rows(12, 50).error?.issues.map(({ path }) => path)).toContainEqual(["objects"]);
+  let fits = 0;
+  for (let used = 0; ; fits++) {
+    const { id, visual } = row(fits);
+    if (visual.shape !== "box") break;
+    used += estimateCourseBuildingKitTriangles("house-row", visual.scale, id);
+    if (used > COURSE_BUILDING_KIT_TRIANGLE_LIMIT) break;
+  }
+  expect(fits).toBeGreaterThan(10);
+  expect(rows(fits).success).toBe(true);
+  expect(rows(fits + 1).error?.issues.map(({ path }) => path)).toContainEqual(["objects"]);
   // Upright, a box, outdoors, and nothing else.
   for (const edit of [
     (object: CourseObject) => (object.transform.rotation.x = 10),
@@ -2143,13 +2152,13 @@ test("validates the kit's smaller pieces in v15: their sizes, collision, and the
       (sum, object) =>
         sum +
         (isCourseBuildingKit(object) && object.visual.shape === "box"
-          ? estimateCourseBuildingKitTriangles(object.kit as "house-row", object.visual.scale)
+          ? estimateCourseBuildingKitTriangles(object.kit as "house-row", object.visual.scale, object.id)
           : 0) +
         // Its modelled objects count too.
         (object.model ? COURSE_MODELS[object.model].triangles : 0),
       0,
     );
-  const fits = Math.floor(room / estimateCourseBuildingKitTriangles("workshop", workshop));
+  const fits = Math.floor(room / estimateCourseBuildingKitTriangles("workshop", workshop, "workshop"));
   const many = (count: number) => Array.from({ length: count }, (_, k) => piece("workshop", workshop, `workshop-${k}`));
   expect(issuePaths(...many(fits))).toBeUndefined();
   expect(issuePaths(...many(fits + 1))).toContainEqual(["objects"]);
@@ -2213,7 +2222,7 @@ test("validates modelled objects in v16, and version fifteen upgrades unchanged"
     (sum, object) =>
       sum +
       (isCourseBuildingKit(object) && object.visual.shape === "box"
-        ? estimateCourseBuildingKitTriangles(object.kit as "house-row", object.visual.scale)
+        ? estimateCourseBuildingKitTriangles(object.kit as "house-row", object.visual.scale, object.id)
         : 0) +
       (object.model ? COURSE_MODELS[object.model].triangles : 0),
     0,
@@ -2246,7 +2255,7 @@ test("validates modelled objects in v16, and version fifteen upgrades unchanged"
   );
 });
 
-test("validates parts in v16: boxes another piece draws whole, solid or driven on", () => {
+test("validates parts in v16: boxes another piece draws whole, solid or driven on, and round posts, solid", () => {
   const index = LONGERON_CROSSING_DOCUMENT.objects.findIndex(({ id }) => id === "end-house-over");
   expect(LONGERON_CROSSING_DOCUMENT.objects[index]!.part).toBe(true);
   const issuePaths = (edit: (object: CourseObject) => void) => {
@@ -2274,4 +2283,22 @@ test("validates parts in v16: boxes another piece draws whole, solid or driven o
   expect(issuePaths((object) => (object.kit = "yard-wall"))).toContainEqual(["objects", index, "part"]);
   expect(issuePaths((object) => (object.collision = null))).toContainEqual(["objects", index, "part"]);
   expect(issuePaths((object) => (drivenOn(object).halfExtents.y += 0.01))).toContainEqual(["objects", index, "part"]);
+  // Or an upright round post colliding as itself, solid, as the square's
+  // round stone seat is under the model that draws it; never tilted, nor
+  // colliding other than as the post it is.
+  const seat = LONGERON_CROSSING_DOCUMENT.objects.findIndex(({ id }) => id === "square-lime-seat");
+  const seatIssues = (edit: (object: CourseObject) => void) => {
+    const document = structuredClone(LONGERON_CROSSING_DOCUMENT);
+    edit(document.objects[seat]!);
+    return courseDocumentSchema.safeParse(document).error?.issues.map(({ path }) => path);
+  };
+  expect(LONGERON_CROSSING_DOCUMENT.objects[seat]!.visual.shape).toBe("cylinder");
+  expect(LONGERON_CROSSING_DOCUMENT.objects[seat]!.part).toBe(true);
+  expect(seatIssues(() => {})).toBeUndefined();
+  expect(seatIssues((object) => (object.transform.rotation = { x: 10, y: 0, z: 0 }))).toContainEqual(["objects", seat, "part"]);
+  expect(
+    seatIssues((object) => {
+      if (object.collision?.shape === "cylinder") object.collision.radius += 0.05;
+    }),
+  ).toContainEqual(["objects", seat, "part"]);
 });

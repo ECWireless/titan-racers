@@ -10,7 +10,7 @@ import {
   PARK_FINISHES,
   type ParkGeometry,
 } from "./course-park-geometry";
-import { hashString } from "./course-tree-geometry";
+import { hashString } from "./course-math";
 
 type V = [number, number, number];
 

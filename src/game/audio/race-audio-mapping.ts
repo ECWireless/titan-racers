@@ -232,8 +232,9 @@ export const BUILDING_KIT_IMPACT_MATERIALS: Record<CourseBuildingKit, ImpactMate
 /**
  * What a kart hits of a modelled object: a sack's cloth, the timber of a
  * basket, ladder, crate, shed, post, handcart, or gate, a phone's metal and
- * glass, the market cross's concrete, or crockery's hard glaze. A model that
- * is not solid is never hit: a frame's parts sound as the boxes they are.
+ * glass, the market cross's concrete or the trough's stone, or crockery's
+ * hard glaze. A model that is not solid is never hit: a frame's parts sound
+ * as the boxes they are.
  */
 const MODEL_IMPACT_MATERIALS: Record<SolidCourseModel, ImpactMaterial> = {
   sack: "soft",
@@ -264,6 +265,7 @@ const MODEL_IMPACT_MATERIALS: Record<SolidCourseModel, ImpactMaterial> = {
   "crock-teapot": "concrete",
   "crock-plates-2": "concrete",
   "crock-plates-3": "concrete",
+  "stone-trough": "concrete",
 };
 
 /**

@@ -355,6 +355,26 @@ test("the market hall's kit pieces and modelled objects keep to their triangle b
   );
 });
 
+test("a house row builds under its estimate, which counts its own plan, at every corner of its limits and along its length", () => {
+  const { x, y, z } = COURSE_BUILDING_KIT_LIMITS["house-row"];
+  const corners = [x.min, x.max].flatMap((length) => [y.min, y.max].flatMap((eaves) => [z.min, z.max].map((depth): Size => ({ x: length, y: eaves, z: depth }))));
+  const steps = Array.from({ length: Math.round((x.max - x.min) / 0.6) + 1 }, (_, k): Size => ({ x: Math.min(x.max, x.min + k * 0.6), y: y.max, z: z.max }));
+  const report: string[] = [];
+  for (const size of [...corners, ...steps]) {
+    // The closest of several rows' margins at each size.
+    let closest = { built: 0, estimate: Infinity };
+    for (let seed = 0; seed < 8; seed++) {
+      const id = `row-${seed}`;
+      const built = triangles(buildHouseRow(size, id).meshes);
+      const estimate = estimateCourseBuildingKitTriangles("house-row", size, id);
+      expect(built, `${id} ${JSON.stringify(size)}`).toBeLessThanOrEqual(estimate);
+      if (estimate - built < closest.estimate - closest.built) closest = { built, estimate };
+    }
+    if (corners.includes(size)) report.push(`${size.x}×${size.y}×${size.z}: ${closest.built}/${closest.estimate}`);
+  }
+  console.log(`house-row worst/estimate ${report.join(", ")}`);
+});
+
 // The smaller pieces, each at the size its limit is set for.
 type Size = { x: number; y: number; z: number };
 type SmallKit = Exclude<CourseBuildingKit, "house-row">;
@@ -420,43 +440,17 @@ const PIECES: Array<{
   { kit: "market-stall", size: { x: 2.4, y: 0.78, z: 1.2 }, limit: 3_100,
     build: (size, id) => buildMarketStall(planMarketStall(size, id)),
     worst: (size, id) => {
-      // Scalloped, four humps, either support, and the counter's length
-      // filled at the closest spacing: two to four display crates, their
-      // kinds stepping by one or two from any first, then sacks tied or
-      // open on grain; or none to three plain crates, or as many as fit,
-      // then sacks open on apples (the costliest) in the room left, and in
-      // any room a crate leaves.
+      // Its own goods (its estimate counts them), scalloped, four humps,
+      // either support, and every display crate of each produce in turn.
       const plans = [];
-      const rests = [
-        { crates: 0, open: null },
-        { crates: 0, open: "grain" as const },
-        ...[0, 1, 2, 3, Infinity].map((crates) => ({ crates, open: "apples" as const })),
-      ];
       for (const supports of ["trestles", "crates"] as const) {
-        for (let shown = 2; shown <= 4; shown++) {
-          for (const step of [1, 2]) {
-            for (const [first] of KIT_PRODUCE.entries()) {
-              for (const rest of rests) {
-                const plan = planMarketStall(size, id, "stripes");
-                plan.scalloped = true;
-                plan.supports = supports;
-                plan.humps = Array.from({ length: 4 }, (_, k) => ({ u: 0.2 + k * 0.2, w: 0.5, height: 0.15, radius: 0.3 }));
-                plan.goods = [];
-                for (let u: number = GOODS.start; ; ) {
-                  const count = plan.goods.length;
-                  let kind: "display" | "crate" | "sack" = count < shown ? "display" : count < shown + rest.crates ? "crate" : "sack";
-                  if (u + GOODS.crate > size.x - GOODS.end) kind = "sack";
-                  const width = kind === "sack" ? GOODS.sack : GOODS.crate;
-                  if (u + width > size.x - GOODS.end) break;
-                  const open = kind === "sack" ? rest.open : null;
-                  const produce = KIT_PRODUCE[(first + plan.goods.length * step) % KIT_PRODUCE.length]!;
-                  plan.goods.push({ kind, u0: u, u1: u + width, produce, tall: true, open, tone: 1 });
-                  u += width + GOODS.gap;
-                }
-                plans.push(buildMarketStall(plan));
-              }
-            }
-          }
+        for (const produce of KIT_PRODUCE) {
+          const plan = planMarketStall(size, id, "stripes");
+          plan.scalloped = true;
+          plan.supports = supports;
+          plan.humps = Array.from({ length: 4 }, (_, k) => ({ u: 0.2 + k * 0.2, w: 0.5, height: 0.15, radius: 0.3 }));
+          plan.goods = plan.goods.map((good) => ({ ...good, produce }));
+          plans.push(buildMarketStall(plan));
         }
       }
       return plans;
@@ -530,15 +524,11 @@ test("each smaller piece keeps under its triangle limit, and its costliest plans
       const width = Math.min(x.max, x.min + k * 0.1);
       return { x: width, y: y.max, z: piece.kit === "turret" ? width : z.max };
     });
-    // A stall's estimate is tightest just where another crate or sack fits
-    // along its counter, and past 3.6 m a stall stands on middle posts too:
-    // the weave's end-on stalls are 4.4 m long.
-    if (piece.kit === "market-stall") {
-      const fits = [1, 2, 3, 4, 5, 6, 7].flatMap((crates) => [0, 1, 2, 3, 4].map((sacks) => GOODS.start + GOODS.end - GOODS.gap + (GOODS.crate + GOODS.gap) * crates + (GOODS.sack + GOODS.gap) * sacks));
-      steps.push(...[...fits.filter((width) => width >= x.min && width <= x.max), 3.65, 4.4].map((width): Size => ({ x: width, y: y.max, z: z.max })));
-    }
+    // Past 3.6 m a stall stands on middle posts too: the weave's end-on
+    // stalls are 4.4 m long.
+    if (piece.kit === "market-stall") steps.push(...[3.65, 4.4].map((width): Size => ({ x: width, y: y.max, z: z.max })));
     for (const size of [...cornersOf(piece.kit), ...steps]) {
-      const estimate = estimateCourseBuildingKitTriangles(piece.kit, size);
+      const estimate = estimateCourseBuildingKitTriangles(piece.kit, size, piece.kit);
       const worst = Math.max(...piece.worst(size, piece.kit).map((each) => triangles(each.meshes)));
       expect(worst, `${piece.kit} ${JSON.stringify(size)}`).toBeLessThanOrEqual(estimate);
       if (!steps.includes(size)) report.push(`${size.x}×${size.y}×${size.z}: ${worst}/${estimate}`);
@@ -546,8 +536,9 @@ test("each smaller piece keeps under its triangle limit, and its costliest plans
     // And the planner's own choices, across its sizes, under the estimate too.
     for (const [index, size] of sizesWithin(piece).entries()) {
       for (let seed = 0; seed < 8; seed++) {
-        const count = triangles(piece.build(size, `${piece.kit}-${index}-${seed}`).meshes);
-        expect(count, `${piece.kit} ${JSON.stringify(size)}`).toBeLessThanOrEqual(estimateCourseBuildingKitTriangles(piece.kit, size));
+        const id = `${piece.kit}-${index}-${seed}`;
+        const count = triangles(piece.build(size, id).meshes);
+        expect(count, `${piece.kit} ${JSON.stringify(size)}`).toBeLessThanOrEqual(estimateCourseBuildingKitTriangles(piece.kit, size, id));
       }
     }
     console.log(

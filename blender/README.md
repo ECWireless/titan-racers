@@ -42,13 +42,16 @@ is a frame or a prop), its triangle cap, its parts, a stand-in that casts its
 sun shadow, and how far its soft shadowing reaches.
 
 A frame (the climbing frame, the swing set, the seesaw, the bench, the Long
-Table's deck and ramp, the planter troughs) is drawn over boxes the course
-already has, solid or driven on, which stay its collision as parts the game
-does not draw. Where a kart drives through the rest of its box, or a camera
-sees into it, it is exported with `cull=False` to keep the faces seen from
-inside. A prop (the back gate, the garden beds' planting, the pendant lamp)
-does not collide at all; planting is exported with `cull=False` too, its
-leaves being seen from both sides.
+Table's deck and ramp, the planter troughs, the square's apple lugs and
+pump) is drawn over boxes the course already has, solid or driven on, which
+stay its collision as parts the game does not draw (the lime's seat is
+drawn over a round post). Where a kart drives through the rest of its box,
+or a camera sees into it, it is exported with `cull=False` to keep the
+faces seen from inside. A prop (the back gate, the garden beds' planting,
+the pendant lamp) does not collide at all; planting is exported with
+`cull=False` too, its leaves being seen from both sides. What stands along
+the square's terrace is a prop with a part or two where a kart can touch
+it: a pot by its rim, a bicycle by its wheels and lower pedal.
 
 - Model in Blender's frame, Z up, standing on z = 0, centered on x and y, its
   front toward −Y; the export turns it into the game's frame (Y up, +Z the
@@ -76,7 +79,7 @@ A module whose name starts with an underscore is shared code, not an object:
 `_kit.py` (finishes, the bake, the cut, and packing the file),
 `_shapes.py` (lofts through rings and tubes along paths), and what a family
 of objects shares: `_crates.py`, `_play.py`, `_yard.py`, `_garden.py`,
-`_hall.py`, `_planter.py`, and `_crockery.py`.
+`_hall.py`, `_planter.py`, `_crockery.py`, `_lugs.py`, and `_square.py`.
 
 The export refuses a mesh over its cap, any vertex outside its box, a
 stand-in over 160 triangles, or a part whose finish names no piece.
@@ -87,8 +90,8 @@ A new object also needs, in the game: its entry in
 `course-model-meshes.ts` and `tests/course-models.spec.ts`, and, if it is
 solid, its hit sound in `src/game/audio/race-audio-mapping.ts` (a frame's
 parts sound as their own finish). The course format lists its name from the
-table. A frame's parts are boxes marked `part: true` in the course, placed
-where the frame's mesh covers them.
+table. A frame's parts are boxes, or upright round posts, marked
+`part: true` in the course, placed where the frame's mesh covers them.
 
 Crockery and the wicket gate's leaf move: a kart knocks the one about and
 swings the other. The course keeps each as a plain loose box or door, and

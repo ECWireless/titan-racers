@@ -5,13 +5,14 @@
 // foot at y 0, and fills the box as its collision does. Timber and cloth are finishes
 // of the mineral material (KIT_MINERAL_CODE), so a street block still
 // draws in three materials.
-import { dot, sub } from "./course-park-geometry";
 import {
   add,
   cross,
+  dot,
   scale as mul,
   normalize as unit,
-} from "./course-tree-geometry";
+  sub,
+} from "./course-math";
 import {
   addLamp,
   addVent,
@@ -60,7 +61,14 @@ import {
   type RowContext,
 } from "./course-building-kit-geometry";
 import { getCourseModelMesh } from "./course-model-meshes";
-import { COURSE_MODELS, MARKET_STALL_GOODS, type CourseModel } from "./course-models";
+import {
+  COURSE_MODELS,
+  MARKET_STALL_FRAME,
+  marketStallBays as stallBays,
+  planMarketStallGoods,
+  type CourseModel,
+  type MarketStallGood,
+} from "./course-models";
 
 type V = [number, number, number];
 type UV = [number, number];
@@ -1353,16 +1361,10 @@ const AWNING_COLOR: Record<KitAwning, V> = {
   teal: linear("#5f8f8a"),
   canvas: linear("#d6ccb4"),
 };
-const STALL_POST = 0.07;
+const STALL_POST = MARKET_STALL_FRAME.post;
 const BACK_RAIL = 2.3;
 const FRONT_RAIL = 2.0;
 const AWNING_REACH = 0.6;
-/**
- * A stall longer than this stands on a middle pair of posts too, its rails
- * and awning spanning two bays, and its counter on a bearer between them.
- */
-const STALL_BAY = 3.6;
-const stallBays = (size: Size) => (size.x > STALL_BAY + 1e-6 ? 2 : 1);
 /**
  * A crate is turned up to this about upright (radians), so copies do not
  * read as clones: its corners swing out under 0.015 m, within the goods'
@@ -1375,22 +1377,8 @@ const STALL_CRATE_TILT = (24 * Math.PI) / 180;
 /** What a display crate holds: an orchard valley's own. */
 export const KIT_PRODUCE = ["red-apples", "pears", "jars", "green-apples", "bottles"] as const;
 export type KitProduce = (typeof KIT_PRODUCE)[number];
-/**
- * Beneath the counter: display crates tilted to the lane on a block, plain
- * crates (one, or two stacked), each a modelled crate in a 0.52 m place,
- * and modelled sacks in a 0.42 m place, a third of them open.
- */
-export type StallGood = {
-  kind: "display" | "crate" | "sack";
-  u0: number;
-  u1: number;
-  produce: KitProduce;
-  /** A plain crate stacked two high. */
-  tall: boolean;
-  /** A sack open, its rim rolled down: apples or grain showing. */
-  open: "apples" | "grain" | null;
-  tone: number;
-};
+/** A good beneath the counter (planMarketStallGoods), with what a display crate holds. */
+export type StallGood = MarketStallGood & { produce: KitProduce };
 export type MarketStallPlan = {
   id: string;
   size: Size;
@@ -1428,63 +1416,16 @@ export function planMarketStall(size: Size, id: string, awning?: KitAwning): Mar
     height: 0.08 + nextHump() * 0.12,
     radius: 0.2 + nextHump() * 0.18,
   }));
-  // Beneath: crates and sacks along the counter, to its front; two to
-  // four of the crates display their produce to the lane, the kinds
-  // stepping along the stall from one set by the awning, so neighbours
-  // (whose awnings differ) start apart.
-  const nextGood = stream(id, "goods");
-  const goods: StallGood[] = [];
-  // A long stall's middle front post, which the goods stand either side of.
-  const post = stallBays(size) > 1 ? size.x / 2 : null;
-  // Each good stands in a place of its model's width (MARKET_STALL_GOODS).
-  const { crate: STALL_CRATE, sack: STALL_SACK, gap: STALL_GOODS_GAP } = MARKET_STALL_GOODS;
-  const end = size.x - MARKET_STALL_GOODS.end;
-  let u: number = MARKET_STALL_GOODS.start;
-  let crates = 0;
-  while (u < size.x - 0.5) {
-    let kind: StallGood["kind"] = nextGood() < 0.3 ? "sack" : "crate";
-    // Two crates at least, to display: a sack gives way to a crate where
-    // the room left after it, at the widest gaps (0.11 m), might not hold
-    // the crates still owed.
-    const owed = Math.max(0, 2 - crates);
-    const room = end - (u + STALL_SACK + 0.11) - (post !== null && u < post ? 2 * STALL_POST : 0);
-    if (kind === "sack" && room < owed * (STALL_CRATE + 0.11)) kind = "crate";
-    const width = kind === "sack" ? STALL_SACK : STALL_CRATE;
-    if (u + width > end) break;
-    if (post !== null && u < post + STALL_POST && u + width > post - STALL_POST) {
-      u = post + STALL_POST;
-      continue;
-    }
-    const draw = nextGood();
-    if (kind === "crate") crates++;
-    goods.push({
-      kind,
-      u0: u,
-      u1: u + width,
-      produce: "red-apples",
-      tall: nextGood() < 0.4 && kind === "crate",
-      open: kind === "sack" && draw < 0.34 ? (draw < 0.17 ? "apples" : "grain") : null,
-      tone: 0.88 + nextGood() * 0.24,
-    });
-    u += width + STALL_GOODS_GAP + nextGood() * 0.08;
-  }
-  const target = 2 + Math.floor(nextGood() * 3);
-  const picks = goods
-    .filter((good) => good.kind === "crate")
-    .map((good) => ({ good, key: nextGood() }))
-    .sort((a, b) => a.key - b.key)
-    .slice(0, target)
-    .map(({ good }) => good);
+  // Beneath: crates and sacks along the counter, their display crates'
+  // kinds stepping along the stall from one set by the awning, so
+  // neighbors (whose awnings differ) start apart.
+  const planned = planMarketStallGoods(size, id);
   const first = KIT_AWNINGS.indexOf(chosen);
-  const step = nextGood() < 0.5 ? 1 : 2;
   let shown = 0;
-  for (const good of goods) {
-    if (!picks.includes(good)) continue;
-    good.kind = "display";
-    good.open = null;
-    good.produce = KIT_PRODUCE[(first + shown * step) % KIT_PRODUCE.length]!;
-    shown++;
-  }
+  const goods: StallGood[] = planned.goods.map((good) => ({
+    ...good,
+    produce: good.kind === "display" ? KIT_PRODUCE[(first + shown++ * planned.step) % KIT_PRODUCE.length]! : "red-apples",
+  }));
   const nextWood = stream(id, "timber");
   return {
     id,
