@@ -20,6 +20,7 @@
  */
 import { ORCHARD_LANE_WIDTH } from "../enclosure/habitat-land";
 import { KIT_PASSAGE } from "./course-building-kit-passage";
+import { COURSE_PARK_SIZES } from "./course-document";
 import { hashString, random } from "./course-math";
 import { COURSE_MODELS, type CourseModel, type SolidCourseModel } from "./course-models";
 
@@ -60,7 +61,7 @@ type BlockoutObject = {
   loose?: { id: string; version: number };
   model?: CourseModel;
   overhead?: true;
-  park?: "ornamental-tree" | "shade-tree";
+  park?: "apple-tree" | "ornamental-tree" | "shade-tree";
   part?: true;
   transform: { position: Vector; rotation: Vector };
   visual: { material: Finish; scale: Vector; shape: "box" | "cylinder" | "sphere" };
@@ -305,10 +306,7 @@ export function buildLongeronCrossingBlockout() {
     at: { x: number; z: number },
     yaw = 0,
   ) {
-    const size = {
-      "ornamental-tree": { x: 3.8, y: 4.8, z: 3.8 },
-      "shade-tree": { x: 7.8, y: 10.5, z: 7.8 },
-    }[kind];
+    const size = COURSE_PARK_SIZES[kind];
     objects.push({
       availability: "standard",
       category: "feature",
@@ -716,8 +714,8 @@ export function buildLongeronCrossingBlockout() {
     label: "Garden grass",
     role: null,
   });
-  park("market-garden-tree-1", "ornamental-tree", { x: 62.5, z: -11.2 }, 137);
-  park("market-garden-tree-2", "ornamental-tree", { x: 66.8, z: -10.6 }, 248);
+  park("market-garden-tree-1", "apple-tree", { x: 62.5, z: -11.2 }, 137);
+  park("market-garden-tree-2", "apple-tree", { x: 66.8, z: -10.6 }, 248);
 
   // Flush flagged footways in front of the houses: paint on the asphalt,
   // 4 mm thick, each flagged along its own length. The paved wedge round
@@ -2117,7 +2115,7 @@ export function buildLongeronCrossingBlockout() {
     { x: 96, z: 39.6 },
     { x: 108.6, z: 53.6 },
   ] as const;
-  GREEN_TREES.forEach((at, index) => park(`green-tree-${index + 1}`, "ornamental-tree", at, (index * 97 + 41) % 360));
+  GREEN_TREES.forEach((at, index) => park(`green-tree-${index + 1}`, "apple-tree", at, (index * 97 + 41) % 360));
   park("green-beech-1", "shade-tree", { x: 93.5, z: 52.3 }, 160);
   park("green-beech-2", "shade-tree", { x: 93.5 + 5.1, z: 52.3 }, 285);
   // The orchard's picking kit at the fourth tree: its ladder leaned into the
@@ -2401,7 +2399,7 @@ export function buildLongeronCrossingBlockout() {
   [...ORCHARD, ...ORCHARD_SOUTH].flatMap((patch) => cut(patch, [LANE_ON]))
     .flatMap(split)
     .forEach((patch, index) => lay(`orchard-grass-${index + 1}`, GRASS, patch));
-  const tree = (id: string, at: Point, yaw: number) => park(id, "ornamental-tree", at, yaw);
+  const tree = (id: string, at: Point, yaw: number) => park(id, "apple-tree", at, yaw);
   for (let column = 0; column < 10; column += 1) {
     for (let row = 0; row < 6; row += 1) {
       const at = { x: 74 + column * 4, z: 14.5 + row * 4 };
@@ -2821,7 +2819,7 @@ export function buildLongeronCrossingBlockout() {
   // table, a flower border along the back fence. The kids' crash pad is an
   // old mattress stood on edge, a sofa cushion each side of it, and they
   // have set upturned flowerpots round the outside of the bend.
-  park("yard-5-apple-tree", "ornamental-tree", { x: 145, z: 42.6 }, 23);
+  park("yard-5-apple-tree", "apple-tree", { x: 145, z: 42.6 }, 23);
   box("yard-5-tire-swing-rope", "kerb", [145.98, 146.02], [0.75, 2.6], [43.48, 43.52], { label: "Tire swing's rope", role: null });
   box("yard-5-tire-swing", "asphalt", [145.7, 146.3], [0.45, 0.75], [43.42, 43.58], { label: "Tire swing", role: null });
   table("yard-5-patio-table", "Patio table", { x: 140.2, z: 47.95 }, { x: 1.4, z: 0.9 }, 0.72, { x: 0.6, z: 0.35 }, 0);

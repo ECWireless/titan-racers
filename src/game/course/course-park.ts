@@ -1,5 +1,6 @@
 import { rotateByEulerAngles, type CourseDocument } from "./course-document";
 import {
+  buildParkAppleTree,
   buildParkBench,
   buildParkBin,
   buildParkFlowerBed,
@@ -103,9 +104,11 @@ function addParkPiece(
           ? buildParkShadeTree(value)
           : kind === "ornamental-tree"
             ? buildParkOrnamentalTree(value)
-            : kind === "shrub"
-              ? buildParkShrub(value)
-              : buildParkFlowerBed(value);
+            : kind === "apple-tree"
+              ? buildParkAppleTree(value)
+              : kind === "shrub"
+                ? buildParkShrub(value)
+                : buildParkFlowerBed(value);
   // The editor can express an upright yaw as (180, 180 - y, 180).
   const right = rotateByEulerAngles(object.transform.rotation, {
     x: 1,
@@ -145,7 +148,7 @@ function addParkPiece(
       halfExtents: box.halfExtents,
       id: object.id,
       position: [cx * cos + cz * sin + x, cy + base, -cx * sin + cz * cos + z],
-      tree: kind === "shade-tree" || kind === "ornamental-tree",
+      tree: kind === "shade-tree" || kind === "ornamental-tree" || kind === "apple-tree",
       yaw: (angle * 180) / Math.PI,
     });
   }

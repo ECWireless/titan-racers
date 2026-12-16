@@ -12,6 +12,7 @@ import {
   growCourseParkGeometry,
 } from "../src/game/course/course-park";
 import {
+  buildParkAppleTree,
   buildParkBench,
   buildParkBin,
   buildParkFlowerBed,
@@ -27,6 +28,7 @@ const builders = {
   bin: () => buildParkBin(),
   "shade-tree": buildParkShadeTree,
   "ornamental-tree": buildParkOrnamentalTree,
+  "apple-tree": buildParkAppleTree,
   shrub: buildParkShrub,
   "flower-bed": buildParkFlowerBed,
 };
@@ -137,7 +139,7 @@ test("a kart meets everything it can reach of the furniture, and fits under the 
 });
 
 test("trees, shrubs, and beds each grow their own way", () => {
-  for (const build of [buildParkShadeTree, buildParkOrnamentalTree, buildParkShrub]) {
+  for (const build of [buildParkShadeTree, buildParkOrnamentalTree, buildParkAppleTree, buildParkShrub]) {
     expect(build(1)).not.toEqual(build(2));
   }
   // A crown is boughs and wood alone, with nothing solid inside it.
@@ -149,6 +151,54 @@ test("trees, shrubs, and beds each grow their own way", () => {
     );
   }
   expect(buildParkFlowerBed(1)).not.toEqual(buildParkFlowerBed(2));
+});
+
+test("an apple tree is one trunk under boughs, with 26 to 32 apples hanging just under its leaves", () => {
+  const size = COURSE_PARK_SIZES["apple-tree"];
+  for (const seed of SEEDS) {
+    const { colliders, meshes } = buildParkAppleTree(seed);
+    // A crown is boughs, wood, and apples, and no more than 720 triangles.
+    expect(meshes.boughs.indices.length, `${seed}`).toBeGreaterThan(meshes.bark.indices.length);
+    expect(triangles({ meshes }), `${seed}`).toBe(
+      (meshes.boughs.indices.length + meshes.bark.indices.length + meshes.solid.indices.length) / 3,
+    );
+    expect(triangles({ meshes }), `${seed}`).toBeLessThanOrEqual(720);
+    // Only the trunk collides.
+    expect(colliders, `${seed}`).toEqual([{ center: [0, 0.6, 0], halfExtents: [0.15, 0.6, 0.15] }]);
+    // Each apple is an octahedron of 6 corners and 8 triangles.
+    const apples = meshes.solid.positions.length / 18;
+    expect(meshes.solid.indices.length, `${seed}`).toBe(apples * 24);
+    expect(apples, `${seed}`).toBeGreaterThanOrEqual(26);
+    expect(apples, `${seed}`).toBeLessThanOrEqual(32);
+    const cards = meshes.boughs.positions.length / 12;
+    const corner = (card: number, k: number) =>
+      meshes.boughs.positions.slice((card * 4 + k) * 3, (card * 4 + k) * 3 + 3);
+    for (let apple = 0; apple < apples; apple++) {
+      const points = Array.from({ length: 6 }, (_, k) =>
+        meshes.solid.positions.slice((apple * 6 + k) * 3, (apple * 6 + k) * 3 + 3),
+      );
+      const centre = [0, 1, 2].map((axis) => points.reduce((sum, point) => sum + point[axis]!, 0) / 6);
+      expect(centre[1], `${seed} ${apple}`).toBeGreaterThan(1.2);
+      expect(centre[1], `${seed} ${apple}`).toBeLessThan(2.7);
+      for (const [x, , z] of points) {
+        expect(Math.max(Math.abs(x!), Math.abs(z!)), `${seed} ${apple}`).toBeLessThanOrEqual(size.x / 2);
+      }
+      // Within 10 cm of a bough card.
+      let nearest = Infinity;
+      for (let card = 0; card < cards; card++) {
+        const [a, b, , d] = [0, 1, 2, 3].map((k) => corner(card, k));
+        const offset = centre.map((value, axis) => value - a![axis]!);
+        const edges = [b!, d!].map((end) => end.map((value, axis) => value - a![axis]!));
+        const along = edges.map((edge) =>
+          Math.min(1, Math.max(0, offset.reduce((sum, value, axis) => sum + value * edge[axis]!, 0) /
+            edge.reduce((sum, value) => sum + value * value, 0))),
+        );
+        const onCard = a!.map((value, axis) => value + along[0]! * edges[0]![axis]! + along[1]! * edges[1]![axis]!);
+        nearest = Math.min(nearest, Math.hypot(...centre.map((value, axis) => value - onCard[axis]!)));
+      }
+      expect(nearest, `${seed} ${apple}`).toBeLessThan(0.1);
+    }
+  }
 });
 
 test("Falls View Park's kit stays inside its budget, and only a tree's trunk collides", () => {

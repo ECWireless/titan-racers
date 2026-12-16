@@ -524,6 +524,220 @@ export function buildParkOrnamentalTree(seed: number): ParkGeometry {
 }
 
 /**
+ * An orchard apple tree (Malus domestica) on a half-standard stock, 3.7 m
+ * high and 3.7 m across: one short trunk forking at about 1 m into an open
+ * vase of four or five scaffold limbs, each with a side branch or two, all
+ * ending in rounded lobes of dark, dull green leaves, 7 to 9.5 cm long, with
+ * sky between them; the crown's top is flattened, as pruned. About thirty
+ * apples hang under the outer lobes, most of them red, some still green.
+ * The village's far orchard is cards baked from a larger tree of the same
+ * habit, built leaf by leaf (scripts/apple-tree-geometry.ts).
+ */
+export function buildParkAppleTree(seed: number): ParkGeometry {
+  const p = piece();
+  const rng = random(seed);
+  const { bark, boughs, solid } = p.meshes;
+  const crown: Crown = {
+    centre: [0, 2.45, 0],
+    radii: [1.8, 1.2, 1.8],
+    reach: 1.86,
+    low: 1.3,
+    high: 3.62,
+    tint: [0.6, 0.74, 0.5],
+  };
+  const fork = 0.95 + 0.2 * rng();
+  // Its radius at knee height: 17 to 20 cm across.
+  const girth = 0.085 + 0.015 * rng();
+  const lean: V = [(rng() - 0.5) * 0.16, 0, (rng() - 0.5) * 0.16];
+  // The trunk stands straight out of the grass, then leans as it rises.
+  const leader = (height: number): V => [
+    lean[0] * Math.max(0, height - 0.12),
+    height,
+    lean[2] * Math.max(0, height - 0.12),
+  ];
+  const flare = rng() * Math.PI * 2;
+  tube(
+    bark,
+    [0, 0.12, 0.5, fork + 0.08].map(leader),
+    (ring, angle) =>
+      girth *
+      [1.4, 1.12, 1, 0.92][ring]! *
+      // Three low roots stand out at the grass.
+      (1 + (ring < 2 ? 0.08 : 0.03) * Math.cos(angle * 3 + flare)),
+    6,
+  );
+
+  const lobes: Array<{ centre: V; radius: number; outer: boolean }> = [];
+  // Within the crown's envelope, `margin` metres in from its side and ends.
+  const fits = ([x, y, z]: V, margin: number) =>
+    Math.hypot(x, z) <= crown.reach - margin &&
+    y >= crown.low + margin * 0.7 &&
+    y <= crown.high - margin;
+  const limbs = rng() < 0.5 ? 4 : 5;
+  const twist = rng() * Math.PI * 2;
+  const wood: V[] = [];
+  /** Each limb's two lengths, with the radius at its thicker end. */
+  const scaffolds: Array<[from: V, to: V, radius: number]> = [];
+  for (let limb = 0; limb < limbs; limb++) {
+    const azimuth = twist + (limb / limbs) * Math.PI * 2 + (rng() - 0.5) * 0.5;
+    const away: V = [Math.cos(azimuth), 0, Math.sin(azimuth)];
+    const side: V = [-away[2], 0, away[0]];
+    const start = leader(fork - 0.05 * (limb % 2));
+    // Out and up, steepening toward its end, as a pruned scaffold grows.
+    const end: V = add(mul(away, 1.2 + 0.3 * rng()), [0, 2 + 0.6 * rng(), 0]);
+    const elbow = add(add(mul(start, 0.5), mul(end, 0.5)), [0, -0.12, 0]);
+    tube(bark, [start, elbow, end], (ring) => girth * [0.6, 0.42, 0.2][ring]!, 4);
+    wood.push(elbow, end);
+    scaffolds.push([start, elbow, girth * 0.6], [elbow, end, girth * 0.42]);
+    lobes.push({ centre: add(end, [0, 0.14, 0]), radius: 0.5 + 0.1 * rng(), outer: true });
+    // One or two side branches along it, the second to the other side.
+    const branches = rng() < 0.55 ? 2 : 1;
+    const hand = rng() < 0.5 ? 1 : -1;
+    for (let branch = 0; branch < branches; branch++) {
+      const t = 0.35 + 0.4 * rng();
+      const from = t < 0.5
+        ? add(start, mul(sub(elbow, start), t * 2))
+        : add(elbow, mul(sub(end, elbow), t * 2 - 1));
+      const turn = (branch ? -hand : hand) * (0.65 + 0.5 * rng());
+      const out = unit(
+        add(add(mul(away, Math.cos(turn)), mul(side, Math.sin(turn))), [0, 0.35 + 0.35 * rng(), 0]),
+      );
+      let reach = 0.6 + 0.3 * rng();
+      for (let attempt = 0; attempt < 8 && !fits(add(from, mul(out, reach)), 0.42); attempt++) {
+        reach *= 0.85;
+      }
+      if (reach < 0.3) continue;
+      const tip = add(from, mul(out, reach));
+      tube(bark, [from, tip], (ring) => (ring ? 0.008 : 0.024), 3);
+      lobes.push({ centre: tip, radius: 0.42 + 0.12 * rng(), outer: true });
+    }
+  }
+  // One or two lobes over the vase's open middle, each on a shoot from the
+  // nearest limb.
+  const middles = rng() < 0.5 ? 1 : 2;
+  for (let middle = 0; middle < middles; middle++) {
+    const turn = twist + middle * Math.PI + 0.6 + (rng() - 0.5) * 0.8;
+    const out = 0.25 + 0.3 * rng();
+    const centre: V = [Math.cos(turn) * out, 3 + 0.15 * rng(), Math.sin(turn) * out];
+    const from = wood
+      .filter((node) => node[1] < centre[1] - 0.3)
+      .reduce((best, node) =>
+        Math.hypot(...sub(node, centre)) < Math.hypot(...sub(best, centre)) ? node : best,
+      );
+    tube(bark, [from, centre], (ring) => (ring ? 0.008 : 0.022), 3);
+    lobes.push({ centre, radius: 0.5 + 0.1 * rng(), outer: false });
+  }
+
+  const apples = 26 + Math.floor(rng() * 7);
+  const woodTriangles = bark.indices.length / 3;
+  const each = Math.floor((720 - woodTriangles - apples * 8) / 2 / lobes.length);
+  // Leaves of 7 to 9.5 cm: the boughs at a little under three quarters.
+  const cards = lobes.map((lobe) => {
+    const first = boughs.positions.length / 3;
+    addLobe(boughs, crown, lobe.centre, lobe.radius, each, 1.45, rng);
+    return { first, last: boughs.positions.length / 3 };
+  });
+
+  // Apples hang just under the outer lobes' leaves: where a card's spray
+  // is (its middle, not its bare corners), low on the lobe and on its outer
+  // side, never deep inside it. Each lobe gives its likeliest places.
+  const corner = (index: number): V => [
+    boughs.positions[index * 3]!,
+    boughs.positions[index * 3 + 1]!,
+    boughs.positions[index * 3 + 2]!,
+  ];
+  const places: Array<{ at: V; lobe: number; score: number }> = [];
+  lobes.forEach((lobe, index) => {
+    if (!lobe.outer) return;
+    const outward = unit([lobe.centre[0], 0, lobe.centre[2]]);
+    for (let card = cards[index]!.first; card < cards[index]!.last; card += 4) {
+      const [a, b, , d] = [0, 1, 2, 3].map((k) => corner(card + k));
+      for (const [s, t] of [[0.5, 0.35], [0.3, 0.55], [0.7, 0.55], [0.5, 0.75]] as const) {
+        const at = add(add(a!, mul(sub(b!, a!), s)), mul(sub(d!, a!), t));
+        const from = sub(at, lobe.centre);
+        const depth = Math.hypot(...from) / lobe.radius;
+        if (at[1] < 1.4 || at[1] > 2.65 || depth < 0.6) continue;
+        places.push({
+          at,
+          lobe: index,
+          score: -from[1] / lobe.radius + 0.5 * dot(from, outward) / lobe.radius + 0.4 * rng(),
+        });
+      }
+    }
+  });
+  places.sort((a, b) => b.score - a.score);
+  const hung: V[] = [];
+  const perLobe = new Map<number, number>();
+  for (let round = 1; round <= 7 && hung.length < apples; round++) {
+    for (const place of places) {
+      if (hung.length >= apples) break;
+      if ((perLobe.get(place.lobe) ?? 0) >= round) continue;
+      const across = 0.07 + 0.015 * rng();
+      const at = sub(place.at, [0, across * 0.6 + 0.01, 0]);
+      if (Math.hypot(at[0], at[2]) + across * 0.6 > crown.reach) continue;
+      if (hung.some((other) => Math.hypot(...sub(other, at)) < 0.12)) continue;
+      // Clear of the limbs: an apple hangs from a spur, never in the wood.
+      const inWood = scaffolds.some(([from, to, radius]) => {
+        const along = sub(to, from);
+        const t = Math.min(1, Math.max(0, dot(sub(at, from), along) / dot(along, along)));
+        return Math.hypot(...sub(at, add(from, mul(along, t)))) < radius + across * 0.6 + 0.01;
+      });
+      if (inWood) continue;
+      hung.push(at);
+      perLobe.set(place.lobe, (perLobe.get(place.lobe) ?? 0) + 1);
+      // Three in four have colored; the rest are still green.
+      const flush = rng() < 0.75 ? 0.85 + 0.15 * rng() : 0.25 * rng();
+      addApple(solid, at, across, flush, rng() * Math.PI);
+    }
+  }
+  // Only the trunk collides; the limbs start above a kart.
+  collider(p, [0, 0.6, 0], [0.3, 1.2, 0.3]);
+  return p;
+}
+
+// An apple `across` metres wide and a little squat: an octahedron hung with
+// a face up and a face down, so that its outline from the side is six-sided
+// and never a diamond, with smooth normals. Red flushed over yellow-green as
+// `flush` says, redder on top and on its side facing out of the crown.
+const APPLE_GREEN: V = [0.4, 0.42, 0.09];
+const APPLE_RED: V = [0.45, 0.03, 0.03];
+function addApple(mesh: TreeMeshData, at: V, across: number, flush: number, spin: number) {
+  // Its corners stand a little proud so its outline averages its width.
+  const half = (across / 2) * 1.12;
+  const outward = unit([at[0], 0, at[2]]);
+  // Three corners above and three below, each lower one between two upper.
+  const directions = Array.from({ length: 6 }, (_, k): V => {
+    const angle = spin + (k * Math.PI) / 3;
+    return [Math.cos(angle), k % 2 ? -0.75 : 0.75, Math.sin(angle)];
+  });
+  const first = mesh.positions.length / 3;
+  for (const direction of directions) {
+    const normal = unit(direction);
+    mesh.positions.push(...add(at, mul(direction, half)));
+    mesh.normals.push(...normal);
+    mesh.uvs!.push(0, 0);
+    const red =
+      Math.min(1, Math.max(0, flush + 0.25 * normal[1] + 0.15 * dot(normal, outward))) ** 0.5;
+    mesh.colors!.push(
+      ...APPLE_GREEN.map((green, axis) => green + (APPLE_RED[axis]! - green) * red),
+      1,
+    );
+  }
+  // Its top and bottom faces, and the six round its middle, each wound to
+  // face out.
+  const faces = [
+    [0, 2, 4],
+    [1, 3, 5],
+    ...[0, 1, 2, 3, 4, 5].map((k) => [k, (k + 1) % 6, (k + 2) % 6]),
+  ];
+  for (const [a, b, c] of faces) {
+    const [pa, pb, pc] = [a!, b!, c!].map((k) => directions[k]!);
+    const facing = dot(cross(sub(pb!, pa!), sub(pc!, pa!)), add(add(pa!, pb!), pc!));
+    mesh.indices.push(first + a!, first + (facing > 0 ? b! : c!), first + (facing > 0 ? c! : b!));
+  }
+}
+
+/**
  * A red-barked dogwood (Cornus alba), 1.5 m across and 1.15 m high: a
  * dense mound of upright red stems, in leaf to the ground.
  */

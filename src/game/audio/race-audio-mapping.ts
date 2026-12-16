@@ -210,6 +210,7 @@ export const PARK_IMPACT_MATERIALS: Record<
   bin: "wood",
   "shade-tree": "wood",
   "ornamental-tree": "wood",
+  "apple-tree": "wood",
   shrub: "soft",
   "flower-bed": "concrete",
 };

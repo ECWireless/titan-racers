@@ -953,7 +953,7 @@ test("south of the green and the row, orchard grass replaces the paving, its fru
   );
   for (const tree of trees) {
     const trunk = tree.transform.position;
-    expect(tree.park, tree.id).toBe("ornamental-tree");
+    expect(tree.park, tree.id).toBe("apple-tree");
     expect(patches.some((patch) => trunk.x > patch.x[0]! && trunk.x < patch.x[1]! && trunk.z > patch.z[0]! && trunk.z < patch.z[1]!), tree.id).toBe(true);
     expect(Math.min(LANE_WEST - trunk.x, 70 - trunk.z), tree.id).toBeGreaterThanOrEqual(2.5);
     const nearest = solids.reduce((near, solid) => (outsidePlan(solid, trunk) < outsidePlan(near, trunk) ? solid : near));
@@ -964,6 +964,11 @@ test("south of the green and the row, orchard grass replaces the paving, its fru
 test("the green's new things stand off the path's band, clear of every other solid, the frames over their parts, the beeches 5.1 m apart, and the beehives clear of the orchard", () => {
   const [first, second] = ["green-beech-1", "green-beech-2"].map(byId);
   expect([first.park, second.park]).toEqual(["shade-tree", "shade-tree"]);
+  // The orchard's, the green's, the market garden's, and the kid's yard's
+  // trees are apple trees.
+  const fruit = document.objects.filter(({ id }: CourseObject) => /^(orchard-(south-)?tree-|green-tree-|market-garden-tree-|yard-5-apple-tree$)/.test(id));
+  expect(fruit).toHaveLength(92);
+  expect(fruit.every(({ park }: CourseObject) => park === "apple-tree")).toBe(true);
   expect(second.transform.position.x - first.transform.position.x).toBeCloseTo(5.1, 9);
   expect(second.transform.position.z).toBe(first.transform.position.z);
   // The hammock hangs between their trunks, its x from one to the other.

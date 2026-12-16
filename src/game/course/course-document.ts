@@ -1412,6 +1412,7 @@ const COURSE_PARK_KINDS = [
   "bin",
   "shade-tree",
   "ornamental-tree",
+  "apple-tree",
   "shrub",
   "flower-bed",
 ] as const;
@@ -1421,6 +1422,7 @@ export const COURSE_PARK_SIZES = {
   bin: { x: 0.56, y: 0.92, z: 0.56 },
   "shade-tree": { x: 7.8, y: 10.5, z: 7.8 },
   "ornamental-tree": { x: 3.8, y: 4.8, z: 3.8 },
+  "apple-tree": { x: 3.8, y: 3.7, z: 3.8 },
   shrub: { x: 1.5, y: 1.15, z: 1.5 },
   "flower-bed": { x: 2.4, y: 0.7, z: 1.1 },
 } as const;
