@@ -236,8 +236,10 @@ export const BUILDING_KIT_IMPACT_MATERIALS: Record<CourseBuildingKit, ImpactMate
  * a roof bed, or a water tank's stand, a phone's, wheelbarrow's, or solar
  * panel's metal, the market cross's concrete or the trough's stone, a stair
  * head's or rooflight's walling as a workshop's, a pile of soil sacks packed
- * hard as a block, or crockery's stoneware. A model that is not
- * solid is never hit: a frame's parts sound as the boxes they are.
+ * hard as a block, crockery's stoneware, the timber of a juice press, a
+ * stack of lugs, a potting bench, or a skittle, or a flower border's edging
+ * stones. A model that is not solid is never hit: a frame's parts sound as
+ * the boxes they are.
  */
 const MODEL_IMPACT_MATERIALS: Record<SolidCourseModel, ImpactMaterial> = {
   sack: "soft",
@@ -278,6 +280,12 @@ const MODEL_IMPACT_MATERIALS: Record<SolidCourseModel, ImpactMaterial> = {
   "roof-bed": "wood",
   "roof-bed-empty": "wood",
   "stair-head": "concrete",
+  "juice-press": "wood",
+  "lug-stack": "wood",
+  "potting-bench": "wood",
+  skittle: "wood",
+  "flower-border-a": "concrete",
+  "flower-border-b": "concrete",
 };
 
 /**

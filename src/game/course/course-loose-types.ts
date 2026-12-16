@@ -89,6 +89,15 @@ const COURSE_LOOSE_TYPES = {
   // (0.5 kg) of stiff plastic bristles (0.15 kg). It leans on a wall by the
   // friction of its bristles on the floor.
   "loose.yard-broom": { 1: solid(1.1, 0.5, 0.1) },
+  // A skittle: a pin of turned beech, 30 cm tall, 10 cm across its belly and
+  // narrow at its neck: 1.1 liters at about 720 kg/m³, or 0.75 kg. It knocks
+  // rather than bounces.
+  "loose.skittle": { 1: solid(0.75, 0.5, 0.3) },
+  // A skittle ball of turned hardwood, 12 cm across: 0.9 liters at about
+  // 830 kg/m³, or 0.75 kg. Hard and true, it rolls a good way on mown grass.
+  "loose.skittle-ball": {
+    1: { friction: 0.5, mass: 0.75, restitution: 0.4, rollingFriction: 0.003 },
+  },
 } satisfies Record<string, Record<number, CourseLooseType>>;
 
 /** What a loose thing sounds of, and how many like pieces it is stacked from. */
@@ -124,6 +133,8 @@ const COURSE_LOOSE_SOUNDS: Record<keyof typeof COURSE_LOOSE_TYPES, CourseLooseSo
   "loose.steel-jerrycan": sound("metal"),
   "loose.apple-crate": sound("wood"),
   "loose.yard-broom": sound("wood"),
+  "loose.skittle": sound("wood"),
+  "loose.skittle-ball": sound("wood"),
 };
 
 export const COURSE_LOOSE_TYPE_IDS = Object.keys(COURSE_LOOSE_TYPES);

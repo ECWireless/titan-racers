@@ -222,7 +222,7 @@ export function buildLongeronCrossingBlockout() {
         [at.x - halfWidth, at.x + halfWidth],
         [0, height],
         [at.z - halfWidth, at.z + halfWidth],
-        { label, loose },
+        { label, loose, part },
       );
       return;
     }
@@ -362,13 +362,13 @@ export function buildLongeronCrossingBlockout() {
    * pointing `heading` degrees about y (0 is +x, 90 is −z): a 1 m shaft
    * centred on `at`, and a head of two 0.4 m strokes running back from its
    * tip, 40° off the shaft, each named with its side of the arrow (−1 its
-   * left, 1 its right). All are thin `line` boxes that collide with nothing.
-   * A stroke looks the same turned end for end, so each box's turn is kept
-   * within a half turn.
+   * left, 1 its right). All are thin `line` boxes that collide with nothing,
+   * lying on the ground or on a flagged coat `at.y` up. A stroke looks the
+   * same turned end for end, so each box's turn is kept within a half turn.
    */
   function chalkArrow(
     id: string,
-    at: { x: number; z: number },
+    at: { x: number; y?: number; z: number },
     heading: number,
     strokes: readonly (readonly [name: string, side: -1 | 1])[],
     label = "Chalk arrow",
@@ -376,7 +376,8 @@ export function buildLongeronCrossingBlockout() {
     const halfTurn = (angle: number) => 90 - ((((90 - angle) % 180) + 180) % 180);
     const ahead = { x: Math.cos(radians(heading)), z: -Math.sin(radians(heading)) };
     const right = { x: -ahead.z, z: ahead.x };
-    placed(id, "line", { x: at.x, y: 0.002, z: at.z }, { x: 1, y: 0.004, z: 0.06 }, { x: 0, y: halfTurn(heading), z: 0 }, { label, role: null });
+    const y = (at.y ?? 0) + 0.002;
+    placed(id, "line", { x: at.x, y, z: at.z }, { x: 1, y: 0.004, z: 0.06 }, { x: 0, y: halfTurn(heading), z: 0 }, { label, role: null });
     for (const [name, side] of strokes) {
       const back = {
         x: -ahead.x * Math.cos(radians(40)) + side * right.x * Math.sin(radians(40)),
@@ -385,7 +386,7 @@ export function buildLongeronCrossingBlockout() {
       placed(
         `${id}-${name}`,
         "line",
-        { x: at.x + 0.5 * ahead.x + 0.2 * back.x, y: 0.002, z: at.z + 0.5 * ahead.z + 0.2 * back.z },
+        { x: at.x + 0.5 * ahead.x + 0.2 * back.x, y, z: at.z + 0.5 * ahead.z + 0.2 * back.z },
         { x: 0.4, y: 0.004, z: 0.06 },
         { x: 0, y: halfTurn(heading + 180 + 40 * side), z: 0 },
         { label, role: null },
@@ -493,7 +494,15 @@ export function buildLongeronCrossingBlockout() {
     x: [ENCLOSURE.clearing.lane.x - ORCHARD_LANE_WIDTH / 2, ENCLOSURE.clearing.lane.x + ORCHARD_LANE_WIDTH / 2],
     z: [BACK_STREET.z[1], GROUND.z[1]],
   };
-  const LAID: readonly Patch[] = [PLAYGROUND, ...ORCHARD, ...GREEN, FORECOURTS, YARDS, VERGE, LANE_ON, BACK_STREET, LANE_OUT];
+  // The orchard's southern piece: beyond the green's hedge out to the
+  // ground's south edge and the lane, south of the row and its yards, and
+  // the corner between the back street's end and the lane.
+  const ORCHARD_SOUTH: readonly Patch[] = [
+    { x: [72, LANE_OUT.x[0]], z: [GREEN[0].z[1], GROUND.z[1]] },
+    { x: [ROW.front, ROW.yards], z: [ROW.south, GREEN[0].z[1]] },
+    { x: [ROW.yards, LANE_OUT.x[0]], z: [BACK_STREET.z[1], GREEN[0].z[1]] },
+  ];
+  const LAID: readonly Patch[] = [PLAYGROUND, ...ORCHARD, ...ORCHARD_SOUTH, ...GREEN, FORECOURTS, YARDS, VERGE, LANE_ON, BACK_STREET, LANE_OUT];
   const CELL = { x: 13, z: 15 };
   for (let column = 0; column * CELL.x < GROUND.x[1] - GROUND.x[0]; column += 1) {
     for (let row = 0; row * CELL.z < GROUND.z[1] - GROUND.z[0]; row += 1) {
@@ -1980,9 +1989,10 @@ export function buildLongeronCrossingBlockout() {
   }
 
   // ------------------------------------------------------------- 6 The drop
-  // The second workshop's timber store, at its east end, looking onto the
-  // green. Timber is kept dry in a lean-to against the workshop's end wall,
-  // its tar roof running straight on down from the workshop's flat roof.
+  // The second workshop is the village's crate shop. Its store, at its east
+  // end, looking onto the green, is a lean-to against the workshop's end
+  // wall, its tar roof running straight on down from the workshop's flat
+  // roof.
   // The kids have leaned scaffold boards from the store roof's low edge to
   // the ground: off the roof's end blind, down the tar and the boards, and
   // onto the green's paved path, which runs straight at the cottages.
@@ -2004,11 +2014,21 @@ export function buildLongeronCrossingBlockout() {
   const MOWN: Ground = { finish: "lawn", label: "Mown grass", surface: "short-grass" };
   const PAVING: Ground = { finish: "obstacleBlock", label: "Paving" };
 
-  // The timber store: a lean-to on four posts against the workshop's end
-  // wall, its tar roof one long fall from the workshop roof to a low edge
-  // 1 m up, and racks of sawn timber beneath, stepping down with it.
+  // The crate shop's store: a lean-to on four posts against the workshop's
+  // end wall, its tar roof one long fall from the workshop roof to a low
+  // edge 1 m up, and the shop's stock in stacks beneath, stepping down with
+  // it. The roof is drawn as the driven tar it is; the model draws the rest
+  // (the roof's edge boards and rafters, the posts, and the stock), over
+  // its posts and stacks, which are its solid parts.
+  const CRATE_STORE = COURSE_MODELS["crate-store"].size;
+  const storeZ = (STORE.z[0] + STORE.z[1]) / 2;
+  placed("store-frame", "kerb", vector(STORE.x[0] + CRATE_STORE.x / 2, CRATE_STORE.y / 2, storeZ), CRATE_STORE, ZERO, {
+    label: "The crate shop's store",
+    model: "crate-store",
+    role: null,
+  });
   slope("store-roof", "asphalt", "x", { at: STORE.x[0], y: ROOF.height }, { at: STORE.x[1], y: STORE.low }, STORE.z, {
-    label: "Timber store's tar roof",
+    label: "The store's tar roof",
   });
   const storeRun = STORE.x[1] - STORE.x[0];
   const storeTop = (x: number) => ROOF.height - ((ROOF.height - STORE.low) * (x - STORE.x[0])) / storeRun;
@@ -2018,77 +2038,367 @@ export function buildLongeronCrossingBlockout() {
     [43.5, 48.1].forEach((z, side) => {
       post(`store-post-${bay * 2 + side + 1}`, "timber", { x, z }, STORE.post, storeUnder(x + STORE.post) - 0.01, {
         label: "Store post",
+        part: true,
       });
     });
   });
+  // From west to east: new lugs stacked five high, juice barrels on end,
+  // crate boards in stick, and bundles of slats and made-up crate ends.
   (
     [
-      [[72.4, 73.4], 1.5],
-      [[73.9, 74.9], 1.1],
-      [[75.5, 76.5], 0.9],
-      [[76.8, 77.8], 0.55],
+      ["lugs", [72.4, 73.4], 1.5, "New lugs in the store"],
+      ["barrels", [73.9, 74.9], 1.1, "Juice barrels in the store"],
+      ["crate-boards", [75.5, 76.5], 0.9, "Crate boards in stick in the store"],
+      ["crate-parts", [76.8, 77.8], 0.55, "Crate parts in the store"],
     ] as const
-  ).forEach(([x, top], rack) => {
-    box(`store-timber-${rack + 1}`, "timber", x, [0, top], [44, 47.6], { label: "Sawn timber in the store" });
+  ).forEach(([name, x, top, label]) => {
+    box(`store-stack-${name}`, "timber", x, [0, top], [44, 47.6], { label, part: true });
   });
 
   // The kids' part: scaffold boards borrowed from the builders, leaned from
-  // the store roof's low edge to the ground on a trestle.
+  // the store roof's low edge to the ground on the builders' trestles. The
+  // model draws them over the boards and the trestles, its solid parts; its
+  // box runs 0.15 m past the boards' foot.
+  const BOARD_RAMP = COURSE_MODELS["board-ramp"].size;
+  placed("store-ramp", "kerb", vector(BOARDS.foot + 0.15 - BOARD_RAMP.x / 2, BOARD_RAMP.y / 2, storeZ), BOARD_RAMP, ZERO, {
+    label: "Scaffold boards on trestles (the kids' ramp)",
+    model: "board-ramp",
+    role: null,
+  });
   slope("store-boards", "timber", "x", { at: STORE.x[1], y: STORE.low }, { at: BOARDS.foot, y: 0 }, BOARDS.z, {
     label: "Scaffold boards leaned from the store roof to the ground (the kids' ramp)",
+    part: true,
   });
   const boardsRun = BOARDS.foot - STORE.x[1];
   const boardsUnder = (x: number) =>
     (STORE.low * (BOARDS.foot - x)) / boardsRun - THIN / Math.cos(Math.atan2(STORE.low, boardsRun));
   box("store-boards-trestle", "timber", BOARDS.trestle, [0, boardsUnder(BOARDS.trestle[1]) - 0.01], BOARDS.z, {
-    label: "Builders' trestle under the boards",
+    label: "Builders' trestles under the boards",
+    part: true,
   });
 
   // ------------------------------------------------------------- the green
   // A small mown green between the workshops and the row of cottages, with
-  // a paved path straight across it from the timber store to the cottages'
-  // forecourts. The path starts under the store, so the boards' foot and
-  // the ground a kart lands on are one slab. A hedge closes the green's
-  // south side, a garden wall and the orchard's hedge its west and north;
-  // the cottages are its east side.
+  // a paved path straight across it from the crate shop's store to the
+  // cottages' forecourts. The path starts under the store, so the boards'
+  // foot and the ground a kart lands on are one slab. A hedge closes the
+  // green's south side, a garden wall and the orchard's hedge its west and
+  // north; the cottages are its east side.
   const PATH: Patch = { x: [WORKSHOP_B[1], 116], z: [LINE_Z - 1.2, LINE_Z + 1.2] };
   GREEN.flatMap((patch) => cut(patch, [PATH]))
     .flatMap(split)
     .forEach((patch, index) => lay(`green-grass-${index + 1}`, { ...MOWN, label: "Mown grass of the green" }, patch));
   split(PATH).forEach((patch, index) => lay(`green-path-${index + 1}`, { ...PAVING, label: "Paved path across the green" }, patch));
   split(FORECOURTS).forEach((patch, index) => lay(`row-forecourt-${index + 1}`, { ...PAVING, label: "Forecourts of the cottages" }, patch));
+  // Flagged as Market Lane's footways are, the path along its length and
+  // the forecourts along theirs, meeting edge to edge at the path's end.
+  box("green-path-flags", "concrete", PATH.x, flush, PATH.z, { label: "Flagged path across the green", role: null });
+  box("row-forecourt-flags", "concrete", FORECOURTS.x, flush, FORECOURTS.z, { label: "Flagged forecourts of the cottages", role: null });
   const ORCHARD_EDGE = ORCHARD[0].z[1];
   const ROW_HEDGE = ROW.front - HEDGE.thick;
   box("green-garden-wall", "kerb", [WORKSHOP_B[1] - WALL.thick, WORKSHOP_B[1]], wallTop, [ORCHARD_EDGE, ROOF.z[0]], {
+    kit: "yard-wall",
     label: "Garden wall",
   });
-  box("green-orchard-hedge", "verge", [WORKSHOP_B[1] - WALL.thick, ORCHARD[0].x[1]], [0, HEDGE.height], [ORCHARD_EDGE - HEDGE.thick, ORCHARD_EDGE], {
+  // Clipped privet, as the market hall's: each hedge is the solid it was.
+  box("green-orchard-hedge", "hedge", [WORKSHOP_B[1] - WALL.thick, ORCHARD[0].x[1]], [0, HEDGE.height], [ORCHARD_EDGE - HEDGE.thick, ORCHARD_EDGE], {
     label: "The orchard's hedge",
   });
-  box("green-hedge-south", "verge", [WORKSHOP_B[1], ROW.front], [0, HEDGE.height], [56, 56 + HEDGE.thick], { label: "Hedge" });
-  box("green-hedge-east", "verge", [ROW_HEDGE, ROW.front], [0, HEDGE.height], [ROW.south, 56], { label: "Hedge" });
+  box("green-hedge-south", "hedge", [WORKSHOP_B[1], ROW.front], [0, HEDGE.height], [56, 56 + HEDGE.thick], { label: "Hedge" });
+  box("green-hedge-east", "hedge", [ROW_HEDGE, ROW.front], [0, HEDGE.height], [ROW.south, 56], { label: "Hedge" });
   bench("green-bench", 48.5, 96.2, "x");
+  // Fruit trees, as the orchard's, and two beeches 5.1 m apart on one line
+  // south of the path, all 2.6 m or more clear of it.
+  const GREEN_TREES = [
+    { x: 86, z: 55.6 },
+    { x: 109.5, z: 40.6 },
+    { x: 111, z: 55.7 },
+    { x: 84.5, z: 40 },
+    { x: 96, z: 39.6 },
+    { x: 108.6, z: 53.6 },
+  ] as const;
+  GREEN_TREES.forEach((at, index) => park(`green-tree-${index + 1}`, "ornamental-tree", at, (index * 97 + 41) % 360));
+  park("green-beech-1", "shade-tree", { x: 93.5, z: 52.3 }, 160);
+  park("green-beech-2", "shade-tree", { x: 93.5 + 5.1, z: 52.3 }, 285);
+  // The orchard's picking kit at the fourth tree: its ladder leaned into the
+  // crown from the grass east of the stems, at 75° to the ground, and two
+  // sacks at its foot, one of picked apples and one tied shut. Each is one
+  // box of its real size, drawn as its model. The ladder's foot's back edge
+  // is on the ground 0.9 m east of the tree; its local +y leans 15° toward
+  // the tree (-x), its front (+z) faces east, and its rungs run along z.
+  const PICKING = GREEN_TREES[3];
+  placed(
+    "green-picking-ladder",
+    "kerb",
+    vector(
+      PICKING.x + 0.9 - (LADDER.y / 2) * Math.sin(LEAN) + (LADDER.z / 2) * Math.cos(LEAN),
+      (LADDER.y / 2) * Math.cos(LEAN) + (LADDER.z / 2) * Math.sin(LEAN),
+      PICKING.z,
+    ),
+    LADDER,
+    vector(0, 90, 15),
+    { label: "Picking ladder", model: "ladder" },
+  );
+  // The sacks, and the gardeners' wheelbarrow by the garden wall.
   (
     [
-      [86, 55.6],
-      [109.5, 40.6],
-      [111, 55.7],
+      ["green-picking-sack-apples", "sack-apples", 85.9, 40.8, 20, "Sack of apples"],
+      ["green-picking-sack-tied", "sack-tied", 86.3, 40.3, -35, "Sack, tied"],
+      ["green-wheelbarrow", "wheelbarrow", 74.2, 40.9, 40, "Wheelbarrow"],
     ] as const
-  ).forEach(([x, z], index) => park(`green-tree-${index + 1}`, "ornamental-tree", { x, z }, (index * 97 + 41) % 360));
-  // The kids' kit: chalk arrows on the path, pointing at the house, and a
-  // row of apple crates set end to end across the forecourts from the
-  // orchard's hedge to the cottages, so the only way on is up their ramp.
+  ).forEach(([id, model, x, z, yaw, label]) => {
+    const { size } = COURSE_MODELS[model];
+    placed(id, "kerb", vector(x, size.y / 2, z), size, vector(0, yaw, 0), { label, model });
+  });
+  // The kids' kit: chalk arrows on the path's flags, pointing at the house,
+  // and a row of lugs of apples set end to end across the forecourts from
+  // the orchard's hedge to the cottages, so the only way on is up their
+  // ramp.
   [90, 100, 108].forEach((tip, arrow) =>
-    chalkArrow(`green-arrow-${arrow + 1}`, { x: tip - 0.5, z: LINE_Z }, 0, [["north", -1], ["south", 1]]),
+    chalkArrow(`green-arrow-${arrow + 1}`, { x: tip - 0.5, y: flush[1], z: LINE_Z }, 0, [["north", -1], ["south", 1]]),
   );
-  crates("green-crates", { x: ORCHARD[0].x[1], z: ORCHARD_EDGE }, { x: ROW.front, z: ORCHARD_EDGE }, { x: 0, z: -1 });
+  crates("green-crates", { x: ORCHARD[0].x[1], z: ORCHARD_EDGE }, { x: ROW.front, z: ORCHARD_EDGE }, { x: 0, z: -1 }, lugs("green-crates", 10));
+  // Two apple crates on the grass at the south end of the workshop's end wall.
+  (
+    [
+      ["green-apple-crates-1", 72.45, 55.2, 8],
+      ["green-apple-crates-2", 73.2, 55.3, -6],
+    ] as const
+  ).forEach(([id, x, z, yaw]) => {
+    placed(id, "kerb", vector(x, APPLE_CRATE.y / 2, z), APPLE_CRATE, vector(0, yaw, 0), { label: "Apple crate", model: "apple-crate" });
+  });
+
+  /**
+   * A modelled frame standing on the ground, turned `yaw` about its middle,
+   * over its solids, each given in the model's own frame: a box by its
+   * spans, or an upright round post at the model's middle.
+   */
+  type FramePart = { finish: Finish; label: string; name: string; overhead?: true } & (
+    | { height: number; radius: number }
+    | { x: Span; y: Span; z: Span }
+  );
+  function frame(id: string, model: CourseModel, at: Point, yaw: number, label: string, parts: readonly FramePart[]) {
+    const { size } = COURSE_MODELS[model];
+    placed(id, "kerb", vector(at.x, size.y / 2, at.z), size, vector(0, yaw, 0), { label, model, role: null });
+    const [cos, sin] = [Math.cos(radians(yaw)), Math.sin(radians(yaw))];
+    for (const part of parts) {
+      if ("radius" in part) {
+        post(`${id}-${part.name}`, part.finish, at, part.radius, part.height, { label: part.label, part: true, round: true });
+        continue;
+      }
+      const [u, v] = [(part.x[0] + part.x[1]) / 2, (part.z[0] + part.z[1]) / 2];
+      placed(
+        `${id}-${part.name}`,
+        part.finish,
+        vector(at.x + u * cos + v * sin, (part.y[0] + part.y[1]) / 2, at.z - u * sin + v * cos),
+        vector(part.x[1] - part.x[0], part.y[1] - part.y[0], part.z[1] - part.z[0]),
+        vector(0, yaw, 0),
+        { label: part.label, overhead: part.overhead, part: true },
+      );
+    }
+  }
+  /** A span `width` wide about its middle: a modelled leg or wheel thinner than a solid may be, made as thick as one. */
+  const across = (middle: number, width = THIN): Span => [middle - width / 2, middle + width / 2];
+
+  // The crate shop's yard, south of its store. Against the end wall, short
+  // of its window (z 52.35 to 53.25), stacks of new lugs: three in a row,
+  // their long sides to the wall 5 cm off it and 5 cm apart, from 0.8 m
+  // south of the store, turned end for end alternately, and a fourth
+  // standing in front of the first, a little askew. The kids took their
+  // row of lugs across the forecourts (green-crates) from these.
+  const LUG_STACK = COURSE_MODELS["lug-stack"].size;
+  const lugStacks: Array<[x: number, z: number, yaw: number]> = [0, 1, 2].map((k) => [
+    WORKSHOP_B[1] + 0.05 + LUG_STACK.z / 2,
+    STORE.z[1] + 0.8 + LUG_STACK.x / 2 + k * (LUG_STACK.x + 0.05),
+    k % 2 ? -90 : 90,
+  ]);
+  lugStacks.push([72.77, lugStacks[0]![1], 98]);
+  lugStacks.forEach(([x, z, yaw], k) => {
+    placed(`green-lug-stack-${k + 1}`, "kerb", vector(x, LUG_STACK.y / 2, z), LUG_STACK, vector(0, yaw, 0), {
+      label: "Stack of new lugs",
+      model: "lug-stack",
+    });
+  });
+  // The cart that brings the lugs in from the orchard, standing loaded on
+  // its wheels and prop legs, its shafts (its +x) left pointing
+  // south-south-east. A kart drives under it between the wheels.
+  frame("green-fruit-cart", "fruit-cart", { x: 75.8, z: 53.6 }, -70, "Fruit cart", [
+    ...[-1, 1].map((side, k): FramePart => ({
+      finish: "timber",
+      label: "Fruit cart: wheel",
+      name: `wheel-${k + 1}`,
+      x: [-1.15, -0.25],
+      y: [0, 0.9],
+      z: across(side * 0.54),
+    })),
+    ...[-1, 1].map((side, k): FramePart => ({
+      finish: "timber",
+      label: "Fruit cart: prop leg",
+      name: `leg-${k + 1}`,
+      x: across(0.05),
+      y: [0, 0.45],
+      z: across(side * 0.36),
+    })),
+    { finish: "timber", label: "Fruit cart: its bed", name: "bed", overhead: true, x: [-1.45, 0.15], y: [0.45, 0.8], z: [-0.48, 0.48] },
+  ]);
+  // The village's apple press, wheeled out onto the grass by the shop, its
+  // spout (its front) to the east-south-east, and three juice barrels by it,
+  // each over its staves' post.
+  const JUICE_PRESS = COURSE_MODELS["juice-press"].size;
+  placed("green-juice-press", "kerb", vector(77.6, JUICE_PRESS.y / 2, 50.6), JUICE_PRESS, vector(0, 67.5, 0), {
+    label: "Apple press",
+    model: "juice-press",
+  });
+  (
+    [
+      [79.2, 50.5, 15],
+      [79.5, 51.5, 140],
+      [78.6, 52.3, 255],
+    ] as const
+  ).forEach(([x, z, yaw], k) => {
+    frame(`green-barrel-${k + 1}`, "barrel", { x, z }, yaw, "Juice barrel", [
+      { finish: "timber", height: 0.9, label: "Juice barrel", name: "staves", radius: 0.28 },
+    ]);
+  });
+
+  // The gardeners' corner by the garden wall: their potting bench, its back
+  // 2 cm off the wall, and two pots of geraniums on the grass, each solid
+  // by its rim as the square's are.
+  const POTTING_BENCH = COURSE_MODELS["potting-bench"].size;
+  placed("green-potting-bench", "kerb", vector(WORKSHOP_B[1] + 0.02 + POTTING_BENCH.z / 2, POTTING_BENCH.y / 2, 39.4), POTTING_BENCH, vector(0, 90, 0), {
+    label: "Potting bench",
+    model: "potting-bench",
+  });
+  (
+    [
+      [72.6, 40.9, 40],
+      [73.2, 38.2, 200],
+    ] as const
+  ).forEach(([x, z, yaw], k) => {
+    frame(`green-geraniums-${k + 1}`, "pot-geraniums", { x, z }, yaw, "Geraniums in a pot", [
+      { finish: "kerb", height: 0.3, label: "Geraniums in a pot", name: "pot", radius: 0.17 },
+    ]);
+  });
+
+  // The middle of the south lawn: a hammock slung between the beeches, its
+  // straps 1.5 m up round their trunks; the cottages' long table for eating
+  // outside, with two benches either side, and what was left on its cloth;
+  // and a stone birdbath.
+  frame("green-hammock", "hammock", { x: 93.5 + 5.1 / 2, z: 52.3 }, 0, "Hammock", []);
+  const LONG_TABLE = { x: 105, z: 51.45 };
+  frame("green-long-table", "long-table", LONG_TABLE, 0, "Long table", [
+    { finish: "timber", label: "Long table: its top, high enough to drive under", name: "top", overhead: true, x: [-2.4, 2.4], y: [0.7, 0.76], z: [-0.45, 0.45] },
+    ...[-2.2, 0, 2.2].flatMap((x, column) =>
+      [-1, 1].map((side, row): FramePart => ({
+        finish: "timber",
+        label: "Long table: leg",
+        name: `leg-${column * 2 + row + 1}`,
+        x: across(x),
+        y: [0, 0.7],
+        z: across(side * 0.37),
+      })),
+    ),
+  ]);
+  [-1, 1].forEach((side, row) => {
+    [LONG_TABLE.x - 0.3 - BENCH.length, LONG_TABLE.x + 0.3].forEach((from, end) => {
+      bench(`green-table-bench-${row * 2 + end + 1}`, LONG_TABLE.z + side * 0.9, from, "x");
+    });
+  });
+  (
+    [
+      ["crock-jug", 104.3, 51.3, 30, "Jug"],
+      ["crock-cup", 104.62, 51.66, 80, "Cup"],
+      ["crock-bowl", 104.98, 51.52, 0, "Bowl"],
+      ["crock-cup", 105.36, 51.2, 200, "Cup"],
+      ["crock-plates-3", 105.78, 51.27, 12, "Three plates"],
+      ["crock-cup", 105.93, 51.69, 310, "Cup"],
+    ] as const
+  ).forEach(([model, x, z, yaw, label], k) => {
+    const { size } = COURSE_MODELS[model];
+    placed(`green-table-crockery-${k + 1}`, "kerb", vector(x, 0.76 + size.y / 2, z), size, vector(0, yaw, 0), {
+      label: `Left on the table: ${label.toLowerCase()}`,
+      model,
+    });
+  });
+  frame("green-birdbath", "birdbath", { x: 87.5, z: 52 }, 0, "Birdbath", [
+    { finish: "kerb", height: 0.68, label: "Birdbath", name: "stem", radius: 0.16 },
+  ]);
+
+  // Skittles on the north lawn: nine pins set as a diamond, its point to
+  // the west, 0.3 m between neighbors, and their ball rolled off a little
+  // way west of it. Each pin is its loose type's model's size, so it is
+  // drawn as that model (course-moving-models.ts), and collides as that box:
+  // standing on a round foot this narrow, a pin never came to rest.
+  const SKITTLE = COURSE_MODELS.skittle.size;
+  const SKITTLES = { spacing: 0.3, x: 106.5, z: 40.2 };
+  const diagonal = SKITTLES.spacing * Math.SQRT1_2;
+  [-1, 0, 1].forEach((i) => {
+    [-1, 0, 1].forEach((j) => {
+      const at = vector(SKITTLES.x + (i + j) * diagonal, SKITTLE.y / 2, SKITTLES.z + (i - j) * diagonal);
+      placed(`green-skittle-${(i + 1) * 3 + j + 2}`, "timber", at, SKITTLE, ZERO, { label: "Skittle", loose: "skittle" });
+    });
+  });
+  // A hardwood ball, 12 cm across, 3.5 m west of the diamond's point.
+  objects.push({
+    availability: "standard",
+    category: "obstacle",
+    collision: collider("solid-obstacle", { radius: 0.06, shape: "sphere" }),
+    editable: true,
+    id: "green-skittle-ball",
+    label: "Skittle ball",
+    loose: looseType("skittle-ball"),
+    transform: { position: vector(SKITTLES.x - 2 * diagonal - 3.5, 0.06, SKITTLES.z + 0.25), rotation: ZERO },
+    visual: { material: "mulch", scale: vector(0.12, 0.12, 0.12), shape: "sphere" },
+  });
+
+  // Flower borders at the foot of two hedges, each model's back (its -z)
+  // 2 cm off the hedge's face: on the south lawn against the south hedge,
+  // and on the north lawn against the orchard's.
+  const BORDER = COURSE_MODELS["flower-border-a"].size;
+  (
+    [
+      ["flower-border-a", 100.5, 56 - 0.02 - BORDER.z / 2, 180],
+      ["flower-border-b", 104, 56 - 0.02 - BORDER.z / 2, 180],
+      ["flower-border-b", 86.5, ORCHARD_EDGE + 0.02 + BORDER.z / 2, 0],
+      ["flower-border-a", 90, ORCHARD_EDGE + 0.02 + BORDER.z / 2, 0],
+    ] as const
+  ).forEach(([model, west, z, yaw], k) => {
+    placed(`green-border-${k + 1}`, "kerb", vector(west + BORDER.x / 2, BORDER.y / 2, z), BORDER, vector(0, yaw, 0), {
+      label: "Flower border",
+      model,
+    });
+  });
+  // Daisies and buttercups in the mown grass, each drift turned its own way.
+  (
+    [
+      [80, 40.5],
+      [88.5, 42.6],
+      [93, 40.4],
+      [101, 42.4],
+      [112.5, 42.8],
+      [81, 54],
+      [84, 50.6],
+      [90, 54.6],
+      [101.5, 49.2],
+      [110.5, 50.6],
+      [113.5, 53.5],
+      [110, 48.7],
+    ] as const
+  ).forEach(([x, z], k) => {
+    const { size } = COURSE_MODELS["daisy-drift"];
+    placed(`green-daisies-${k + 1}`, "kerb", vector(x, size.y / 2, z), size, vector(0, (k * 67 + 13) % 360, 0), {
+      label: "Daisies in the grass",
+      model: "daisy-drift",
+      role: null,
+    });
+  });
 
   // ------------------------------------------------------------- the orchard
   // Grass between rows of fruit trees, north of the green, and its northern
-  // piece by Market Lane, which the lane cuts through on its way east. Each
-  // tree is turned its own way, so no two look the same, and brings its own
-  // trunk to run into.
-  ORCHARD.flatMap((patch) => cut(patch, [LANE_ON]))
+  // piece by Market Lane, which the lane cuts through on its way east, and
+  // its southern piece. Each tree is turned its own way, so no two look the
+  // same, and brings its own trunk to run into.
+  [...ORCHARD, ...ORCHARD_SOUTH].flatMap((patch) => cut(patch, [LANE_ON]))
     .flatMap(split)
     .forEach((patch, index) => lay(`orchard-grass-${index + 1}`, GRASS, patch));
   const tree = (id: string, at: Point, yaw: number) => park(id, "ornamental-tree", at, yaw);
@@ -2107,6 +2417,31 @@ export function buildLongeronCrossingBlockout() {
   ).forEach(([x, z], index) => {
     tree(`orchard-tree-lane-${index + 1}`, { x, z }, (index * 131 + 29) % 360);
   });
+  // The southern piece: two staggered rows of trees 9 m apart, from x 76 to
+  // the lane, 2.5 m or more clear of the hedge, the lane, and the ground's
+  // edge; and three behind the row, as clear of its wall and the yards'
+  // fence.
+  const southTrees: Point[] = [
+    ...Array.from({ length: 17 }, (_, k) => ({ x: 76 + k * 4.5, z: k % 2 ? 65.5 : 60.5 })),
+    ...[127, 136, 145].map((x) => ({ x, z: 53.2 })),
+  ];
+  southTrees.forEach((at, index) => tree(`orchard-south-tree-${index + 1}`, at, (index * 47 + (index % 2) * 73) % 360));
+  // Three hives on a timber stand in the orchard, north of its hedge, their
+  // entrances to the south. A kart drives under the stand.
+  frame("orchard-beehives", "beehives", { x: 99.9, z: 35.5 }, 0, "Beehives", [
+    ...[-1.1, 0, 1.1].flatMap((x, column) =>
+      [-1, 1].map((side, row): FramePart => ({
+        finish: "timber",
+        label: "Beehives' stand: leg",
+        name: `leg-${column * 2 + row + 1}`,
+        x: across(x),
+        y: [0, 0.4],
+        z: across(side * 0.26),
+      })),
+    ),
+    { finish: "timber", label: "Beehives' stand: its deck", name: "deck", overhead: true, x: [-1.2, 1.2], y: [0.4, 0.45], z: [-0.3, 0.3] },
+    { finish: "timber", label: "Beehives", name: "hives", overhead: true, x: [-1.15, 1.15], y: [0.45, 1.45], z: [-0.3, 0.3] },
+  ]);
 
   // ------------------------------------------------------------- 7 The house
   // A row of five long cottages, fronts to the green. The four northern

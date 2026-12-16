@@ -639,6 +639,43 @@ test("a course's turret clock tells its time: the hand stands where the sun does
   expect(hand(20)).toBeCloseTo(-50, 6);
 });
 
+test("a workshop's end wall has a window three quarters of the way to its front unless another workshop stands against it, and its front and back are as they were", () => {
+  const document = {
+    ...LONGERON_CROSSING_DOCUMENT,
+    objects: LONGERON_CROSSING_DOCUMENT.objects.filter(({ id }) => /^workshop-.*-block$/.test(id)),
+  };
+  // Each end window's pane, by the way it faces, its plane's x, and its middle's z.
+  const panes = new Map<string, number[]>();
+  for (const { meshes: { window } } of growCourseKitGeometry(document, Infinity)!.blocks) {
+    for (let i = 0; i < window.positions.length; i += 3) {
+      if (Math.abs(window.normals[i]!) < 0.99) continue;
+      const key = `${Math.sign(window.normals[i]!)} ${window.positions[i]!.toFixed(2)}`;
+      panes.set(key, [...(panes.get(key) ?? []), window.positions[i + 2]!]);
+    }
+  }
+  const middles = [...panes].map(([key, zs]) => `${key} ${((Math.min(...zs) + Math.max(...zs)) / 2).toFixed(2)}`).sort();
+  // The first workshop's west end on the square; the ends either side of the ginnel; the second's east end on
+  // the green. The first's two parts stand against each other.
+  expect(middles).toEqual(["-1 -2.91 53.40", "-1 42.09 52.80", "1 39.91 52.80", "1 71.91 52.80"]);
+  // Away from its ends, a workshop builds the same with its end windows as with its ends against neighbors.
+  const size = { x: 14.4, y: 3, z: 7.2 };
+  const plan = planWorkshop(size, "workshop");
+  const own = buildWorkshop(plan).meshes;
+  const against = buildWorkshop(plan, { front: [true, true], back: [true, true] }).meshes;
+  const inner = (mesh: KitMeshData) =>
+    Array.from({ length: mesh.positions.length / 3 }, (_, k) => k)
+      .filter((k) => Math.abs(mesh.positions[k * 3]!) < size.x / 2 - 0.2)
+      .map((k) => [
+        ...mesh.positions.slice(k * 3, k * 3 + 3),
+        ...mesh.normals.slice(k * 3, k * 3 + 3),
+        ...mesh.uvs.slice(k * 2, k * 2 + 2),
+        ...mesh.uvs1.slice(k * 2, k * 2 + 2),
+        ...mesh.colors.slice(k * 4, k * 4 + 4),
+      ]);
+  for (const finish of KIT_FINISHES) expect(inner(own[finish]), finish).toEqual(inner(against[finish]));
+  expect(own.window.indices.length - against.window.indices.length).toBe(12);
+});
+
 test("a hall's knee braces stand in every post of its long sides, up to the beams over it, and nowhere else", () => {
   const { objects } = LONGERON_CROSSING_DOCUMENT;
   const roof = objects.find(({ kit }) => kit === "hall")!;

@@ -30,7 +30,7 @@ import {
   planTurret,
   planWorkshop,
   planYardWall,
-  type CappingRunOn,
+  type WorkshopRunOn,
   type KitAwning,
 } from "./course-building-kit-pieces";
 import { getCourseModelMesh } from "./course-model-meshes";
@@ -94,10 +94,10 @@ export function getCourseStallAwnings(document: CourseDocument) {
  * backs) in one line, each one's capping along it runs on into the next's:
  * turning the corner, the two would overlap in one plane and flicker. The
  * cappings along the walls they share are left to overlap, out of sight
- * under whatever roofs the pair.
+ * under whatever roofs the pair, and those end walls have no window.
  */
-function getWorkshopCappingRunOns(objects: CourseDocument["objects"]) {
-  type Face = { id: string; side: keyof CappingRunOn; from: V; to: V; out: V; top: number };
+function getWorkshopRunOns(objects: CourseDocument["objects"]) {
+  type Face = { id: string; side: keyof WorkshopRunOn; from: V; to: V; out: V; top: number };
   const faces: Face[] = [];
   for (const object of objects) {
     if (object.kit !== "workshop" || object.visual.shape !== "box") continue;
@@ -112,7 +112,7 @@ function getWorkshopCappingRunOns(objects: CourseDocument["objects"]) {
     faces.push({ id: object.id, side: "front", from: at(-x / 2, z / 2), to: at(x / 2, z / 2), out: [out.x, 0, out.z], top });
     faces.push({ id: object.id, side: "back", from: at(x / 2, -z / 2), to: at(-x / 2, -z / 2), out: [-out.x, 0, -out.z], top });
   }
-  const runOns = new Map<string, CappingRunOn>();
+  const runOns = new Map<string, WorkshopRunOn>();
   const runOn = (id: string) => {
     let found = runOns.get(id);
     if (!found) runOns.set(id, (found = { front: [false, false], back: [false, false] }));
@@ -162,7 +162,7 @@ export function growCourseKitGeometry(document: CourseDocument, budgetMs: number
     } else {
       const units: Unit[] = [];
       const awnings = getCourseStallAwnings(document);
-      const runOns = getWorkshopCappingRunOns(objects);
+      const runOns = getWorkshopRunOns(objects);
       for (const object of objects) {
         if (object.visual.shape !== "box") continue;
         const size = object.visual.scale;

@@ -3,9 +3,10 @@
 // toward a narrower top, its shoulders are round, and its faces and top
 // wander a few centimetres along its length. Its leaves are boughs
 // (leaf-boughs-colour.jpg) set through the outer 20 cm, over a dark core
-// that stands for the shaded twigs inside, and they stop a ragged few
-// centimetres above the ground. Everything here is plain geometry;
-// course-trees.ts draws the boughs and the course draws the core.
+// that stands for the shaded twigs inside. Its upright boughs stop a ragged
+// few centimetres above the ground, and the lowest hang their leaves down to
+// it. Everything here is plain geometry; course-trees.ts draws the boughs
+// and the course draws the core.
 import { type CourseMeshGeometry, createCourseMeshBuilder } from "./course-bevel";
 import {
   type CourseDocument,
@@ -26,6 +27,18 @@ export const HEDGE_SPRAYS_PER_BOUGH = 2;
 const HEDGE_TINT: Vec3 = [0.72, 0.9, 0.52];
 /** How far a bough's corner may stand out of the clipped face, in metres. */
 const HEDGE_SHOOT = 0.06;
+/** How far up a full-size hedge's side its boughs hang down, in metres. */
+const HEDGE_SKIRT = 0.4;
+/** How much of a hanging bough's length may lie below the hedge's foot. */
+const HEDGE_SKIRT_DEPTH = 0.35;
+/** How far inside the face a hanging bough keeps below the foot, in metres. */
+const HEDGE_SKIRT_INSET = 0.02;
+/** The share of a hedge's boughs that are shoots, grown since its last cut. */
+const HEDGE_SHOOTS = 0.12;
+// A privet leaf stands out from its twig and tips its face to the sky, on a
+// hedge's side as on its top: so a side's leaves are lit as if they faced
+// this far upward, and the core behind them stays in their shade.
+const HEDGE_SKYWARD = 0.8;
 
 /** Boughs set between one look at the clock and the next. */
 const HEDGE_BOUGHS_PER_STEP = 64;
@@ -54,11 +67,19 @@ export function isCourseHedge(
 function getHedgeForm(size: Size) {
   const thin = Math.min(size.x, size.z);
   const small = Math.min(thin, size.y);
-  const core = Math.min(0.2, thin / 6);
+  // The core stands behind the boughs' whole depth, however thin the hedge:
+  // a bough set behind it would never show.
+  const core = Math.min(0.2, thin / 3);
+  const lean = Math.min(0.15, thin * 0.125);
   return {
-    boughs: Math.min(1, thin / 0.8, size.y / 1),
-    core: { side: core, shoulder: core * 1.3, top: Math.min(0.26, size.y * 0.2) },
-    lean: Math.min(0.15, thin * 0.125),
+    boughs: Math.min(1, thin / 0.6, size.y / 1),
+    core: {
+      side: core,
+      // Its top keeps some width, and stays narrower than its foot.
+      shoulder: Math.min(core * 1.3, thin / 2 - lean - Math.min(0.04, thin / 8)),
+      top: Math.min(0.26, size.y * 0.2),
+    },
+    lean,
     relief: Math.min(1, small / 1.2),
     round: Math.min(0.3, small * 0.25),
   };
@@ -290,18 +311,21 @@ function* buildCourseHedgeGeometry(
         measure(at, relief);
         const out: Vec3 = [normal[0], normal[1], normal[2]];
         // A direction along the surface: any way on top, mostly upward on
-        // a side, as privet grows.
+        // a side, as privet grows, and downward at a side's foot, where the
+        // lowest boughs hang their leaves to the ground.
         const turn = random() * Math.PI * 2;
-        const reference: Vec3 = Math.abs(out[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+        const top = Math.abs(out[1]) > 0.9;
+        const reference: Vec3 = top ? [1, 0, 0] : [0, 1, 0];
         const right = normalize(cross(reference, out));
         const rise = cross(out, right);
+        const hangs = !top && at[1] - floor < HEDGE_SKIRT * fit;
         const along = normalize(
           add(
             add(scale(right, Math.cos(turn)), scale(rise, Math.sin(turn))),
-            scale(rise, Math.abs(out[1]) > 0.9 ? 0 : 0.7),
+            scale(rise, top ? 0 : hangs ? -1.6 : 0.7),
           ),
         );
-        const shoot = random() < 0.3;
+        const shoot = !hangs && random() < HEDGE_SHOOTS;
         let card = fit * (shoot ? 0.3 + 0.2 * random() : 0.5 + 0.3 * random());
         let up: Vec3;
         let foot: Vec3;
@@ -326,8 +350,10 @@ function* buildCourseHedgeGeometry(
         );
         // Keep the whole card within the clipped face and above its skirt:
         // move it by its corner furthest out, and make it smaller if it
-        // still does not fit.
+        // still does not fit. A hanging bough's tip may reach into the
+        // ground, which hides it, so that its leaves meet the ground.
         for (let attempt = 0; attempt < 24; attempt++) {
+          const rest = hangs ? floor - HEDGE_SKIRT_DEPTH * card : floor;
           let worst = 1e-4;
           let shift: Vec3 | undefined;
           for (let corner = 0; corner < 4; corner++) {
@@ -338,13 +364,16 @@ function* buildCourseHedgeGeometry(
               foot[1] + up[1] * end + wide[1] * side,
               foot[2] + up[2] * end + wide[2] * side,
             ];
-            const over = measure(point, relief) - shootReach;
+            // Below the foot a bough keeps inside the face, so that it
+            // never trails down the side of a planter the hedge stands in.
+            const over =
+              measure(point, relief) - (point[1] < floor ? -HEDGE_SKIRT_INSET : shootReach);
             if (over > worst) {
               worst = over;
               shift = scale(normal, -worst);
             }
-            if (floor - point[1] > worst) {
-              worst = floor - point[1];
+            if (rest - point[1] > worst) {
+              worst = rest - point[1];
               shift = [0, worst, 0];
             }
           }
@@ -370,13 +399,13 @@ function* buildCourseHedgeGeometry(
             const distance = measure(point, relief);
             // Light reaches the face, less so its foot, and little inside.
             const shade =
-              (0.36 + 0.64 * smooth(-0.2 * fit, 0.02, distance)) *
+              (0.5 + 0.5 * smooth(-0.2 * fit, 0.02, distance)) *
               (0.78 + 0.22 * smooth(0, 1.6, point[1] + half[1])) *
               (0.86 + 0.24 * patch(point)) *
               vary;
             return {
               normal: normalize(
-                add(add(scale(normal, 0.65), scale(front, 0.35)), [0, 0.15, 0]),
+                add(add(scale(normal, 0.65), scale(front, 0.35)), [0, HEDGE_SKYWARD, 0]),
               ),
               occlusion: HEDGE_TINT.map(
                 (value, axis) => value * hue[axis]! * shade,

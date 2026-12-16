@@ -1,4 +1,4 @@
-// Every modelled object's mesh file (blender/ writes them), some 4.5 MB in
+// Every modelled object's mesh file (blender/ writes them), some 6.4 MB in
 // all. Imported only by course-model-meshes.ts's dynamic import, so the files
 // load in a chunk of their own, for a course that draws them.
 import type { CourseModel } from "./course-models";
@@ -68,6 +68,21 @@ import rooflightJson from "./model-meshes/rooflight.json";
 import roofBedJson from "./model-meshes/roof-bed.json";
 import roofBedEmptyJson from "./model-meshes/roof-bed-empty.json";
 import stairHeadJson from "./model-meshes/stair-head.json";
+import boardRampJson from "./model-meshes/board-ramp.json";
+import crateStoreJson from "./model-meshes/crate-store.json";
+import fruitCartJson from "./model-meshes/fruit-cart.json";
+import juicePressJson from "./model-meshes/juice-press.json";
+import barrelJson from "./model-meshes/barrel.json";
+import lugStackJson from "./model-meshes/lug-stack.json";
+import pottingBenchJson from "./model-meshes/potting-bench.json";
+import hammockJson from "./model-meshes/hammock.json";
+import longTableJson from "./model-meshes/long-table.json";
+import skittleJson from "./model-meshes/skittle.json";
+import birdbathJson from "./model-meshes/birdbath.json";
+import beehivesJson from "./model-meshes/beehives.json";
+import flowerBorderAJson from "./model-meshes/flower-border-a.json";
+import flowerBorderBJson from "./model-meshes/flower-border-b.json";
+import daisyDriftJson from "./model-meshes/daisy-drift.json";
 
 type EncodedMesh = { positions: number[]; normals: number[]; colors: number[]; uvs: number[]; uvs1: number[]; indices: number[] };
 type ModelMeshFile = {
@@ -145,4 +160,19 @@ export const COURSE_MODEL_MESH_FILES: Record<CourseModel, ModelMeshFile> = {
   "roof-bed": roofBedJson,
   "roof-bed-empty": roofBedEmptyJson,
   "stair-head": stairHeadJson,
+  "board-ramp": boardRampJson,
+  "crate-store": crateStoreJson,
+  "fruit-cart": fruitCartJson,
+  "juice-press": juicePressJson,
+  barrel: barrelJson,
+  "lug-stack": lugStackJson,
+  "potting-bench": pottingBenchJson,
+  hammock: hammockJson,
+  "long-table": longTableJson,
+  skittle: skittleJson,
+  birdbath: birdbathJson,
+  beehives: beehivesJson,
+  "flower-border-a": flowerBorderAJson,
+  "flower-border-b": flowerBorderBJson,
+  "daisy-drift": daisyDriftJson,
 };

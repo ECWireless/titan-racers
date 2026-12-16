@@ -15,6 +15,7 @@ import {
 } from "../src/game/course/course-document";
 import { getCourseLooseBodies } from "../src/game/course/course-loose-objects";
 import { getCourseModelMesh, loadCourseModelMeshes } from "../src/game/course/course-model-meshes";
+import { getCourseMovingModel } from "../src/game/course/course-moving-models";
 import { drawsCourseFlags, drawsCourseGroundTopOnly, drawsCourseTopFaceOnly } from "../src/game/course/course-visual-policy";
 import { buildLongeronCrossingBlockout } from "../src/game/course/longeron-crossing-blockout";
 import { createRaceSessionConfig } from "../src/game/race/race-course";
@@ -107,9 +108,9 @@ test("recovers and starts on open pavement", () => {
   }
 });
 
-test("lets 53 things come loose, each one body however many parts it has", () => {
+test("lets 63 things come loose, each one body however many parts it has", () => {
   const bodies = getCourseLooseBodies(document);
-  expect(bodies).toHaveLength(53);
+  expect(bodies).toHaveLength(63);
   // The four chairs carry their backs and legs; nothing else has parts.
   expect(bodies.filter(({ members }) => members.length > 1).map(({ id }) => id)).toEqual(
     [1, 2, 3, 4].map((chair) => `house-chair-${chair}-seat`),
@@ -311,9 +312,9 @@ test("behind the back lane's walls, the yards' houses, lean-tos, and trees stand
 });
 
 const byId = (id: string) => document.objects.find((object: CourseObject) => object.id === id)!;
-/** A part's corners in its frame's box, centred on x and z, from the ground on y. */
+/** A part's corners (a round's box's) in its frame's box, centred on x and z, from the ground on y. */
 const local = (frame: CourseObject, part: CourseObject) => {
-  if (part.visual.shape !== "box" || frame.visual.shape !== "box") throw new Error("box");
+  if (part.visual.shape === "arc" || frame.visual.shape !== "box") throw new Error("box");
   const { scale } = part.visual;
   const unturn = { x: 0, y: -frame.transform.rotation.y, z: 0 };
   return [-1, 1].flatMap((a) =>
@@ -339,8 +340,8 @@ test("each playground frame stands over its solid parts, drawn where its modelle
     if (frame.model === "seesaw") return [byId("playground-seesaw-pivot"), byId("playground-seesaw")];
     return document.objects.filter(({ id }: CourseObject) => id.startsWith(`${frame.id}-`));
   };
-  // Two benches in the playground and eleven in the hall.
-  expect(frames.map(({ model }: CourseObject) => model).sort()).toEqual([...Array(13).fill("bench"), "climbing-frame", "seesaw", "swing-set"]);
+  // Two benches in the playground, eight in the hall, one in each of two yards, and five on the green.
+  expect(frames.map(({ model }: CourseObject) => model).sort()).toEqual([...Array(17).fill("bench"), "climbing-frame", "seesaw", "swing-set"]);
   for (const frame of frames) {
     expect(frame.collision, frame.id).toBeNull();
     const parts = partsOf(frame);
@@ -621,12 +622,12 @@ test("three chalk arrows lie on the square's racing line round the lime, pointin
   });
 });
 
-test("the square's crates are lugs end to end over their solids, never two alike side by side, and its seat a model over its post", () => {
+test("the square's and the green's crates are lugs end to end over their solids, never two alike side by side, and the square's seat a model over its post", () => {
   const arc = Array.from({ length: 30 }, (_, k) => `square-arc-${k + 1}`);
   const lugsOf = (id: string) => document.objects.filter((object: CourseObject) => object.id.startsWith(`${id}-lug-`));
-  // From the hall's north aisle round the arc and back east, and the gap's row.
-  const runs = [["square-crates-in", ...arc, "square-crates-out"], ["square-crates-gap"]];
-  const counts: Record<string, number> = { "square-crates-in": 7, "square-crates-out": 8, "square-crates-gap": 4 };
+  // From the hall's north aisle round the arc and back east, the gap's row, and the green's row across the forecourts.
+  const runs = [["square-crates-in", ...arc, "square-crates-out"], ["square-crates-gap"], ["green-crates"]];
+  const counts: Record<string, number> = { "square-crates-in": 7, "square-crates-out": 8, "square-crates-gap": 4, "green-crates": 10 };
   const lugs = runs.flat().flatMap((id) => {
     const crate = byId(id);
     if (crate.visual.shape !== "box") throw new Error(id);
@@ -652,8 +653,8 @@ test("the square's crates are lugs end to end over their solids, never two alike
     spans.slice(1).forEach(([start], k) => expect(start - spans[k]![1], id).toBeLessThan(0.05));
     return own;
   });
-  expect(lugs).toHaveLength(49);
-  expect(document.objects.filter(({ model }: CourseObject) => model?.startsWith("lug-"))).toHaveLength(49);
+  expect(lugs).toHaveLength(49 + 10);
+  expect(document.objects.filter(({ model }: CourseObject) => model?.startsWith("lug-") && model !== "lug-stack")).toHaveLength(lugs.length);
   for (const run of runs) {
     const kinds = run.flatMap((id) => lugsOf(id).map(({ model }: CourseObject) => model));
     kinds.slice(1).forEach((kind, k) => expect(kind, `${run[0]} lug ${k + 2}`).not.toBe(kinds[k]));
@@ -783,13 +784,18 @@ test("the roofs' workshops are kit workshops on the blocks' boxes", () => {
   }
 });
 
-test("the roofs' scaffold and kicker stand over their solid parts, the carpet collides with nothing, and the fittings stand on the roofs clear of the lane", () => {
+test("the scaffold, the kicker, the crate shop's store, and the board ramp stand over their solid parts, the carpet collides with nothing, and the fittings stand on the roofs clear of the lane", () => {
   const foot = (object: CourseObject) => (object.visual.shape === "box" ? object.transform.position.y - object.visual.scale.y / 2 : NaN);
   // The scaffold ramp draws all of the ramp, its planks, toe board, outer uprights, and packing its parts: no box of it is drawn.
   const ramp = document.objects.filter(({ id }: CourseObject) => /^roofs-(ramp|scaffold)-/.test(id));
   const kicker = ["roofs-kicker", "roofs-kicker-apple-crates", "roofs-kicker-baulk"].map(byId);
   expect(ramp).toHaveLength(17);
-  for (const [model, parts] of [["scaffold-ramp", ramp], ["door-kicker", kicker]] as const) {
+  // The crate shop's store draws its posts and stock, and the board ramp its boards and trestles; the store's tar roof stays drawn and driven.
+  const store = document.objects.filter(({ id }: CourseObject) => /^store-(post|stack)-/.test(id));
+  const boards = ["store-boards", "store-boards-trestle"].map(byId);
+  expect(store).toHaveLength(8);
+  expect([byId("store-roof").part, byId("store-roof").visual.material, byId("store-roof").collision?.role]).toEqual([undefined, "asphalt", "drivable-surface"]);
+  for (const [model, parts] of [["scaffold-ramp", ramp], ["door-kicker", kicker], ["crate-store", store], ["board-ramp", boards]] as const) {
     const frames = document.objects.filter((object: CourseObject) => object.model === model);
     expect(frames, model).toHaveLength(1);
     const frame = frames[0]!;
@@ -860,4 +866,321 @@ test("a chalk arrow lies on the ground before the scaffold ramp's foot, pointing
   const meets = tip.z + ((-3 - tip.x) / ahead.x) * ahead.z;
   expect(meets).toBeGreaterThan(43.2);
   expect(meets).toBeLessThan(45.6);
+});
+
+test("the green's garden wall is a kit yard wall on its old box", () => {
+  const wall = byId("green-garden-wall");
+  expect([wall.kit, wall.visual.material]).toEqual(["yard-wall", "kerb"]);
+  expect(wall.visual).toMatchObject({ scale: { x: 0.2, y: 1.8, z: 5.7 } });
+  expect(wall.transform).toEqual({ position: { x: 71.9, y: 0.9, z: 40.35 }, rotation: { x: 0, y: 0, z: 0 } });
+  expect(wall.collision).toMatchObject({ halfExtents: { x: 0.1, y: 0.9, z: 2.85 }, role: "solid-obstacle", shape: "box" });
+});
+
+test("the green's path and the forecourts are flagged over their slabs, meeting edge to edge, the path's arrows on its flags", () => {
+  /** A level box's plan and heights. */
+  const extent = ({ transform: { position }, visual }: CourseObject) => {
+    if (visual.shape !== "box") throw new Error("box");
+    const { x, y, z } = visual.scale;
+    return { x: [position.x - x / 2, position.x + x / 2], y: [position.y - y / 2, position.y + y / 2], z: [position.z - z / 2, position.z + z / 2] };
+  };
+  const coats = { "green-path-flags": /^green-path-\d+$/, "row-forecourt-flags": /^row-forecourt-\d+$/ };
+  for (const [id, slabs] of Object.entries(coats)) {
+    const coat = byId(id);
+    expect([coat.collision, coat.visual.material, drawsCourseFlags(coat, true)], id).toEqual([null, "concrete", true]);
+    const own = extent(coat);
+    expect(own.y.map((y) => +y.toFixed(6)), id).toEqual([0, 0.004]);
+    // Exactly over its slabs, which keep their tops at the ground.
+    const under = document.objects.filter(({ id: each }: CourseObject) => slabs.test(each)).map(extent);
+    for (const slab of under) expect(slab.y[1], id).toBeCloseTo(0, 9);
+    for (const axis of ["x", "z"] as const) {
+      expect(own[axis][0], id).toBeCloseTo(Math.min(...under.map((slab) => slab[axis][0])), 5);
+      expect(own[axis][1], id).toBeCloseTo(Math.max(...under.map((slab) => slab[axis][1])), 5);
+    }
+  }
+  expect(extent(byId("green-path-flags")).x[1]).toBe(extent(byId("row-forecourt-flags")).x[0]);
+  for (const arrow of [1, 2, 3].flatMap((k) => [`green-arrow-${k}`, `green-arrow-${k}-north`, `green-arrow-${k}-south`])) {
+    const object = byId(arrow);
+    expect([object.collision, object.visual.material], arrow).toEqual([null, "line"]);
+    expect(extent(object).y[0], arrow).toBeCloseTo(0.004, 9);
+  }
+});
+
+/** A box's corners, or a round's box's, turned and placed. */
+const corners = ({ transform: { position, rotation }, visual }: CourseObject) => {
+  if (visual.shape === "arc") throw new Error("arc");
+  return [-1, 1].flatMap((a) => [-1, 1].flatMap((b) => [-1, 1].map((c) => {
+    const p = rotateByEulerAngles(rotation, { x: (a * visual.scale.x) / 2, y: (b * visual.scale.y) / 2, z: (c * visual.scale.z) / 2 });
+    return { x: position.x + p.x, y: position.y + p.y, z: position.z + p.z };
+  })));
+};
+/** How far a point lies outside a level box's plan, or a round's box's, in its own frame. */
+const outsidePlan = ({ transform, visual }: CourseObject, point: { x: number; z: number }) => {
+  if (visual.shape === "arc") throw new Error("arc");
+  const yaw = (transform.rotation.y * Math.PI) / 180;
+  const dx = point.x - transform.position.x;
+  const dz = point.z - transform.position.z;
+  const localX = Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw)) - visual.scale.x / 2;
+  const localZ = Math.abs(dx * Math.sin(yaw) + dz * Math.cos(yaw)) - visual.scale.z / 2;
+  return Math.hypot(Math.max(localX, 0), Math.max(localZ, 0)) || Math.max(localX, localZ);
+};
+
+test("south of the green and the row, orchard grass replaces the paving, its fruit trees 2.5 m clear of every wall, fence, and hedge, the lane, and the ground's edge", () => {
+  const LANE_WEST = 154.4;
+  const patches = [{ x: [72, LANE_WEST], z: [56, 70] }, { x: [120, 153.5], z: [49.5, 56] }];
+  type Plan = { x: number[]; z: number[] };
+  const plan = ({ transform: { position }, visual }: CourseObject): Plan => {
+    if (visual.shape !== "box") throw new Error("box");
+    return { x: [position.x - visual.scale.x / 2, position.x + visual.scale.x / 2], z: [position.z - visual.scale.z / 2, position.z + visual.scale.z / 2] };
+  };
+  const shared = (a: Plan, b: Plan) =>
+    Math.max(0, Math.min(a.x[1]!, b.x[1]!) - Math.max(a.x[0]!, b.x[0]!)) * Math.max(0, Math.min(a.z[1]!, b.z[1]!) - Math.max(a.z[0]!, b.z[0]!));
+  const grass = document.objects.filter(({ id }: CourseObject) => /^orchard-grass-\d+$/.test(id));
+  const paving = document.objects.filter(({ id }: CourseObject) => /^ground-/.test(id));
+  for (const patch of patches) {
+    const area = (patch.x[1]! - patch.x[0]!) * (patch.z[1]! - patch.z[0]!);
+    // Covered by orchard grass, its pieces laid side by side, with none of the base paving left under it.
+    expect(grass.reduce((sum, piece) => sum + shared(plan(piece), patch), 0)).toBeCloseTo(area, 3);
+    for (const piece of grass.filter((each) => shared(plan(each), patch) > 0)) {
+      expect([piece.visual.material, piece.collision?.surfaceMaterial.id, piece.transform.position.y], piece.id).toEqual(["lawn", "surface.short-grass", -0.25]);
+    }
+    for (const slab of paving) expect(shared(plan(slab), patch), slab.id).toBe(0);
+  }
+  const trees = document.objects.filter(({ id }: CourseObject) => id.startsWith("orchard-south-tree-"));
+  expect(trees).toHaveLength(20);
+  expect(new Set(trees.map(({ transform }) => transform.rotation.y)).size).toBeGreaterThan(15);
+  const solids = document.objects.filter(
+    (object: CourseObject) => object.collision?.role === "solid-obstacle" && object.visual.shape === "box" && corners(object).some(({ y }) => y < 1),
+  );
+  for (const tree of trees) {
+    const trunk = tree.transform.position;
+    expect(tree.park, tree.id).toBe("ornamental-tree");
+    expect(patches.some((patch) => trunk.x > patch.x[0]! && trunk.x < patch.x[1]! && trunk.z > patch.z[0]! && trunk.z < patch.z[1]!), tree.id).toBe(true);
+    expect(Math.min(LANE_WEST - trunk.x, 70 - trunk.z), tree.id).toBeGreaterThanOrEqual(2.5);
+    const nearest = solids.reduce((near, solid) => (outsidePlan(solid, trunk) < outsidePlan(near, trunk) ? solid : near));
+    expect(outsidePlan(nearest, trunk), `${tree.id} and ${nearest.id}`).toBeGreaterThanOrEqual(2.5);
+  }
+});
+
+test("the green's new things stand off the path's band, clear of every other solid, the frames over their parts, the beeches 5.1 m apart, and the beehives clear of the orchard", () => {
+  const [first, second] = ["green-beech-1", "green-beech-2"].map(byId);
+  expect([first.park, second.park]).toEqual(["shade-tree", "shade-tree"]);
+  expect(second.transform.position.x - first.transform.position.x).toBeCloseTo(5.1, 9);
+  expect(second.transform.position.z).toBe(first.transform.position.z);
+  // The hammock hangs between their trunks, its x from one to the other.
+  const hammock = byId("green-hammock");
+  expect([hammock.transform.position.x, hammock.transform.position.z, hammock.transform.rotation.y]).toEqual([96.05, 52.3, 0]);
+
+  // Each frame over its parts: inside its box, standing on the ground, as many as its brief gives.
+  const frames = { "green-fruit-cart": 5, "green-long-table": 7, "green-birdbath": 1, "orchard-beehives": 8, "green-hammock": 0 } as Record<string, number>;
+  for (const k of [1, 2, 3]) frames[`green-barrel-${k}`] = 1;
+  for (const k of [1, 2]) frames[`green-geraniums-${k}`] = 1;
+  for (const k of [1, 2, 3, 4]) frames[`green-table-bench-${k}`] = 3;
+  const partsOf = (id: string) => document.objects.filter((object: CourseObject) => object.id.startsWith(`${id}-`));
+  for (const [id, count] of Object.entries(frames)) {
+    const frame = byId(id);
+    if (frame.visual.shape !== "box") throw new Error(id);
+    const { scale } = frame.visual;
+    expect([frame.collision, frame.transform.position.y - scale.y / 2], id).toEqual([null, 0]);
+    expect(partsOf(id), id).toHaveLength(count);
+    for (const part of partsOf(id)) {
+      expect([part.part, part.collision?.role], part.id).toEqual([true, "solid-obstacle"]);
+      if (part.collision?.shape === "cylinder") {
+        const off = Math.hypot(part.transform.position.x - frame.transform.position.x, part.transform.position.z - frame.transform.position.z);
+        expect(off + part.collision.radius, part.id).toBeLessThanOrEqual(Math.min(scale.x, scale.z) / 2 + 1e-6);
+        expect(part.collision.height, part.id).toBeLessThanOrEqual(scale.y + 1e-6);
+        continue;
+      }
+      for (const { x, y, z } of local(frame, part)) {
+        expect(Math.abs(x), part.id).toBeLessThanOrEqual(scale.x / 2 + 1e-6);
+        expect(Math.abs(z), part.id).toBeLessThanOrEqual(scale.z / 2 + 1e-6);
+        expect(y, part.id).toBeGreaterThanOrEqual(-1e-6);
+        expect(y, part.id).toBeLessThanOrEqual(scale.y + 1e-6);
+      }
+    }
+  }
+
+  // A tree's trunk collider, at any yaw, lies inside this circle round its place, up to this height.
+  const trunk = (tree: CourseObject) => (tree.park === "shade-tree" ? { radius: 0.56, top: 3 } : { radius: 0.36, top: 1.2 });
+  const trees = ["green-tree-4", "green-tree-5", "green-tree-6", "green-beech-1", "green-beech-2"].map(byId);
+  const named = /^green-(picking-|wheelbarrow$|apple-crates-|lug-stack-|fruit-cart-|juice-press$|barrel-\d-|potting-bench$|geraniums-\d-|long-table-|table-|birdbath-|skittle|border-)/;
+  const things = document.objects.filter((object: CourseObject) => named.test(object.id) && object.collision);
+  expect(things.map(({ id }) => id)).toHaveLength(62);
+  // The path, and 2.6 m of grass each side of it.
+  const band = { x: [82, 116], z: [41.9, 49.5] };
+  const inBand = ({ x, z }: { x: number; z: number }, margin: number) =>
+    x > band.x[0]! - margin && x < band.x[1]! + margin && z > band.z[0]! - margin && z < band.z[1]! + margin;
+  for (const tree of trees) expect(inBand(tree.transform.position, trunk(tree).radius), tree.id).toBe(false);
+  for (const thing of things) for (const corner of corners(thing)) expect(inBand(corner, 0), thing.id).toBe(false);
+  // Those not on a frame or on the table stand on the ground.
+  for (const thing of things.filter(({ id }) => !id.startsWith("green-table-crockery-") && !Object.keys(frames).some((frame) => id.startsWith(`${frame}-`)))) {
+    expect(Math.min(...corners(thing).map(({ y }) => y)), thing.id).toBeCloseTo(0, 5);
+  }
+  // The ladder leans 15° off upright toward its tree, its rungs across the lean.
+  const ladder = byId("green-picking-ladder");
+  const up = rotateByEulerAngles(ladder.transform.rotation, { x: 0, y: 1, z: 0 });
+  expect((Math.acos(up.y) * 180) / Math.PI).toBeCloseTo(15, 6);
+  expect(Math.sign(up.x)).toBe(Math.sign(byId("green-tree-4").transform.position.x - ladder.transform.position.x));
+  expect(Math.abs(rotateByEulerAngles(ladder.transform.rotation, { x: 1, y: 0, z: 0 }).z)).toBeCloseTo(1, 9);
+
+  /** The widest gap between two boxes' plans along any of their sides' directions: never more than their distance. */
+  const gap = (a: ReturnType<typeof corners>, b: ReturnType<typeof corners>) =>
+    Math.max(
+      ...[a, b].flatMap((shape) => [4, 1].map((k) => ({ x: shape[k]!.x - shape[0]!.x, z: shape[k]!.z - shape[0]!.z }))).flatMap((edge) => {
+        const length = Math.hypot(edge.x, edge.z);
+        if (length < 1e-9) return [];
+        const project = (shape: typeof a) => shape.map(({ x, z }) => (x * edge.x + z * edge.z) / length);
+        const [pa, pb] = [project(a), project(b)];
+        return [Math.min(...pb) - Math.max(...pa), Math.min(...pa) - Math.max(...pb)];
+      }),
+    );
+  /** How near a box comes to a tree's trunk, below the trunk's top: a lean box's points sampled through it. */
+  const toTrunk = (box: CourseObject, tree: CourseObject) => {
+    if (box.visual.shape === "arc") throw new Error(box.id);
+    const { radius, top } = trunk(tree);
+    if (box.transform.rotation.x === 0 && box.transform.rotation.z === 0) {
+      return box.transform.position.y - box.visual.scale.y / 2 >= top ? Infinity : outsidePlan(box, tree.transform.position) - radius;
+    }
+    const { scale } = box.visual;
+    const reach = Math.hypot(scale.x, scale.y, scale.z) / 2;
+    if (Math.hypot(box.transform.position.x - tree.transform.position.x, box.transform.position.z - tree.transform.position.z) > reach + radius + 1) return Infinity;
+    const steps = 20;
+    let nearest = Infinity;
+    for (let i = 0; i <= steps; i++) {
+      for (let j = 0; j <= steps; j++) {
+        for (let k = 0; k <= steps; k++) {
+          const p = rotateByEulerAngles(box.transform.rotation, { x: (i / steps - 0.5) * scale.x, y: (j / steps - 0.5) * scale.y, z: (k / steps - 0.5) * scale.z });
+          if (box.transform.position.y + p.y > top) continue;
+          nearest = Math.min(nearest, Math.hypot(box.transform.position.x + p.x - tree.transform.position.x, box.transform.position.z + p.z - tree.transform.position.z) - radius);
+        }
+      }
+    }
+    return nearest;
+  };
+  // Every other solid standing above the ground, and every tree by its trunk.
+  const others = document.objects.filter(
+    (object: CourseObject) => object.visual.shape !== "arc" && (object.park || (object.collision && Math.max(...corners(object).map(({ y }) => y)) > 0.01)),
+  );
+  const plans = new Map(others.map((other) => [other, corners(other)]));
+  const heights = (shape: ReturnType<typeof corners>) => [Math.min(...shape.map(({ y }) => y)), Math.max(...shape.map(({ y }) => y))];
+  /** The frame an object is a part of, if any. */
+  const frameOf = (id: string) => Object.keys(frames).find((frame) => id.startsWith(`${frame}-`));
+  /** Clear space between a thing and another: trunk to trunk, trunk to box, or box to box where their heights meet. */
+  const clearance = (thing: CourseObject, other: CourseObject) => {
+    if (thing.park && other.park) {
+      const apart = Math.hypot(thing.transform.position.x - other.transform.position.x, thing.transform.position.z - other.transform.position.z);
+      return apart - trunk(thing).radius - trunk(other).radius;
+    }
+    if (thing.park) return toTrunk(other, thing);
+    if (other.park) return toTrunk(thing, other);
+    const [own, theirs] = [corners(thing), plans.get(other)!];
+    const [a, b] = [heights(own), heights(theirs)];
+    if (a[0]! >= b[1]! - 1e-6 || b[0]! >= a[1]! - 1e-6) return Infinity;
+    return gap(own, theirs);
+  };
+  // Set against something on purpose: the row of lug stacks 5 cm off the end wall and 5 cm apart, the potting
+  // bench 2 cm off the garden wall, and each border 2 cm off its hedge, end to end with the other there.
+  const against = (thing: string, other: string) => {
+    const row = /^green-lug-stack-[123]$/;
+    if (row.test(thing) && (other === "workshop-b-block" || row.test(other))) return 0.05;
+    if (thing === "green-potting-bench" && other === "green-garden-wall") return 0.02;
+    if (/^green-border-/.test(thing) && /^green-(hedge-south|orchard-hedge)$/.test(other)) return 0.02;
+    if (/^green-border-/.test(thing) && /^green-border-/.test(other)) return 0;
+    return undefined;
+  };
+  for (const thing of [...trees, ...things]) {
+    const near = others
+      .filter((other) => other !== thing && (frameOf(other.id) === undefined || frameOf(other.id) !== frameOf(thing.id)))
+      .flatMap((other) => {
+        const space = clearance(thing, other);
+        const meant = against(thing.id, other.id);
+        if (meant === undefined || space >= 0.1) return [{ id: other.id, space }];
+        expect(space, `${thing.id} and ${other.id}`).toBeCloseTo(meant, 6);
+        return [];
+      });
+    const nearest = near.reduce((a, b) => (b.space < a.space ? b : a));
+    expect(nearest.space, `${thing.id} and ${nearest.id}`).toBeGreaterThanOrEqual(0.1);
+  }
+
+  // The beehives' stand and hives 0.5 m or more clear of the orchard's trunks and its hedge.
+  const orchardTrees = document.objects.filter(({ id }: CourseObject) => /^orchard-tree-\d+-\d+$/.test(id));
+  for (const part of partsOf("orchard-beehives")) {
+    for (const tree of orchardTrees) expect(toTrunk(part, tree), `${part.id} and ${tree.id}`).toBeGreaterThanOrEqual(0.5);
+    expect(gap(corners(part), corners(byId("green-orchard-hedge"))), part.id).toBeGreaterThanOrEqual(0.5);
+  }
+});
+
+test("the green's skittles stand as a nine-pin diamond, point to the west, their ball off its point; the borders' backs meet their hedges; the daisies collide with nothing", () => {
+  const pins = document.objects.filter(({ id }: CourseObject) => /^green-skittle-\d$/.test(id));
+  expect(pins).toHaveLength(9);
+  const at = pins.map(({ transform: { position } }) => position);
+  for (const pin of pins) {
+    expect([pin.loose?.id, getCourseMovingModel(pin)], pin.id).toEqual(["loose.skittle", "skittle"]);
+    if (pin.visual.shape !== "box") throw new Error(pin.id);
+    expect(pin.transform.position.y - pin.visual.scale.y / 2, pin.id).toBeCloseTo(0, 9);
+  }
+  // 0.3 m from each pin to its nearest neighbors, the rows along x of 1, 2, 3, 2, and 1, about (106.5, 40.2).
+  for (const p of at) {
+    expect(Math.min(...at.filter((q) => q !== p).map((q) => Math.hypot(p.x - q.x, p.z - q.z)))).toBeCloseTo(0.3, 5);
+  }
+  const rows = new Map<number, number>();
+  for (const { x } of at) rows.set(Math.round(x * 100), (rows.get(Math.round(x * 100)) ?? 0) + 1);
+  expect([...rows.entries()].sort(([a], [b]) => a - b).map(([, count]) => count)).toEqual([1, 2, 3, 2, 1]);
+  expect(at.reduce((sum, { x }) => sum + x, 0) / 9).toBeCloseTo(106.5, 5);
+  expect(at.reduce((sum, { z }) => sum + z, 0) / 9).toBeCloseTo(40.2, 5);
+  const point = at.reduce((west, p) => (p.x < west.x ? p : west));
+  const ball = byId("green-skittle-ball");
+  expect([ball.loose?.id, ball.collision?.shape, ball.transform.position.y]).toEqual(["loose.skittle-ball", "sphere", 0.06]);
+  expect(point.x - ball.transform.position.x).toBeCloseTo(3.5, 5);
+  expect(Math.abs(ball.transform.position.z - point.z)).toBeGreaterThan(0.1);
+  expect(Math.abs(ball.transform.position.z - point.z)).toBeLessThan(0.5);
+
+  // Each border's back (its local -z) 2 cm off its hedge's face, along the spans the plan gives.
+  const borders = [
+    ["green-border-1", "flower-border-a", [100.5, 104], "green-hedge-south"],
+    ["green-border-2", "flower-border-b", [104, 107.5], "green-hedge-south"],
+    ["green-border-3", "flower-border-b", [86.5, 90], "green-orchard-hedge"],
+    ["green-border-4", "flower-border-a", [90, 93.5], "green-orchard-hedge"],
+  ] as const;
+  for (const [id, model, span, hedgeId] of borders) {
+    const border = byId(id);
+    const hedge = byId(hedgeId);
+    if (border.visual.shape !== "box" || hedge.visual.shape !== "box") throw new Error(id);
+    expect([border.model, border.collision?.role], id).toEqual([model, "solid-obstacle"]);
+    const own = corners(border);
+    expect(Math.min(...own.map(({ x }) => x)), id).toBeCloseTo(span[0], 6);
+    expect(Math.max(...own.map(({ x }) => x)), id).toBeCloseTo(span[1], 6);
+    const back = rotateByEulerAngles(border.transform.rotation, { x: 0, y: 0, z: -1 });
+    const toHedge = Math.sign(hedge.transform.position.z - border.transform.position.z);
+    expect(back.z, id).toBeCloseTo(toHedge, 9);
+    const face = hedge.transform.position.z - (toHedge * hedge.visual.scale.z) / 2;
+    const backFace = border.transform.position.z + (toHedge * border.visual.scale.z) / 2;
+    expect(toHedge * (face - backFace), id).toBeCloseTo(0.02, 6);
+  }
+
+  // Twelve drifts of daisies, colliding with nothing, each turned its own way, on the grass: none over the path's
+  // flags or another thing's footprint (a tree's by its trunk).
+  const drifts = document.objects.filter(({ model }: CourseObject) => model === "daisy-drift");
+  expect(drifts).toHaveLength(12);
+  expect(new Set(drifts.map(({ transform }) => transform.rotation.y)).size).toBe(12);
+  const footprints = document.objects.filter(
+    (object: CourseObject) => object.visual.shape !== "arc" && !object.park && object.model !== "daisy-drift" && Math.max(...corners(object).map(({ y }) => y)) > 0.01,
+  );
+  const separated = (a: ReturnType<typeof corners>, b: ReturnType<typeof corners>) =>
+    [a, b].some((shape) =>
+      [4, 1].some((k) => {
+        const edge = { x: shape[k]!.x - shape[0]!.x, z: shape[k]!.z - shape[0]!.z };
+        if (Math.hypot(edge.x, edge.z) < 1e-9) return false;
+        const project = (points: typeof a) => points.map(({ x, z }) => x * edge.x + z * edge.z);
+        const [pa, pb] = [project(a), project(b)];
+        return Math.min(...pb) >= Math.max(...pa) || Math.min(...pa) >= Math.max(...pb);
+      }),
+    );
+  const trunks = document.objects.filter((object: CourseObject) => object.park);
+  for (const drift of drifts) {
+    expect(drift.collision, drift.id).toBeNull();
+    const own = corners(drift);
+    expect(separated(own, corners(byId("green-path-flags"))), drift.id).toBe(true);
+    for (const other of footprints) expect(separated(own, corners(other)), `${drift.id} and ${other.id}`).toBe(true);
+    for (const tree of trunks) expect(outsidePlan(drift, tree.transform.position), `${drift.id} and ${tree.id}`).toBeGreaterThan(0.36);
+  }
 });

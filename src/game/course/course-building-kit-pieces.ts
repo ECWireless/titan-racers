@@ -413,12 +413,13 @@ const cappedShade = (top: number) => (_u: number, v: number) => {
 };
 
 /**
- * Where a front or back capping runs on into a neighbour's, at the start
- * (u 0) or end of its wall: it stops at its wall's end there, rather than
- * turning the corner into the neighbour's capping.
+ * Where a front or back wall runs on into a neighbour's, at the start (u 0)
+ * or end of its wall: its capping stops at its wall's end there, rather
+ * than turning the corner into the neighbour's capping, and the end wall
+ * there stands against the neighbour, so it has no window.
  */
-export type CappingRunOn = { front: [boolean, boolean]; back: [boolean, boolean] };
-const NO_RUN_ON: CappingRunOn = { front: [false, false], back: [false, false] };
+export type WorkshopRunOn = { front: [boolean, boolean]; back: [boolean, boolean] };
+const NO_RUN_ON: WorkshopRunOn = { front: [false, false], back: [false, false] };
 
 /** A flat felt roof at `height` over a box, and its tar capping round the walls' tops. */
 function addFeltRoof(m: KitMeshData, hx: number, hz: number, height: number, seed: number, runOn = NO_RUN_ON) {
@@ -500,8 +501,16 @@ export function buildWorkshop(plan: WorkshopPlan, runOn = NO_RUN_ON): KitPiece {
     plan.vents.back.forEach((vent, k) => vent && addVent(ctx, f, end + (k + 0.5) * BAY));
     addHopperPipe(ctx, f, plan.pipe > 0 ? size.x - 0.3 : 0.3, top);
   }
+  // Each end: one window three quarters of the way from the back to the
+  // front, unless a neighbour stands against it. The left end's wall runs
+  // from the back (u 0), the right end's from the front; the front's run-on
+  // starts at the left end, the back's at the right.
+  const against = { left: runOn.front[0] || runOn.back[1], right: runOn.front[1] || runOn.back[0] };
   for (const side of ["left", "right"] as const) {
-    grid(meshes.mineral, frames[side], size.z, top, [], [0.4, top - 0.35], stucco, shade);
+    const f = frames[side];
+    const holes = against[side] ? [] : [windowAt(side === "left" ? 0.75 * size.z : 0.25 * size.z)];
+    grid(meshes.mineral, f, size.z, top, holes, [0.4, top - 0.35], stucco, shade);
+    holes.forEach((rect) => addWindow(ctx, f, rect, color, seed, rooms()));
   }
   addFeltRoof(meshes.mineral, hx, hz, size.y, seed, runOn);
   shadowBox(standIn, hx, hz, 0, size.y);

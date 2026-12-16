@@ -260,22 +260,25 @@ type Range = { readonly min: number; readonly max: number };
  * this many triangles, each counted by its estimate below.
  */
 export const COURSE_BUILDING_KIT_TRIANGLE_LIMIT = 225_000;
-/** The costliest modelled display crate's triangles, and its block's two. */
+/**
+ * The costliest modelled display crate's triangles, and its block's two:
+ * a crate of each produce a stall shows (KIT_PRODUCE).
+ */
 const STALL_DISPLAY_CRATE =
   Math.max(
-    ...Object.entries(COURSE_MODELS)
-      .filter(([model]) => model.startsWith("crate-"))
-      .map(([, { triangles }]) => triangles),
+    ...(["crate-red-apples", "crate-pears", "crate-jars", "crate-green-apples", "crate-bottles"] as const).map(
+      (model) => COURSE_MODELS[model].triangles,
+    ),
   ) + 2;
 /**
  * A kit piece's triangles in the main view at most, from its kind, box,
  * and ID: a house row by its houses and roof, and a stall by its frame
  * and the goods beneath its counter, each from its plan (which its ID
- * seeds); a workshop by its bays; a hall's roof by its bay lines; a
- * lean-to by its length; a turret and a yard wall whole; an arch house by
- * the houses either side of its passage. Each bounds the piece's costliest
- * plan at its size, or a row's or stall's own plan however its other
- * choices fall (tests/course-building-kit.spec.ts).
+ * seeds); a workshop by its bays and end windows; a hall's roof by its
+ * bay lines; a lean-to by its length; a turret and a yard wall whole; an
+ * arch house by the houses either side of its passage. Each bounds the
+ * piece's costliest plan at its size, or a row's or stall's own plan
+ * however its other choices fall (tests/course-building-kit.spec.ts).
  */
 export function estimateCourseBuildingKitTriangles(
   kit: CourseBuildingKit,
@@ -301,7 +304,8 @@ export function estimateCourseBuildingKitTriangles(
       return houses + 68 * pipes + 64 * (plan.houses.length - 1) + 124 + 8 * houseRowRoof(size.z).rows + 24 * gableWindows;
     }
     case "workshop":
-      return 240 + 140 * Math.ceil(size.x / 2.4);
+      // Its bays, and a window in each end wall.
+      return 280 + 140 * Math.ceil(size.x / 2.4);
     case "hall":
       // Its beams, and three knee braces at each post of its long sides.
       return 60 + 80 * Math.ceil(size.x / 2.4) + 8 * Math.ceil(size.z / 2.4);

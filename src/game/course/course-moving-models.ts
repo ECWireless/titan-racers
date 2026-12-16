@@ -14,6 +14,7 @@ export const COURSE_MOVING_MODELS: Readonly<Record<string, CourseModel>> = {
   "loose.teapot": "crock-teapot",
   "loose.plates-2": "crock-plates-2",
   "loose.plates-3": "crock-plates-3",
+  "loose.skittle": "skittle",
 };
 
 /**

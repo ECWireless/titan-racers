@@ -79,6 +79,21 @@ export const COURSE_MODELS = {
   "roof-bed": { size: { x: 5.2, y: 1.1, z: 2.6 }, standing: true, triangles: 1_792 },
   "roof-bed-empty": { size: { x: 5.2, y: 0.45, z: 2.6 }, standing: true, triangles: 260 },
   "stair-head": { size: { x: 3, y: 2.4, z: 2.6 }, standing: true, triangles: 262 },
+  "board-ramp": { size: { x: 4.2, y: 1.1, z: 5 }, standing: true, solid: false, triangles: 1_496 },
+  "crate-store": { size: { x: 6.4, y: 2.7, z: 5 }, standing: true, solid: false, triangles: 4_486 },
+  "fruit-cart": { size: { x: 2.9, y: 1.2, z: 1.2 }, standing: true, solid: false, triangles: 1_902 },
+  "juice-press": { size: { x: 1.3, y: 1.8, z: 0.9 }, standing: true, triangles: 1_222 },
+  barrel: { size: { x: 0.62, y: 0.92, z: 0.62 }, standing: true, solid: false, triangles: 266 },
+  "lug-stack": { size: { x: 0.8, y: 1.36, z: 0.36 }, standing: true, triangles: 396 },
+  "potting-bench": { size: { x: 1.8, y: 1.5, z: 0.6 }, standing: true, triangles: 1_282 },
+  hammock: { size: { x: 5.7, y: 1.65, z: 1 }, standing: true, solid: false, triangles: 490 },
+  "long-table": { size: { x: 4.8, y: 0.8, z: 1 }, standing: true, solid: false, triangles: 632 },
+  skittle: { size: { x: 0.1, y: 0.3, z: 0.1 }, standing: false, triangles: 90 },
+  birdbath: { size: { x: 0.66, y: 0.82, z: 0.66 }, standing: true, solid: false, triangles: 298 },
+  beehives: { size: { x: 2.4, y: 1.45, z: 0.7 }, standing: true, solid: false, triangles: 573 },
+  "flower-border-a": { size: { x: 3.5, y: 0.9, z: 0.7 }, standing: true, triangles: 1_992 },
+  "flower-border-b": { size: { x: 3.5, y: 0.9, z: 0.7 }, standing: true, triangles: 1_995 },
+  "daisy-drift": { size: { x: 2, y: 0.1, z: 2 }, standing: false, solid: false, triangles: 194 },
 } as const;
 
 export type CourseModel = keyof typeof COURSE_MODELS;

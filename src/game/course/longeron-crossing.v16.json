@@ -3339,7 +3339,7 @@
         }
       },
       "editable": true,
-      "id": "ground-8-6-1",
+      "id": "ground-8-6",
       "transform": {
         "position": {
           "x": 69,
@@ -3358,60 +3358,6 @@
           "x": 6,
           "y": 0.5,
           "z": 15
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "surface",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 3.5,
-          "y": 0.25,
-          "z": 7
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "drivable-surface",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.standard-course",
-          "version": 1
-        }
-      },
-      "editable": true,
-      "id": "ground-8-6-2",
-      "transform": {
-        "position": {
-          "x": 75.5,
-          "y": -0.25,
-          "z": 63
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "concrete",
-        "scale": {
-          "x": 7,
-          "y": 0.5,
-          "z": 14
         },
         "shape": "box"
       }
@@ -3574,60 +3520,6 @@
           "x": 13,
           "y": 0.5,
           "z": 2
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "surface",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 6.5,
-          "y": 0.25,
-          "z": 7
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "drivable-surface",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.standard-course",
-          "version": 1
-        }
-      },
-      "editable": true,
-      "id": "ground-9-6",
-      "transform": {
-        "position": {
-          "x": 85.5,
-          "y": -0.25,
-          "z": 63
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "concrete",
-        "scale": {
-          "x": 13,
-          "y": 0.5,
-          "z": 14
         },
         "shape": "box"
       }
@@ -3952,60 +3844,6 @@
           "x": 5,
           "y": 0.5,
           "z": 2
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "surface",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 6.5,
-          "y": 0.25,
-          "z": 7
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "drivable-surface",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.standard-course",
-          "version": 1
-        }
-      },
-      "editable": true,
-      "id": "ground-10-6",
-      "transform": {
-        "position": {
-          "x": 98.5,
-          "y": -0.25,
-          "z": 63
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "concrete",
-        "scale": {
-          "x": 13,
-          "y": 0.5,
-          "z": 14
         },
         "shape": "box"
       }
@@ -4556,114 +4394,6 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 1,
-          "y": 0.25,
-          "z": 7
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "drivable-surface",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.standard-course",
-          "version": 1
-        }
-      },
-      "editable": true,
-      "id": "ground-11-6-1",
-      "transform": {
-        "position": {
-          "x": 117,
-          "y": -0.25,
-          "z": 63
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "concrete",
-        "scale": {
-          "x": 2,
-          "y": 0.5,
-          "z": 14
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "surface",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 5.5,
-          "y": 0.25,
-          "z": 7
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "drivable-surface",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.standard-course",
-          "version": 1
-        }
-      },
-      "editable": true,
-      "id": "ground-11-6-2",
-      "transform": {
-        "position": {
-          "x": 110.5,
-          "y": -0.25,
-          "z": 63
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "concrete",
-        "scale": {
-          "x": 11,
-          "y": 0.5,
-          "z": 14
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "surface",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
           "x": 6.5,
           "y": 0.25,
           "z": 7.5
@@ -4990,7 +4720,7 @@
         "halfExtents": {
           "x": 5.5,
           "y": 0.25,
-          "z": 7.5
+          "z": 4.75
         },
         "offset": {
           "position": {
@@ -5018,7 +4748,7 @@
         "position": {
           "x": 125.5,
           "y": -0.25,
-          "z": 47.5
+          "z": 44.75
         },
         "rotation": {
           "x": 0,
@@ -5031,115 +4761,7 @@
         "scale": {
           "x": 11,
           "y": 0.5,
-          "z": 15
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "surface",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 5.5,
-          "y": 0.25,
-          "z": 7.5
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "drivable-surface",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.standard-course",
-          "version": 1
-        }
-      },
-      "editable": true,
-      "id": "ground-12-6-1",
-      "transform": {
-        "position": {
-          "x": 125.5,
-          "y": -0.25,
-          "z": 62.5
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "concrete",
-        "scale": {
-          "x": 11,
-          "y": 0.5,
-          "z": 15
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "surface",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 1,
-          "y": 0.25,
-          "z": 7
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "drivable-surface",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.standard-course",
-          "version": 1
-        }
-      },
-      "editable": true,
-      "id": "ground-12-6-2",
-      "transform": {
-        "position": {
-          "x": 119,
-          "y": -0.25,
-          "z": 63
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "concrete",
-        "scale": {
-          "x": 2,
-          "y": 0.5,
-          "z": 14
+          "z": 9.5
         },
         "shape": "box"
       }
@@ -5476,7 +5098,7 @@
         "halfExtents": {
           "x": 4,
           "y": 0.25,
-          "z": 7.5
+          "z": 4.75
         },
         "offset": {
           "position": {
@@ -5499,12 +5121,12 @@
         }
       },
       "editable": true,
-      "id": "ground-13-5-1",
+      "id": "ground-13-5",
       "transform": {
         "position": {
           "x": 135,
           "y": -0.25,
-          "z": 47.5
+          "z": 44.75
         },
         "rotation": {
           "x": 0,
@@ -5517,115 +5139,7 @@
         "scale": {
           "x": 8,
           "y": 0.5,
-          "z": 15
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "surface",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 2.5,
-          "y": 0.25,
-          "z": 2.75
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "drivable-surface",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.standard-course",
-          "version": 1
-        }
-      },
-      "editable": true,
-      "id": "ground-13-5-2",
-      "transform": {
-        "position": {
-          "x": 141.5,
-          "y": -0.25,
-          "z": 52.25
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "concrete",
-        "scale": {
-          "x": 5,
-          "y": 0.5,
-          "z": 5.5
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "surface",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 6.5,
-          "y": 0.25,
-          "z": 7.5
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "drivable-surface",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.standard-course",
-          "version": 1
-        }
-      },
-      "editable": true,
-      "id": "ground-13-6",
-      "transform": {
-        "position": {
-          "x": 137.5,
-          "y": -0.25,
-          "z": 62.5
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "concrete",
-        "scale": {
-          "x": 13,
-          "y": 0.5,
-          "z": 15
+          "z": 9.5
         },
         "shape": "box"
       }
@@ -5788,168 +5302,6 @@
           "x": 9.5,
           "y": 0.5,
           "z": 2.6
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "surface",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 0.45,
-          "y": 0.25,
-          "z": 0.5
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "drivable-surface",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.standard-course",
-          "version": 1
-        }
-      },
-      "editable": true,
-      "id": "ground-14-5-1",
-      "transform": {
-        "position": {
-          "x": 153.95,
-          "y": -0.25,
-          "z": 54.5
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "concrete",
-        "scale": {
-          "x": 0.9,
-          "y": 0.5,
-          "z": 1
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "surface",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 4.75,
-          "y": 0.25,
-          "z": 2.75
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "drivable-surface",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.standard-course",
-          "version": 1
-        }
-      },
-      "editable": true,
-      "id": "ground-14-5-2",
-      "transform": {
-        "position": {
-          "x": 148.75,
-          "y": -0.25,
-          "z": 52.25
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "concrete",
-        "scale": {
-          "x": 9.5,
-          "y": 0.5,
-          "z": 5.5
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "surface",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 5.2,
-          "y": 0.25,
-          "z": 7.5
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "drivable-surface",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.standard-course",
-          "version": 1
-        }
-      },
-      "editable": true,
-      "id": "ground-14-6",
-      "transform": {
-        "position": {
-          "x": 149.2,
-          "y": -0.25,
-          "z": 62.5
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "concrete",
-        "scale": {
-          "x": 10.4,
-          "y": 0.5,
-          "z": 15
         },
         "shape": "box"
       }
@@ -33358,6 +32710,36 @@
     },
     {
       "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "store-frame",
+      "label": "The crate shop's store",
+      "model": "crate-store",
+      "transform": {
+        "position": {
+          "x": 75.2,
+          "y": 1.35,
+          "z": 45.8
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 6.4,
+          "y": 2.7,
+          "z": 5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
       "category": "feature",
       "collision": {
         "friction": 0.7,
@@ -33388,7 +32770,7 @@
       },
       "editable": true,
       "id": "store-roof",
-      "label": "Timber store's tar roof",
+      "label": "The store's tar roof",
       "transform": {
         "position": {
           "x": 75.087506,
@@ -33444,6 +32826,7 @@
       "editable": true,
       "id": "store-post-1",
       "label": "Store post",
+      "part": true,
       "transform": {
         "position": {
           "x": 75.1,
@@ -33499,6 +32882,7 @@
       "editable": true,
       "id": "store-post-2",
       "label": "Store post",
+      "part": true,
       "transform": {
         "position": {
           "x": 75.1,
@@ -33554,6 +32938,7 @@
       "editable": true,
       "id": "store-post-3",
       "label": "Store post",
+      "part": true,
       "transform": {
         "position": {
           "x": 78.1,
@@ -33609,6 +32994,7 @@
       "editable": true,
       "id": "store-post-4",
       "label": "Store post",
+      "part": true,
       "transform": {
         "position": {
           "x": 78.1,
@@ -33662,8 +33048,9 @@
         }
       },
       "editable": true,
-      "id": "store-timber-1",
-      "label": "Sawn timber in the store",
+      "id": "store-stack-lugs",
+      "label": "New lugs in the store",
+      "part": true,
       "transform": {
         "position": {
           "x": 72.9,
@@ -33717,8 +33104,9 @@
         }
       },
       "editable": true,
-      "id": "store-timber-2",
-      "label": "Sawn timber in the store",
+      "id": "store-stack-barrels",
+      "label": "Juice barrels in the store",
+      "part": true,
       "transform": {
         "position": {
           "x": 74.4,
@@ -33772,8 +33160,9 @@
         }
       },
       "editable": true,
-      "id": "store-timber-3",
-      "label": "Sawn timber in the store",
+      "id": "store-stack-crate-boards",
+      "label": "Crate boards in stick in the store",
+      "part": true,
       "transform": {
         "position": {
           "x": 76,
@@ -33827,8 +33216,9 @@
         }
       },
       "editable": true,
-      "id": "store-timber-4",
-      "label": "Sawn timber in the store",
+      "id": "store-stack-crate-parts",
+      "label": "Crate parts in the store",
+      "part": true,
       "transform": {
         "position": {
           "x": 77.3,
@@ -33847,6 +33237,36 @@
           "x": 1,
           "y": 0.55,
           "z": 3.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "store-ramp",
+      "label": "Scaffold boards on trestles (the kids' ramp)",
+      "model": "board-ramp",
+      "transform": {
+        "position": {
+          "x": 80.05,
+          "y": 0.55,
+          "z": 45.8
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 4.2,
+          "y": 1.1,
+          "z": 5
         },
         "shape": "box"
       }
@@ -33884,6 +33304,7 @@
       "editable": true,
       "id": "store-boards",
       "label": "Scaffold boards leaned from the store roof to the ground (the kids' ramp)",
+      "part": true,
       "transform": {
         "position": {
           "x": 80.087275,
@@ -33938,7 +33359,8 @@
       },
       "editable": true,
       "id": "store-boards-trestle",
-      "label": "Builders' trestle under the boards",
+      "label": "Builders' trestles under the boards",
+      "part": true,
       "transform": {
         "position": {
           "x": 80.1,
@@ -34678,6 +34100,64 @@
     },
     {
       "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-path-flags",
+      "label": "Flagged path across the green",
+      "transform": {
+        "position": {
+          "x": 94,
+          "y": 0.002,
+          "z": 45.7
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "concrete",
+        "scale": {
+          "x": 44,
+          "y": 0.004,
+          "z": 2.4
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "row-forecourt-flags",
+      "label": "Flagged forecourts of the cottages",
+      "transform": {
+        "position": {
+          "x": 118,
+          "y": 0.002,
+          "z": 29.3
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "concrete",
+        "scale": {
+          "x": 4,
+          "y": 0.004,
+          "z": 40.4
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
       "category": "obstacle",
       "collision": {
         "friction": 0.7,
@@ -34708,6 +34188,7 @@
       },
       "editable": true,
       "id": "green-garden-wall",
+      "kit": "yard-wall",
       "label": "Garden wall",
       "transform": {
         "position": {
@@ -34777,7 +34258,7 @@
         }
       },
       "visual": {
-        "material": "verge",
+        "material": "hedge",
         "scale": {
           "x": 40.2,
           "y": 1,
@@ -34832,7 +34313,7 @@
         }
       },
       "visual": {
-        "material": "verge",
+        "material": "hedge",
         "scale": {
           "x": 48,
           "y": 1,
@@ -34887,7 +34368,7 @@
         }
       },
       "visual": {
-        "material": "verge",
+        "material": "hedge",
         "scale": {
           "x": 0.6,
           "y": 1,
@@ -35184,6 +34665,375 @@
     },
     {
       "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "green-tree-4",
+      "park": "ornamental-tree",
+      "transform": {
+        "position": {
+          "x": 84.5,
+          "y": 2.4,
+          "z": 40
+        },
+        "rotation": {
+          "x": 0,
+          "y": 332,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 3.8,
+          "y": 4.8,
+          "z": 3.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "green-tree-5",
+      "park": "ornamental-tree",
+      "transform": {
+        "position": {
+          "x": 96,
+          "y": 2.4,
+          "z": 39.6
+        },
+        "rotation": {
+          "x": 0,
+          "y": 69,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 3.8,
+          "y": 4.8,
+          "z": 3.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "green-tree-6",
+      "park": "ornamental-tree",
+      "transform": {
+        "position": {
+          "x": 108.6,
+          "y": 2.4,
+          "z": 53.6
+        },
+        "rotation": {
+          "x": 0,
+          "y": 166,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 3.8,
+          "y": 4.8,
+          "z": 3.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "green-beech-1",
+      "park": "shade-tree",
+      "transform": {
+        "position": {
+          "x": 93.5,
+          "y": 5.25,
+          "z": 52.3
+        },
+        "rotation": {
+          "x": 0,
+          "y": 160,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 7.8,
+          "y": 10.5,
+          "z": 7.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "green-beech-2",
+      "park": "shade-tree",
+      "transform": {
+        "position": {
+          "x": 98.6,
+          "y": 5.25,
+          "z": 52.3
+        },
+        "rotation": {
+          "x": 0,
+          "y": 285,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 7.8,
+          "y": 10.5,
+          "z": 7.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.21,
+          "y": 1.5,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-picking-ladder",
+      "label": "Picking ladder",
+      "model": "ladder",
+      "transform": {
+        "position": {
+          "x": 85.060068,
+          "y": 1.46183,
+          "z": 40
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 15
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.42,
+          "y": 3,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.21,
+          "y": 0.21,
+          "z": 0.2
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-picking-sack-apples",
+      "label": "Sack of apples",
+      "model": "sack-apples",
+      "transform": {
+        "position": {
+          "x": 85.9,
+          "y": 0.21,
+          "z": 40.8
+        },
+        "rotation": {
+          "x": 0,
+          "y": 20,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.42,
+          "y": 0.42,
+          "z": 0.4
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.21,
+          "y": 0.25,
+          "z": 0.2
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-picking-sack-tied",
+      "label": "Sack, tied",
+      "model": "sack-tied",
+      "transform": {
+        "position": {
+          "x": 86.3,
+          "y": 0.25,
+          "z": 40.3
+        },
+        "rotation": {
+          "x": 0,
+          "y": -35,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.42,
+          "y": 0.5,
+          "z": 0.4
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.3,
+          "y": 0.275,
+          "z": 0.65
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-wheelbarrow",
+      "label": "Wheelbarrow",
+      "model": "wheelbarrow",
+      "transform": {
+        "position": {
+          "x": 74.2,
+          "y": 0.275,
+          "z": 40.9
+        },
+        "rotation": {
+          "x": 0,
+          "y": 40,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.6,
+          "y": 0.55,
+          "z": 1.3
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
       "category": "marker",
       "collision": null,
       "editable": true,
@@ -35192,7 +35042,7 @@
       "transform": {
         "position": {
           "x": 89.5,
-          "y": 0.002,
+          "y": 0.006,
           "z": 45.7
         },
         "rotation": {
@@ -35221,7 +35071,7 @@
       "transform": {
         "position": {
           "x": 89.846791,
-          "y": 0.002,
+          "y": 0.006,
           "z": 45.571442
         },
         "rotation": {
@@ -35250,7 +35100,7 @@
       "transform": {
         "position": {
           "x": 89.846791,
-          "y": 0.002,
+          "y": 0.006,
           "z": 45.828558
         },
         "rotation": {
@@ -35279,7 +35129,7 @@
       "transform": {
         "position": {
           "x": 99.5,
-          "y": 0.002,
+          "y": 0.006,
           "z": 45.7
         },
         "rotation": {
@@ -35308,7 +35158,7 @@
       "transform": {
         "position": {
           "x": 99.846791,
-          "y": 0.002,
+          "y": 0.006,
           "z": 45.571442
         },
         "rotation": {
@@ -35337,7 +35187,7 @@
       "transform": {
         "position": {
           "x": 99.846791,
-          "y": 0.002,
+          "y": 0.006,
           "z": 45.828558
         },
         "rotation": {
@@ -35366,7 +35216,7 @@
       "transform": {
         "position": {
           "x": 107.5,
-          "y": 0.002,
+          "y": 0.006,
           "z": 45.7
         },
         "rotation": {
@@ -35395,7 +35245,7 @@
       "transform": {
         "position": {
           "x": 107.846791,
-          "y": 0.002,
+          "y": 0.006,
           "z": 45.571442
         },
         "rotation": {
@@ -35424,7 +35274,7 @@
       "transform": {
         "position": {
           "x": 107.846791,
-          "y": 0.002,
+          "y": 0.006,
           "z": 45.828558
         },
         "rotation": {
@@ -35476,6 +35326,7 @@
       "editable": true,
       "id": "green-crates",
       "label": "Apple crates",
+      "part": true,
       "transform": {
         "position": {
           "x": 116,
@@ -35494,6 +35345,4324 @@
           "x": 8,
           "y": 0.3,
           "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-crates-lug-1",
+      "label": "Lug of apples",
+      "model": "lug-green-apples",
+      "transform": {
+        "position": {
+          "x": 112.4,
+          "y": 0.17,
+          "z": 37.32
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-crates-lug-2",
+      "label": "Lug of apples",
+      "model": "lug-red-apples",
+      "transform": {
+        "position": {
+          "x": 113.2,
+          "y": 0.17,
+          "z": 37.32
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-crates-lug-3",
+      "label": "Lug of apples",
+      "model": "lug-russets",
+      "transform": {
+        "position": {
+          "x": 114,
+          "y": 0.17,
+          "z": 37.32
+        },
+        "rotation": {
+          "x": 0,
+          "y": 180,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-crates-lug-4",
+      "label": "Lug of apples",
+      "model": "lug-green-apples",
+      "transform": {
+        "position": {
+          "x": 114.8,
+          "y": 0.17,
+          "z": 37.32
+        },
+        "rotation": {
+          "x": 0,
+          "y": 180,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-crates-lug-5",
+      "label": "Lug of apples",
+      "model": "lug-red-apples",
+      "transform": {
+        "position": {
+          "x": 115.6,
+          "y": 0.17,
+          "z": 37.32
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-crates-lug-6",
+      "label": "Lug of apples",
+      "model": "lug-green-apples",
+      "transform": {
+        "position": {
+          "x": 116.4,
+          "y": 0.17,
+          "z": 37.32
+        },
+        "rotation": {
+          "x": 0,
+          "y": 180,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-crates-lug-7",
+      "label": "Lug of apples",
+      "model": "lug-red-apples",
+      "transform": {
+        "position": {
+          "x": 117.2,
+          "y": 0.17,
+          "z": 37.32
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-crates-lug-8",
+      "label": "Lug of apples",
+      "model": "lug-russets",
+      "transform": {
+        "position": {
+          "x": 118,
+          "y": 0.17,
+          "z": 37.32
+        },
+        "rotation": {
+          "x": 0,
+          "y": 180,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-crates-lug-9",
+      "label": "Lug of apples",
+      "model": "lug-red-apples",
+      "transform": {
+        "position": {
+          "x": 118.8,
+          "y": 0.17,
+          "z": 37.32
+        },
+        "rotation": {
+          "x": 0,
+          "y": 180,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-crates-lug-10",
+      "label": "Lug of apples",
+      "model": "lug-green-apples",
+      "transform": {
+        "position": {
+          "x": 119.6,
+          "y": 0.17,
+          "z": 37.32
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 0.34,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.26,
+          "y": 0.15,
+          "z": 0.18
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-apple-crates-1",
+      "label": "Apple crate",
+      "model": "apple-crate",
+      "transform": {
+        "position": {
+          "x": 72.45,
+          "y": 0.15,
+          "z": 55.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 8,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.52,
+          "y": 0.3,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.26,
+          "y": 0.15,
+          "z": 0.18
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-apple-crates-2",
+      "label": "Apple crate",
+      "model": "apple-crate",
+      "transform": {
+        "position": {
+          "x": 73.2,
+          "y": 0.15,
+          "z": 55.3
+        },
+        "rotation": {
+          "x": 0,
+          "y": -6,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.52,
+          "y": 0.3,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.4,
+          "y": 0.68,
+          "z": 0.18
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-lug-stack-1",
+      "label": "Stack of new lugs",
+      "model": "lug-stack",
+      "transform": {
+        "position": {
+          "x": 72.23,
+          "y": 0.68,
+          "z": 49.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 1.36,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.4,
+          "y": 0.68,
+          "z": 0.18
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-lug-stack-2",
+      "label": "Stack of new lugs",
+      "model": "lug-stack",
+      "transform": {
+        "position": {
+          "x": 72.23,
+          "y": 0.68,
+          "z": 50.25
+        },
+        "rotation": {
+          "x": 0,
+          "y": -90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 1.36,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.4,
+          "y": 0.68,
+          "z": 0.18
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-lug-stack-3",
+      "label": "Stack of new lugs",
+      "model": "lug-stack",
+      "transform": {
+        "position": {
+          "x": 72.23,
+          "y": 0.68,
+          "z": 51.1
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 1.36,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.4,
+          "y": 0.68,
+          "z": 0.18
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-lug-stack-4",
+      "label": "Stack of new lugs",
+      "model": "lug-stack",
+      "transform": {
+        "position": {
+          "x": 72.77,
+          "y": 0.68,
+          "z": 49.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 98,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 1.36,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-fruit-cart",
+      "label": "Fruit cart",
+      "model": "fruit-cart",
+      "transform": {
+        "position": {
+          "x": 75.8,
+          "y": 0.6,
+          "z": 53.6
+        },
+        "rotation": {
+          "x": 0,
+          "y": -70,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2.9,
+          "y": 1.2,
+          "z": 1.2
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.45,
+          "y": 0.45,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-fruit-cart-wheel-1",
+      "label": "Fruit cart: wheel",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 76.06802,
+          "y": 0.45,
+          "z": 52.757524
+        },
+        "rotation": {
+          "x": 0,
+          "y": -70,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.9,
+          "y": 0.9,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.45,
+          "y": 0.45,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-fruit-cart-wheel-2",
+      "label": "Fruit cart: wheel",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 75.053152,
+          "y": 0.45,
+          "z": 53.126906
+        },
+        "rotation": {
+          "x": 0,
+          "y": -70,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.9,
+          "y": 0.9,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.225,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-fruit-cart-leg-1",
+      "label": "Fruit cart: prop leg",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 76.15539,
+          "y": 0.225,
+          "z": 53.523857
+        },
+        "rotation": {
+          "x": 0,
+          "y": -70,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.1,
+          "y": 0.45,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.225,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-fruit-cart-leg-2",
+      "label": "Fruit cart: prop leg",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 75.478812,
+          "y": 0.225,
+          "z": 53.770112
+        },
+        "rotation": {
+          "x": 0,
+          "y": -70,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.1,
+          "y": 0.45,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.8,
+          "y": 0.175,
+          "z": 0.48
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-fruit-cart-bed",
+      "label": "Fruit cart: its bed",
+      "overhead": true,
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 75.577687,
+          "y": 0.625,
+          "z": 52.9892
+        },
+        "rotation": {
+          "x": 0,
+          "y": -70,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 1.6,
+          "y": 0.35,
+          "z": 0.96
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.65,
+          "y": 0.9,
+          "z": 0.45
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-juice-press",
+      "label": "Apple press",
+      "model": "juice-press",
+      "transform": {
+        "position": {
+          "x": 77.6,
+          "y": 0.9,
+          "z": 50.6
+        },
+        "rotation": {
+          "x": 0,
+          "y": 67.5,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.3,
+          "y": 1.8,
+          "z": 0.9
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-barrel-1",
+      "label": "Juice barrel",
+      "model": "barrel",
+      "transform": {
+        "position": {
+          "x": 79.2,
+          "y": 0.46,
+          "z": 50.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 15,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.62,
+          "y": 0.92,
+          "z": 0.62
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "axis": 1,
+        "friction": 0.7,
+        "height": 0.9,
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "radius": 0.28,
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "cylinder",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-barrel-1-staves",
+      "label": "Juice barrel",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 79.2,
+          "y": 0.45,
+          "z": 50.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.56,
+          "y": 0.9,
+          "z": 0.56
+        },
+        "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-barrel-2",
+      "label": "Juice barrel",
+      "model": "barrel",
+      "transform": {
+        "position": {
+          "x": 79.5,
+          "y": 0.46,
+          "z": 51.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 140,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.62,
+          "y": 0.92,
+          "z": 0.62
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "axis": 1,
+        "friction": 0.7,
+        "height": 0.9,
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "radius": 0.28,
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "cylinder",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-barrel-2-staves",
+      "label": "Juice barrel",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 79.5,
+          "y": 0.45,
+          "z": 51.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.56,
+          "y": 0.9,
+          "z": 0.56
+        },
+        "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-barrel-3",
+      "label": "Juice barrel",
+      "model": "barrel",
+      "transform": {
+        "position": {
+          "x": 78.6,
+          "y": 0.46,
+          "z": 52.3
+        },
+        "rotation": {
+          "x": 0,
+          "y": 255,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.62,
+          "y": 0.92,
+          "z": 0.62
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "axis": 1,
+        "friction": 0.7,
+        "height": 0.9,
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "radius": 0.28,
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "cylinder",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-barrel-3-staves",
+      "label": "Juice barrel",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 78.6,
+          "y": 0.45,
+          "z": 52.3
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.56,
+          "y": 0.9,
+          "z": 0.56
+        },
+        "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.9,
+          "y": 0.75,
+          "z": 0.3
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-potting-bench",
+      "label": "Potting bench",
+      "model": "potting-bench",
+      "transform": {
+        "position": {
+          "x": 72.32,
+          "y": 0.75,
+          "z": 39.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.8,
+          "y": 1.5,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-geraniums-1",
+      "label": "Geraniums in a pot",
+      "model": "pot-geraniums",
+      "transform": {
+        "position": {
+          "x": 72.6,
+          "y": 0.31,
+          "z": 40.9
+        },
+        "rotation": {
+          "x": 0,
+          "y": 40,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.5,
+          "y": 0.62,
+          "z": 0.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "axis": 1,
+        "friction": 0.7,
+        "height": 0.3,
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "radius": 0.17,
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "cylinder",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-geraniums-1-pot",
+      "label": "Geraniums in a pot",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 72.6,
+          "y": 0.15,
+          "z": 40.9
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.34,
+          "y": 0.3,
+          "z": 0.34
+        },
+        "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-geraniums-2",
+      "label": "Geraniums in a pot",
+      "model": "pot-geraniums",
+      "transform": {
+        "position": {
+          "x": 73.2,
+          "y": 0.31,
+          "z": 38.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 200,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.5,
+          "y": 0.62,
+          "z": 0.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "axis": 1,
+        "friction": 0.7,
+        "height": 0.3,
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "radius": 0.17,
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "cylinder",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-geraniums-2-pot",
+      "label": "Geraniums in a pot",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 73.2,
+          "y": 0.15,
+          "z": 38.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.34,
+          "y": 0.3,
+          "z": 0.34
+        },
+        "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-hammock",
+      "label": "Hammock",
+      "model": "hammock",
+      "transform": {
+        "position": {
+          "x": 96.05,
+          "y": 0.825,
+          "z": 52.3
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 5.7,
+          "y": 1.65,
+          "z": 1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-long-table",
+      "label": "Long table",
+      "model": "long-table",
+      "transform": {
+        "position": {
+          "x": 105,
+          "y": 0.4,
+          "z": 51.45
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 4.8,
+          "y": 0.8,
+          "z": 1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 2.4,
+          "y": 0.03,
+          "z": 0.45
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-long-table-top",
+      "label": "Long table: its top, high enough to drive under",
+      "overhead": true,
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 105,
+          "y": 0.73,
+          "z": 51.45
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 4.8,
+          "y": 0.06,
+          "z": 0.9
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.35,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-long-table-leg-1",
+      "label": "Long table: leg",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 102.8,
+          "y": 0.35,
+          "z": 51.08
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.1,
+          "y": 0.7,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.35,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-long-table-leg-2",
+      "label": "Long table: leg",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 102.8,
+          "y": 0.35,
+          "z": 51.82
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.1,
+          "y": 0.7,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.35,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-long-table-leg-3",
+      "label": "Long table: leg",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 105,
+          "y": 0.35,
+          "z": 51.08
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.1,
+          "y": 0.7,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.35,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-long-table-leg-4",
+      "label": "Long table: leg",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 105,
+          "y": 0.35,
+          "z": 51.82
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.1,
+          "y": 0.7,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.35,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-long-table-leg-5",
+      "label": "Long table: leg",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 107.2,
+          "y": 0.35,
+          "z": 51.08
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.1,
+          "y": 0.7,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.35,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-long-table-leg-6",
+      "label": "Long table: leg",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 107.2,
+          "y": 0.35,
+          "z": 51.82
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.1,
+          "y": 0.7,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-table-bench-1",
+      "label": "Bench",
+      "model": "bench",
+      "transform": {
+        "position": {
+          "x": 103.8,
+          "y": 0.225,
+          "z": 50.55
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.8,
+          "y": 0.45,
+          "z": 0.3
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.9,
+          "y": 0.05,
+          "z": 0.15
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-table-bench-1-seat",
+      "label": "Bench seat, high enough to drive under",
+      "overhead": true,
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 103.8,
+          "y": 0.4,
+          "z": 50.55
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 1.8,
+          "y": 0.1,
+          "z": 0.3
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.175,
+          "z": 0.15
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-table-bench-1-leg-1",
+      "label": "Bench leg",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 102.95,
+          "y": 0.175,
+          "z": 50.55
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.1,
+          "y": 0.35,
+          "z": 0.3
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.175,
+          "z": 0.15
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-table-bench-1-leg-2",
+      "label": "Bench leg",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 104.65,
+          "y": 0.175,
+          "z": 50.55
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.1,
+          "y": 0.35,
+          "z": 0.3
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-table-bench-2",
+      "label": "Bench",
+      "model": "bench",
+      "transform": {
+        "position": {
+          "x": 106.2,
+          "y": 0.225,
+          "z": 50.55
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.8,
+          "y": 0.45,
+          "z": 0.3
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.9,
+          "y": 0.05,
+          "z": 0.15
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-table-bench-2-seat",
+      "label": "Bench seat, high enough to drive under",
+      "overhead": true,
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 106.2,
+          "y": 0.4,
+          "z": 50.55
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 1.8,
+          "y": 0.1,
+          "z": 0.3
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.175,
+          "z": 0.15
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-table-bench-2-leg-1",
+      "label": "Bench leg",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 105.35,
+          "y": 0.175,
+          "z": 50.55
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.1,
+          "y": 0.35,
+          "z": 0.3
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.175,
+          "z": 0.15
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-table-bench-2-leg-2",
+      "label": "Bench leg",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 107.05,
+          "y": 0.175,
+          "z": 50.55
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.1,
+          "y": 0.35,
+          "z": 0.3
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-table-bench-3",
+      "label": "Bench",
+      "model": "bench",
+      "transform": {
+        "position": {
+          "x": 103.8,
+          "y": 0.225,
+          "z": 52.35
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.8,
+          "y": 0.45,
+          "z": 0.3
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.9,
+          "y": 0.05,
+          "z": 0.15
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-table-bench-3-seat",
+      "label": "Bench seat, high enough to drive under",
+      "overhead": true,
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 103.8,
+          "y": 0.4,
+          "z": 52.35
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 1.8,
+          "y": 0.1,
+          "z": 0.3
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.175,
+          "z": 0.15
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-table-bench-3-leg-1",
+      "label": "Bench leg",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 102.95,
+          "y": 0.175,
+          "z": 52.35
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.1,
+          "y": 0.35,
+          "z": 0.3
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.175,
+          "z": 0.15
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-table-bench-3-leg-2",
+      "label": "Bench leg",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 104.65,
+          "y": 0.175,
+          "z": 52.35
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.1,
+          "y": 0.35,
+          "z": 0.3
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-table-bench-4",
+      "label": "Bench",
+      "model": "bench",
+      "transform": {
+        "position": {
+          "x": 106.2,
+          "y": 0.225,
+          "z": 52.35
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.8,
+          "y": 0.45,
+          "z": 0.3
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.9,
+          "y": 0.05,
+          "z": 0.15
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-table-bench-4-seat",
+      "label": "Bench seat, high enough to drive under",
+      "overhead": true,
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 106.2,
+          "y": 0.4,
+          "z": 52.35
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 1.8,
+          "y": 0.1,
+          "z": 0.3
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.175,
+          "z": 0.15
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-table-bench-4-leg-1",
+      "label": "Bench leg",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 105.35,
+          "y": 0.175,
+          "z": 52.35
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.1,
+          "y": 0.35,
+          "z": 0.3
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.175,
+          "z": 0.15
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-table-bench-4-leg-2",
+      "label": "Bench leg",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 107.05,
+          "y": 0.175,
+          "z": 52.35
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.1,
+          "y": 0.35,
+          "z": 0.3
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.075,
+          "y": 0.14,
+          "z": 0.075
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-table-crockery-1",
+      "label": "Left on the table: jug",
+      "model": "crock-jug",
+      "transform": {
+        "position": {
+          "x": 104.3,
+          "y": 0.9,
+          "z": 51.3
+        },
+        "rotation": {
+          "x": 0,
+          "y": 30,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.15,
+          "y": 0.28,
+          "z": 0.15
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.04,
+          "y": 0.045,
+          "z": 0.04
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-table-crockery-2",
+      "label": "Left on the table: cup",
+      "model": "crock-cup",
+      "transform": {
+        "position": {
+          "x": 104.62,
+          "y": 0.805,
+          "z": 51.66
+        },
+        "rotation": {
+          "x": 0,
+          "y": 80,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.08,
+          "y": 0.09,
+          "z": 0.08
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.13,
+          "y": 0.05,
+          "z": 0.13
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-table-crockery-3",
+      "label": "Left on the table: bowl",
+      "model": "crock-bowl",
+      "transform": {
+        "position": {
+          "x": 104.98,
+          "y": 0.81,
+          "z": 51.52
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.26,
+          "y": 0.1,
+          "z": 0.26
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.04,
+          "y": 0.045,
+          "z": 0.04
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-table-crockery-4",
+      "label": "Left on the table: cup",
+      "model": "crock-cup",
+      "transform": {
+        "position": {
+          "x": 105.36,
+          "y": 0.805,
+          "z": 51.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 200,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.08,
+          "y": 0.09,
+          "z": 0.08
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.13,
+          "y": 0.03,
+          "z": 0.13
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-table-crockery-5",
+      "label": "Left on the table: three plates",
+      "model": "crock-plates-3",
+      "transform": {
+        "position": {
+          "x": 105.78,
+          "y": 0.79,
+          "z": 51.27
+        },
+        "rotation": {
+          "x": 0,
+          "y": 12,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.26,
+          "y": 0.06,
+          "z": 0.26
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.04,
+          "y": 0.045,
+          "z": 0.04
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-table-crockery-6",
+      "label": "Left on the table: cup",
+      "model": "crock-cup",
+      "transform": {
+        "position": {
+          "x": 105.93,
+          "y": 0.805,
+          "z": 51.69
+        },
+        "rotation": {
+          "x": 0,
+          "y": 310,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.08,
+          "y": 0.09,
+          "z": 0.08
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-birdbath",
+      "label": "Birdbath",
+      "model": "birdbath",
+      "transform": {
+        "position": {
+          "x": 87.5,
+          "y": 0.41,
+          "z": 52
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.66,
+          "y": 0.82,
+          "z": 0.66
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "axis": 1,
+        "friction": 0.7,
+        "height": 0.68,
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "radius": 0.16,
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "cylinder",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-birdbath-stem",
+      "label": "Birdbath",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 87.5,
+          "y": 0.34,
+          "z": 52
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.32,
+          "y": 0.68,
+          "z": 0.32
+        },
+        "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.15,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-skittle-1",
+      "label": "Skittle",
+      "loose": {
+        "id": "loose.skittle",
+        "version": 1
+      },
+      "transform": {
+        "position": {
+          "x": 106.075736,
+          "y": 0.15,
+          "z": 40.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.1,
+          "y": 0.3,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.15,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-skittle-2",
+      "label": "Skittle",
+      "loose": {
+        "id": "loose.skittle",
+        "version": 1
+      },
+      "transform": {
+        "position": {
+          "x": 106.287868,
+          "y": 0.15,
+          "z": 39.987868
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.1,
+          "y": 0.3,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.15,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-skittle-3",
+      "label": "Skittle",
+      "loose": {
+        "id": "loose.skittle",
+        "version": 1
+      },
+      "transform": {
+        "position": {
+          "x": 106.5,
+          "y": 0.15,
+          "z": 39.775736
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.1,
+          "y": 0.3,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.15,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-skittle-4",
+      "label": "Skittle",
+      "loose": {
+        "id": "loose.skittle",
+        "version": 1
+      },
+      "transform": {
+        "position": {
+          "x": 106.287868,
+          "y": 0.15,
+          "z": 40.412132
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.1,
+          "y": 0.3,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.15,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-skittle-5",
+      "label": "Skittle",
+      "loose": {
+        "id": "loose.skittle",
+        "version": 1
+      },
+      "transform": {
+        "position": {
+          "x": 106.5,
+          "y": 0.15,
+          "z": 40.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.1,
+          "y": 0.3,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.15,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-skittle-6",
+      "label": "Skittle",
+      "loose": {
+        "id": "loose.skittle",
+        "version": 1
+      },
+      "transform": {
+        "position": {
+          "x": 106.712132,
+          "y": 0.15,
+          "z": 39.987868
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.1,
+          "y": 0.3,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.15,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-skittle-7",
+      "label": "Skittle",
+      "loose": {
+        "id": "loose.skittle",
+        "version": 1
+      },
+      "transform": {
+        "position": {
+          "x": 106.5,
+          "y": 0.15,
+          "z": 40.624264
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.1,
+          "y": 0.3,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.15,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-skittle-8",
+      "label": "Skittle",
+      "loose": {
+        "id": "loose.skittle",
+        "version": 1
+      },
+      "transform": {
+        "position": {
+          "x": 106.712132,
+          "y": 0.15,
+          "z": 40.412132
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.1,
+          "y": 0.3,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.15,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-skittle-9",
+      "label": "Skittle",
+      "loose": {
+        "id": "loose.skittle",
+        "version": 1
+      },
+      "transform": {
+        "position": {
+          "x": 106.924264,
+          "y": 0.15,
+          "z": 40.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.1,
+          "y": 0.3,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "radius": 0.06,
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "sphere",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-skittle-ball",
+      "label": "Skittle ball",
+      "loose": {
+        "id": "loose.skittle-ball",
+        "version": 1
+      },
+      "transform": {
+        "position": {
+          "x": 102.575736,
+          "y": 0.06,
+          "z": 40.45
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "mulch",
+        "scale": {
+          "x": 0.12,
+          "y": 0.12,
+          "z": 0.12
+        },
+        "shape": "sphere"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 1.75,
+          "y": 0.45,
+          "z": 0.35
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-border-1",
+      "label": "Flower border",
+      "model": "flower-border-a",
+      "transform": {
+        "position": {
+          "x": 102.25,
+          "y": 0.45,
+          "z": 55.63
+        },
+        "rotation": {
+          "x": 0,
+          "y": 180,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 3.5,
+          "y": 0.9,
+          "z": 0.7
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 1.75,
+          "y": 0.45,
+          "z": 0.35
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-border-2",
+      "label": "Flower border",
+      "model": "flower-border-b",
+      "transform": {
+        "position": {
+          "x": 105.75,
+          "y": 0.45,
+          "z": 55.63
+        },
+        "rotation": {
+          "x": 0,
+          "y": 180,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 3.5,
+          "y": 0.9,
+          "z": 0.7
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 1.75,
+          "y": 0.45,
+          "z": 0.35
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-border-3",
+      "label": "Flower border",
+      "model": "flower-border-b",
+      "transform": {
+        "position": {
+          "x": 88.25,
+          "y": 0.45,
+          "z": 37.87
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 3.5,
+          "y": 0.9,
+          "z": 0.7
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 1.75,
+          "y": 0.45,
+          "z": 0.35
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "green-border-4",
+      "label": "Flower border",
+      "model": "flower-border-a",
+      "transform": {
+        "position": {
+          "x": 91.75,
+          "y": 0.45,
+          "z": 37.87
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 3.5,
+          "y": 0.9,
+          "z": 0.7
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-daisies-1",
+      "label": "Daisies in the grass",
+      "model": "daisy-drift",
+      "transform": {
+        "position": {
+          "x": 80,
+          "y": 0.05,
+          "z": 40.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 13,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2,
+          "y": 0.1,
+          "z": 2
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-daisies-2",
+      "label": "Daisies in the grass",
+      "model": "daisy-drift",
+      "transform": {
+        "position": {
+          "x": 88.5,
+          "y": 0.05,
+          "z": 42.6
+        },
+        "rotation": {
+          "x": 0,
+          "y": 80,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2,
+          "y": 0.1,
+          "z": 2
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-daisies-3",
+      "label": "Daisies in the grass",
+      "model": "daisy-drift",
+      "transform": {
+        "position": {
+          "x": 93,
+          "y": 0.05,
+          "z": 40.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 147,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2,
+          "y": 0.1,
+          "z": 2
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-daisies-4",
+      "label": "Daisies in the grass",
+      "model": "daisy-drift",
+      "transform": {
+        "position": {
+          "x": 101,
+          "y": 0.05,
+          "z": 42.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 214,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2,
+          "y": 0.1,
+          "z": 2
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-daisies-5",
+      "label": "Daisies in the grass",
+      "model": "daisy-drift",
+      "transform": {
+        "position": {
+          "x": 112.5,
+          "y": 0.05,
+          "z": 42.8
+        },
+        "rotation": {
+          "x": 0,
+          "y": 281,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2,
+          "y": 0.1,
+          "z": 2
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-daisies-6",
+      "label": "Daisies in the grass",
+      "model": "daisy-drift",
+      "transform": {
+        "position": {
+          "x": 81,
+          "y": 0.05,
+          "z": 54
+        },
+        "rotation": {
+          "x": 0,
+          "y": 348,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2,
+          "y": 0.1,
+          "z": 2
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-daisies-7",
+      "label": "Daisies in the grass",
+      "model": "daisy-drift",
+      "transform": {
+        "position": {
+          "x": 84,
+          "y": 0.05,
+          "z": 50.6
+        },
+        "rotation": {
+          "x": 0,
+          "y": 55,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2,
+          "y": 0.1,
+          "z": 2
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-daisies-8",
+      "label": "Daisies in the grass",
+      "model": "daisy-drift",
+      "transform": {
+        "position": {
+          "x": 90,
+          "y": 0.05,
+          "z": 54.6
+        },
+        "rotation": {
+          "x": 0,
+          "y": 122,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2,
+          "y": 0.1,
+          "z": 2
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-daisies-9",
+      "label": "Daisies in the grass",
+      "model": "daisy-drift",
+      "transform": {
+        "position": {
+          "x": 101.5,
+          "y": 0.05,
+          "z": 49.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 189,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2,
+          "y": 0.1,
+          "z": 2
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-daisies-10",
+      "label": "Daisies in the grass",
+      "model": "daisy-drift",
+      "transform": {
+        "position": {
+          "x": 110.5,
+          "y": 0.05,
+          "z": 50.6
+        },
+        "rotation": {
+          "x": 0,
+          "y": 256,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2,
+          "y": 0.1,
+          "z": 2
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-daisies-11",
+      "label": "Daisies in the grass",
+      "model": "daisy-drift",
+      "transform": {
+        "position": {
+          "x": 113.5,
+          "y": 0.05,
+          "z": 53.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 323,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2,
+          "y": 0.1,
+          "z": 2
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "green-daisies-12",
+      "label": "Daisies in the grass",
+      "model": "daisy-drift",
+      "transform": {
+        "position": {
+          "x": 110,
+          "y": 0.05,
+          "z": 48.7
+        },
+        "rotation": {
+          "x": 0,
+          "y": 30,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2,
+          "y": 0.1,
+          "z": 2
         },
         "shape": "box"
       }
@@ -35934,6 +40103,556 @@
           "x": 13,
           "y": 0.5,
           "z": 9.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "surface",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 6.866667,
+          "y": 0.25,
+          "z": 7
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.short-grass",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "orchard-grass-9",
+      "label": "Orchard grass",
+      "transform": {
+        "position": {
+          "x": 78.866667,
+          "y": -0.25,
+          "z": 63
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "lawn",
+        "scale": {
+          "x": 13.733333,
+          "y": 0.5,
+          "z": 14
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "surface",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 6.866667,
+          "y": 0.25,
+          "z": 7
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.short-grass",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "orchard-grass-10",
+      "label": "Orchard grass",
+      "transform": {
+        "position": {
+          "x": 92.6,
+          "y": -0.25,
+          "z": 63
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "lawn",
+        "scale": {
+          "x": 13.733333,
+          "y": 0.5,
+          "z": 14
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "surface",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 6.866667,
+          "y": 0.25,
+          "z": 7
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.short-grass",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "orchard-grass-11",
+      "label": "Orchard grass",
+      "transform": {
+        "position": {
+          "x": 106.333333,
+          "y": -0.25,
+          "z": 63
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "lawn",
+        "scale": {
+          "x": 13.733333,
+          "y": 0.5,
+          "z": 14
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "surface",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 6.866667,
+          "y": 0.25,
+          "z": 7
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.short-grass",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "orchard-grass-12",
+      "label": "Orchard grass",
+      "transform": {
+        "position": {
+          "x": 120.066667,
+          "y": -0.25,
+          "z": 63
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "lawn",
+        "scale": {
+          "x": 13.733333,
+          "y": 0.5,
+          "z": 14
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "surface",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 6.866667,
+          "y": 0.25,
+          "z": 7
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.short-grass",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "orchard-grass-13",
+      "label": "Orchard grass",
+      "transform": {
+        "position": {
+          "x": 133.8,
+          "y": -0.25,
+          "z": 63
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "lawn",
+        "scale": {
+          "x": 13.733333,
+          "y": 0.5,
+          "z": 14
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "surface",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 6.866667,
+          "y": 0.25,
+          "z": 7
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.short-grass",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "orchard-grass-14",
+      "label": "Orchard grass",
+      "transform": {
+        "position": {
+          "x": 147.533333,
+          "y": -0.25,
+          "z": 63
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "lawn",
+        "scale": {
+          "x": 13.733333,
+          "y": 0.5,
+          "z": 14
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "surface",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 5.583333,
+          "y": 0.25,
+          "z": 3.25
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.short-grass",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "orchard-grass-15",
+      "label": "Orchard grass",
+      "transform": {
+        "position": {
+          "x": 125.583333,
+          "y": -0.25,
+          "z": 52.75
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "lawn",
+        "scale": {
+          "x": 11.166667,
+          "y": 0.5,
+          "z": 6.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "surface",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 5.583333,
+          "y": 0.25,
+          "z": 3.25
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.short-grass",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "orchard-grass-16",
+      "label": "Orchard grass",
+      "transform": {
+        "position": {
+          "x": 136.75,
+          "y": -0.25,
+          "z": 52.75
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "lawn",
+        "scale": {
+          "x": 11.166667,
+          "y": 0.5,
+          "z": 6.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "surface",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 5.583333,
+          "y": 0.25,
+          "z": 3.25
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.short-grass",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "orchard-grass-17",
+      "label": "Orchard grass",
+      "transform": {
+        "position": {
+          "x": 147.916667,
+          "y": -0.25,
+          "z": 52.75
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "lawn",
+        "scale": {
+          "x": 11.166667,
+          "y": 0.5,
+          "z": 6.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "surface",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.45,
+          "y": 0.25,
+          "z": 1
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.short-grass",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "orchard-grass-18",
+      "label": "Orchard grass",
+      "transform": {
+        "position": {
+          "x": 153.95,
+          "y": -0.25,
+          "z": 55
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "lawn",
+        "scale": {
+          "x": 0.9,
+          "y": 0.5,
+          "z": 2
         },
         "shape": "box"
       }
@@ -37761,6 +42480,1066 @@
           "x": 3.8,
           "y": 4.8,
           "z": 3.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "orchard-south-tree-1",
+      "park": "ornamental-tree",
+      "transform": {
+        "position": {
+          "x": 76,
+          "y": 2.4,
+          "z": 60.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 3.8,
+          "y": 4.8,
+          "z": 3.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "orchard-south-tree-2",
+      "park": "ornamental-tree",
+      "transform": {
+        "position": {
+          "x": 80.5,
+          "y": 2.4,
+          "z": 65.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 120,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 3.8,
+          "y": 4.8,
+          "z": 3.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "orchard-south-tree-3",
+      "park": "ornamental-tree",
+      "transform": {
+        "position": {
+          "x": 85,
+          "y": 2.4,
+          "z": 60.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 94,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 3.8,
+          "y": 4.8,
+          "z": 3.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "orchard-south-tree-4",
+      "park": "ornamental-tree",
+      "transform": {
+        "position": {
+          "x": 89.5,
+          "y": 2.4,
+          "z": 65.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 214,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 3.8,
+          "y": 4.8,
+          "z": 3.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "orchard-south-tree-5",
+      "park": "ornamental-tree",
+      "transform": {
+        "position": {
+          "x": 94,
+          "y": 2.4,
+          "z": 60.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 188,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 3.8,
+          "y": 4.8,
+          "z": 3.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "orchard-south-tree-6",
+      "park": "ornamental-tree",
+      "transform": {
+        "position": {
+          "x": 98.5,
+          "y": 2.4,
+          "z": 65.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 308,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 3.8,
+          "y": 4.8,
+          "z": 3.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "orchard-south-tree-7",
+      "park": "ornamental-tree",
+      "transform": {
+        "position": {
+          "x": 103,
+          "y": 2.4,
+          "z": 60.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 282,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 3.8,
+          "y": 4.8,
+          "z": 3.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "orchard-south-tree-8",
+      "park": "ornamental-tree",
+      "transform": {
+        "position": {
+          "x": 107.5,
+          "y": 2.4,
+          "z": 65.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 42,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 3.8,
+          "y": 4.8,
+          "z": 3.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "orchard-south-tree-9",
+      "park": "ornamental-tree",
+      "transform": {
+        "position": {
+          "x": 112,
+          "y": 2.4,
+          "z": 60.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 16,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 3.8,
+          "y": 4.8,
+          "z": 3.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "orchard-south-tree-10",
+      "park": "ornamental-tree",
+      "transform": {
+        "position": {
+          "x": 116.5,
+          "y": 2.4,
+          "z": 65.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 136,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 3.8,
+          "y": 4.8,
+          "z": 3.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "orchard-south-tree-11",
+      "park": "ornamental-tree",
+      "transform": {
+        "position": {
+          "x": 121,
+          "y": 2.4,
+          "z": 60.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 110,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 3.8,
+          "y": 4.8,
+          "z": 3.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "orchard-south-tree-12",
+      "park": "ornamental-tree",
+      "transform": {
+        "position": {
+          "x": 125.5,
+          "y": 2.4,
+          "z": 65.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 230,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 3.8,
+          "y": 4.8,
+          "z": 3.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "orchard-south-tree-13",
+      "park": "ornamental-tree",
+      "transform": {
+        "position": {
+          "x": 130,
+          "y": 2.4,
+          "z": 60.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 204,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 3.8,
+          "y": 4.8,
+          "z": 3.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "orchard-south-tree-14",
+      "park": "ornamental-tree",
+      "transform": {
+        "position": {
+          "x": 134.5,
+          "y": 2.4,
+          "z": 65.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 324,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 3.8,
+          "y": 4.8,
+          "z": 3.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "orchard-south-tree-15",
+      "park": "ornamental-tree",
+      "transform": {
+        "position": {
+          "x": 139,
+          "y": 2.4,
+          "z": 60.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 298,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 3.8,
+          "y": 4.8,
+          "z": 3.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "orchard-south-tree-16",
+      "park": "ornamental-tree",
+      "transform": {
+        "position": {
+          "x": 143.5,
+          "y": 2.4,
+          "z": 65.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 58,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 3.8,
+          "y": 4.8,
+          "z": 3.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "orchard-south-tree-17",
+      "park": "ornamental-tree",
+      "transform": {
+        "position": {
+          "x": 148,
+          "y": 2.4,
+          "z": 60.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 32,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 3.8,
+          "y": 4.8,
+          "z": 3.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "orchard-south-tree-18",
+      "park": "ornamental-tree",
+      "transform": {
+        "position": {
+          "x": 127,
+          "y": 2.4,
+          "z": 53.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 152,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 3.8,
+          "y": 4.8,
+          "z": 3.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "orchard-south-tree-19",
+      "park": "ornamental-tree",
+      "transform": {
+        "position": {
+          "x": 136,
+          "y": 2.4,
+          "z": 53.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 126,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 3.8,
+          "y": 4.8,
+          "z": 3.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "orchard-south-tree-20",
+      "park": "ornamental-tree",
+      "transform": {
+        "position": {
+          "x": 145,
+          "y": 2.4,
+          "z": 53.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 246,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 3.8,
+          "y": 4.8,
+          "z": 3.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "orchard-beehives",
+      "label": "Beehives",
+      "model": "beehives",
+      "transform": {
+        "position": {
+          "x": 99.9,
+          "y": 0.725,
+          "z": 35.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2.4,
+          "y": 1.45,
+          "z": 0.7
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.2,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "orchard-beehives-leg-1",
+      "label": "Beehives' stand: leg",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 98.8,
+          "y": 0.2,
+          "z": 35.24
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.1,
+          "y": 0.4,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.2,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "orchard-beehives-leg-2",
+      "label": "Beehives' stand: leg",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 98.8,
+          "y": 0.2,
+          "z": 35.76
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.1,
+          "y": 0.4,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.2,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "orchard-beehives-leg-3",
+      "label": "Beehives' stand: leg",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 99.9,
+          "y": 0.2,
+          "z": 35.24
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.1,
+          "y": 0.4,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.2,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "orchard-beehives-leg-4",
+      "label": "Beehives' stand: leg",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 99.9,
+          "y": 0.2,
+          "z": 35.76
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.1,
+          "y": 0.4,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.2,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "orchard-beehives-leg-5",
+      "label": "Beehives' stand: leg",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 101,
+          "y": 0.2,
+          "z": 35.24
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.1,
+          "y": 0.4,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.2,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "orchard-beehives-leg-6",
+      "label": "Beehives' stand: leg",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 101,
+          "y": 0.2,
+          "z": 35.76
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.1,
+          "y": 0.4,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 1.2,
+          "y": 0.025,
+          "z": 0.3
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "orchard-beehives-deck",
+      "label": "Beehives' stand: its deck",
+      "overhead": true,
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 99.9,
+          "y": 0.425,
+          "z": 35.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 2.4,
+          "y": 0.05,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 1.15,
+          "y": 0.5,
+          "z": 0.3
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "orchard-beehives-hives",
+      "label": "Beehives",
+      "overhead": true,
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 99.9,
+          "y": 0.95,
+          "z": 35.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 2.3,
+          "y": 1,
+          "z": 0.6
         },
         "shape": "box"
       }

@@ -218,8 +218,11 @@ test.describe("race audio mapping", () => {
     for (const model of ["market-cross", "stone-trough"] as const) {
       expect(getObjectImpactMaterial({ model, visual: { material: "kerb" } })).toBe("concrete");
     }
-    for (const model of ["games-shed", "sorting-crates"] as const) {
+    for (const model of ["games-shed", "sorting-crates", "juice-press", "lug-stack", "potting-bench"] as const) {
       expect(getObjectImpactMaterial({ model, visual: { material: "kerb" } })).toBe("wood");
+    }
+    for (const model of ["flower-border-a", "flower-border-b"] as const) {
+      expect(getObjectImpactMaterial({ model, visual: { material: "kerb" } })).toBe("concrete");
     }
   });
 

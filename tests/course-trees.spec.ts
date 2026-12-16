@@ -163,18 +163,23 @@ test("covers a hedge's clipped faces and top with boughs by area, over its core"
     (area * 24) / HEDGE_SPRAYS_PER_BOUGH,
     -1,
   );
-  // Boughs keep to the box, but for a shoot's tip, and above the lawn.
+  // Boughs keep to the box, but for a shoot's tip, and for the tip of a
+  // bough hanging at its foot, which reaches up to 0.28 m into the lawn.
   let foot = 0;
   let head = 0;
+  let lowest = Infinity;
   for (let index = 0; index < leaves.positions.length; index += 3) {
     const [x, y, z] = leaves.positions.slice(index, index + 3) as [number, number, number];
     expect(Math.abs(x)).toBeLessThan(0.6 + 0.07);
     expect(Math.abs(z)).toBeLessThan(5 + 0.07);
-    expect(y).toBeGreaterThan(0);
+    expect(y).toBeGreaterThan(-0.28);
     expect(y).toBeLessThan(2.4 + 0.07);
     if (y < 0.5) foot = Math.max(foot, Math.abs(x));
     if (y > 2) head = Math.max(head, Math.abs(x));
+    lowest = Math.min(lowest, y);
   }
+  // Its leaves meet the lawn.
+  expect(lowest).toBeLessThan(0);
   // Its faces lean in toward a narrower top.
   expect(head).toBeLessThan(foot - 0.08);
   // The core stands inside them, 0.2 m back at its foot and more above.
@@ -238,18 +243,39 @@ test("a low, thin, or turned hedge keeps its boughs to its box", () => {
     const cos = Math.cos(Math.PI / 6);
     const sin = Math.sin(Math.PI / 6);
     let outside = 0;
+    let below = 0;
     for (let index = 0; index < leaves.positions.length; index += 3) {
       // Back into the hedge's own frame, about its box's centre.
       const dx = leaves.positions[index]! - 20;
       const dz = leaves.positions[index + 2]! + 7;
+      const up = leaves.positions[index + 1]! - 3;
       outside = Math.max(
         outside,
         Math.abs(dx * cos - dz * sin) - x / 2,
         Math.abs(dx * sin + dz * cos) - z / 2,
-        Math.abs(leaves.positions[index + 1]! - 3 - y / 2) - y / 2,
+        up - y,
       );
+      below = Math.max(below, -up);
       expect(Math.hypot(...leaves.normals.slice(index, index + 3))).toBeCloseTo(1, 5);
     }
     expect(outside, hedge.id).toBeLessThan(0.07);
+    // A hanging bough's tip reaches below the foot by up to 35% of its
+    // length, which is at most 0.8 m on a full-size hedge and less on a
+    // smaller one.
+    const thin = Math.min(x, z);
+    expect(below, hedge.id).toBeLessThan(0.28 * Math.min(1, thin / 0.6, y) + 1e-9);
+    // Its core keeps some width at its top, and is narrower there than at
+    // its foot.
+    const core = createCourseHedgeCoreGeometry({ x, y, z });
+    const axis = x <= z ? 0 : 2;
+    let foot = 0;
+    let head = 0;
+    for (let index = 0; index < core.positions.length; index += 3) {
+      const across = Math.abs(core.positions[index + axis]!) * thin;
+      if (core.positions[index + 1]! < 0) foot = Math.max(foot, across);
+      else head = Math.max(head, across);
+    }
+    expect(head, hedge.id).toBeGreaterThan(0);
+    expect(head, hedge.id).toBeLessThan(foot);
   }
 });
