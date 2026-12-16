@@ -43550,9 +43550,9 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 9.5,
+          "x": 4.04,
           "y": 2.8,
-          "z": 4.04
+          "z": 9.5
         },
         "offset": {
           "position": {
@@ -43576,6 +43576,7 @@
       },
       "editable": true,
       "id": "row-cottage-1",
+      "kit": "cottage",
       "label": "Cottage",
       "transform": {
         "position": {
@@ -43585,76 +43586,16 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": -90,
           "z": 0
         }
       },
       "visual": {
         "material": "obstacleBlock",
         "scale": {
-          "x": 19,
+          "x": 8.08,
           "y": 5.6,
-          "z": 8.08
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "row-cottage-1-roof-front",
-      "label": "Roof",
-      "overhead": true,
-      "transform": {
-        "position": {
-          "x": 124.630783,
-          "y": 9.154513,
-          "z": 13.14
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 38
-        }
-      },
-      "visual": {
-        "material": "asphalt",
-        "scale": {
-          "x": 12.436379,
-          "y": 0.1,
-          "z": 8.08
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "row-cottage-1-roof-back",
-      "label": "Roof",
-      "overhead": true,
-      "transform": {
-        "position": {
-          "x": 134.369217,
-          "y": 9.154513,
-          "z": 13.14
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": -38
-        }
-      },
-      "visual": {
-        "material": "asphalt",
-        "scale": {
-          "x": 12.436379,
-          "y": 0.1,
-          "z": 8.08
+          "z": 19
         },
         "shape": "box"
       }
@@ -43665,9 +43606,9 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 9.5,
+          "x": 4.04,
           "y": 3.05,
-          "z": 4.04
+          "z": 9.5
         },
         "offset": {
           "position": {
@@ -43691,6 +43632,7 @@
       },
       "editable": true,
       "id": "row-cottage-2",
+      "kit": "cottage",
       "label": "Cottage",
       "transform": {
         "position": {
@@ -43700,76 +43642,16 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": -90,
           "z": 0
         }
       },
       "visual": {
         "material": "obstacleBlock",
         "scale": {
-          "x": 19,
+          "x": 8.08,
           "y": 6.1,
-          "z": 8.08
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "row-cottage-2-roof-front",
-      "label": "Roof",
-      "overhead": true,
-      "transform": {
-        "position": {
-          "x": 124.626496,
-          "y": 8.931997,
-          "z": 21.22
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 32
-        }
-      },
-      "visual": {
-        "material": "asphalt",
-        "scale": {
-          "x": 11.555948,
-          "y": 0.1,
-          "z": 8.08
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "row-cottage-2-roof-back",
-      "label": "Roof",
-      "overhead": true,
-      "transform": {
-        "position": {
-          "x": 134.373504,
-          "y": 8.931997,
-          "z": 21.22
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": -32
-        }
-      },
-      "visual": {
-        "material": "asphalt",
-        "scale": {
-          "x": 11.555948,
-          "y": 0.1,
-          "z": 8.08
+          "z": 19
         },
         "shape": "box"
       }
@@ -43780,9 +43662,9 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 9.5,
+          "x": 4.04,
           "y": 2.7,
-          "z": 4.04
+          "z": 9.5
         },
         "offset": {
           "position": {
@@ -43806,6 +43688,7 @@
       },
       "editable": true,
       "id": "row-cottage-3",
+      "kit": "cottage",
       "label": "Cottage",
       "transform": {
         "position": {
@@ -43815,76 +43698,16 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": -90,
           "z": 0
         }
       },
       "visual": {
         "material": "obstacleBlock",
         "scale": {
-          "x": 19,
+          "x": 8.08,
           "y": 5.4,
-          "z": 8.08
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "row-cottage-3-roof-front",
-      "label": "Roof",
-      "overhead": true,
-      "transform": {
-        "position": {
-          "x": 124.633457,
-          "y": 9.504701,
-          "z": 29.3
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 42
-        }
-      },
-      "visual": {
-        "material": "asphalt",
-        "scale": {
-          "x": 13.187201,
-          "y": 0.1,
-          "z": 8.08
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "row-cottage-3-roof-back",
-      "label": "Roof",
-      "overhead": true,
-      "transform": {
-        "position": {
-          "x": 134.366543,
-          "y": 9.504701,
-          "z": 29.3
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": -42
-        }
-      },
-      "visual": {
-        "material": "asphalt",
-        "scale": {
-          "x": 13.187201,
-          "y": 0.1,
-          "z": 8.08
+          "z": 19
         },
         "shape": "box"
       }
@@ -43895,9 +43718,9 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 9.5,
+          "x": 4.04,
           "y": 2.95,
-          "z": 4.04
+          "z": 9.5
         },
         "offset": {
           "position": {
@@ -43921,6 +43744,7 @@
       },
       "editable": true,
       "id": "row-cottage-4",
+      "kit": "cottage",
       "label": "Cottage",
       "transform": {
         "position": {
@@ -43930,76 +43754,16 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": -90,
           "z": 0
         }
       },
       "visual": {
         "material": "obstacleBlock",
         "scale": {
-          "x": 19,
+          "x": 8.08,
           "y": 5.9,
-          "z": 8.08
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "row-cottage-4-roof-front",
-      "label": "Roof",
-      "overhead": true,
-      "transform": {
-        "position": {
-          "x": 124.628679,
-          "y": 9.079997,
-          "z": 37.38
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 35
-        }
-      },
-      "visual": {
-        "material": "asphalt",
-        "scale": {
-          "x": 11.963591,
-          "y": 0.1,
-          "z": 8.08
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "row-cottage-4-roof-back",
-      "label": "Roof",
-      "overhead": true,
-      "transform": {
-        "position": {
-          "x": 134.371321,
-          "y": 9.079997,
-          "z": 37.38
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": -35
-        }
-      },
-      "visual": {
-        "material": "asphalt",
-        "scale": {
-          "x": 11.963591,
-          "y": 0.1,
-          "z": 8.08
+          "z": 19
         },
         "shape": "box"
       }
@@ -44061,11 +43825,41 @@
     },
     {
       "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "house-shell",
+      "kit": "open-cottage",
+      "label": "The kids' house, its front window pushed wide open",
+      "transform": {
+        "position": {
+          "x": 127.5,
+          "y": 2.85,
+          "z": 45.46
+        },
+        "rotation": {
+          "x": 0,
+          "y": -90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "obstacleBlock",
+        "scale": {
+          "x": 8.08,
+          "y": 5.7,
+          "z": 15
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
       "category": "obstacle",
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 9.5,
+          "x": 7.5,
           "y": 1.575,
           "z": 4.04
         },
@@ -44093,9 +43887,10 @@
       "id": "house-upper-story",
       "label": "Upper story; its underside is the ceiling",
       "overhead": true,
+      "part": true,
       "transform": {
         "position": {
-          "x": 129.5,
+          "x": 127.5,
           "y": 4.125,
           "z": 45.46
         },
@@ -44108,7 +43903,7 @@
       "visual": {
         "material": "obstacleBlock",
         "scale": {
-          "x": 19,
+          "x": 15,
           "y": 3.15,
           "z": 8.08
         },
@@ -44117,58 +43912,54 @@
     },
     {
       "availability": "standard",
-      "category": "marker",
-      "collision": null,
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 2,
+          "y": 0.05,
+          "z": 4.04
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
       "editable": true,
-      "id": "house-roof-front",
-      "label": "Roof",
+      "id": "house-sunroom-roof",
+      "label": "Sunroom roof (glazed in the next build)",
       "overhead": true,
       "transform": {
         "position": {
-          "x": 124.629389,
-          "y": 9.001645,
+          "x": 137,
+          "y": 2.6,
           "z": 45.46
         },
         "rotation": {
           "x": 0,
           "y": 0,
-          "z": 36
+          "z": 0
         }
       },
       "visual": {
-        "material": "asphalt",
+        "material": "steel",
         "scale": {
-          "x": 12.113466,
-          "y": 0.1,
-          "z": 8.08
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "house-roof-back",
-      "label": "Roof",
-      "overhead": true,
-      "transform": {
-        "position": {
-          "x": 134.370611,
-          "y": 9.001645,
-          "z": 45.46
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": -36
-        }
-      },
-      "visual": {
-        "material": "asphalt",
-        "scale": {
-          "x": 12.113466,
+          "x": 4,
           "y": 0.1,
           "z": 8.08
         },
@@ -44208,6 +43999,7 @@
       "editable": true,
       "id": "house-wall-north",
       "label": "House wall",
+      "part": true,
       "transform": {
         "position": {
           "x": 129.5,
@@ -44263,6 +44055,7 @@
       "editable": true,
       "id": "house-wall-south",
       "label": "House wall",
+      "part": true,
       "transform": {
         "position": {
           "x": 129.5,
@@ -44318,6 +44111,7 @@
       "editable": true,
       "id": "house-front-north",
       "label": "House wall",
+      "part": true,
       "transform": {
         "position": {
           "x": 120.1,
@@ -44373,6 +44167,7 @@
       "editable": true,
       "id": "house-front-south",
       "label": "House wall",
+      "part": true,
       "transform": {
         "position": {
           "x": 120.1,
@@ -44428,6 +44223,7 @@
       "editable": true,
       "id": "house-front-under-sill",
       "label": "House wall",
+      "part": true,
       "transform": {
         "position": {
           "x": 120.1,
@@ -44539,6 +44335,7 @@
       "id": "house-front-over-window",
       "label": "House wall",
       "overhead": true,
+      "part": true,
       "transform": {
         "position": {
           "x": 120.1,
@@ -44566,13 +44363,13 @@
       "category": "marker",
       "collision": null,
       "editable": true,
-      "id": "house-window-leaf-north",
-      "label": "Window leaf, open",
+      "id": "house-lining-north",
+      "label": "Lining (finished in the next build)",
       "transform": {
         "position": {
-          "x": 119.98,
-          "y": 1.45,
-          "z": 44.575
+          "x": 127.6,
+          "y": 1.35,
+          "z": 41.61
         },
         "rotation": {
           "x": 0,
@@ -44581,11 +44378,11 @@
         }
       },
       "visual": {
-        "material": "steel",
+        "material": "obstacleBlock",
         "scale": {
-          "x": 0.04,
-          "y": 1.3,
-          "z": 0.75
+          "x": 14.8,
+          "y": 2.4,
+          "z": 0.02
         },
         "shape": "box"
       }
@@ -44595,13 +44392,13 @@
       "category": "marker",
       "collision": null,
       "editable": true,
-      "id": "house-window-leaf-south",
-      "label": "Window leaf, open",
+      "id": "house-lining-north-sunroom",
+      "label": "Lining (finished in the next build)",
       "transform": {
         "position": {
-          "x": 119.98,
-          "y": 1.45,
-          "z": 46.825
+          "x": 136.9,
+          "y": 1.35,
+          "z": 41.61
         },
         "rotation": {
           "x": 0,
@@ -44610,11 +44407,11 @@
         }
       },
       "visual": {
-        "material": "steel",
+        "material": "obstacleBlock",
         "scale": {
-          "x": 0.04,
-          "y": 1.3,
-          "z": 0.75
+          "x": 3.8,
+          "y": 2.4,
+          "z": 0.02
         },
         "shape": "box"
       }
@@ -44624,13 +44421,13 @@
       "category": "marker",
       "collision": null,
       "editable": true,
-      "id": "house-front-door",
-      "label": "Front door, shut",
+      "id": "house-lining-south",
+      "label": "Lining (finished in the next build)",
       "transform": {
         "position": {
-          "x": 119.98,
-          "y": 1.05,
-          "z": 42.85
+          "x": 127.6,
+          "y": 1.35,
+          "z": 49.31
         },
         "rotation": {
           "x": 0,
@@ -44639,11 +44436,216 @@
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "obstacleBlock",
         "scale": {
-          "x": 0.04,
-          "y": 2.1,
-          "z": 0.6
+          "x": 14.8,
+          "y": 2.4,
+          "z": 0.02
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-lining-south-sunroom",
+      "label": "Lining (finished in the next build)",
+      "transform": {
+        "position": {
+          "x": 136.9,
+          "y": 1.35,
+          "z": 49.31
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "obstacleBlock",
+        "scale": {
+          "x": 3.8,
+          "y": 2.4,
+          "z": 0.02
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-lining-front-north",
+      "label": "Lining (finished in the next build)",
+      "transform": {
+        "position": {
+          "x": 120.19,
+          "y": 1.35,
+          "z": 43.285
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "obstacleBlock",
+        "scale": {
+          "x": 0.02,
+          "y": 2.4,
+          "z": 3.33
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-lining-front-south",
+      "label": "Lining (finished in the next build)",
+      "transform": {
+        "position": {
+          "x": 120.19,
+          "y": 1.35,
+          "z": 47.875
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "obstacleBlock",
+        "scale": {
+          "x": 0.02,
+          "y": 2.4,
+          "z": 2.85
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-lining-front-under-sill",
+      "label": "Lining (finished in the next build)",
+      "transform": {
+        "position": {
+          "x": 120.19,
+          "y": 0.425,
+          "z": 45.7
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "obstacleBlock",
+        "scale": {
+          "x": 0.02,
+          "y": 0.55,
+          "z": 1.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-lining-front-over-window",
+      "label": "Lining (finished in the next build)",
+      "overhead": true,
+      "transform": {
+        "position": {
+          "x": 120.19,
+          "y": 2.325,
+          "z": 45.7
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "obstacleBlock",
+        "scale": {
+          "x": 0.02,
+          "y": 0.45,
+          "z": 1.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-lining-ceiling",
+      "label": "Lining (finished in the next build)",
+      "overhead": true,
+      "transform": {
+        "position": {
+          "x": 127.6,
+          "y": 2.56,
+          "z": 45.46
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "obstacleBlock",
+        "scale": {
+          "x": 14.8,
+          "y": 0.02,
+          "z": 7.68
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-lining-sunroom-outside",
+      "label": "Lining (finished in the next build)",
+      "transform": {
+        "position": {
+          "x": 136.9,
+          "y": 1.275,
+          "z": 49.49
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "obstacleBlock",
+        "scale": {
+          "x": 3.8,
+          "y": 2.55,
+          "z": 0.02
         },
         "shape": "box"
       }
@@ -50312,6 +50314,36 @@
     },
     {
       "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "ramp-model",
+      "label": "An old door and odd planks propped up to the window (the kids' ramp)",
+      "model": "window-ramp",
+      "transform": {
+        "position": {
+          "x": 116.5,
+          "y": 0.4,
+          "z": 45.7
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 7,
+          "y": 0.8,
+          "z": 2.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
       "category": "feature",
       "collision": {
         "friction": 0.7,
@@ -50343,6 +50375,7 @@
       "editable": true,
       "id": "ramp-door",
       "label": "An old door laid flat (the kids' ramp)",
+      "part": true,
       "transform": {
         "position": {
           "x": 114.024048,
@@ -50398,6 +50431,7 @@
       "editable": true,
       "id": "ramp-planks",
       "label": "Odd planks side by side up to the sill (the kids' ramp)",
+      "part": true,
       "transform": {
         "position": {
           "x": 117.524048,
@@ -50452,7 +50486,8 @@
       },
       "editable": true,
       "id": "ramp-crate",
-      "label": "Apple crate propping the ramp",
+      "label": "Two shallow picking trays propping the ramp",
+      "part": true,
       "transform": {
         "position": {
           "x": 115.09,
@@ -50507,7 +50542,8 @@
       },
       "editable": true,
       "id": "ramp-bricks",
-      "label": "Stack of bricks propping the ramp",
+      "label": "Four concrete blocks propping the ramp",
+      "part": true,
       "transform": {
         "position": {
           "x": 116.725,
@@ -50562,7 +50598,8 @@
       },
       "editable": true,
       "id": "ramp-sawhorse",
-      "label": "Sawhorse propping the ramp",
+      "label": "Braced sawhorse propping the ramp",
+      "part": true,
       "transform": {
         "position": {
           "x": 118.095,
@@ -50617,7 +50654,8 @@
       },
       "editable": true,
       "id": "ramp-crates",
-      "label": "Two apple crates, stacked, propping the ramp",
+      "label": "Two stacks of two apple crates propping the ramp",
+      "part": true,
       "transform": {
         "position": {
           "x": 119.665,
@@ -50638,6 +50676,1556 @@
           "z": 1.2
         },
         "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "ramp-arrow",
+      "label": "Chalk arrow",
+      "transform": {
+        "position": {
+          "x": 114.018144,
+          "y": 0.118372,
+          "z": 45.7
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 6.519802
+        }
+      },
+      "visual": {
+        "material": "line",
+        "scale": {
+          "x": 1,
+          "y": 0.004,
+          "z": 0.06
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "ramp-arrow-north",
+      "label": "Chalk arrow",
+      "transform": {
+        "position": {
+          "x": 114.362692,
+          "y": 0.157749,
+          "z": 45.571442
+        },
+        "rotation": {
+          "x": 0,
+          "y": -40,
+          "z": 6.519802
+        }
+      },
+      "visual": {
+        "material": "line",
+        "scale": {
+          "x": 0.4,
+          "y": 0.004,
+          "z": 0.06
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "ramp-arrow-south",
+      "label": "Chalk arrow",
+      "transform": {
+        "position": {
+          "x": 114.362692,
+          "y": 0.157749,
+          "z": 45.828558
+        },
+        "rotation": {
+          "x": 0,
+          "y": 40,
+          "z": 6.519802
+        }
+      },
+      "visual": {
+        "material": "line",
+        "scale": {
+          "x": 0.4,
+          "y": 0.004,
+          "z": 0.06
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.15,
+          "y": 0.075,
+          "z": 0.55
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "row-cottage-1-step",
+      "label": "Front step",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 119.85,
+          "y": 0.075,
+          "z": 15.88
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "concrete",
+        "scale": {
+          "x": 0.3,
+          "y": 0.15,
+          "z": 1.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.15,
+          "y": 0.075,
+          "z": 0.55
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "row-cottage-2-step",
+      "label": "Front step",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 119.85,
+          "y": 0.075,
+          "z": 23.96
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "concrete",
+        "scale": {
+          "x": 0.3,
+          "y": 0.15,
+          "z": 1.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.15,
+          "y": 0.075,
+          "z": 0.55
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "row-cottage-3-step",
+      "label": "Front step",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 119.85,
+          "y": 0.075,
+          "z": 29.3
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "concrete",
+        "scale": {
+          "x": 0.3,
+          "y": 0.15,
+          "z": 1.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.15,
+          "y": 0.075,
+          "z": 0.55
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "row-cottage-4-step",
+      "label": "Front step",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 119.85,
+          "y": 0.075,
+          "z": 40.12
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "concrete",
+        "scale": {
+          "x": 0.3,
+          "y": 0.15,
+          "z": 1.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.15,
+          "y": 0.075,
+          "z": 0.55
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "house-shell-step",
+      "label": "Front step",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 119.85,
+          "y": 0.075,
+          "z": 42.7
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "concrete",
+        "scale": {
+          "x": 0.3,
+          "y": 0.15,
+          "z": 1.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "row-cottage-1-bench",
+      "label": "Bench",
+      "model": "bench",
+      "transform": {
+        "position": {
+          "x": 119.83,
+          "y": 0.225,
+          "z": 11.79
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.8,
+          "y": 0.45,
+          "z": 0.3
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.15,
+          "y": 0.05,
+          "z": 0.9
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "row-cottage-1-bench-seat",
+      "label": "Bench seat, high enough to drive under",
+      "overhead": true,
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 119.83,
+          "y": 0.4,
+          "z": 11.79
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.3,
+          "y": 0.1,
+          "z": 1.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.15,
+          "y": 0.175,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "row-cottage-1-bench-leg-1",
+      "label": "Bench leg",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 119.83,
+          "y": 0.175,
+          "z": 10.94
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.3,
+          "y": 0.35,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.15,
+          "y": 0.175,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "row-cottage-1-bench-leg-2",
+      "label": "Bench leg",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 119.83,
+          "y": 0.175,
+          "z": 12.64
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.3,
+          "y": 0.35,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "row-cottage-1-geraniums-1",
+      "label": "Geraniums in a pot",
+      "model": "pot-geraniums",
+      "transform": {
+        "position": {
+          "x": 119.75,
+          "y": 0.31,
+          "z": 14.98
+        },
+        "rotation": {
+          "x": 0,
+          "y": -90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.5,
+          "y": 0.62,
+          "z": 0.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "axis": 1,
+        "friction": 0.7,
+        "height": 0.3,
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "radius": 0.17,
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "cylinder",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "row-cottage-1-geraniums-1-pot",
+      "label": "Geraniums in a pot",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 119.75,
+          "y": 0.15,
+          "z": 14.98
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.34,
+          "y": 0.3,
+          "z": 0.34
+        },
+        "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "row-cottage-1-bicycle",
+      "label": "Bicycle",
+      "model": "bicycle-a",
+      "transform": {
+        "position": {
+          "x": 119.75,
+          "y": 0.525,
+          "z": 13.7225
+        },
+        "rotation": {
+          "x": 0,
+          "y": -90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.75,
+          "y": 1.05,
+          "z": 0.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.866,
+          "y": 0.472,
+          "z": 0.18
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "row-cottage-1-bicycle-frame",
+      "label": "Bicycle",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 119.82,
+          "y": 0.472,
+          "z": 13.7225
+        },
+        "rotation": {
+          "x": 0,
+          "y": -90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 1.732,
+          "y": 0.944,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.15,
+          "z": 0.07
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "row-cottage-1-bicycle-pedal",
+      "label": "Bicycle",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 119.57,
+          "y": 0.15,
+          "z": 13.5675
+        },
+        "rotation": {
+          "x": 0,
+          "y": -90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 0.1,
+          "y": 0.3,
+          "z": 0.14
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "row-cottage-1-geraniums-2",
+      "label": "Geraniums in a pot",
+      "model": "pot-geraniums",
+      "transform": {
+        "position": {
+          "x": 119.75,
+          "y": 0.31,
+          "z": 9.945
+        },
+        "rotation": {
+          "x": 0,
+          "y": -90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.5,
+          "y": 0.62,
+          "z": 0.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "axis": 1,
+        "friction": 0.7,
+        "height": 0.3,
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "radius": 0.17,
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "cylinder",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "row-cottage-1-geraniums-2-pot",
+      "label": "Geraniums in a pot",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 119.75,
+          "y": 0.15,
+          "z": 9.945
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.34,
+          "y": 0.3,
+          "z": 0.34
+        },
+        "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "row-cottage-2-rose",
+      "label": "Climbing rose",
+      "model": "climbing-rose",
+      "transform": {
+        "position": {
+          "x": 119.85,
+          "y": 1.3,
+          "z": 22.563333
+        },
+        "rotation": {
+          "x": 0,
+          "y": -90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.3,
+          "y": 2.6,
+          "z": 0.3
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.09,
+          "y": 0.2,
+          "z": 0.074
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "row-cottage-2-rose-canes",
+      "label": "Climbing rose",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 119.926,
+          "y": 0.2,
+          "z": 22.570333
+        },
+        "rotation": {
+          "x": 0,
+          "y": -90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.18,
+          "y": 0.4,
+          "z": 0.148
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 1.75,
+          "y": 0.45,
+          "z": 0.35
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "row-cottage-2-border",
+      "label": "Flower border",
+      "model": "flower-border-a",
+      "transform": {
+        "position": {
+          "x": 119.63,
+          "y": 0.45,
+          "z": 19.521667
+        },
+        "rotation": {
+          "x": 0,
+          "y": -90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 3.5,
+          "y": 0.9,
+          "z": 0.7
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "row-cottage-3-geraniums",
+      "label": "Geraniums in a pot",
+      "model": "pot-geraniums",
+      "transform": {
+        "position": {
+          "x": 119.75,
+          "y": 0.31,
+          "z": 28.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": -90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.5,
+          "y": 0.62,
+          "z": 0.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "axis": 1,
+        "friction": 0.7,
+        "height": 0.3,
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "radius": 0.17,
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "cylinder",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "row-cottage-3-geraniums-pot",
+      "label": "Geraniums in a pot",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 119.75,
+          "y": 0.15,
+          "z": 28.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.34,
+          "y": 0.3,
+          "z": 0.34
+        },
+        "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "row-cottage-3-lavender",
+      "label": "Lavender in a half barrel",
+      "model": "tub-lavender",
+      "transform": {
+        "position": {
+          "x": 119.65,
+          "y": 0.45,
+          "z": 30.3
+        },
+        "rotation": {
+          "x": 0,
+          "y": -90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.7,
+          "y": 0.9,
+          "z": 0.7
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "axis": 1,
+        "friction": 0.7,
+        "height": 0.4,
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "radius": 0.275,
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "cylinder",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "row-cottage-3-lavender-tub",
+      "label": "Lavender in a half barrel",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 119.65,
+          "y": 0.2,
+          "z": 30.3
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.55,
+          "y": 0.4,
+          "z": 0.55
+        },
+        "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.4,
+          "y": 0.68,
+          "z": 0.18
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "row-cottage-3-lug-stack",
+      "label": "Stack of lugs, waiting for collection",
+      "model": "lug-stack",
+      "transform": {
+        "position": {
+          "x": 119.77,
+          "y": 0.68,
+          "z": 32.72
+        },
+        "rotation": {
+          "x": 0,
+          "y": -90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 1.36,
+          "z": 0.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 1.75,
+          "y": 0.45,
+          "z": 0.35
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "row-cottage-4-border",
+      "label": "Flower border",
+      "model": "flower-border-b",
+      "transform": {
+        "position": {
+          "x": 119.63,
+          "y": 0.45,
+          "z": 35.19
+        },
+        "rotation": {
+          "x": 0,
+          "y": -90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 3.5,
+          "y": 0.9,
+          "z": 0.7
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "row-cottage-4-geraniums",
+      "label": "Geraniums in a pot",
+      "model": "pot-geraniums",
+      "transform": {
+        "position": {
+          "x": 119.75,
+          "y": 0.31,
+          "z": 39.22
+        },
+        "rotation": {
+          "x": 0,
+          "y": -90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.5,
+          "y": 0.62,
+          "z": 0.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "axis": 1,
+        "friction": 0.7,
+        "height": 0.3,
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "radius": 0.17,
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "cylinder",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "row-cottage-4-geraniums-pot",
+      "label": "Geraniums in a pot",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 119.75,
+          "y": 0.15,
+          "z": 39.22
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.34,
+          "y": 0.3,
+          "z": 0.34
+        },
+        "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-geraniums-north",
+      "label": "Geraniums in a pot",
+      "model": "pot-geraniums",
+      "transform": {
+        "position": {
+          "x": 119.75,
+          "y": 0.31,
+          "z": 44.6
+        },
+        "rotation": {
+          "x": 0,
+          "y": -90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.5,
+          "y": 0.62,
+          "z": 0.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "axis": 1,
+        "friction": 0.7,
+        "height": 0.3,
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "radius": 0.17,
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "cylinder",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "house-geraniums-north-pot",
+      "label": "Geraniums in a pot",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 119.75,
+          "y": 0.15,
+          "z": 44.6
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.34,
+          "y": 0.3,
+          "z": 0.34
+        },
+        "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-geraniums-south",
+      "label": "Geraniums in a pot",
+      "model": "pot-geraniums",
+      "transform": {
+        "position": {
+          "x": 119.75,
+          "y": 0.31,
+          "z": 46.8
+        },
+        "rotation": {
+          "x": 0,
+          "y": -90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.5,
+          "y": 0.62,
+          "z": 0.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "axis": 1,
+        "friction": 0.7,
+        "height": 0.3,
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "radius": 0.17,
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "cylinder",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "house-geraniums-south-pot",
+      "label": "Geraniums in a pot",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 119.75,
+          "y": 0.15,
+          "z": 46.8
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.34,
+          "y": 0.3,
+          "z": 0.34
+        },
+        "shape": "cylinder"
       }
     },
     {

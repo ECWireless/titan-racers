@@ -4,6 +4,8 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 
 import { getCourseDoorFrame } from "../src/game/course/course-doors";
+import { getCourseCottageRows } from "../src/game/course/course-building-kit";
+import { getCottageLayout, KIT_OPEN_COTTAGE, type CottageKind } from "../src/game/course/course-building-kit-cottage";
 import { planHouseRow } from "../src/game/course/course-building-kit-geometry";
 import { buildHall, planHall } from "../src/game/course/course-building-kit-pieces";
 import {
@@ -340,8 +342,9 @@ test("each playground frame stands over its solid parts, drawn where its modelle
     if (frame.model === "seesaw") return [byId("playground-seesaw-pivot"), byId("playground-seesaw")];
     return document.objects.filter(({ id }: CourseObject) => id.startsWith(`${frame.id}-`));
   };
-  // Two benches in the playground, eight in the hall, one in each of two yards, and five on the green.
-  expect(frames.map(({ model }: CourseObject) => model).sort()).toEqual([...Array(17).fill("bench"), "climbing-frame", "seesaw", "swing-set"]);
+  // Two benches in the playground, eight in the hall, one in each of two yards, five on the green, and one
+  // against the cottage by the street.
+  expect(frames.map(({ model }: CourseObject) => model).sort()).toEqual([...Array(18).fill("bench"), "climbing-frame", "seesaw", "swing-set"]);
   for (const frame of frames) {
     expect(frame.collision, frame.id).toBeNull();
     const parts = partsOf(frame);
@@ -1188,4 +1191,213 @@ test("the green's skittles stand as a nine-pin diamond, point to the west, their
     for (const other of footprints) expect(separated(own, corners(other)), `${drift.id} and ${other.id}`).toBe(true);
     for (const tree of trunks) expect(outsidePlan(drift, tree.transform.position), `${drift.id} and ${tree.id}`).toBeGreaterThan(0.36);
   }
+});
+
+test("the row's five houses stand where they did, the kit's open window on the window the kids' house's walls leave, every front step solid, and the fronts' things clear of every door and step", () => {
+  /** A box's or a round's world extent along x, y, and z. */
+  const extent = (object: CourseObject) => {
+    const points = corners(object);
+    return (["x", "y", "z"] as const).map((axis) => [Math.min(...points.map((p) => p[axis])), Math.max(...points.map((p) => p[axis]))].map((v) => +v.toFixed(6)));
+  };
+  const PLOT = 8.08;
+  // The four neighbors, each one solid box, as before; the kids' house's walls and upper story solid parts.
+  [5.6, 6.1, 5.4, 5.9].forEach((eaves, k) => {
+    const cottage = byId(`row-cottage-${k + 1}`);
+    expect([cottage.kit, cottage.collision?.role, cottage.transform.rotation.y], cottage.id).toEqual(["cottage", "solid-obstacle", -90]);
+    expect(extent(cottage), cottage.id).toEqual([[120, 139], [0, eaves], [+(9.1 + k * PLOT).toFixed(6), +(9.1 + (k + 1) * PLOT).toFixed(6)]]);
+  });
+  const shell = byId("house-shell");
+  expect([shell.kit, shell.collision, shell.transform.rotation.y]).toEqual(["open-cottage", null, -90]);
+  expect(extent(shell)).toEqual([[120, 135], [0, 5.7], [41.42, 49.5]]);
+  const solids: Record<string, number[][]> = {
+    "house-wall-north": [[120, 139], [0, 2.55], [41.42, 41.62]],
+    "house-wall-south": [[120, 139], [0, 2.55], [49.3, 49.5]],
+    "house-front-north": [[120, 120.2], [0, 2.55], [41.62, 44.95]],
+    "house-front-south": [[120, 120.2], [0, 2.55], [46.45, 49.3]],
+    "house-front-under-sill": [[120, 120.2], [0, 0.7], [44.95, 46.45]],
+    "house-front-over-window": [[120, 120.2], [2.1, 2.55], [44.95, 46.45]],
+    // Its upper story now ends at the back hall, the sunroom's roof at its ceiling's height beyond.
+    "house-upper-story": [[120, 135], [2.55, 5.7], [41.42, 49.5]],
+  };
+  for (const [id, box] of Object.entries(solids)) {
+    expect([byId(id).part, byId(id).collision?.role], id).toEqual([true, "solid-obstacle"]);
+    expect(extent(byId(id)), id).toEqual(box);
+  }
+  const roof = byId("house-sunroom-roof");
+  expect([roof.part, roof.collision?.role, roof.overhead, roof.visual.material]).toEqual([undefined, "solid-obstacle", true, "steel"]);
+  expect(extent(roof)).toEqual([[135, 139], [2.55, 2.65], [41.42, 49.5]]);
+  const sill = byId("house-window-sill");
+  expect([sill.part, sill.collision?.role]).toEqual([undefined, "drivable-surface"]);
+
+  // The kit's open window, from its constants and the shell's place, lies exactly on the window the walls leave.
+  const { window, door } = KIT_OPEN_COTTAGE;
+  if (shell.visual.shape !== "box") throw new Error("box");
+  const middle = shell.transform.position.z;
+  const frontX = shell.transform.position.x - shell.visual.scale.z / 2;
+  expect(frontX).toBeCloseTo(120, 9);
+  expect(middle + window.offset - window.width / 2).toBeCloseTo(extent(byId("house-front-north"))[2]![1]!, 9);
+  expect(middle + window.offset + window.width / 2).toBeCloseTo(extent(byId("house-front-south"))[2]![0]!, 9);
+  expect(window.sill).toBeCloseTo(extent(sill)[1]![1]!, 9);
+  expect(window.sill - window.board).toBeCloseTo(extent(sill)[1]![0]!, 9);
+  expect(window.head).toBeCloseTo(extent(byId("house-front-over-window"))[1]![0]!, 9);
+  expect(window.wall).toBeCloseTo(extent(byId("house-front-north"))[0]![1]! - frontX, 9);
+  // Its door inside the hall's width, between the north wall and the hall's partition.
+  const layout = getCottageLayout("open-cottage", shell.visual.scale, shell.id);
+  expect(middle + (layout.front.door[0] + layout.front.door[1]) / 2).toBeCloseTo(middle + door, 9);
+  expect(middle + layout.front.door[0]).toBeGreaterThanOrEqual(41.62);
+  expect(middle + layout.front.door[1]).toBeLessThanOrEqual(43.25);
+  expect(middle + door).toBeCloseTo(42.7, 9);
+
+  // No two neighbors share a wash.
+  const houses = ["row-cottage-1", "row-cottage-2", "row-cottage-3", "row-cottage-4", "house-shell"].map(byId);
+  const rows = getCourseCottageRows(document.objects);
+  const washes = houses.map(({ id }: CourseObject) => rows.get(id)!.wash);
+  washes.slice(1).forEach((wash, k) => expect(wash, houses[k + 1]!.id).not.toBe(washes[k]));
+  // Nor a front door's paint, by turns along the row; the kids' house's is Sage, as its painting shows.
+  const paints = houses.map(({ id }: CourseObject) => rows.get(id)!.frontPaint);
+  expect(paints).toEqual(["sage", "steel", "sage", "steel", "sage"]);
+
+  // Every front step has its hidden solid, the size of the step the kit draws; and every thing kept against a
+  // front stands within 0.9 m of the wall, it and its solids clear of every door and step along the row, and of
+  // the downpipes; nothing drawn of it in a window's sill, nor in the kids' house's open leaves; no two in one place.
+  const doors: Array<[number, number]> = [];
+  const pipes: number[] = [];
+  const sills: Array<[number, number]> = [];
+  for (const house of houses) {
+    if (house.visual.shape !== "box") throw new Error("box");
+    const { front } = getCottageLayout(house.kit as CottageKind, house.visual.scale, house.id);
+    const z = house.transform.position.z;
+    const step = byId(`${house.id}-step`);
+    expect([step.part, step.collision?.role], step.id).toEqual([true, "solid-obstacle"]);
+    expect(extent(step), step.id).toEqual([[119.7, 120], [0, 0.15], front.step.x.map((v) => +(z + v).toFixed(6))]);
+    doors.push([z + front.step.x[0], z + front.step.x[1]], [z + front.door[0], z + front.door[1]]);
+    pipes.push(z + front.pipe);
+    // A sill: 5 cm proud of the wall, from 0.84 m to 0.9 m up, 5 cm past the window's ends.
+    sills.push(...front.windows.map(([a, b]): [number, number] => [z + a - 0.05, z + b + 0.05]));
+  }
+  const { leaf } = KIT_OPEN_COTTAGE;
+  const leaves = [
+    [middle + window.offset - window.width / 2 - leaf.width, middle + window.offset - window.width / 2],
+    [middle + window.offset + window.width / 2, middle + window.offset + window.width / 2 + leaf.width],
+  ];
+  const plans: Array<{ id: string; x: number[]; z: number[] }> = [];
+  const wrongThings: string[] = [];
+  const things = document.objects.filter(({ id, model }: CourseObject) => model && /^(row-cottage-\d-|house-geraniums-)/.test(id));
+  expect(things.map(({ model }) => model).sort()).toEqual(
+    ["bench", "bicycle-a", "climbing-rose", "flower-border-a", "flower-border-b", "lug-stack", "tub-lavender", ...Array(6).fill("pot-geraniums")].sort(),
+  );
+  for (const thing of things) {
+    const { meshes } = getCourseModelMesh(thing.model!);
+    const drawn = [meshes.mineral, meshes.coat].flatMap(({ positions }) =>
+      Array.from({ length: positions.length / 3 }, (_, i) => {
+        const at = rotateByEulerAngles(thing.transform.rotation, { x: positions[3 * i]!, y: positions[3 * i + 1]!, z: positions[3 * i + 2]! });
+        return { x: at.x + thing.transform.position.x, y: at.y + thing.transform.position.y, z: at.z + thing.transform.position.z };
+      }),
+    );
+    for (const { x, y, z } of drawn) {
+      if (x > 119.95 - 1e-6 && y > 0.84 - 1e-6 && y < 0.9 + 1e-6 && sills.some(([a, b]) => z > a && z < b)) wrongThings.push(`${thing.id} in a sill at ${z.toFixed(3)}`);
+      const inLeaf = x > 120 - leaf.off - leaf.depth - 0.01 && y > window.sill - 1e-6 && y < window.sill + leaf.height + 1e-6;
+      if (inLeaf && leaves.some(([a, b]) => z > a! && z < b!)) wrongThings.push(`${thing.id} in an open leaf at ${z.toFixed(3)}`);
+    }
+    const own = document.objects.filter(({ id, part }: CourseObject) => part && id.startsWith(`${thing.id}-`));
+    // Solid where a kart touches it: its parts, or itself if it collides as its box.
+    expect(own.length > 0 || thing.collision?.role === "solid-obstacle", thing.id).toBe(true);
+    const spans = [
+      { id: thing.id, x: [Math.min(...drawn.map(({ x }) => x)), Math.max(...drawn.map(({ x }) => x))], z: [Math.min(...drawn.map(({ z }) => z)), Math.max(...drawn.map(({ z }) => z))] },
+      ...[thing, ...own].map((each) => {
+        const [x, , z] = extent(each);
+        return { id: each.id, x: x!, z: z! };
+      }),
+    ];
+    for (const span of spans) {
+      expect(span.x[0]!, span.id).toBeGreaterThanOrEqual(119.1 - 1e-6);
+      expect(span.x[1]!, span.id).toBeLessThanOrEqual(120 + 1e-6);
+      for (const [a, b] of doors) expect(Math.max(span.z[0]! - b, a - span.z[1]!), `${span.id} and the door or step at ${a.toFixed(2)}`).toBeGreaterThan(0);
+      // A downpipe, 0.1 m across, stands off the wall at its place.
+      for (const pipe of pipes) if (span.z[0]! < pipe + 0.06 && span.z[1]! > pipe - 0.06) wrongThings.push(`${span.id} at the downpipe at ${pipe.toFixed(2)}`);
+    }
+    plans.push(spans[0]!);
+  }
+  plans.forEach((a, k) =>
+    plans.slice(k + 1).forEach((b) => {
+      if (a.x[0]! < b.x[1]! && b.x[0]! < a.x[1]! && a.z[0]! < b.z[1]! && b.z[0]! < a.z[1]!) wrongThings.push(`${a.id} and ${b.id} in one place`);
+    }),
+  );
+  expect(wrongThings).toEqual([]);
+});
+
+test("the kids' window ramp is one model over its six solid parts, from the door's foot to the sill, its chalk arrow just above the door", () => {
+  const frame = byId("ramp-model");
+  if (frame.visual.shape !== "box") throw new Error(frame.id);
+  expect([frame.model, frame.collision, frame.transform.rotation]).toEqual(["window-ramp", null, { x: 0, y: 0, z: 0 }]);
+  const { position } = frame.transform;
+  const { scale } = frame.visual;
+  // The box: its foot at x 113, its top end at the house's front, x 120, on the ground, across the line.
+  expect([position.x - scale.x / 2, position.x + scale.x / 2, position.y - scale.y / 2, position.z]).toEqual([113, 120, 0, 45.7]);
+  const parts = ["ramp-door", "ramp-planks", "ramp-crate", "ramp-bricks", "ramp-sawhorse", "ramp-crates"].map(byId);
+  for (const part of parts) {
+    expect([part.part, part.collision === null], part.id).toEqual([true, false]);
+    const tilted = part.transform.rotation.z !== 0;
+    for (const { corner, x, y, z } of local(frame, part)) {
+      // A slope's underside dips under the ground at its foot and past the box under the sill.
+      const slack = tilted && corner[1] === -1 ? 0.1 : 1e-6;
+      expect(Math.abs(x), part.id).toBeLessThanOrEqual(scale.x / 2 + slack);
+      expect(Math.abs(z), part.id).toBeLessThanOrEqual(scale.z / 2 + 1e-6);
+      expect(y, part.id).toBeGreaterThanOrEqual(-slack);
+      expect(y, part.id).toBeLessThanOrEqual(scale.y + 1e-6);
+    }
+  }
+  expect(parts.slice(0, 2).map((part) => part.collision?.role)).toEqual(["drivable-surface", "drivable-surface"]);
+  // The arrow's underside lies on the driven plane, its top 4 mm above it, clear of the model's top (0.05 mm at most above).
+  const slope = scale.y / scale.x;
+  for (const id of ["ramp-arrow", "ramp-arrow-north", "ramp-arrow-south"]) {
+    const arrow = byId(id);
+    if (arrow.visual.shape !== "box") throw new Error(id);
+    const normal = rotateByEulerAngles(arrow.transform.rotation, { x: 0, y: 1, z: 0 });
+    // Tipped back down the ramp by its pitch: (−sin, cos, 0).
+    const pitch = Math.atan(slope);
+    // To the seed's rounding of its turn.
+    [-Math.sin(pitch), Math.cos(pitch), 0].forEach((v, k) => expect([normal.x, normal.y, normal.z][k]!, `${id} ${"xyz"[k]}`).toBeCloseTo(v, 6));
+    const middle = (arrow.transform.position.y - (arrow.transform.position.x - 113) * slope) / Math.hypot(1, slope);
+    // To the seed's rounding of its position, a micrometre or so.
+    expect(middle - arrow.visual.scale.y / 2, id).toBeCloseTo(0, 5);
+    expect(arrow.collision, id).toBeNull();
+  }
+});
+
+test("each of the kids' house's linings lies inside its hidden part, its seen face flush with the part's; the open cottage's lean-to is the ceiling's height", () => {
+  const extent = (object: CourseObject) => {
+    const points = corners(object);
+    return (["x", "y", "z"] as const).map((axis) => [Math.min(...points.map((p) => p[axis])), Math.max(...points.map((p) => p[axis]))]);
+  };
+  // Each lining, its part, and its seen face: an axis (0 x, 1 y, 2 z) and an end of it (0 low, 1 high).
+  const linings: Array<[string, string, number, 0 | 1]> = [
+    ["north", "house-wall-north", 2, 1],
+    ["north-sunroom", "house-wall-north", 2, 1],
+    ["south", "house-wall-south", 2, 0],
+    ["south-sunroom", "house-wall-south", 2, 0],
+    ["front-north", "house-front-north", 0, 1],
+    ["front-south", "house-front-south", 0, 1],
+    ["front-under-sill", "house-front-under-sill", 0, 1],
+    ["front-over-window", "house-front-over-window", 0, 1],
+    ["ceiling", "house-upper-story", 1, 0],
+    ["sunroom-outside", "house-wall-south", 2, 1],
+  ];
+  expect(document.objects.filter(({ id }: CourseObject) => id.startsWith("house-lining-")).length).toBe(linings.length);
+  const wrong: string[] = [];
+  for (const [name, partId, axis, end] of linings) {
+    const lining = byId(`house-lining-${name}`);
+    const part = byId(partId);
+    if (lining.part || lining.collision !== null || part.part !== true) wrong.push(`${name}: drawn and colliding with nothing, its part hidden`);
+    const [own, theirs] = [extent(lining), extent(part)];
+    own.forEach(([lo, hi], k) => {
+      if (lo! < theirs[k]![0]! - 1e-6 || hi! > theirs[k]![1]! + 1e-6) wrong.push(`${name}: out of ${partId} along ${"xyz"[k]}`);
+    });
+    if (Math.abs(own[axis]![end]! - theirs[axis]![end]!) > 1e-6) wrong.push(`${name}: its seen face not flush with ${partId}'s`);
+  }
+  expect(wrong).toEqual([]);
+  // The lean-to's roof against the open cottage's back wall: the ceiling's height, the upper story's underside and the sunroom roof's.
+  expect(extent(byId("house-upper-story"))[1]![0]!).toBeCloseTo(KIT_OPEN_COTTAGE.back, 9);
+  expect(extent(byId("house-sunroom-roof"))[1]![0]!).toBeCloseTo(KIT_OPEN_COTTAGE.back, 9);
+  expect(extent(byId("house-lining-ceiling"))[1]![0]!).toBeCloseTo(KIT_OPEN_COTTAGE.back, 9);
 });

@@ -218,7 +218,8 @@ export const PARK_IMPACT_MATERIALS: Record<
 /**
  * What a kart hits of a kit building: the timber of a stall, lean-to,
  * turret, or hall; a house row's, workshop's, or yard wall's stucco and
- * concrete. An arch house never collides: its parts sound as their finish.
+ * concrete, and a cottage's. An arch house or an open cottage never
+ * collides: its parts sound as their finish.
  */
 export const BUILDING_KIT_IMPACT_MATERIALS: Record<CourseBuildingKit, ImpactMaterial> = {
   "house-row": "concrete",
@@ -229,6 +230,8 @@ export const BUILDING_KIT_IMPACT_MATERIALS: Record<CourseBuildingKit, ImpactMate
   "market-stall": "wood",
   "yard-wall": "concrete",
   "arch-house": "concrete",
+  cottage: "concrete",
+  "open-cottage": "concrete",
 };
 
 /**

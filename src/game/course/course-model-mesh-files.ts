@@ -83,6 +83,7 @@ import beehivesJson from "./model-meshes/beehives.json";
 import flowerBorderAJson from "./model-meshes/flower-border-a.json";
 import flowerBorderBJson from "./model-meshes/flower-border-b.json";
 import daisyDriftJson from "./model-meshes/daisy-drift.json";
+import windowRampJson from "./model-meshes/window-ramp.json";
 
 type EncodedMesh = { positions: number[]; normals: number[]; colors: number[]; uvs: number[]; uvs1: number[]; indices: number[] };
 type ModelMeshFile = {
@@ -175,4 +176,5 @@ export const COURSE_MODEL_MESH_FILES: Record<CourseModel, ModelMeshFile> = {
   "flower-border-a": flowerBorderAJson,
   "flower-border-b": flowerBorderBJson,
   "daisy-drift": daisyDriftJson,
+  "window-ramp": windowRampJson,
 };

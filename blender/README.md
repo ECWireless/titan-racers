@@ -44,7 +44,8 @@ sun shadow, and how far its soft shadowing reaches.
 A frame (the climbing frame, the swing set, the seesaw, the bench, the Long
 Table's deck and ramp, the planter troughs, the square's apple lugs and
 pump, the roofs' scaffold ramp and door kicker, the crate shop's store and
-the board ramp, the fruit cart, the green's long table, and the beehives)
+the board ramp, the fruit cart, the green's long table, the beehives, and
+the kids' window ramp)
 is drawn over boxes the course already has, solid or driven on, which stay
 its collision as parts the game does not draw (the lime's seat, a barrel,
 and the birdbath are drawn over a round post). Where a kart drives through

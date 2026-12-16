@@ -33,6 +33,7 @@ import {
   type WorkshopRunOn,
   type KitAwning,
 } from "./course-building-kit-pieces";
+import { buildCottage, planCottage, type CottageKind } from "./course-building-kit-cottage";
 import { getCourseModelMesh } from "./course-model-meshes";
 
 type V = [number, number, number];
@@ -60,7 +61,14 @@ type Built = { meshes: KitMeshes; standIn: KitShadowData };
  * smaller piece; or a modelled object, placed about its box's centre by
  * the object's full rotation.
  */
-type Unit = { object: CourseDocument["objects"][number]; build: () => Built; turned?: true; seed?: number };
+type Unit = {
+  object: CourseDocument["objects"][number];
+  build: () => Built;
+  turned?: true;
+  seed?: number;
+  /** Where its street block is found, if not at its own middle. */
+  blockAt?: { x: number; z: number };
+};
 
 /** Stalls nearer than this are neighbours, whose awnings differ. */
 const STALL_NEIGHBOUR = 4;
@@ -134,6 +142,127 @@ function getWorkshopRunOns(objects: CourseDocument["objects"]) {
   return runOns;
 }
 
+type CourseObject = CourseDocument["objects"][number];
+const isCottage = (object: CourseObject): object is CourseObject & { kit: CottageKind } =>
+  object.kit === "cottage" || object.kit === "open-cottage";
+
+/** A cottage's place in its row: what it takes from it, and where the row ends at its right. */
+export type CourseCottageRowPlace = {
+  /**
+   * Its place: the row's left-hand (local −X) end cottage's, its middle
+   * along its front in whole fronts, then one more for each cottage along
+   * the row, so neighbors' places always differ by one.
+   */
+  place: number;
+  /** Its wash, round the four washes by its place: side by side, never one. */
+  wash: number;
+  /** Its front door's paint, Sage on an even place and Steel on an odd one. */
+  frontPaint: "sage" | "steel";
+  /** The middle of the row's right-hand (local +X) end cottage, whose street block the row draws in. */
+  end: { x: number; z: number };
+};
+
+/**
+ * Each cottage's place in its row, by ID: the cottages standing side by
+ * side with it, gable to gable (getCourseCottageNeighbors), walked from
+ * the row's left end to its right. A cottage alone is a row of one.
+ */
+export function getCourseCottageRows(objects: readonly CourseObject[]) {
+  const adjoining = getCourseCottageAdjoining(objects);
+  const cottages = objects.filter((object) => isCottage(object) && object.visual.shape === "box");
+  // The cottage against a gable, if it stands against this one at its other gable too.
+  const next = (id: string, end: 0 | 1) => {
+    const other = adjoining.get(id)?.[end];
+    return other !== undefined && adjoining.get(other)?.[end === 0 ? 1 : 0] === id ? other : undefined;
+  };
+  const places = new Map<string, CourseCottageRowPlace>();
+  for (const object of cottages) {
+    if (places.has(object.id)) continue;
+    // Walk to the row's left end, then along it to its right.
+    let first = object.id;
+    for (let guard = 0, left = next(first, 0); left && guard < cottages.length; guard++, left = next(first, 0)) first = left;
+    let row: string[] = [];
+    for (let id: string | undefined = first; id && !row.includes(id); id = next(id, 1)) row.push(id);
+    // Should the walk ever miss the cottage it started from, that one is a row of its own.
+    if (!row.includes(object.id)) {
+      first = object.id;
+      row = [object.id];
+    }
+    const { x, z } = cottages.find((each) => each.id === row.at(-1))!.transform.position;
+    const left = cottages.find((each) => each.id === first)!;
+    const along = rotateByEulerAngles(left.transform.rotation, { x: 1, y: 0, z: 0 });
+    const width = left.visual.shape === "box" ? left.visual.scale.x : 1;
+    const start = Math.round((left.transform.position.x * along.x + left.transform.position.z * along.z) / width);
+    row.forEach((id, index) => {
+      // A cottage the walk reached already, in a ring of them, keeps its place.
+      if (places.has(id)) return;
+      const place = start + index;
+      const even = ((place % 2) + 2) % 2 === 0;
+      places.set(id, { place, wash: ((place % 4) + 4) % 4, frontPaint: even ? "sage" : "steel", end: { x, z } });
+    });
+  }
+  return places;
+}
+
+/**
+ * Which of each cottage's gables (its left, local −X, and its right)
+ * another cottage stands against: a gable of the other's in the same
+ * plane, facing it, along at least half of the shorter of the two.
+ */
+export function getCourseCottageNeighbors(objects: readonly CourseObject[]) {
+  const adjoined = new Map<string, [boolean, boolean]>();
+  for (const [id, [left, right]] of getCourseCottageAdjoining(objects)) adjoined.set(id, [left !== undefined, right !== undefined]);
+  return adjoined;
+}
+
+/**
+ * The cottage standing against each cottage's gables (its left, local −X,
+ * and its right), by ID: of those whose gable is in the same plane, facing
+ * it, along at least half of the shorter of the two, the one sharing the
+ * most of it.
+ */
+function getCourseCottageAdjoining(objects: readonly CourseObject[]) {
+  type Gable = { id: string; end: 0 | 1; at: V; out: V; along: V; length: number };
+  const gables: Gable[] = [];
+  for (const object of objects) {
+    if (!isCottage(object) || object.visual.shape !== "box") continue;
+    const { x, z } = object.visual.scale;
+    const { position, rotation } = object.transform;
+    const right = rotateByEulerAngles(rotation, { x: 1, y: 0, z: 0 });
+    const back = rotateByEulerAngles(rotation, { x: 0, y: 0, z: 1 });
+    ([0, 1] as const).forEach((end) => {
+      const sign = end === 0 ? -1 : 1;
+      gables.push({
+        id: object.id,
+        end,
+        at: [position.x + (sign * right.x * x) / 2, 0, position.z + (sign * right.z * x) / 2],
+        out: [sign * right.x, 0, sign * right.z],
+        along: [back.x, 0, back.z],
+        length: z,
+      });
+    });
+  }
+  const adjoining = new Map<string, [string | undefined, string | undefined]>();
+  for (const a of gables) {
+    const ids = adjoining.get(a.id) ?? [undefined, undefined];
+    adjoining.set(a.id, ids);
+    let most = -Infinity;
+    for (const b of gables) {
+      if (a.id === b.id || a.out[0] * b.out[0] + a.out[2] * b.out[2] > -0.9999) continue;
+      const apart: V = [b.at[0] - a.at[0], 0, b.at[2] - a.at[2]];
+      if (Math.abs(apart[0] * a.out[0] + apart[2] * a.out[2]) > 1e-3) continue;
+      // Their spans along the gable's plane, from a's middle.
+      const offset = apart[0] * a.along[0] + apart[2] * a.along[2];
+      const shared = Math.min(a.length / 2, offset + b.length / 2) - Math.max(-a.length / 2, offset - b.length / 2);
+      if (shared >= Math.min(a.length, b.length) / 2 - 1e-6 && shared > most) {
+        most = shared;
+        ids[a.end] = b.id;
+      }
+    }
+  }
+  return adjoining;
+}
+
 let cached:
   | {
       document: CourseDocument;
@@ -163,6 +292,8 @@ export function growCourseKitGeometry(document: CourseDocument, budgetMs: number
       const units: Unit[] = [];
       const awnings = getCourseStallAwnings(document);
       const runOns = getWorkshopRunOns(objects);
+      const neighbors = getCourseCottageNeighbors(objects);
+      const rows = getCourseCottageRows(objects);
       for (const object of objects) {
         if (object.visual.shape !== "box") continue;
         const size = object.visual.scale;
@@ -224,6 +355,19 @@ export function growCourseKitGeometry(document: CourseDocument, budgetMs: number
             piece(() => buildMarketStall(planMarketStall(size, object.id, awning)));
             break;
           }
+          case "cottage":
+          case "open-cottage": {
+            const kind = object.kit;
+            // Every cottage has its place (getCourseCottageRows); without one it would plan by its ID alone.
+            const place = rows.get(object.id);
+            const options = { wash: place?.wash, frontPaint: place?.frontPaint, adjoined: neighbors.get(object.id) };
+            // A row of cottages draws in one street block, its right-hand
+            // end's (as its pipes and stacks stand at their right-hand
+            // ends), so a row across a block's edge adds no second set of
+            // meshes.
+            units.push({ object, build: () => buildCottage(planCottage(kind, size, object.id, options)), blockAt: place?.end });
+            break;
+          }
         }
       }
       cached = {
@@ -245,7 +389,7 @@ export function growCourseKitGeometry(document: CourseDocument, budgetMs: number
   return cached.built === units.length ? geometry : null;
 }
 
-function addUnit(geometry: CourseKitGeometry, { object, build, turned, seed }: Unit) {
+function addUnit(geometry: CourseKitGeometry, { object, build, turned, seed, blockAt }: Unit) {
   const { meshes, standIn } = build();
   // The editor can express an upright yaw as (180, 180 - y, 180).
   const right = rotateByEulerAngles(object.transform.rotation, { x: 1, y: 0, z: 0 });
@@ -277,12 +421,13 @@ function addUnit(geometry: CourseKitGeometry, { object, build, turned, seed }: U
         -nx * sin + nz * cos,
       ];
   // An overhead piece (a hall's roof) draws apart, so the editor can hide it with the roofs.
-  const key = `${Math.floor(x / KIT_BLOCK + 0.5)}:${Math.floor(z / KIT_BLOCK + 0.5)}${object.overhead ? KIT_OVERHEAD : ""}`;
-  let block = geometry.blocks.find((candidate) => candidate.key === key);
-  if (!block) {
-    block = { key, meshes: createEmptyKitMeshes() };
-    geometry.blocks.push(block);
+  const block = blockAt ?? { x, z };
+  const key = `${Math.floor(block.x / KIT_BLOCK + 0.5)}:${Math.floor(block.z / KIT_BLOCK + 0.5)}${object.overhead ? KIT_OVERHEAD : ""}`;
+  let found = geometry.blocks.find((candidate) => candidate.key === key);
+  if (!found) {
+    found = { key, meshes: createEmptyKitMeshes() };
+    geometry.blocks.push(found);
   }
-  mergeKitMeshes(block.meshes, meshes, place, turn, { seed });
+  mergeKitMeshes(found.meshes, meshes, place, turn, { seed });
   mergeKitShadow(geometry.standIn, standIn, place, turn);
 }

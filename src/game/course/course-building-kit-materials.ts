@@ -8,6 +8,7 @@ import {
   KIT_TAR,
   KIT_TAR_BAND,
   KIT_TILE,
+  TILE_LIP,
 } from "./course-building-kit-geometry";
 
 // The Old Valley kit's materials (course-building-kit-geometry.ts describes the
@@ -39,8 +40,26 @@ const GILT_METAL = 0.85;
 /** A number as a GLSL float literal. */
 const float = (value: number) => (Number.isInteger(value) ? `${value}.0` : `${value}`);
 
+/**
+ * A slope of lapped tiles drawn as one face (KIT_MINERAL_CODE.lappedTiles):
+ * each row's shade, as the house row's tiles have it in geometry, falls
+ * from 1 at its lower, proud edge by `fall` to its upper edge under the
+ * next row; its riser's shadow, `riser` of a row (the lip's 16 mm in a
+ * 0.3 m row), darkens its foot by `dark`. Across a row, t from 0 to 1 up
+ * the slope, the shade is f(t) = (1 − fall·t)(1 − dark·[t < riser]), whose
+ * mean over a row is 1 − fall/2 − dark·(riser − fall·riser²/2).
+ */
+export const KIT_TILE_LAPS = (() => {
+  const fall = 0.22;
+  const dark = 0.45;
+  const riser = TILE_LIP / KIT_TILE.row;
+  return { fall, dark, riser, mean: 1 - fall / 2 - dark * (riser - (fall * riser * riser) / 2) };
+})();
+
 // Finishes by code (KIT_MINERAL_CODE): 1 stucco, 2 tar tiles, 3 plain
-// tar, 4 concrete, 5 felt, 6 timber, 7 cloth, 8 the turret clock's dial.
+// tar, 4 concrete, 5 felt, 6 timber, 7 cloth, 8 the turret clock's dial,
+// 9 a whole slope of lapped tar tiles (code 2's tiles and the rows' laps).
+// Code 9 takes the tar's branch with 2, 3, and 5; the dial is the last.
 const MINERAL_ALBEDO = `
 uniform sampler2D kitPlasterAlbedo;
 uniform sampler2D kitPlasterSurface;
@@ -88,6 +107,25 @@ float kitLine(float d, float halfWidth, float pixel, float mean) {
 // close to, and its true mean where it is thinner than the pixel.
 float kitBand(float x, float low, float high, float foot) {
     return clamp((x - low) / foot + 0.5, 0.0, 1.0) - clamp((x - high) / foot + 0.5, 0.0, 1.0);
+}
+// The laps' shade across rows of tiles (KIT_TILE_LAPS), at x rows up the
+// slope: G is f's integral over a row from its foot to t. The shade is f
+// box-filtered over the pixel's footprint w (in rows) exactly, from G, so a
+// riser thinner than a pixel is averaged rather than sampled; and as a row
+// shrinks toward a pixel (w from 0.25 to 0.75 of a row) it fades to f's
+// exact mean, so far off a slope is one even tone, the near pattern's
+// average.
+float kitLapIntegral(float t) {
+    float c = min(t, ${float(KIT_TILE_LAPS.riser)});
+    return t - ${float(KIT_TILE_LAPS.fall / 2)} * t * t - ${float(KIT_TILE_LAPS.dark)} * (c - ${float(KIT_TILE_LAPS.fall / 2)} * c * c);
+}
+float kitLaps(float x, float w) {
+    float h = max(w, 1.0e-3) * 0.5;
+    float base = floor(x - h);
+    float low = x - h - base;
+    float high = x + h - base;
+    float boxed = (${float(KIT_TILE_LAPS.mean)} * floor(high) + kitLapIntegral(fract(high)) - kitLapIntegral(low)) / (2.0 * h);
+    return mix(boxed, ${float(KIT_TILE_LAPS.mean)}, smoothstep(0.25, 0.75, w));
 }
 // A pixel's width along \`d\`, from how the surface's coordinates change across it.
 float kitFoot(vec2 d, vec2 dx, vec2 dy) {
@@ -145,7 +183,7 @@ void getAlbedo() {
         vec3 tar = kitTar * mix(1.0, brightness, 0.6);
         dAlbedo = mix(wall, tar, band);
         kitGloss = mix(kitGloss, 0.22, band);
-    } else if (kitCode < 3.5 || (kitCode > 4.5 && kitCode < 5.5)) {
+    } else if (kitCode < 3.5 || (kitCode > 4.5 && kitCode < 5.5) || kitCode > 8.5) {
         // Tar: matte, over the asphalt scan's grit at a fine scale.
         vec2 at = uv * kitScanScale.y;
         vec3 ratio = texture2D(kitGritAlbedo, at).rgb * 4.0;
@@ -155,7 +193,7 @@ void getAlbedo() {
         kitRelief = kitScanNormal.y;
         kitRoughnessMean = kitScanRoughness.y;
         kitGloss = 0.16;
-        if (kitCode < 2.5) {
+        if (kitCode < 2.5 || kitCode > 8.5) {
             // Lapped tiles in rows, each row staggered by half a tile:
             // their joints, and each tile's own tone.
             float row = floor(uv.y / ${float(KIT_TILE.row)});
@@ -167,6 +205,10 @@ void getAlbedo() {
             // About one tile in a hundred and fifty patched with a blacker one.
             tone = mix(tone, 0.64, step(0.9935, kitHash(vec2(column * 1.7 + 5.0, row * 0.61 + 2.0))));
             tar *= mix(tone, 1.0, far) * (1.0 - 0.55 * joint);
+            // A whole slope as one face: the rows' laps too, over the larger
+            // of the pixel's footprints along u and v, so a grazing view
+            // cannot alias them either way.
+            if (kitCode > 8.5) tar *= kitLaps(uv.y / ${float(KIT_TILE.row)}, max(pixel.x, pixel.y) / ${float(KIT_TILE.row)});
         } else if (kitCode > 4.5) {
             // Felt in strips across u, each its own tone, each lapping the
             // next: a soft shade along the lap rather than a line, and a

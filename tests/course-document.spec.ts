@@ -2091,7 +2091,7 @@ test("validates the kit's house rows in v15, and older versions upgrade unchange
 
 test("validates the kit's smaller pieces in v15: their sizes, collision, and the triangle limit", () => {
   // Each piece's box at its limits, as [x, y, z] ranges.
-  const pieces = (["workshop", "hall", "turret", "lean-to", "market-stall", "yard-wall"] as const).map((kit) => {
+  const pieces = (["workshop", "hall", "turret", "lean-to", "market-stall", "yard-wall", "cottage"] as const).map((kit) => {
     const { x, y, z } = COURSE_BUILDING_KIT_LIMITS[kit];
     return [kit, [x, y, z]] as const;
   });
@@ -2144,6 +2144,15 @@ test("validates the kit's smaller pieces in v15: their sizes, collision, and the
   expect(issuePaths({ ...piece("arch-house", arch), collision: null })).toBeUndefined();
   expect(issuePaths(piece("arch-house", arch))).toContainEqual(["objects", at, "kit"]);
   expect(issuePaths({ ...piece("arch-house", { ...arch, x: 11.9 }), collision: null })).toContainEqual(["objects", at, "visual", "scale"]);
+  // Nor does an open cottage, at any size a cottage may be; a cottage collides as its box.
+  const { x: front, y: eaves, z: depth } = COURSE_BUILDING_KIT_LIMITS["open-cottage"];
+  expect(COURSE_BUILDING_KIT_LIMITS["open-cottage"]).toEqual({ ...COURSE_BUILDING_KIT_LIMITS.cottage, name: "An open cottage" });
+  for (const size of [{ x: front.min, y: eaves.min, z: depth.min }, { x: front.max, y: eaves.max, z: depth.max }]) {
+    expect(issuePaths({ ...piece("open-cottage", size), collision: null }), JSON.stringify(size)).toBeUndefined();
+    expect(issuePaths(piece("open-cottage", size)), JSON.stringify(size)).toContainEqual(["objects", at, "kit"]);
+    expect(issuePaths({ ...piece("cottage", size), collision: null }), JSON.stringify(size)).toContainEqual(["objects", at, "kit"]);
+  }
+  expect(issuePaths({ ...piece("open-cottage", { x: 8.08, y: 5.7, z: 20.05 }), collision: null })).toContainEqual(["objects", at, "visual", "scale"]);
   // Enough workshops pass the course's triangle limit.
   const workshop = { x: 36, y: 3, z: 13 };
   // Its modelled objects count too.

@@ -94,6 +94,7 @@ export const COURSE_MODELS = {
   "flower-border-a": { size: { x: 3.5, y: 0.9, z: 0.7 }, standing: true, triangles: 1_992 },
   "flower-border-b": { size: { x: 3.5, y: 0.9, z: 0.7 }, standing: true, triangles: 1_995 },
   "daisy-drift": { size: { x: 2, y: 0.1, z: 2 }, standing: false, solid: false, triangles: 194 },
+  "window-ramp": { size: { x: 7, y: 0.8, z: 2.6 }, standing: true, solid: false, triangles: 1_778 },
 } as const;
 
 export type CourseModel = keyof typeof COURSE_MODELS;

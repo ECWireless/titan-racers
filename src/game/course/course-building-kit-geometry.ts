@@ -71,6 +71,14 @@ export const KIT_MINERAL_CODE = {
    * to 1 across the disc, v up; UV1 y its hand's angle in radians.
    */
   dial: 8,
+  /**
+   * A whole slope of lapped tar tiles as one flat face, UV0 u along the
+   * rows and v up the slope from the eaves' edge: the shader draws what
+   * code 2 does and the rows' laps, each row's shade and its riser's
+   * shadow, which it fades to their mean as a row shrinks to a pixel
+   * (course-building-kit-materials.ts).
+   */
+  lappedTiles: 9,
 } as const;
 
 /** Felt strips are this wide; the shader draws their laps. */
@@ -141,20 +149,26 @@ const TAN = Math.tan(PITCH);
 const SIN = Math.sin(PITCH);
 const COS = Math.cos(PITCH);
 /** How far the eaves overhang the front and back walls. */
-const EAVES_OVERHANG = 0.2;
+export const EAVES_OVERHANG = 0.2;
 /** How far the roof reaches past the gable walls, to its verge. */
-const GABLE_OVERHANG = 0.12;
+export const GABLE_OVERHANG = 0.12;
 /** The soffit stands this far below the eaves line (the box's top). */
-const SOFFIT_DROP = 0.25;
+export const SOFFIT_DROP = 0.25;
 /** Each row of tiles shows this much, and each tile is this wide (the shader draws their joints). */
 export const KIT_TILE = { row: 0.3, width: 0.6 };
 const TILE_ROW = KIT_TILE.row;
 const TILE_WIDTH = KIT_TILE.width;
 /** How far a row of tiles stands proud at its lower edge. */
-const TILE_LIP = 0.016;
+export const TILE_LIP = 0.016;
 export const DOOR = { width: 0.9, height: 2.1 };
 /** A front door's concrete step, set into its doorway: its tread is the reveal's depth. */
-const STEP = { height: 0.15, depth: 0.3 };
+export const STEP = { height: 0.15, depth: 0.3 };
+/**
+ * A step standing out from the wall instead (a cottage's): this wide about
+ * its door, and the leaf this far back in its opening, behind a stucco
+ * reveal.
+ */
+export const STEP_OUT = { width: 1.1, leaf: 0.12 };
 export const WINDOW = { width: 0.9, height: 1.35, sill: 0.9, upstairs: 3.3 };
 /** A pane sits this far back in its opening. */
 const REVEAL = 0.09;
@@ -162,7 +176,7 @@ const REVEAL = 0.09;
 export const LEAF = 0.07;
 /** The tar-painted foot of every wall (the shader paints it). */
 export const KIT_TAR_BAND = 0.6;
-const VENT_STACK = { width: 0.6, above: 0.7 };
+export const VENT_STACK = { width: 0.6, above: 0.7 };
 
 // ---------------------------------------------------------------- colours
 export const linear = (hex: string): V => {
@@ -188,12 +202,12 @@ export const CONCRETE = linear("#a9a395");
 export const PAINT = { steel: linear("#34404a"), sage: linear("#70806a") };
 export const KIT_STEEL = PAINT.steel;
 export const PIPE = linear("#8a8f93");
-const PIPE_NEW = linear("#9ca1a4");
-const GUTTER = linear("#6b737a");
-const SOFFIT = linear("#4a4f55");
+export const PIPE_NEW = linear("#9ca1a4");
+export const GUTTER = linear("#6b737a");
+export const SOFFIT = linear("#4a4f55");
 const VENT = linear("#3c4146");
-const CAP = linear("#8c9398");
-const CAP_INSIDE = linear("#25292c");
+export const CAP = linear("#8c9398");
+export const CAP_INSIDE = linear("#25292c");
 export const ALUMINIUM = linear("#b8bcbf");
 export const KICK_PLATE = linear("#7d8387");
 const SHADE_INSIDE = linear("#e9e4d8");
@@ -694,7 +708,7 @@ export function encodeRepair(repair: { u: number; v: number; radius: number }) {
 }
 
 /** Soft shadowing on a wall: along its foot, and under the eaves. */
-const wallShade = (soffit: number) => (_u: number, v: number) => {
+export const wallShade = (soffit: number) => (_u: number, v: number) => {
   const foot = v < 0.4 ? 0.8 + 0.2 * (v / 0.4) : 1;
   const eaves = v > soffit - 0.6 ? 1 - 0.28 * Math.min(1, (v - (soffit - 0.6)) / 0.6) : 1;
   return foot * eaves;
@@ -746,7 +760,7 @@ export function agePaint(paint: V, toneDraw: number, ageDraw: number): V {
  * its step's tread, in a stucco reveal, so the step's front is flush with
  * the wall and nothing stands out from the wall at the wall's foot.
  */
-function addDoor(
+export function addDoor(
   ctx: RowContext,
   f: Frame,
   center: number,
@@ -757,13 +771,14 @@ function addDoor(
   wall: V,
   seed: number,
   latch: 1 | -1,
+  stepOut = false,
 ) {
   const { coat: c, mineral: m } = ctx.meshes;
   const u0 = center - DOOR.width / 2;
   const u1 = center + DOOR.width / 2;
   const top = base + DOOR.height;
   // How far back the leaf stands, and the stucco reveal in front of its lining.
-  const deep = front ? STEP.depth : LEAF;
+  const deep = stepOut ? STEP_OUT.leaf : front ? STEP.depth : LEAF;
   const reveal = deep - LEAF;
   if (reveal > 0) {
     const stucco = mineral(KIT_MINERAL_CODE.stucco, wall, seed);
@@ -787,8 +802,9 @@ function addDoor(
   const frame = coat(mul(paint, 0.92), 0.45);
   const trim = 0.06;
   const proud = 0.025;
-  // A front door's legs stop level with its threshold, their feet drawn.
-  const legs = front ? "udlrf" : "ulrf";
+  // A front door's legs stop level with its threshold, their feet drawn,
+  // unless they stand on a step.
+  const legs = front && !stepOut ? "udlrf" : "ulrf";
   box(c, f, [u0 - trim, u0], [base, top + trim], [0, proud], frame, legs);
   box(c, f, [u1, u1 + trim], [base, top + trim], [0, proud], frame, legs);
   box(c, f, [u0, u1], [top, top + trim], [0, proud], frame, "udf");
@@ -848,7 +864,13 @@ function addDoor(
   box(c, leafFrame, lever, [1.03, 1.05], [0.04, 0.06], coat(ALUMINIUM, 0.7), "udlrf");
   box(c, leafFrame, [handleU - 0.01, handleU + 0.01], [1.03, 1.05], [0.008, 0.04], coat(ALUMINIUM, 0.7), "udlr");
   const concrete = mineral(KIT_MINERAL_CODE.concrete, CONCRETE, seed);
-  if (front) {
+  if (stepOut) {
+    // One concrete step standing out from the wall, its tread running on
+    // into the doorway to the leaf as the threshold.
+    const half = STEP_OUT.width / 2;
+    box(m, f, [center - half, center + half], [0, base], [-deep, STEP.depth], concrete, "ulrf",
+      (face) => (face === "u" ? 0.9 : 0.85));
+  } else if (front) {
     // One concrete step filling the doorway's foot, its top the threshold
     // and its front the wall's face.
     box(m, f, [u0, u1], [0, STEP.height], [-deep, 0], concrete, "uf",
@@ -881,19 +903,21 @@ export function addLamp(ctx: RowContext, f: Frame, u: number, lift = 0) {
 }
 
 /** A plain downpipe from the gutter down a shared wall, to its foot. */
-function addDownpipe(ctx: RowContext, f: Frame, u: number, color: V) {
+export function addDownpipe(ctx: RowContext, f: Frame, u: number, color: V, foot = 0) {
   const c = ctx.meshes.coat;
   const pipe = coat(color, 0.35);
   const s = ctx.soffit;
   const r = 0.034;
   const gutterW = EAVES_OVERHANG + 0.06;
-  tube(c, at(f, u, 0.15, 0.045), at(f, u, s - 0.42, 0.045), r, r, 6, pipe);
+  // From the ground, or from `foot` up (onto a lower roof), without its shoe.
+  const start = foot > 0 ? foot : 0.15;
+  tube(c, at(f, u, start, 0.045), at(f, u, s - 0.42, 0.045), r, r, 6, pipe);
   tube(c, at(f, u, s - 0.42, 0.045), at(f, u, s - 0.14, gutterW), r, r, 6, pipe);
   tube(c, at(f, u, s - 0.14, gutterW), at(f, u, s - 0.01, gutterW), r, r, 6, pipe);
   // Its shoe turns out at the foot, within 0.1 m of the wall.
-  tube(c, at(f, u, 0.15, 0.045), at(f, u, 0.05, 0.06), r, r * 1.1, 6, pipe);
+  if (foot <= 0) tube(c, at(f, u, 0.15, 0.045), at(f, u, 0.05, 0.06), r, r * 1.1, 6, pipe);
   // Two clips holding it to the wall.
-  for (const v of [1.6, s - 1.4]) {
+  for (const v of foot > 0 ? [s - 1.4] : [1.6, s - 1.4]) {
     box(c, f, [u - 0.045, u + 0.045], [v, v + 0.03], [0, 0.085], coat(mul(color, 0.85), 0.35), "udlrf");
   }
 }

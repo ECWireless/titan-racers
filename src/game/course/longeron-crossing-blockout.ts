@@ -19,6 +19,7 @@
  * north through the neighbors' back yards, and home west along Market Lane.
  */
 import { ORCHARD_LANE_WIDTH } from "../enclosure/habitat-land";
+import { getCottageLayout, KIT_OPEN_COTTAGE, type CottageKind } from "./course-building-kit-cottage";
 import { KIT_PASSAGE } from "./course-building-kit-passage";
 import { COURSE_PARK_SIZES } from "./course-document";
 import { hashString, random } from "./course-math";
@@ -43,7 +44,17 @@ type Finish =
 
 type Role = "drivable-surface" | "solid-obstacle";
 
-type BuildingKit = "arch-house" | "hall" | "house-row" | "lean-to" | "market-stall" | "turret" | "workshop" | "yard-wall";
+type BuildingKit =
+  | "arch-house"
+  | "cottage"
+  | "hall"
+  | "house-row"
+  | "lean-to"
+  | "market-stall"
+  | "open-cottage"
+  | "turret"
+  | "workshop"
+  | "yard-wall";
 
 /** A leaf's hinge edge and opening face, as seen from its front, and its type (course-door-types.ts). */
 type Door = { hinge: "left" | "right"; opens: "front" | "back"; stop: number; type: { id: string; version: number } };
@@ -363,6 +374,9 @@ export function buildLongeronCrossingBlockout() {
    * left, 1 its right). All are thin `line` boxes that collide with nothing,
    * lying on the ground or on a flagged coat `at.y` up. A stroke looks the
    * same turned end for end, so each box's turn is kept within a half turn.
+   * With a `tilt`, it lies on a slope rising that many degrees toward +x,
+   * `at.y` its face's height at `at`: each box is laid up the slope and
+   * tipped with it.
    */
   function chalkArrow(
     id: string,
@@ -370,12 +384,20 @@ export function buildLongeronCrossingBlockout() {
     heading: number,
     strokes: readonly (readonly [name: string, side: -1 | 1])[],
     label = "Chalk arrow",
+    tilt?: number,
   ) {
     const halfTurn = (angle: number) => 90 - ((((90 - angle) % 180) + 180) % 180);
     const ahead = { x: Math.cos(radians(heading)), z: -Math.sin(radians(heading)) };
     const right = { x: -ahead.z, z: ahead.x };
     const y = (at.y ?? 0) + 0.002;
-    placed(id, "line", { x: at.x, y, z: at.z }, { x: 1, y: 0.004, z: 0.06 }, { x: 0, y: halfTurn(heading), z: 0 }, { label, role: null });
+    // A box's middle, `dx` and `dz` off `at` in plan; on a slope, `dx` runs up it and the box stands off its face.
+    const lay = (dx: number, dz: number): Vector => {
+      if (tilt === undefined) return { x: at.x + dx, y, z: at.z + dz };
+      const [cos, sin] = [Math.cos(radians(tilt)), Math.sin(radians(tilt))];
+      return { x: at.x + dx * cos - 0.002 * sin, y: (at.y ?? 0) + dx * sin + 0.002 * cos, z: at.z + dz };
+    };
+    const turn = (yaw: number) => ({ x: 0, y: halfTurn(yaw), z: tilt ?? 0 });
+    placed(id, "line", lay(0, 0), { x: 1, y: 0.004, z: 0.06 }, turn(heading), { label, role: null });
     for (const [name, side] of strokes) {
       const back = {
         x: -ahead.x * Math.cos(radians(40)) + side * right.x * Math.sin(radians(40)),
@@ -384,9 +406,9 @@ export function buildLongeronCrossingBlockout() {
       placed(
         `${id}-${name}`,
         "line",
-        { x: at.x + 0.5 * ahead.x + 0.2 * back.x, y, z: at.z + 0.5 * ahead.z + 0.2 * back.z },
+        lay(0.5 * ahead.x + 0.2 * back.x, 0.5 * ahead.z + 0.2 * back.z),
         { x: 0.4, y: 0.004, z: 0.06 },
-        { x: 0, y: halfTurn(heading + 180 + 40 * side), z: 0 },
+        turn(heading + 180 + 40 * side),
         { label, role: null },
       );
     }
@@ -1779,13 +1801,13 @@ export function buildLongeronCrossingBlockout() {
     "pot-geraniums": [{ finish: "kerb", height: 0.3, name: "pot", radius: 0.17 }],
     "tub-lavender": [{ finish: "timber", height: 0.4, name: "tub", radius: 0.275 }],
   };
-  for (const [id, model, z, yaw, out] of TERRACE) {
+  /** A thing kept against a house's front, over its solid parts (TERRACE_SOLIDS), turned `yaw` about its middle. */
+  function wallThing(id: string, model: keyof typeof TERRACE_PROPS, { x, z }: Point, yaw: number) {
     const size = COURSE_MODELS[model].size;
-    const x = westRowFront + out;
     const label = TERRACE_PROPS[model];
-    placed(`square-terrace-${id}`, "kerb", { x, y: size.y / 2, z }, size, { x: 0, y: yaw, z: 0 }, { label, model, role: null });
+    placed(id, "kerb", { x, y: size.y / 2, z }, size, { x: 0, y: yaw, z: 0 }, { label, model, role: null });
     for (const solid of TERRACE_SOLIDS[model]) {
-      const partId = `square-terrace-${id}-${solid.name}`;
+      const partId = `${id}-${solid.name}`;
       if ("radius" in solid) {
         post(partId, solid.finish, { x, z }, solid.radius, solid.height, { label, part: true, round: true });
         continue;
@@ -1803,6 +1825,7 @@ export function buildLongeronCrossingBlockout() {
       );
     }
   }
+  for (const [id, model, z, yaw, out] of TERRACE) wallThing(`square-terrace-${id}`, model, { x: westRowFront + out, z }, yaw);
   // The village pump in the square's south-west corner, its back to the
   // terrace on the blank wall between the downpipe at z 44.8 and the
   // window at 46.3, its spout east over the trough, which lies along the
@@ -2443,13 +2466,14 @@ export function buildLongeronCrossingBlockout() {
 
   // ------------------------------------------------------------- 7 The house
   // A row of five long cottages, fronts to the green. The four northern
-  // ones are solid blocks here; the southernmost is the kids' own, with
-  // nobody home. They have propped a ramp of an old door and odd planks up
+  // ones are kit cottages, each colliding as its solid box; the
+  // southernmost is the kids' own, an open cottage over the solid parts of
+  // its walls and upper story, with nobody home. They have propped a ramp of an old door and odd planks up
   // to its front room's open window and opened its back doors: in at the
   // window, across the living room, under the kitchen table, down the back
   // hall, through the sunroom and out of the back doors, all in one straight
   // line. Once a kart leaves the sill there is no steering.
-  /** A pitched roof over a cottage, its ridge along the row. */
+  /** A pitched roof over a small building, its ridge along z (a shed's or a playhouse's). */
   const roof = (id: string, x: Span, z: Span, eaves: number, pitch: number) => {
     const ridge = (x[0] + x[1]) / 2;
     const rise = ((ridge - x[0]) * Math.tan(radians(pitch)));
@@ -2464,18 +2488,23 @@ export function buildLongeronCrossingBlockout() {
       role: null,
     });
   };
+  // Each is the kit's cottage, one house to a box, turned so its front
+  // (local +Z) faces the green and its front's length (local X) runs south
+  // along the row; the kit draws its roof at the cottage's own pitch.
   // Not one builder's terrace: each neighbor's eaves and roof are its own.
-  (
-    [
-      [5.6, 38],
-      [6.1, 32],
-      [5.4, 42],
-      [5.9, 35],
-    ] as const
-  ).forEach(([eaves, pitch], house) => {
+  const COTTAGE_YAW = -90;
+  /** A point in a cottage's own frame (X along its front, its front toward +Z), in the course's. */
+  const cottagePoint = (middle: Point, local: { x: number; z: number }): Point => ({ x: middle.x - local.z, z: middle.z + local.x });
+  [5.6, 6.1, 5.4, 5.9].forEach((eaves, house) => {
     const z: Span = [ROW.north + house * PLOT, ROW.north + (house + 1) * PLOT];
-    box(`row-cottage-${house + 1}`, "obstacleBlock", [ROW.front, ROW.back], [0, eaves], z, { label: "Cottage" });
-    roof(`row-cottage-${house + 1}`, [ROW.front, ROW.back], z, eaves, pitch);
+    placed(
+      `row-cottage-${house + 1}`,
+      "obstacleBlock",
+      { x: (ROW.front + ROW.back) / 2, y: eaves / 2, z: (z[0] + z[1]) / 2 },
+      { x: z[1] - z[0], y: eaves, z: ROW.back - ROW.front },
+      { x: 0, y: COTTAGE_YAW, z: 0 },
+      { kit: "cottage", label: "Cottage" },
+    );
   });
 
   // The kids' house: hollow on the ground floor, its upper story a solid
@@ -2504,33 +2533,64 @@ export function buildLongeronCrossingBlockout() {
     label: "Floorboards",
     role: "drivable-surface",
   });
-  box("house-upper-story", "obstacleBlock", [KIDS_HOUSE.front[0], KIDS_HOUSE.back[1]], [ceiling, KIDS_HOUSE.eaves], KIDS_HOUSE.z, {
+  // The kit's open cottage draws the house's outside: its front with the
+  // window pushed wide open and its leaves swung back flat, its front door,
+  // its gables, its upper story's back over the sunroom, and its roof. It
+  // does not collide: the walls and the upper story, solid, are parts it
+  // draws, laid out on its open window and door (KIT_OPEN_COTTAGE): the
+  // window's middle 0.24 m south of the box's, the door's 2.76 m north.
+  /** The house's back wall upstairs, at the back hall's end: the sunroom, of one story, stands behind it. */
+  const SHELL_BACK = 135;
+  placed(
+    "house-shell",
+    "obstacleBlock",
+    { x: (KIDS_HOUSE.front[0] + SHELL_BACK) / 2, y: KIDS_HOUSE.eaves / 2, z: (KIDS_HOUSE.z[0] + KIDS_HOUSE.z[1]) / 2 },
+    { x: KIDS_HOUSE.z[1] - KIDS_HOUSE.z[0], y: KIDS_HOUSE.eaves, z: SHELL_BACK - KIDS_HOUSE.front[0] },
+    { x: 0, y: COTTAGE_YAW, z: 0 },
+    { category: "feature", kit: "open-cottage", label: "The kids' house, its front window pushed wide open", role: null },
+  );
+  box("house-upper-story", "obstacleBlock", [KIDS_HOUSE.front[0], SHELL_BACK], [ceiling, KIDS_HOUSE.eaves], KIDS_HOUSE.z, {
     label: "Upper story; its underside is the ceiling",
     overhead: true,
+    part: true,
   });
-  roof("house", [KIDS_HOUSE.front[0], KIDS_HOUSE.back[1]], KIDS_HOUSE.z, KIDS_HOUSE.eaves, 36);
-  box("house-wall-north", "obstacleBlock", [KIDS_HOUSE.front[0], KIDS_HOUSE.back[1]], story, [KIDS_HOUSE.z[0], inner.north], { label: "House wall" });
-  box("house-wall-south", "obstacleBlock", [KIDS_HOUSE.front[0], KIDS_HOUSE.back[1]], story, [inner.south, KIDS_HOUSE.z[1]], { label: "House wall" });
-  // The front wall, with the front room's window pushed wide open.
-  box("house-front-north", "obstacleBlock", KIDS_HOUSE.front, story, [inner.north, WINDOW.z[0]], { label: "House wall" });
-  box("house-front-south", "obstacleBlock", KIDS_HOUSE.front, story, [WINDOW.z[1], inner.south], { label: "House wall" });
-  box("house-front-under-sill", "obstacleBlock", KIDS_HOUSE.front, [0, WINDOW.sill - THIN], WINDOW.z, { label: "House wall" });
+  // Over the sunroom, its roof at the ceiling's height.
+  box("house-sunroom-roof", "steel", [SHELL_BACK, KIDS_HOUSE.back[1]], [ceiling, ceiling + THIN], KIDS_HOUSE.z, {
+    label: "Sunroom roof (glazed in the next build)",
+    overhead: true,
+  });
+  box("house-wall-north", "obstacleBlock", [KIDS_HOUSE.front[0], KIDS_HOUSE.back[1]], story, [KIDS_HOUSE.z[0], inner.north], { label: "House wall", part: true });
+  box("house-wall-south", "obstacleBlock", [KIDS_HOUSE.front[0], KIDS_HOUSE.back[1]], story, [inner.south, KIDS_HOUSE.z[1]], { label: "House wall", part: true });
+  // The front wall, round the front room's open window.
+  box("house-front-north", "obstacleBlock", KIDS_HOUSE.front, story, [inner.north, WINDOW.z[0]], { label: "House wall", part: true });
+  box("house-front-south", "obstacleBlock", KIDS_HOUSE.front, story, [WINDOW.z[1], inner.south], { label: "House wall", part: true });
+  box("house-front-under-sill", "obstacleBlock", KIDS_HOUSE.front, [0, WINDOW.sill - THIN], WINDOW.z, { label: "House wall", part: true });
   box("house-window-sill", "timber", KIDS_HOUSE.front, [WINDOW.sill - THIN, WINDOW.sill], WINDOW.z, {
     label: "Window sill",
     role: "drivable-surface",
   });
-  box("house-front-over-window", "obstacleBlock", KIDS_HOUSE.front, [WINDOW.head, ceiling], WINDOW.z, { label: "House wall", overhead: true });
-  // Its two glazed leaves, stood flat back against the outside of the wall.
-  for (const [side, z] of [["north", [WINDOW.z[0] - 0.75, WINDOW.z[0]]], ["south", [WINDOW.z[1], WINDOW.z[1] + 0.75]]] as const) {
-    box(`house-window-leaf-${side}`, "steel", [KIDS_HOUSE.front[0] - 0.04, KIDS_HOUSE.front[0]], [WINDOW.sill, WINDOW.head], z, {
-      label: "Window leaf, open",
-      role: null,
-    });
-  }
-  box("house-front-door", "timber", [KIDS_HOUSE.front[0] - 0.04, KIDS_HOUSE.front[0]], [0, 2.1], [42.55, 43.15], {
-    label: "Front door, shut",
-    role: null,
-  });
+  box("house-front-over-window", "obstacleBlock", KIDS_HOUSE.front, [WINDOW.head, ceiling], WINDOW.z, { label: "House wall", overhead: true, part: true });
+  // The rooms' walls and ceiling where the parts' faces are seen: thin
+  // drawn linings, colliding with nothing, each inside its part with its
+  // seen face on the part's. The kit's open window's reveals stop at the
+  // front's lining.
+  const LINING = KIT_OPEN_COTTAGE.window.lining;
+  const lining = (name: string, x: Span, y: Span, z: Span, overhead = false) =>
+    box(`house-lining-${name}`, "obstacleBlock", x, y, z, { label: "Lining (finished in the next build)", overhead, role: null });
+  const above = (span: Span): Span => [KIDS_HOUSE.floor, span[1]];
+  lining("north", [KIDS_HOUSE.front[1], SHELL_BACK], above(story), [inner.north - LINING, inner.north]);
+  lining("north-sunroom", [SHELL_BACK, KIDS_HOUSE.back[0]], above(story), [inner.north - LINING, inner.north]);
+  lining("south", [KIDS_HOUSE.front[1], SHELL_BACK], above(story), [inner.south, inner.south + LINING]);
+  lining("south-sunroom", [SHELL_BACK, KIDS_HOUSE.back[0]], above(story), [inner.south, inner.south + LINING]);
+  const frontLining: Span = [KIDS_HOUSE.front[1] - LINING, KIDS_HOUSE.front[1]];
+  lining("front-north", frontLining, above(story), [inner.north, WINDOW.z[0]]);
+  lining("front-south", frontLining, above(story), [WINDOW.z[1], inner.south]);
+  lining("front-under-sill", frontLining, [KIDS_HOUSE.floor, WINDOW.sill - THIN], WINDOW.z);
+  lining("front-over-window", frontLining, [WINDOW.head, ceiling], WINDOW.z, true);
+  lining("ceiling", [KIDS_HOUSE.front[1], SHELL_BACK], [ceiling, ceiling + LINING], [inner.north, inner.south], true);
+  // Outside, the south wall along the sunroom, which the kit's gable does
+  // not reach, up to the back wall's corner, which draws itself.
+  lining("sunroom-outside", [SHELL_BACK, KIDS_HOUSE.back[0]], story, [KIDS_HOUSE.z[1] - LINING, KIDS_HOUSE.z[1]]);
   // The back wall, with its glazed pair of doors stood open outward.
   box("house-back-north", "obstacleBlock", KIDS_HOUSE.back, story, [KIDS_HOUSE.z[0], BACK_DOORS.z[0]], { label: "House wall" });
   box("house-back-south", "obstacleBlock", KIDS_HOUSE.back, story, [BACK_DOORS.z[1], KIDS_HOUSE.z[1]], { label: "House wall" });
@@ -2594,7 +2654,7 @@ export function buildLongeronCrossingBlockout() {
   // between its legs. A chair stands at each end of it and two more are
   // pulled aside, all clear of the line.
   /** The back hall, from the kitchen to the sunroom: as wide as the back doors. */
-  const BACK_HALL = { x: [131.5, 135] as Span, z: BACK_DOORS.z };
+  const BACK_HALL = { x: [131.5, SHELL_BACK] as Span, z: BACK_DOORS.z };
   const KITCHEN_TABLE = { x: 128.4, z: LINE_Z };
   box("house-counter-south", "kerb", [PARTITION.x[1], BACK_HALL.x[0]], up(0, 0.9), [48.5, inner.south], { label: "Kitchen counter" });
   box("house-counter-north", "kerb", [126.4, 130.4], up(0, 0.9), [inner.north, 42.3], { label: "Kitchen counter" });
@@ -2728,32 +2788,207 @@ export function buildLongeronCrossingBlockout() {
   });
 
   // The kids' ramp up to the window: an old door laid flat, then odd planks
-  // side by side up to the sill, one straight incline, propped on a crate,
-  // a stack of bricks, a sawhorse and two stacked crates, none standing
-  // proud of it. The planks' top ends rest on the sill, level with it.
+  // side by side up to the sill, one straight incline, propped on two
+  // shallow picking trays, four concrete blocks, a braced sawhorse, and two
+  // stacks of two apple crates, none standing proud of it. The planks' top
+  // ends rest on the sill, level with it. The model draws it all over the
+  // door, the planks, and the props, its solid parts; its box runs from the
+  // door's foot to the sill.
   const RAMP = { door: 2.05, foot: 113 };
   const rampRun = KIDS_HOUSE.front[0] - RAMP.foot;
   const rampPitch = Math.atan2(WINDOW.sill, rampRun);
   const rampAt = (x: number) => (WINDOW.sill * (x - RAMP.foot)) / rampRun;
   const doorEnd = RAMP.foot + RAMP.door * Math.cos(rampPitch);
+  const WINDOW_RAMP = COURSE_MODELS["window-ramp"].size;
+  placed("ramp-model", "kerb", vector(RAMP.foot + WINDOW_RAMP.x / 2, WINDOW_RAMP.y / 2, LINE_Z), WINDOW_RAMP, ZERO, {
+    label: "An old door and odd planks propped up to the window (the kids' ramp)",
+    model: "window-ramp",
+    role: null,
+  });
   slope("ramp-door", "steel", "x", { at: RAMP.foot, y: 0 }, { at: doorEnd, y: rampAt(doorEnd) }, [LINE_Z - 0.75, LINE_Z + 0.75], {
     label: "An old door laid flat (the kids' ramp)",
+    part: true,
   });
   slope("ramp-planks", "timber", "x", { at: doorEnd, y: rampAt(doorEnd) }, { at: KIDS_HOUSE.front[0], y: WINDOW.sill }, [LINE_Z - 0.65, LINE_Z + 0.65], {
     label: "Odd planks side by side up to the sill (the kids' ramp)",
+    part: true,
   });
   const rampUnder = (x: number) => rampAt(x) - THIN / Math.cos(rampPitch) - 0.01;
   (
     [
-      ["crate", 0.27, 0.4, 0.6, "Apple crate propping the ramp"],
-      ["bricks", 0.5, 0.45, 0.25, "Stack of bricks propping the ramp"],
-      ["sawhorse", 0.71, 0.25, 1.3, "Sawhorse propping the ramp"],
-      ["crates", 0.92, 0.45, 0.6, "Two apple crates, stacked, propping the ramp"],
+      ["crate", 0.27, 0.4, 0.6, "Two shallow picking trays propping the ramp"],
+      ["bricks", 0.5, 0.45, 0.25, "Four concrete blocks propping the ramp"],
+      ["sawhorse", 0.71, 0.25, 1.3, "Braced sawhorse propping the ramp"],
+      ["crates", 0.92, 0.45, 0.6, "Two stacks of two apple crates propping the ramp"],
     ] as const
   ).forEach(([name, along, length, half, label]) => {
     const from = RAMP.foot + along * rampRun;
-    box(`ramp-${name}`, "timber", [from, from + length], [0, rampUnder(from)], [LINE_Z - half, LINE_Z + half], { label });
+    box(`ramp-${name}`, "timber", [from, from + length], [0, rampUnder(from)], [LINE_Z - half, LINE_Z + half], { label, part: true });
   });
+  // The kids chalked an arrow on the old door, pointing up the ramp.
+  const doorMiddle = (RAMP.foot + doorEnd) / 2;
+  chalkArrow("ramp-arrow", { x: doorMiddle, y: rampAt(doorMiddle), z: LINE_Z }, 0, [["north", -1], ["south", 1]], "Chalk arrow", degrees(rampPitch));
+
+  // The row's fronts, where the kit lays out each cottage's front door, its
+  // step, its windows, and its downpipe (getCottageLayout), in the course's
+  // frame: along z, north to south.
+  type Front = { id: string; z: Span; door: Span; step: Span; windows: Span[]; pipe: number };
+  const fronts = ["row-cottage-1", "row-cottage-2", "row-cottage-3", "row-cottage-4", "house-shell"].map((id): Front => {
+    const object = objects.find((each) => each.id === id)!;
+    const { position, rotation } = object.transform;
+    if (rotation.y !== COTTAGE_YAW) throw new Error(`${id} is not turned to the green`);
+    const { front } = getCottageLayout(object.kit as CottageKind, object.visual.scale, id);
+    const middle = { x: position.x, z: position.z };
+    const along = ([a, b]: Span): Span => [middle.z + a, middle.z + b];
+    // Each front step's hidden solid, the size of the step the kit draws.
+    const [outer, inner] = [cottagePoint(middle, { x: 0, z: front.step.z[1] }), cottagePoint(middle, { x: 0, z: front.step.z[0] })];
+    box(`${id}-step`, "concrete", [outer.x, inner.x], front.step.y, along(front.step.x), { label: "Front step", part: true });
+    const half = object.visual.scale.x / 2;
+    return { id, z: [middle.z - half, middle.z + half], door: along(front.door), step: along(front.step.x), windows: front.windows.map(along), pipe: middle.z + front.pipe };
+  });
+  // What the people who live there keep against their fronts, each within
+  // 0.9 m of the wall, its front to the green, clear of every door and step
+  // and of the downpipes, and solid where a kart touches it, as the
+  // square's terrace's things are. Each stands where the kit's plan leaves
+  // room, so another plan moves it with the door and windows.
+  const WALL_X = ROW.front;
+  /** Clear wall either side of a door's step, a downpipe, and anything standing against the front already. */
+  const STEP_CLEAR = 0.1;
+  const PIPE_CLEAR = 0.1;
+  const standing = (front: Front): Span[] =>
+    objects.flatMap((object) => {
+      if (object.visual.shape === "sphere" || object.id.startsWith(`${front.id}-`)) return [];
+      const { position: p, rotation } = object.transform;
+      const { x, y, z } = object.visual.scale;
+      const turned = Math.abs(Math.sin(radians(rotation.y)));
+      const [hx, hz] = [(x * (1 - turned) + z * turned) / 2, (z * (1 - turned) + x * turned) / 2];
+      if (p.y + y / 2 <= 0.01 || p.x - hx >= WALL_X || p.x + hx <= WALL_X - 0.9) return [];
+      return p.z + hz > front.z[0] && p.z - hz < front.z[1] ? [[p.z - hz, p.z + hz] as Span] : [];
+    });
+  /**
+   * A window's sill stands 5 cm proud of the wall from 0.84 m up: what
+   * leans on the wall higher than that keeps this far clear of the
+   * window's ends.
+   */
+  const SILL_CLEAR = 0.05;
+  const sills = (front: Front) => front.windows.map(([a, b]): Span => [a - SILL_CLEAR, b + SILL_CLEAR]);
+  /** Throws if something tall at the wall stands across a window's sill. */
+  const clearOfSills = (front: Front, [a, b]: Span, id: string) => {
+    if (sills(front).some(([c, d]) => a < d && b > c)) throw new Error(`${id} stands against a window's sill`);
+  };
+  /**
+   * The stretches of a front's wall free of its step, its downpipe, what
+   * stands there, and, for something tall at the wall, its windows' sills,
+   * longest first.
+   */
+  const free = (front: Front, taken: Span[] = [], tall = false) => {
+    const blocked = [
+      [front.step[0] - STEP_CLEAR, front.step[1] + STEP_CLEAR] as Span,
+      [front.pipe - PIPE_CLEAR, front.pipe + PIPE_CLEAR] as Span,
+      ...standing(front).map(([a, b]): Span => [a - STEP_CLEAR, b + STEP_CLEAR]),
+      ...taken,
+      ...(tall ? sills(front) : []),
+    ].sort((a, b) => a[0] - b[0]);
+    const spans: Span[] = [];
+    let at = front.z[0];
+    for (const [a, b] of blocked) {
+      if (a > at) spans.push([at, Math.min(a, front.z[1])]);
+      at = Math.max(at, b);
+    }
+    if (at < front.z[1]) spans.push([at, front.z[1]]);
+    return spans.filter(([a, b]) => b > a).sort((a, b) => b[1] - b[0] - (a[1] - a[0]));
+  };
+  /** A span `length` long in the middle of a free stretch, which must hold it. */
+  const within = ([a, b]: Span, length: number, id: string): Span => {
+    if (b - a < length - 1e-9) throw new Error(`${id} has no room against its front`);
+    return [(a + b - length) / 2, (a + b + length) / 2];
+  };
+  const middleOf = ([a, b]: Span) => (a + b) / 2;
+  /** Things kept against a front: a pot or tub by its rim, a bicycle, a rose, from the square's terrace's solids. */
+  const kept = (id: string, model: keyof typeof TERRACE_PROPS, z: number, out: number) =>
+    wallThing(id, model, { x: WALL_X - out, z }, COTTAGE_YAW);
+  const pot = (id: string, z: number) => kept(id, "pot-geraniums", z, 0.25);
+  const POT = COURSE_MODELS["pot-geraniums"].size.x;
+  /** Beside a step, `length` long, on the side away from the downpipe, or toward it given `toward`. */
+  const besideStep = (front: Front, length: number, toward = false): Span =>
+    (front.pipe > middleOf(front.step)) === toward
+      ? [front.step[1] + STEP_CLEAR, front.step[1] + STEP_CLEAR + length]
+      : [front.step[0] - STEP_CLEAR - length, front.step[0] - STEP_CLEAR];
+  const [north, second, third, fourth, kids] = fronts as [Front, Front, Front, Front, Front];
+  // By the street: a bench under the widest window, a pot of geraniums
+  // beside the step away from the downpipe, a bicycle leaning on the
+  // longest stretch of plain wall left, clear of the window's sill, and a
+  // second pot on the step's other side, or, if the downpipe leaves no
+  // room there, in the longest stretch of wall left.
+  {
+    const under = north.windows.reduce((wide, span) => (span[1] - span[0] > wide[1] - wide[0] ? span : wide));
+    const benchAt = middleOf(under) - BENCH.length / 2;
+    bench("row-cottage-1-bench", WALL_X - 0.02 - BENCH.depth / 2, benchAt);
+    const clear = ([a, b]: Span): Span => [a - STEP_CLEAR, b + STEP_CLEAR];
+    const first = besideStep(north, POT);
+    pot("row-cottage-1-geraniums-1", middleOf(first));
+    // The step's other side, if the downpipe leaves room for a pot there.
+    const other = besideStep(north, POT, true);
+    const roomy = other[0] >= north.z[0] && other[1] <= north.z[1] && (other[1] < north.pipe - PIPE_CLEAR || other[0] > north.pipe + PIPE_CLEAR);
+    const BICYCLE = COURSE_MODELS["bicycle-a"].size.x;
+    const bicycle = within(free(north, roomy ? [clear(first), clear(other)] : [clear(first)], true)[0]!, BICYCLE, "row-cottage-1-bicycle");
+    kept("row-cottage-1-bicycle", "bicycle-a", middleOf(bicycle), 0.25);
+    const second = roomy
+      ? other
+      : within(free(north, [clear(first), clear(bicycle), clear([benchAt, benchAt + BENCH.length])])[0]!, POT, "row-cottage-1-geraniums-2");
+    pot("row-cottage-1-geraniums-2", middleOf(second));
+  }
+  // A climbing rose on the pier between the door and its windows, and a
+  // flower border along the longest stretch of wall left.
+  {
+    const toward = second.windows.filter(([a, b]) => b <= second.step[0] || a >= second.step[1]);
+    const nearest = toward.reduce((near, span) =>
+      Math.abs(middleOf(span) - middleOf(second.step)) < Math.abs(middleOf(near) - middleOf(second.step)) ? span : near,
+    );
+    const pier: Span = nearest[1] <= second.step[0] ? [nearest[1], second.step[0]] : [second.step[1], nearest[0]];
+    const ROSE = COURSE_MODELS["climbing-rose"].size.x;
+    const rose = within(pier, ROSE + 0.1, "row-cottage-2-rose");
+    clearOfSills(second, rose, "row-cottage-2-rose");
+    kept("row-cottage-2-rose", "climbing-rose", middleOf(rose), 0.15);
+    const border = within(free(second, [rose])[0]!, BORDER.x, "row-cottage-2-border");
+    placed("row-cottage-2-border", "kerb", { x: WALL_X - 0.02 - BORDER.z / 2, y: BORDER.y / 2, z: middleOf(border) }, BORDER, { x: 0, y: COTTAGE_YAW, z: 0 }, {
+      label: "Flower border",
+      model: "flower-border-a",
+    });
+  }
+  // A pot of geraniums beside the door, a tub of lavender on the step's
+  // other side, and a stack of lugs at the downpipe's end of the front,
+  // waiting for collection.
+  {
+    const TUB = COURSE_MODELS["tub-lavender"].size.x;
+    pot("row-cottage-3-geraniums", middleOf(besideStep(third, POT)));
+    const tub = besideStep(third, TUB, true);
+    clearOfSills(third, tub, "row-cottage-3-lavender");
+    kept("row-cottage-3-lavender", "tub-lavender", middleOf(tub), 0.35);
+    const stack: Span = third.pipe < middleOf(third.step)
+      ? [third.pipe + PIPE_CLEAR, third.pipe + PIPE_CLEAR + LUG_STACK.x]
+      : [third.pipe - PIPE_CLEAR - LUG_STACK.x, third.pipe - PIPE_CLEAR];
+    clearOfSills(third, stack, "row-cottage-3-lug-stack");
+    placed("row-cottage-3-lug-stack", "kerb", { x: WALL_X - 0.05 - LUG_STACK.z / 2, y: LUG_STACK.y / 2, z: middleOf(stack) }, LUG_STACK, { x: 0, y: COTTAGE_YAW, z: 0 }, {
+      label: "Stack of lugs, waiting for collection",
+      model: "lug-stack",
+    });
+  }
+  // A flower border along the longest stretch of wall clear of the step and
+  // the kids' row of lugs, and a pot of geraniums by the step.
+  {
+    const border = within(free(fourth)[0]!, BORDER.x, "row-cottage-4-border");
+    placed("row-cottage-4-border", "kerb", { x: WALL_X - 0.02 - BORDER.z / 2, y: BORDER.y / 2, z: middleOf(border) }, BORDER, { x: 0, y: COTTAGE_YAW, z: 0 }, {
+      label: "Flower border",
+      model: "flower-border-b",
+    });
+    pot("row-cottage-4-geraniums", middleOf(besideStep(fourth, POT)));
+  }
+  // The kids' house: a pot of geraniums either side of the ramp's top, at
+  // the wall under the open leaves, clear of the ramp and its props.
+  pot("house-geraniums-north", WINDOW.z[0] - STEP_CLEAR - POT / 2);
+  pot("house-geraniums-south", WINDOW.z[1] + STEP_CLEAR + POT / 2);
+  if (kids.step[1] > WINDOW.z[0] - STEP_CLEAR - POT) throw new Error("The kids' front step reaches the pots by the ramp");
 
   // ------------------------------------------------------------- 8 The back yards
   // Behind each cottage a paved patio, then a yard down to the back fence,

@@ -8,6 +8,7 @@ import {
 } from "../enclosure/island-three";
 import { getApprovedSurfaceMaterial } from "../kart/kart-material-registry";
 import { COURSE_ARC_MAXIMUM_WIDTH_RATIO } from "./course-arc";
+import { estimateCottageTriangles } from "./course-building-kit-cottage";
 import { houseRowRoof, planHouseRow } from "./course-building-kit-geometry";
 import { KIT_PASSAGE } from "./course-building-kit-passage";
 import { getCourseDoorType } from "./course-door-types";
@@ -221,8 +222,9 @@ export const COURSE_KITS = ["crowd-barrier", "elbow", "handwheel"] as const;
 /**
  * From version fifteen, the Old Valley's building kit: a box naming its
  * piece, drawn as that building in the box's place (course-building-kit.ts).
- * The yard wall and the arch house came with version sixteen's first
- * course; no stored version-fifteen document names either.
+ * The yard wall, the arch house, and the long cottage (whole, or open on
+ * its ground floor) came with version sixteen's first course; no stored
+ * version-fifteen document names any of them.
  */
 export const COURSE_BUILDING_KITS = [
   "house-row",
@@ -233,6 +235,8 @@ export const COURSE_BUILDING_KITS = [
   "market-stall",
   "yard-wall",
   "arch-house",
+  "cottage",
+  "open-cottage",
 ] as const;
 export type CourseBuildingKit = (typeof COURSE_BUILDING_KITS)[number];
 /**
@@ -242,7 +246,9 @@ export type CourseBuildingKit = (typeof COURSE_BUILDING_KITS)[number];
  * plan (x = z), its height to its finial's top; a lean-to's height is its
  * roof's high back edge; a market stall's box is its counter; a yard
  * wall's is the wall to its coping's top, its length along whichever of x
- * and z is the longer; an arch house's is a house row's.
+ * and z is the longer; an arch house's is a house row's; a cottage's (or
+ * an open cottage's) is its front's length, its eaves height, and its
+ * depth from front to back.
  */
 export const COURSE_BUILDING_KIT_LIMITS = {
   "house-row": { name: "A house row", axes: "length, eaves height, and depth", x: { min: 7.2, max: 60 }, y: { min: 5.1, max: 6 }, z: { min: 6, max: 9 } },
@@ -253,6 +259,8 @@ export const COURSE_BUILDING_KIT_LIMITS = {
   "market-stall": { name: "A market stall", axes: "length, counter height, and depth", x: { min: 1.8, max: 4.5 }, y: { min: 0.7, max: 0.9 }, z: { min: 0.9, max: 1.5 } },
   "yard-wall": { name: "A yard wall", axes: "length, height, and thickness", x: { min: 0.5, max: 30 }, y: { min: 1, max: 2.4 }, z: { min: 0.15, max: 0.9 } },
   "arch-house": { name: "An arch house", axes: "length, eaves height, and depth", x: { min: 12, max: 20 }, y: { min: 5.1, max: 6 }, z: { min: 6, max: 9 } },
+  cottage: { name: "A cottage", axes: "front, eaves height, and depth", x: { min: 7.2, max: 9 }, y: { min: 5.1, max: 6.2 }, z: { min: 12, max: 20 } },
+  "open-cottage": { name: "An open cottage", axes: "front, eaves height, and depth", x: { min: 7.2, max: 9 }, y: { min: 5.1, max: 6.2 }, z: { min: 12, max: 20 } },
 } as const satisfies Record<CourseBuildingKit, { name: string; axes: string; x: Range; y: Range; z: Range }>;
 type Range = { readonly min: number; readonly max: number };
 /**
@@ -276,7 +284,8 @@ const STALL_DISPLAY_CRATE =
  * and the goods beneath its counter, each from its plan (which its ID
  * seeds); a workshop by its bays and end windows; a hall's roof by its
  * bay lines; a lean-to by its length; a turret and a yard wall whole; an
- * arch house by the houses either side of its passage. Each bounds the
+ * arch house by the houses either side of its passage; a cottage by its
+ * plan, as though no neighbor stood against either gable. Each bounds the
  * piece's costliest plan at its size, or a row's or stall's own plan
  * however its other choices fall (tests/course-building-kit.spec.ts).
  */
@@ -318,6 +327,9 @@ export function estimateCourseBuildingKitTriangles(
     case "arch-house":
       // A house to every 3.6 m at most of each side of its passage.
       return 600 + 850 * 2 * Math.floor((size.x - KIT_PASSAGE.width) / 2 / 3.6 + 1e-6);
+    case "cottage":
+    case "open-cottage":
+      return estimateCottageTriangles(kit, size, id);
     case "market-stall": {
       // Its frame and cloths, then the modelled goods beneath its counter:
       // a display crate as the costliest produce's, on its block, since
@@ -1753,8 +1765,8 @@ function validateCourseObjectsV15(
     if (
       visual.shape !== "box" ||
       !isPlainBox(object) ||
-      // An arch house does not collide: its solid walls are parts.
-      !(kit === "arch-house" ? object.collision === null : collidesAsItsBox(object)) ||
+      // An arch house or an open cottage does not collide: its solid walls are parts.
+      !(kit === "arch-house" || kit === "open-cottage" ? object.collision === null : collidesAsItsBox(object)) ||
       !isUpright(object.transform.rotation) ||
       // A hall's roof alone may stand overhead.
       (object.overhead && kit !== "hall")
@@ -1762,7 +1774,7 @@ function validateCourseObjectsV15(
       context.addIssue({
         code: "custom",
         message:
-          "A building of the kit is a standard, upright outdoor box, colliding as that solid box (an arch house not at all: its solid walls are parts), that is nothing else: not loose, a door, lamp, sign, or park piece, and not overhead unless it is a hall's roof",
+          "A building of the kit is a standard, upright outdoor box, colliding as that solid box (an arch house or an open cottage not at all: its solid walls are parts), that is nothing else: not loose, a door, lamp, sign, or park piece, and not overhead unless it is a hall's roof",
         path: ["objects", index, "kit"],
       });
       return;
