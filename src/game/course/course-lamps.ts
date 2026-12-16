@@ -7,6 +7,7 @@ import {
   sceneLux,
 } from "../enclosure/island-three";
 import { keepCourseVisualIndoors } from "./build-rough-course";
+import { ROOM_EYE_ADAPTATION } from "./course-interior";
 import {
   COURSE_INDOOR_LAMP_KINDS,
   type CourseDocument,
@@ -39,9 +40,27 @@ const TUNNEL_LENS = { x: 0.92, y: 0.01, z: 0.78 };
 // of them lights its floor about as brightly as the floodlit track outside.
 const WORK_LAMP = { candela: 1_500, inner: 40, outer: 80, range: 6 };
 const WORK_LENS = { x: 0.85, y: 0.005, z: 0.8 };
+// A house's ceiling fitting or pendant, about 1,000 lm of warm white: a wide
+// soft pool straight down, about 250 cd, fading out between 50° and 85°
+// from straight down. Its opal lens fills most of the fitting's underside.
+// Unshadowed, it reaches every indoor surface within its cone and 5 m,
+// through partitions too. The engine's softened inverse-square falloff
+// (16 / (d² + 1), above) under-lights anything nearer than about a metre:
+// the kitchen table's top, 0.85 m under the pendant, takes about 146 lux
+// where a point source would give about 350.
+const HOUSEHOLD_LAMP = { candela: 250, inner: 50, outer: 85, range: 5 };
+const HOUSEHOLD_LENS = { x: 0.88, y: 0.01, z: 0.88 };
+// The household lamp's warm white (WARM_WHITE, about 3000 K) as an eye
+// adjusted to the room sees it: the eye adapts to its lamps' colour as it
+// does to their brightness (ROOM_EYE_ADAPTATION), so a lamp on white plaster
+// reads cream, not orange. Two thirds of the way from WARM_WHITE to neutral
+// (about 4,800 K in look), linear at unit luminance; still warmer than the
+// daylight at the rooms' ends.
+const ADAPTED_WARM_WHITE = WARM_WHITE.map((channel) => (channel + 2) / 3);
 const INDOOR_LAMPS = {
-  tunnel: { lens: TUNNEL_LENS, spot: TUNNEL_LAMP },
-  work: { lens: WORK_LENS, spot: WORK_LAMP },
+  household: { lens: HOUSEHOLD_LENS, spot: HOUSEHOLD_LAMP, tint: ADAPTED_WARM_WHITE },
+  tunnel: { lens: TUNNEL_LENS, spot: TUNNEL_LAMP, tint: LAMP_TINT },
+  work: { lens: WORK_LENS, spot: WORK_LAMP, tint: LAMP_TINT },
 } as const;
 
 // Lamps stand on boxes or cylinders, never arcs.
@@ -81,6 +100,7 @@ function addSpotLight(
   lux: number,
   reachesIndoors: boolean,
   tint: readonly number[] = LAMP_TINT,
+  reachesOutdoors = true,
 ) {
   const light = new pc.Entity(name);
   light.setLocalPosition(...position);
@@ -89,6 +109,7 @@ function addSpotLight(
   ) as [number, number, number];
   light.addComponent("light", {
     // Indoor objects take only lights that reach indoors.
+    affectDynamic: reachesOutdoors,
     affectLightmapped: reachesIndoors,
     castShadows: false,
     color: new pc.Color(...linear).gamma(),
@@ -140,7 +161,7 @@ export function courseLampLux(document: CourseDocument) {
  * floodlight or street lamp object, at the top of its mast and reaching along its local
  * -Z. Lamps shine at real brightness, scaled by how far the habitat's lamps
  * are on, so they are dark by day and their pools show only once the habitat
- * is dim. They cast no shadows. Tunnel and work lamps light too when
+ * is dim. They cast no shadows. Indoor lamps light too when
  * `tunnelLampsOn`.
  * Returns a cleanup for the lens materials.
  */
@@ -237,11 +258,15 @@ export function addCourseLamps(
 }
 
 /**
- * Adds a glowing lens and a downward spot light under each tunnel and work
- * lamp object, which is the luminaire's housing. Indoor lamps light both the
- * inside and, through a portal, the outside, and burn day and night; `lux`
- * is the scene light per lux, or 0 to show them off. Returns a cleanup for
- * the lens materials.
+ * Adds a glowing lens and a downward spot light under each indoor lamp
+ * object, which is the luminaire's housing: a box's lens is a slab, a
+ * cylinder's a disc. Tunnel and work lamps light both the inside and,
+ * through a portal, the outside. A household lamp lights only indoor
+ * surfaces (its mask parts indoors from outdoors, not room from room), and
+ * is drawn as the eye adjusted to the rooms sees it (ROOM_EYE_ADAPTATION),
+ * which an eye outdoors is not. All burn day and
+ * night; `lux` is the scene light per lux, or 0 to show them off. Returns a
+ * cleanup for the lens materials.
  */
 function addIndoorLamps(
   entities: ReadonlyMap<string, pc.Entity>,
@@ -253,7 +278,10 @@ function addIndoorLamps(
     document.objects.filter(isLamp(kind)).map((object) => ({ kind, object })),
   );
   lamps.forEach(({ kind, object }) => {
-    const { lens: lensShare, spot } = INDOOR_LAMPS[kind];
+    const { lens: lensShare, spot, tint } = INDOOR_LAMPS[kind];
+    const room = kind === "household";
+    const lampLux = room ? lux * ROOM_EYE_ADAPTATION : lux;
+    const round = object.visual.shape === "cylinder";
     const housing = entities.get(object.id);
     if (!housing) return;
     const { x, y, z } = object.visual.scale;
@@ -268,14 +296,15 @@ function addIndoorLamps(
       y: lensShare.y,
       z: z * lensShare.z,
     };
-    const key = `${kind}:${size.x}:${size.z}`;
+    const area = round ? (Math.PI * size.x * size.z) / 4 : size.x * size.z;
+    const key = `${kind}:${round ? "disc" : "slab"}:${size.x}:${size.z}`;
     let material = lenses.get(key);
     if (!material) {
-      material = createLensMaterial(spot.candela, size.x * size.z, lux);
+      material = createLensMaterial(spot.candela, area, lampLux, tint);
       lenses.set(key, material);
     }
     const lens = new pc.Entity(`${object.id}-lens`);
-    lens.addComponent("render", { material, type: "box" });
+    lens.addComponent("render", { material, type: round ? "cylinder" : "box" });
     lens.setLocalPosition(0, -size.y / 2, 0);
     lens.setLocalScale(size.x, size.y, size.z);
     underside.addChild(lens);
@@ -288,8 +317,10 @@ function addIndoorLamps(
       `${object.id}-light`,
       [0, -size.y, 0],
       spot,
-      lux,
+      lampLux,
       true,
+      tint,
+      !room,
     );
   });
   return () => lenses.forEach((material) => material.destroy());

@@ -62,8 +62,8 @@ function getCourseSurfaceLayer(
 ): CourseSurfaceLayer | null {
   if (material === "asphalt" || material === "verge") return material;
   // Paving edges the road from beneath, as verge turf does; a playground's
-  // earth lies level with its paving.
-  if (material === "concrete" || material === "earth") return "verge";
+  // earth lies level with its paving, and a floor's tiles as paving does.
+  if (material === "concrete" || material === "earth" || material === "clayTile") return "verge";
   // Soil spread in a thin layer, such as a bed's top, lies on the earth.
   if (material === "mulch") return "ground";
   if (material === "ground" || material === "lawn") {

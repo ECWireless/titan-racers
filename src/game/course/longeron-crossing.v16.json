@@ -43800,6 +43800,7 @@
       },
       "editable": true,
       "id": "house-floor",
+      "indoors": true,
       "label": "Floorboards",
       "transform": {
         "position": {
@@ -43942,8 +43943,9 @@
       },
       "editable": true,
       "id": "house-sunroom-roof",
-      "label": "Sunroom roof (glazed in the next build)",
+      "label": "Sunroom roof, glazed",
       "overhead": true,
+      "part": true,
       "transform": {
         "position": {
           "x": 137,
@@ -44364,7 +44366,8 @@
       "collision": null,
       "editable": true,
       "id": "house-lining-north",
-      "label": "Lining (finished in the next build)",
+      "indoors": true,
+      "label": "Plastered wall",
       "transform": {
         "position": {
           "x": 127.6,
@@ -44378,7 +44381,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "plaster",
         "scale": {
           "x": 14.8,
           "y": 2.4,
@@ -44393,7 +44396,7 @@
       "collision": null,
       "editable": true,
       "id": "house-lining-north-sunroom",
-      "label": "Lining (finished in the next build)",
+      "label": "Plastered wall",
       "transform": {
         "position": {
           "x": 136.9,
@@ -44407,7 +44410,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "plaster",
         "scale": {
           "x": 3.8,
           "y": 2.4,
@@ -44422,7 +44425,8 @@
       "collision": null,
       "editable": true,
       "id": "house-lining-south",
-      "label": "Lining (finished in the next build)",
+      "indoors": true,
+      "label": "Plastered wall",
       "transform": {
         "position": {
           "x": 127.6,
@@ -44436,7 +44440,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "plaster",
         "scale": {
           "x": 14.8,
           "y": 2.4,
@@ -44450,13 +44454,14 @@
       "category": "marker",
       "collision": null,
       "editable": true,
-      "id": "house-lining-south-sunroom",
-      "label": "Lining (finished in the next build)",
+      "id": "house-lining-front-hall",
+      "indoors": true,
+      "label": "Plastered wall",
       "transform": {
         "position": {
-          "x": 136.9,
+          "x": 120.19,
           "y": 1.35,
-          "z": 49.31
+          "z": 41.935
         },
         "rotation": {
           "x": 0,
@@ -44465,11 +44470,41 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "plaster",
         "scale": {
-          "x": 3.8,
+          "x": 0.02,
           "y": 2.4,
-          "z": 0.02
+          "z": 0.63
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-lining-front-over-door",
+      "indoors": true,
+      "label": "Plastered wall",
+      "transform": {
+        "position": {
+          "x": 120.19,
+          "y": 2.4,
+          "z": 42.7
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "plaster",
+        "scale": {
+          "x": 0.02,
+          "y": 0.3,
+          "z": 0.9
         },
         "shape": "box"
       }
@@ -44480,12 +44515,13 @@
       "collision": null,
       "editable": true,
       "id": "house-lining-front-north",
-      "label": "Lining (finished in the next build)",
+      "indoors": true,
+      "label": "Plastered wall",
       "transform": {
         "position": {
           "x": 120.19,
           "y": 1.35,
-          "z": 43.285
+          "z": 44.05
         },
         "rotation": {
           "x": 0,
@@ -44494,11 +44530,11 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "plaster",
         "scale": {
           "x": 0.02,
           "y": 2.4,
-          "z": 3.33
+          "z": 1.8
         },
         "shape": "box"
       }
@@ -44509,7 +44545,8 @@
       "collision": null,
       "editable": true,
       "id": "house-lining-front-south",
-      "label": "Lining (finished in the next build)",
+      "indoors": true,
+      "label": "Plastered wall",
       "transform": {
         "position": {
           "x": 120.19,
@@ -44523,7 +44560,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "plaster",
         "scale": {
           "x": 0.02,
           "y": 2.4,
@@ -44538,7 +44575,8 @@
       "collision": null,
       "editable": true,
       "id": "house-lining-front-under-sill",
-      "label": "Lining (finished in the next build)",
+      "indoors": true,
+      "label": "Plastered wall",
       "transform": {
         "position": {
           "x": 120.19,
@@ -44552,7 +44590,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "plaster",
         "scale": {
           "x": 0.02,
           "y": 0.55,
@@ -44567,7 +44605,8 @@
       "collision": null,
       "editable": true,
       "id": "house-lining-front-over-window",
-      "label": "Lining (finished in the next build)",
+      "indoors": true,
+      "label": "Plastered wall",
       "overhead": true,
       "transform": {
         "position": {
@@ -44582,7 +44621,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "plaster",
         "scale": {
           "x": 0.02,
           "y": 0.45,
@@ -44597,7 +44636,8 @@
       "collision": null,
       "editable": true,
       "id": "house-lining-ceiling",
-      "label": "Lining (finished in the next build)",
+      "indoors": true,
+      "label": "Plastered wall",
       "overhead": true,
       "transform": {
         "position": {
@@ -44612,40 +44652,11 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "plaster",
         "scale": {
           "x": 14.8,
           "y": 0.02,
           "z": 7.68
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "house-lining-sunroom-outside",
-      "label": "Lining (finished in the next build)",
-      "transform": {
-        "position": {
-          "x": 136.9,
-          "y": 1.275,
-          "z": 49.49
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "obstacleBlock",
-        "scale": {
-          "x": 3.8,
-          "y": 2.55,
-          "z": 0.02
         },
         "shape": "box"
       }
@@ -44683,6 +44694,7 @@
       "editable": true,
       "id": "house-back-north",
       "label": "House wall",
+      "part": true,
       "transform": {
         "position": {
           "x": 138.9,
@@ -44738,6 +44750,7 @@
       "editable": true,
       "id": "house-back-south",
       "label": "House wall",
+      "part": true,
       "transform": {
         "position": {
           "x": 138.9,
@@ -44794,6 +44807,7 @@
       "id": "house-back-over-doors",
       "label": "House wall",
       "overhead": true,
+      "part": true,
       "transform": {
         "position": {
           "x": 138.9,
@@ -44849,6 +44863,7 @@
       "editable": true,
       "id": "house-back-door-north",
       "label": "Glazed back door, stood open",
+      "part": true,
       "transform": {
         "position": {
           "x": 139.45,
@@ -44862,7 +44877,7 @@
         }
       },
       "visual": {
-        "material": "steel",
+        "material": "paint",
         "scale": {
           "x": 0.9,
           "y": 2.1,
@@ -44904,6 +44919,7 @@
       "editable": true,
       "id": "house-back-door-south",
       "label": "Glazed back door, stood open",
+      "part": true,
       "transform": {
         "position": {
           "x": 139.45,
@@ -44917,7 +44933,7 @@
         }
       },
       "visual": {
-        "material": "steel",
+        "material": "paint",
         "scale": {
           "x": 0.9,
           "y": 2.1,
@@ -44958,6 +44974,7 @@
       },
       "editable": true,
       "id": "house-hall-wall",
+      "indoors": true,
       "label": "Partition",
       "transform": {
         "position": {
@@ -44972,7 +44989,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "plaster",
         "scale": {
           "x": 5.1,
           "y": 2.4,
@@ -45013,6 +45030,7 @@
       },
       "editable": true,
       "id": "house-stairs-1",
+      "indoors": true,
       "label": "Stairs",
       "transform": {
         "position": {
@@ -45068,6 +45086,7 @@
       },
       "editable": true,
       "id": "house-stairs-2",
+      "indoors": true,
       "label": "Stairs",
       "transform": {
         "position": {
@@ -45123,6 +45142,7 @@
       },
       "editable": true,
       "id": "house-stairs-3",
+      "indoors": true,
       "label": "Stairs",
       "transform": {
         "position": {
@@ -45178,6 +45198,7 @@
       },
       "editable": true,
       "id": "house-stairs-4",
+      "indoors": true,
       "label": "Stairs",
       "transform": {
         "position": {
@@ -45233,6 +45254,7 @@
       },
       "editable": true,
       "id": "house-stairs-5",
+      "indoors": true,
       "label": "Stairs",
       "transform": {
         "position": {
@@ -45288,6 +45310,7 @@
       },
       "editable": true,
       "id": "house-stairs-6",
+      "indoors": true,
       "label": "Stairs",
       "transform": {
         "position": {
@@ -45343,6 +45366,7 @@
       },
       "editable": true,
       "id": "house-stairs-7",
+      "indoors": true,
       "label": "Stairs",
       "transform": {
         "position": {
@@ -45398,6 +45422,7 @@
       },
       "editable": true,
       "id": "house-stairs-8",
+      "indoors": true,
       "label": "Stairs",
       "transform": {
         "position": {
@@ -45453,6 +45478,7 @@
       },
       "editable": true,
       "id": "house-stairs-9",
+      "indoors": true,
       "label": "Stairs",
       "transform": {
         "position": {
@@ -45508,6 +45534,7 @@
       },
       "editable": true,
       "id": "house-partition-north",
+      "indoors": true,
       "label": "Partition",
       "transform": {
         "position": {
@@ -45522,7 +45549,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "plaster",
         "scale": {
           "x": 0.1,
           "y": 2.4,
@@ -45563,6 +45590,7 @@
       },
       "editable": true,
       "id": "house-partition-middle",
+      "indoors": true,
       "label": "Partition",
       "transform": {
         "position": {
@@ -45577,7 +45605,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "plaster",
         "scale": {
           "x": 0.1,
           "y": 2.4,
@@ -45618,6 +45646,7 @@
       },
       "editable": true,
       "id": "house-partition-south",
+      "indoors": true,
       "label": "Partition",
       "transform": {
         "position": {
@@ -45632,7 +45661,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "plaster",
         "scale": {
           "x": 0.1,
           "y": 2.4,
@@ -45673,6 +45702,7 @@
       },
       "editable": true,
       "id": "house-partition-lintel-hall",
+      "indoors": true,
       "label": "Partition",
       "transform": {
         "position": {
@@ -45687,7 +45717,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "plaster",
         "scale": {
           "x": 0.1,
           "y": 0.3,
@@ -45728,6 +45758,7 @@
       },
       "editable": true,
       "id": "house-partition-lintel",
+      "indoors": true,
       "label": "Partition",
       "overhead": true,
       "transform": {
@@ -45743,7 +45774,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "plaster",
         "scale": {
           "x": 0.1,
           "y": 0.3,
@@ -45758,6 +45789,7 @@
       "collision": null,
       "editable": true,
       "id": "house-rug",
+      "indoors": true,
       "label": "Rug",
       "transform": {
         "position": {
@@ -45813,6 +45845,7 @@
       },
       "editable": true,
       "id": "house-sofa",
+      "indoors": true,
       "label": "Sofa",
       "transform": {
         "position": {
@@ -45868,6 +45901,7 @@
       },
       "editable": true,
       "id": "house-sofa-back",
+      "indoors": true,
       "label": "Sofa",
       "transform": {
         "position": {
@@ -45923,6 +45957,7 @@
       },
       "editable": true,
       "id": "house-armchair",
+      "indoors": true,
       "label": "Armchair",
       "transform": {
         "position": {
@@ -45978,6 +46013,7 @@
       },
       "editable": true,
       "id": "house-armchair-back",
+      "indoors": true,
       "label": "Armchair",
       "transform": {
         "position": {
@@ -46033,6 +46069,7 @@
       },
       "editable": true,
       "id": "house-bookcase",
+      "indoors": true,
       "label": "Bookcase",
       "transform": {
         "position": {
@@ -46062,6 +46099,7 @@
       "collision": null,
       "editable": true,
       "id": "house-wall-screen",
+      "indoors": true,
       "label": "Wall screen",
       "transform": {
         "position": {
@@ -46117,6 +46155,7 @@
       },
       "editable": true,
       "id": "house-toy-box",
+      "indoors": true,
       "label": "Toy box",
       "loose": {
         "id": "loose.toy-box",
@@ -46176,6 +46215,7 @@
       },
       "editable": true,
       "id": "house-shoe-1",
+      "indoors": true,
       "label": "Shoe",
       "loose": {
         "id": "loose.shoe",
@@ -46235,6 +46275,7 @@
       },
       "editable": true,
       "id": "house-shoe-2",
+      "indoors": true,
       "label": "Shoe",
       "loose": {
         "id": "loose.shoe",
@@ -46294,6 +46335,7 @@
       },
       "editable": true,
       "id": "house-coffee-table-top",
+      "indoors": true,
       "label": "Coffee table",
       "overhead": true,
       "transform": {
@@ -46350,6 +46392,7 @@
       },
       "editable": true,
       "id": "house-coffee-table-leg-1",
+      "indoors": true,
       "label": "Coffee table: leg",
       "transform": {
         "position": {
@@ -46405,6 +46448,7 @@
       },
       "editable": true,
       "id": "house-coffee-table-leg-2",
+      "indoors": true,
       "label": "Coffee table: leg",
       "transform": {
         "position": {
@@ -46460,6 +46504,7 @@
       },
       "editable": true,
       "id": "house-coffee-table-leg-3",
+      "indoors": true,
       "label": "Coffee table: leg",
       "transform": {
         "position": {
@@ -46515,6 +46560,7 @@
       },
       "editable": true,
       "id": "house-coffee-table-leg-4",
+      "indoors": true,
       "label": "Coffee table: leg",
       "transform": {
         "position": {
@@ -46570,6 +46616,7 @@
       },
       "editable": true,
       "id": "house-counter-south",
+      "indoors": true,
       "label": "Kitchen counter",
       "transform": {
         "position": {
@@ -46625,6 +46672,7 @@
       },
       "editable": true,
       "id": "house-counter-north",
+      "indoors": true,
       "label": "Kitchen counter",
       "transform": {
         "position": {
@@ -46680,6 +46728,7 @@
       },
       "editable": true,
       "id": "house-kitchen-table-top",
+      "indoors": true,
       "label": "Kitchen table",
       "overhead": true,
       "transform": {
@@ -46736,6 +46785,7 @@
       },
       "editable": true,
       "id": "house-kitchen-table-leg-1",
+      "indoors": true,
       "label": "Kitchen table: leg",
       "transform": {
         "position": {
@@ -46791,6 +46841,7 @@
       },
       "editable": true,
       "id": "house-kitchen-table-leg-2",
+      "indoors": true,
       "label": "Kitchen table: leg",
       "transform": {
         "position": {
@@ -46846,6 +46897,7 @@
       },
       "editable": true,
       "id": "house-kitchen-table-leg-3",
+      "indoors": true,
       "label": "Kitchen table: leg",
       "transform": {
         "position": {
@@ -46901,6 +46953,7 @@
       },
       "editable": true,
       "id": "house-kitchen-table-leg-4",
+      "indoors": true,
       "label": "Kitchen table: leg",
       "transform": {
         "position": {
@@ -46956,6 +47009,7 @@
       },
       "editable": true,
       "id": "house-chair-1-seat",
+      "indoors": true,
       "label": "Chair",
       "loose": {
         "id": "loose.chair",
@@ -47016,6 +47070,7 @@
       },
       "editable": true,
       "id": "house-chair-1-back",
+      "indoors": true,
       "label": "Chair",
       "transform": {
         "position": {
@@ -47072,6 +47127,7 @@
       },
       "editable": true,
       "id": "house-chair-1-leg-1",
+      "indoors": true,
       "label": "Chair",
       "transform": {
         "position": {
@@ -47128,6 +47184,7 @@
       },
       "editable": true,
       "id": "house-chair-1-leg-2",
+      "indoors": true,
       "label": "Chair",
       "transform": {
         "position": {
@@ -47184,6 +47241,7 @@
       },
       "editable": true,
       "id": "house-chair-1-leg-3",
+      "indoors": true,
       "label": "Chair",
       "transform": {
         "position": {
@@ -47240,6 +47298,7 @@
       },
       "editable": true,
       "id": "house-chair-1-leg-4",
+      "indoors": true,
       "label": "Chair",
       "transform": {
         "position": {
@@ -47295,6 +47354,7 @@
       },
       "editable": true,
       "id": "house-chair-2-seat",
+      "indoors": true,
       "label": "Chair",
       "loose": {
         "id": "loose.chair",
@@ -47355,6 +47415,7 @@
       },
       "editable": true,
       "id": "house-chair-2-back",
+      "indoors": true,
       "label": "Chair",
       "transform": {
         "position": {
@@ -47411,6 +47472,7 @@
       },
       "editable": true,
       "id": "house-chair-2-leg-1",
+      "indoors": true,
       "label": "Chair",
       "transform": {
         "position": {
@@ -47467,6 +47529,7 @@
       },
       "editable": true,
       "id": "house-chair-2-leg-2",
+      "indoors": true,
       "label": "Chair",
       "transform": {
         "position": {
@@ -47523,6 +47586,7 @@
       },
       "editable": true,
       "id": "house-chair-2-leg-3",
+      "indoors": true,
       "label": "Chair",
       "transform": {
         "position": {
@@ -47579,6 +47643,7 @@
       },
       "editable": true,
       "id": "house-chair-2-leg-4",
+      "indoors": true,
       "label": "Chair",
       "transform": {
         "position": {
@@ -47634,6 +47699,7 @@
       },
       "editable": true,
       "id": "house-chair-3-seat",
+      "indoors": true,
       "label": "Chair",
       "loose": {
         "id": "loose.chair",
@@ -47694,6 +47760,7 @@
       },
       "editable": true,
       "id": "house-chair-3-back",
+      "indoors": true,
       "label": "Chair",
       "transform": {
         "position": {
@@ -47750,6 +47817,7 @@
       },
       "editable": true,
       "id": "house-chair-3-leg-1",
+      "indoors": true,
       "label": "Chair",
       "transform": {
         "position": {
@@ -47806,6 +47874,7 @@
       },
       "editable": true,
       "id": "house-chair-3-leg-2",
+      "indoors": true,
       "label": "Chair",
       "transform": {
         "position": {
@@ -47862,6 +47931,7 @@
       },
       "editable": true,
       "id": "house-chair-3-leg-3",
+      "indoors": true,
       "label": "Chair",
       "transform": {
         "position": {
@@ -47918,6 +47988,7 @@
       },
       "editable": true,
       "id": "house-chair-3-leg-4",
+      "indoors": true,
       "label": "Chair",
       "transform": {
         "position": {
@@ -47973,6 +48044,7 @@
       },
       "editable": true,
       "id": "house-chair-4-seat",
+      "indoors": true,
       "label": "Chair",
       "loose": {
         "id": "loose.chair",
@@ -48033,6 +48105,7 @@
       },
       "editable": true,
       "id": "house-chair-4-back",
+      "indoors": true,
       "label": "Chair",
       "transform": {
         "position": {
@@ -48089,6 +48162,7 @@
       },
       "editable": true,
       "id": "house-chair-4-leg-1",
+      "indoors": true,
       "label": "Chair",
       "transform": {
         "position": {
@@ -48145,6 +48219,7 @@
       },
       "editable": true,
       "id": "house-chair-4-leg-2",
+      "indoors": true,
       "label": "Chair",
       "transform": {
         "position": {
@@ -48201,6 +48276,7 @@
       },
       "editable": true,
       "id": "house-chair-4-leg-3",
+      "indoors": true,
       "label": "Chair",
       "transform": {
         "position": {
@@ -48257,6 +48333,7 @@
       },
       "editable": true,
       "id": "house-chair-4-leg-4",
+      "indoors": true,
       "label": "Chair",
       "transform": {
         "position": {
@@ -48312,6 +48389,7 @@
       },
       "editable": true,
       "id": "house-pantry",
+      "indoors": true,
       "label": "Pantry, shut",
       "transform": {
         "position": {
@@ -48326,7 +48404,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "plaster",
         "scale": {
           "x": 3.5,
           "y": 2.55,
@@ -48367,6 +48445,7 @@
       },
       "editable": true,
       "id": "house-washroom",
+      "indoors": true,
       "label": "Washroom, shut",
       "transform": {
         "position": {
@@ -48381,7 +48460,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "plaster",
         "scale": {
           "x": 3.5,
           "y": 2.55,
@@ -48396,6 +48475,7 @@
       "collision": null,
       "editable": true,
       "id": "house-pantry-door",
+      "indoors": true,
       "label": "Pantry door, shut",
       "transform": {
         "position": {
@@ -48454,6 +48534,7 @@
       "collision": null,
       "editable": true,
       "id": "house-runner",
+      "indoors": true,
       "label": "Runner",
       "transform": {
         "position": {
@@ -48509,6 +48590,7 @@
       },
       "editable": true,
       "id": "house-hall-shoe-1",
+      "indoors": true,
       "label": "Shoe",
       "loose": {
         "id": "loose.shoe",
@@ -48568,6 +48650,7 @@
       },
       "editable": true,
       "id": "house-hall-boot-2",
+      "indoors": true,
       "label": "Boot",
       "loose": {
         "id": "loose.boot",
@@ -48627,6 +48710,7 @@
       },
       "editable": true,
       "id": "house-hall-shoe-3",
+      "indoors": true,
       "label": "Shoe",
       "loose": {
         "id": "loose.shoe",
@@ -48686,6 +48770,7 @@
       },
       "editable": true,
       "id": "house-hall-boot-4",
+      "indoors": true,
       "label": "Boot",
       "loose": {
         "id": "loose.boot",
@@ -48745,6 +48830,7 @@
       },
       "editable": true,
       "id": "house-hall-shoe-5",
+      "indoors": true,
       "label": "Shoe",
       "loose": {
         "id": "loose.shoe",
@@ -48804,6 +48890,7 @@
       },
       "editable": true,
       "id": "house-hall-boot-6",
+      "indoors": true,
       "label": "Boot",
       "loose": {
         "id": "loose.boot",
@@ -48863,6 +48950,7 @@
       },
       "editable": true,
       "id": "house-hall-shoe-7",
+      "indoors": true,
       "label": "Shoe",
       "loose": {
         "id": "loose.shoe",
@@ -48896,6 +48984,7 @@
       "collision": null,
       "editable": true,
       "id": "house-hall-pegs",
+      "indoors": true,
       "label": "Coat pegs",
       "transform": {
         "position": {
@@ -48925,6 +49014,7 @@
       "collision": null,
       "editable": true,
       "id": "house-hall-coat-1",
+      "indoors": true,
       "label": "Coat on a peg",
       "transform": {
         "position": {
@@ -48954,6 +49044,7 @@
       "collision": null,
       "editable": true,
       "id": "house-hall-coat-2",
+      "indoors": true,
       "label": "Coat on a peg",
       "transform": {
         "position": {
@@ -48983,6 +49074,7 @@
       "collision": null,
       "editable": true,
       "id": "house-hall-coat-3",
+      "indoors": true,
       "label": "Coat on a peg",
       "transform": {
         "position": {
@@ -49012,6 +49104,7 @@
       "collision": null,
       "editable": true,
       "id": "house-hall-coat-4",
+      "indoors": true,
       "label": "Coat on a peg",
       "transform": {
         "position": {
@@ -49041,7 +49134,7 @@
       "collision": null,
       "editable": true,
       "id": "house-sunroom-tiles",
-      "label": "Tiled floor",
+      "label": "Quarry-tiled floor",
       "transform": {
         "position": {
           "x": 136.9,
@@ -49055,127 +49148,11 @@
         }
       },
       "visual": {
-        "material": "concrete",
+        "material": "clayTile",
         "scale": {
           "x": 3.8,
           "y": 0.01,
           "z": 7.68
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "house-sunroom-glazing-north-in",
-      "label": "Sunroom glazing",
-      "transform": {
-        "position": {
-          "x": 138.785,
-          "y": 1.5,
-          "z": 43.16
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "steel",
-        "scale": {
-          "x": 0.03,
-          "y": 1.5,
-          "z": 2.48
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "house-sunroom-glazing-north-out",
-      "label": "Sunroom glazing",
-      "transform": {
-        "position": {
-          "x": 139.015,
-          "y": 1.5,
-          "z": 43.16
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "steel",
-        "scale": {
-          "x": 0.03,
-          "y": 1.5,
-          "z": 2.48
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "house-sunroom-glazing-south-in",
-      "label": "Sunroom glazing",
-      "transform": {
-        "position": {
-          "x": 138.785,
-          "y": 1.5,
-          "z": 48
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "steel",
-        "scale": {
-          "x": 0.03,
-          "y": 1.5,
-          "z": 2
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "house-sunroom-glazing-south-out",
-      "label": "Sunroom glazing",
-      "transform": {
-        "position": {
-          "x": 139.015,
-          "y": 1.5,
-          "z": 48
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "steel",
-        "scale": {
-          "x": 0.03,
-          "y": 1.5,
-          "z": 2
         },
         "shape": "box"
       }
@@ -50310,6 +50287,2984 @@
           "z": 0.28
         },
         "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-skirting-living-front",
+      "indoors": true,
+      "label": "Skirting board",
+      "transform": {
+        "position": {
+          "x": 120.205,
+          "y": 0.2,
+          "z": 46.325
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.01,
+          "y": 0.1,
+          "z": 5.95
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-skirting-living-hall-wall",
+      "indoors": true,
+      "label": "Skirting board",
+      "transform": {
+        "position": {
+          "x": 122.75,
+          "y": 0.2,
+          "z": 43.355
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 5.08,
+          "y": 0.1,
+          "z": 0.01
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-skirting-living-south-1",
+      "indoors": true,
+      "label": "Skirting board",
+      "transform": {
+        "position": {
+          "x": 120.805,
+          "y": 0.2,
+          "z": 49.295
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 1.19,
+          "y": 0.1,
+          "z": 0.01
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-skirting-living-south-2",
+      "indoors": true,
+      "label": "Skirting board",
+      "transform": {
+        "position": {
+          "x": 124.545,
+          "y": 0.2,
+          "z": 49.295
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 1.49,
+          "y": 0.1,
+          "z": 0.01
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-skirting-living-partition-1",
+      "indoors": true,
+      "label": "Skirting board",
+      "transform": {
+        "position": {
+          "x": 125.295,
+          "y": 0.2,
+          "z": 43.895
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.01,
+          "y": 0.1,
+          "z": 1.09
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-skirting-living-partition-2",
+      "indoors": true,
+      "label": "Skirting board",
+      "transform": {
+        "position": {
+          "x": 125.295,
+          "y": 0.2,
+          "z": 48.125
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.01,
+          "y": 0.1,
+          "z": 2.33
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-skirting-kitchen-partition-1",
+      "indoors": true,
+      "label": "Skirting board",
+      "transform": {
+        "position": {
+          "x": 125.405,
+          "y": 0.2,
+          "z": 41.88
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.01,
+          "y": 0.1,
+          "z": 0.52
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-skirting-kitchen-partition-2",
+      "indoors": true,
+      "label": "Skirting board",
+      "transform": {
+        "position": {
+          "x": 125.405,
+          "y": 0.2,
+          "z": 43.875
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.01,
+          "y": 0.1,
+          "z": 1.13
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-skirting-kitchen-partition-3",
+      "indoors": true,
+      "label": "Skirting board",
+      "transform": {
+        "position": {
+          "x": 125.405,
+          "y": 0.2,
+          "z": 47.73
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.01,
+          "y": 0.1,
+          "z": 1.54
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-skirting-kitchen-north-1",
+      "indoors": true,
+      "label": "Skirting board",
+      "transform": {
+        "position": {
+          "x": 125.905,
+          "y": 0.2,
+          "z": 41.625
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.99,
+          "y": 0.1,
+          "z": 0.01
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-skirting-kitchen-north-2",
+      "indoors": true,
+      "label": "Skirting board",
+      "transform": {
+        "position": {
+          "x": 130.945,
+          "y": 0.2,
+          "z": 41.625
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 1.09,
+          "y": 0.1,
+          "z": 0.01
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-skirting-kitchen-pantry-1",
+      "indoors": true,
+      "label": "Skirting board",
+      "transform": {
+        "position": {
+          "x": 131.495,
+          "y": 0.2,
+          "z": 41.975
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.01,
+          "y": 0.1,
+          "z": 0.71
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-skirting-kitchen-pantry-2",
+      "indoors": true,
+      "label": "Skirting board",
+      "transform": {
+        "position": {
+          "x": 131.495,
+          "y": 0.2,
+          "z": 44.05
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.01,
+          "y": 0.1,
+          "z": 1.36
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-skirting-kitchen-washroom",
+      "indoors": true,
+      "label": "Skirting board",
+      "transform": {
+        "position": {
+          "x": 131.495,
+          "y": 0.2,
+          "z": 47.585
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.01,
+          "y": 0.1,
+          "z": 1.83
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-skirting-back-hall-north",
+      "indoors": true,
+      "label": "Skirting board",
+      "transform": {
+        "position": {
+          "x": 133.245,
+          "y": 0.2,
+          "z": 44.805
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 3.49,
+          "y": 0.1,
+          "z": 0.01
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-skirting-back-hall-south",
+      "indoors": true,
+      "label": "Skirting board",
+      "transform": {
+        "position": {
+          "x": 133.245,
+          "y": 0.2,
+          "z": 46.595
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 3.49,
+          "y": 0.1,
+          "z": 0.01
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-frame-opening-liner-north",
+      "indoors": true,
+      "label": "Door frame",
+      "transform": {
+        "position": {
+          "x": 125.35,
+          "y": 1.195,
+          "z": 44.505
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.1,
+          "y": 2.09,
+          "z": 0.01
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-frame-opening-liner-south",
+      "indoors": true,
+      "label": "Door frame",
+      "transform": {
+        "position": {
+          "x": 125.35,
+          "y": 1.195,
+          "z": 46.895
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.1,
+          "y": 2.09,
+          "z": 0.01
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-frame-opening-liner-head",
+      "indoors": true,
+      "label": "Door frame",
+      "transform": {
+        "position": {
+          "x": 125.35,
+          "y": 2.245,
+          "z": 45.7
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.1,
+          "y": 0.01,
+          "z": 2.38
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-frame-opening-west-north",
+      "indoors": true,
+      "label": "Architrave",
+      "transform": {
+        "position": {
+          "x": 125.295,
+          "y": 1.195,
+          "z": 44.475
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.01,
+          "y": 2.09,
+          "z": 0.07
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-frame-opening-west-south",
+      "indoors": true,
+      "label": "Architrave",
+      "transform": {
+        "position": {
+          "x": 125.295,
+          "y": 1.195,
+          "z": 46.925
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.01,
+          "y": 2.09,
+          "z": 0.07
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-frame-opening-west-head",
+      "indoors": true,
+      "label": "Architrave",
+      "transform": {
+        "position": {
+          "x": 125.295,
+          "y": 2.275,
+          "z": 45.7
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.01,
+          "y": 0.07,
+          "z": 2.52
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-frame-opening-east-north",
+      "indoors": true,
+      "label": "Architrave",
+      "transform": {
+        "position": {
+          "x": 125.405,
+          "y": 1.195,
+          "z": 44.475
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.01,
+          "y": 2.09,
+          "z": 0.07
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-frame-opening-east-south",
+      "indoors": true,
+      "label": "Architrave",
+      "transform": {
+        "position": {
+          "x": 125.405,
+          "y": 1.195,
+          "z": 46.925
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.01,
+          "y": 2.09,
+          "z": 0.07
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-frame-opening-east-head",
+      "indoors": true,
+      "label": "Architrave",
+      "transform": {
+        "position": {
+          "x": 125.405,
+          "y": 2.275,
+          "z": 45.7
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.01,
+          "y": 0.07,
+          "z": 2.52
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-frame-hall-door-liner-north",
+      "indoors": true,
+      "label": "Door frame",
+      "transform": {
+        "position": {
+          "x": 125.35,
+          "y": 1.195,
+          "z": 42.205
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.1,
+          "y": 2.09,
+          "z": 0.01
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-frame-hall-door-liner-south",
+      "indoors": true,
+      "label": "Door frame",
+      "transform": {
+        "position": {
+          "x": 125.35,
+          "y": 1.195,
+          "z": 43.245
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.1,
+          "y": 2.09,
+          "z": 0.01
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-frame-hall-door-liner-head",
+      "indoors": true,
+      "label": "Door frame",
+      "transform": {
+        "position": {
+          "x": 125.35,
+          "y": 2.245,
+          "z": 42.725
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.1,
+          "y": 0.01,
+          "z": 1.03
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-frame-hall-door-west-north",
+      "indoors": true,
+      "label": "Architrave",
+      "transform": {
+        "position": {
+          "x": 125.295,
+          "y": 1.195,
+          "z": 42.175
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.01,
+          "y": 2.09,
+          "z": 0.07
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-frame-hall-door-west-head",
+      "indoors": true,
+      "label": "Architrave",
+      "transform": {
+        "position": {
+          "x": 125.295,
+          "y": 2.275,
+          "z": 42.695
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.01,
+          "y": 0.07,
+          "z": 1.11
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-frame-hall-door-east-north",
+      "indoors": true,
+      "label": "Architrave",
+      "transform": {
+        "position": {
+          "x": 125.405,
+          "y": 1.195,
+          "z": 42.175
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.01,
+          "y": 2.09,
+          "z": 0.07
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-frame-hall-door-east-south",
+      "indoors": true,
+      "label": "Architrave",
+      "transform": {
+        "position": {
+          "x": 125.405,
+          "y": 1.195,
+          "z": 43.275
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.01,
+          "y": 2.09,
+          "z": 0.07
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-frame-hall-door-east-head",
+      "indoors": true,
+      "label": "Architrave",
+      "transform": {
+        "position": {
+          "x": 125.405,
+          "y": 2.275,
+          "z": 42.725
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.01,
+          "y": 0.07,
+          "z": 1.17
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-frame-back-hall-north",
+      "indoors": true,
+      "label": "Architrave",
+      "transform": {
+        "position": {
+          "x": 131.495,
+          "y": 1.35,
+          "z": 44.765
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.01,
+          "y": 2.4,
+          "z": 0.07
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-frame-back-hall-south",
+      "indoors": true,
+      "label": "Architrave",
+      "transform": {
+        "position": {
+          "x": 131.495,
+          "y": 1.35,
+          "z": 46.635
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.01,
+          "y": 2.4,
+          "z": 0.07
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-frame-pantry-north",
+      "indoors": true,
+      "label": "Architrave",
+      "transform": {
+        "position": {
+          "x": 131.495,
+          "y": 1.15,
+          "z": 42.365
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.01,
+          "y": 2,
+          "z": 0.07
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-frame-pantry-south",
+      "indoors": true,
+      "label": "Architrave",
+      "transform": {
+        "position": {
+          "x": 131.495,
+          "y": 1.15,
+          "z": 43.335
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.01,
+          "y": 2,
+          "z": 0.07
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-frame-pantry-head",
+      "indoors": true,
+      "label": "Architrave",
+      "transform": {
+        "position": {
+          "x": 131.495,
+          "y": 2.185,
+          "z": 42.85
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.01,
+          "y": 0.07,
+          "z": 1.04
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-front-door-inside",
+      "indoors": true,
+      "label": "Front door, shut",
+      "transform": {
+        "position": {
+          "x": 120.18,
+          "y": 1.2,
+          "z": 42.7
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.02,
+          "y": 2.1,
+          "z": 0.9
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-frame-front-door-north",
+      "indoors": true,
+      "label": "Architrave",
+      "transform": {
+        "position": {
+          "x": 120.205,
+          "y": 1.2,
+          "z": 42.215
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.01,
+          "y": 2.1,
+          "z": 0.07
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-frame-front-door-south",
+      "indoors": true,
+      "label": "Architrave",
+      "transform": {
+        "position": {
+          "x": 120.205,
+          "y": 1.2,
+          "z": 43.185
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.01,
+          "y": 2.1,
+          "z": 0.07
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-frame-front-door-head",
+      "indoors": true,
+      "label": "Architrave",
+      "transform": {
+        "position": {
+          "x": 120.205,
+          "y": 2.285,
+          "z": 42.7
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.01,
+          "y": 0.07,
+          "z": 1.04
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "house-lamp-living-room",
+      "indoors": true,
+      "label": "Ceiling light",
+      "lamp": "household",
+      "transform": {
+        "position": {
+          "x": 122.75,
+          "y": 2.51,
+          "z": 46.3
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "plaster",
+        "scale": {
+          "x": 0.3,
+          "y": 0.08,
+          "z": 0.3
+        },
+        "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "house-lamp-kitchen",
+      "indoors": true,
+      "label": "Enamel pendant over the kitchen table",
+      "lamp": "household",
+      "transform": {
+        "position": {
+          "x": 128.4,
+          "y": 1.83,
+          "z": 45.7
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.38,
+          "y": 0.16,
+          "z": 0.38
+        },
+        "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-lamp-kitchen-cord",
+      "indoors": true,
+      "label": "Pendant's cord",
+      "transform": {
+        "position": {
+          "x": 128.4,
+          "y": 2.23,
+          "z": 45.7
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.012,
+          "y": 0.64,
+          "z": 0.012
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "house-lamp-back-hall",
+      "indoors": true,
+      "label": "Ceiling light",
+      "lamp": "household",
+      "transform": {
+        "position": {
+          "x": 133.25,
+          "y": 2.51,
+          "z": 45.7
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "plaster",
+        "scale": {
+          "x": 0.3,
+          "y": 0.08,
+          "z": 0.3
+        },
+        "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-wall-pantry",
+      "label": "Plastered wall",
+      "transform": {
+        "position": {
+          "x": 135.0025,
+          "y": 1.35,
+          "z": 43.21
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "plaster",
+        "scale": {
+          "x": 0.005,
+          "y": 2.4,
+          "z": 3.18
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-wall-washroom",
+      "label": "Plastered wall",
+      "transform": {
+        "position": {
+          "x": 135.0025,
+          "y": 1.35,
+          "z": 47.95
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "plaster",
+        "scale": {
+          "x": 0.005,
+          "y": 2.4,
+          "z": 2.7
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-frame-washroom-north",
+      "label": "Architrave",
+      "transform": {
+        "position": {
+          "x": 135.0075,
+          "y": 1.15,
+          "z": 47.465
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.005,
+          "y": 2,
+          "z": 0.07
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-frame-washroom-south",
+      "label": "Architrave",
+      "transform": {
+        "position": {
+          "x": 135.0075,
+          "y": 1.15,
+          "z": 48.435
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.005,
+          "y": 2,
+          "z": 0.07
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-frame-washroom-head",
+      "label": "Architrave",
+      "transform": {
+        "position": {
+          "x": 135.0075,
+          "y": 2.185,
+          "z": 47.95
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.005,
+          "y": 0.07,
+          "z": 1.04
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-low-wall-north",
+      "label": "Low wall",
+      "transform": {
+        "position": {
+          "x": 138.901,
+          "y": 0.375,
+          "z": 43.11
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "plaster",
+        "scale": {
+          "x": 0.202,
+          "y": 0.75,
+          "z": 3.38
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-low-wall-back-south",
+      "label": "Low wall",
+      "transform": {
+        "position": {
+          "x": 138.901,
+          "y": 0.375,
+          "z": 48.05
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "plaster",
+        "scale": {
+          "x": 0.202,
+          "y": 0.75,
+          "z": 2.9
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-party-wall-end",
+      "label": "Party wall's end",
+      "transform": {
+        "position": {
+          "x": 138.9,
+          "y": 1.65,
+          "z": 41.52
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "plaster",
+        "scale": {
+          "x": 0.2,
+          "y": 1.8,
+          "z": 0.2
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-sill-north",
+      "label": "Sill board",
+      "transform": {
+        "position": {
+          "x": 138.9,
+          "y": 0.765,
+          "z": 43.21
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.22,
+          "y": 0.03,
+          "z": 3.18
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-sill-back-south",
+      "label": "Sill board",
+      "transform": {
+        "position": {
+          "x": 138.9,
+          "y": 0.765,
+          "z": 48.055
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.22,
+          "y": 0.03,
+          "z": 2.91
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-low-wall-south",
+      "label": "Low wall",
+      "transform": {
+        "position": {
+          "x": 136.9,
+          "y": 0.375,
+          "z": 49.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "plaster",
+        "scale": {
+          "x": 3.8,
+          "y": 0.75,
+          "z": 0.2
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-house-wall-end",
+      "label": "House wall's end",
+      "transform": {
+        "position": {
+          "x": 135.05,
+          "y": 1.65,
+          "z": 49.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "plaster",
+        "scale": {
+          "x": 0.1,
+          "y": 1.8,
+          "z": 0.2
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-sill-south",
+      "label": "Sill board",
+      "transform": {
+        "position": {
+          "x": 136.945,
+          "y": 0.765,
+          "z": 49.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 3.69,
+          "y": 0.03,
+          "z": 0.22
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-post-door-north",
+      "label": "Glazing bar, beside the back doors",
+      "transform": {
+        "position": {
+          "x": 138.9,
+          "y": 1.635,
+          "z": 44.77
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.06,
+          "y": 1.71,
+          "z": 0.06
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-post-door-south",
+      "label": "Glazing bar, beside the back doors",
+      "transform": {
+        "position": {
+          "x": 138.9,
+          "y": 1.635,
+          "z": 46.63
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.06,
+          "y": 1.71,
+          "z": 0.06
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-post-corner",
+      "label": "Glazing bar, at the corner",
+      "transform": {
+        "position": {
+          "x": 138.9,
+          "y": 1.635,
+          "z": 49.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.06,
+          "y": 1.71,
+          "z": 0.06
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-post-back-north-1",
+      "label": "Glazing bar",
+      "transform": {
+        "position": {
+          "x": 138.9,
+          "y": 1.635,
+          "z": 42.385
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.06,
+          "y": 1.71,
+          "z": 0.06
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-post-back-north-2",
+      "label": "Glazing bar",
+      "transform": {
+        "position": {
+          "x": 138.9,
+          "y": 1.635,
+          "z": 43.18
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.06,
+          "y": 1.71,
+          "z": 0.06
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-post-back-north-3",
+      "label": "Glazing bar",
+      "transform": {
+        "position": {
+          "x": 138.9,
+          "y": 1.635,
+          "z": 43.975
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.06,
+          "y": 1.71,
+          "z": 0.06
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-post-back-south-1",
+      "label": "Glazing bar",
+      "transform": {
+        "position": {
+          "x": 138.9,
+          "y": 1.635,
+          "z": 47.553333
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.06,
+          "y": 1.71,
+          "z": 0.06
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-post-back-south-2",
+      "label": "Glazing bar",
+      "transform": {
+        "position": {
+          "x": 138.9,
+          "y": 1.635,
+          "z": 48.476667
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.06,
+          "y": 1.71,
+          "z": 0.06
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-post-south-1",
+      "label": "Glazing bar",
+      "transform": {
+        "position": {
+          "x": 135.836,
+          "y": 1.635,
+          "z": 49.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.06,
+          "y": 1.71,
+          "z": 0.06
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-post-south-2",
+      "label": "Glazing bar",
+      "transform": {
+        "position": {
+          "x": 136.602,
+          "y": 1.635,
+          "z": 49.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.06,
+          "y": 1.71,
+          "z": 0.06
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-post-south-3",
+      "label": "Glazing bar",
+      "transform": {
+        "position": {
+          "x": 137.368,
+          "y": 1.635,
+          "z": 49.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.06,
+          "y": 1.71,
+          "z": 0.06
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-post-south-4",
+      "label": "Glazing bar",
+      "transform": {
+        "position": {
+          "x": 138.134,
+          "y": 1.635,
+          "z": 49.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.06,
+          "y": 1.71,
+          "z": 0.06
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-head-back",
+      "label": "Head rail",
+      "transform": {
+        "position": {
+          "x": 138.9,
+          "y": 2.52,
+          "z": 45.525
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.05,
+          "y": 0.06,
+          "z": 7.81
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-head-south",
+      "label": "Head rail",
+      "transform": {
+        "position": {
+          "x": 136.9875,
+          "y": 2.52,
+          "z": 49.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 3.775,
+          "y": 0.06,
+          "z": 0.05
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-transom-back",
+      "label": "Transom",
+      "transform": {
+        "position": {
+          "x": 138.9,
+          "y": 2.28,
+          "z": 45.51
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.05,
+          "y": 0.06,
+          "z": 7.78
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-transom-south",
+      "label": "Transom",
+      "transform": {
+        "position": {
+          "x": 136.9875,
+          "y": 2.28,
+          "z": 49.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 3.775,
+          "y": 0.06,
+          "z": 0.05
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-ridge",
+      "label": "Ridge board",
+      "transform": {
+        "position": {
+          "x": 135.03,
+          "y": 2.6,
+          "z": 45.525
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.06,
+          "y": 0.1,
+          "z": 7.81
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-rafter-1",
+      "label": "Rafter",
+      "transform": {
+        "position": {
+          "x": 137.03,
+          "y": 2.6,
+          "z": 41.65
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 3.94,
+          "y": 0.1,
+          "z": 0.06
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-rafter-2",
+      "label": "Rafter",
+      "transform": {
+        "position": {
+          "x": 137.03,
+          "y": 2.6,
+          "z": 42.511111
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 3.94,
+          "y": 0.1,
+          "z": 0.06
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-rafter-3",
+      "label": "Rafter",
+      "transform": {
+        "position": {
+          "x": 137.03,
+          "y": 2.6,
+          "z": 43.372222
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 3.94,
+          "y": 0.1,
+          "z": 0.06
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-rafter-4",
+      "label": "Rafter",
+      "transform": {
+        "position": {
+          "x": 137.03,
+          "y": 2.6,
+          "z": 44.233333
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 3.94,
+          "y": 0.1,
+          "z": 0.06
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-rafter-5",
+      "label": "Rafter",
+      "transform": {
+        "position": {
+          "x": 137.03,
+          "y": 2.6,
+          "z": 45.094444
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 3.94,
+          "y": 0.1,
+          "z": 0.06
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-rafter-6",
+      "label": "Rafter",
+      "transform": {
+        "position": {
+          "x": 137.03,
+          "y": 2.6,
+          "z": 45.955556
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 3.94,
+          "y": 0.1,
+          "z": 0.06
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-rafter-7",
+      "label": "Rafter",
+      "transform": {
+        "position": {
+          "x": 137.03,
+          "y": 2.6,
+          "z": 46.816667
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 3.94,
+          "y": 0.1,
+          "z": 0.06
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-rafter-8",
+      "label": "Rafter",
+      "transform": {
+        "position": {
+          "x": 137.03,
+          "y": 2.6,
+          "z": 47.677778
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 3.94,
+          "y": 0.1,
+          "z": 0.06
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-rafter-9",
+      "label": "Rafter",
+      "transform": {
+        "position": {
+          "x": 137.03,
+          "y": 2.6,
+          "z": 48.538889
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 3.94,
+          "y": 0.1,
+          "z": 0.06
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-rafter-10",
+      "label": "Rafter",
+      "transform": {
+        "position": {
+          "x": 137.03,
+          "y": 2.6,
+          "z": 49.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 3.94,
+          "y": 0.1,
+          "z": 0.06
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-threshold",
+      "label": "Tiled threshold",
+      "transform": {
+        "position": {
+          "x": 138.905,
+          "y": 0.08,
+          "z": 45.7
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "clayTile",
+        "scale": {
+          "x": 0.21,
+          "y": 0.16,
+          "z": 1.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-back-door-north-hinge-stile",
+      "label": "Back door's frame",
+      "transform": {
+        "position": {
+          "x": 139.025,
+          "y": 1.2,
+          "z": 44.75
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.05,
+          "y": 2.1,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-back-door-north-lock-stile",
+      "label": "Back door's frame",
+      "transform": {
+        "position": {
+          "x": 139.875,
+          "y": 1.2,
+          "z": 44.75
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.05,
+          "y": 2.1,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-back-door-north-top-rail",
+      "label": "Back door's frame",
+      "transform": {
+        "position": {
+          "x": 139.45,
+          "y": 2.225,
+          "z": 44.75
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.8,
+          "y": 0.05,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-back-door-north-panel",
+      "label": "Back door's panel",
+      "transform": {
+        "position": {
+          "x": 139.45,
+          "y": 0.45,
+          "z": 44.75
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.8,
+          "y": 0.6,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-back-door-north-bar-upright",
+      "label": "Back door's glazing bar",
+      "transform": {
+        "position": {
+          "x": 139.45,
+          "y": 1.475,
+          "z": 44.75
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.02,
+          "y": 1.45,
+          "z": 0.035
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-back-door-north-bar-1",
+      "label": "Back door's glazing bar",
+      "transform": {
+        "position": {
+          "x": 139.45,
+          "y": 1.233333,
+          "z": 44.75
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.8,
+          "y": 0.02,
+          "z": 0.03
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-back-door-north-bar-2",
+      "label": "Back door's glazing bar",
+      "transform": {
+        "position": {
+          "x": 139.45,
+          "y": 1.716667,
+          "z": 44.75
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.8,
+          "y": 0.02,
+          "z": 0.03
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-back-door-south-hinge-stile",
+      "label": "Back door's frame",
+      "transform": {
+        "position": {
+          "x": 139.025,
+          "y": 1.2,
+          "z": 46.65
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.05,
+          "y": 2.1,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-back-door-south-lock-stile",
+      "label": "Back door's frame",
+      "transform": {
+        "position": {
+          "x": 139.875,
+          "y": 1.2,
+          "z": 46.65
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.05,
+          "y": 2.1,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-back-door-south-top-rail",
+      "label": "Back door's frame",
+      "transform": {
+        "position": {
+          "x": 139.45,
+          "y": 2.225,
+          "z": 46.65
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.8,
+          "y": 0.05,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-back-door-south-panel",
+      "label": "Back door's panel",
+      "transform": {
+        "position": {
+          "x": 139.45,
+          "y": 0.45,
+          "z": 46.65
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.8,
+          "y": 0.6,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-back-door-south-bar-upright",
+      "label": "Back door's glazing bar",
+      "transform": {
+        "position": {
+          "x": 139.45,
+          "y": 1.475,
+          "z": 46.65
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.02,
+          "y": 1.45,
+          "z": 0.035
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-back-door-south-bar-1",
+      "label": "Back door's glazing bar",
+      "transform": {
+        "position": {
+          "x": 139.45,
+          "y": 1.233333,
+          "z": 46.65
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.8,
+          "y": 0.02,
+          "z": 0.03
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-back-door-south-bar-2",
+      "label": "Back door's glazing bar",
+      "transform": {
+        "position": {
+          "x": 139.45,
+          "y": 1.716667,
+          "z": 46.65
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.8,
+          "y": 0.02,
+          "z": 0.03
+        },
+        "shape": "box"
       }
     },
     {

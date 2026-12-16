@@ -1218,14 +1218,20 @@ test("the row's five houses stand where they did, the kit's open window on the w
     "house-front-over-window": [[120, 120.2], [2.1, 2.55], [44.95, 46.45]],
     // Its upper story now ends at the back hall, the sunroom's roof at its ceiling's height beyond.
     "house-upper-story": [[120, 135], [2.55, 5.7], [41.42, 49.5]],
+    // The sunroom's glazed back wall and roof, and its open glazed doors: solid where they were, drawn as their bars.
+    "house-back-north": [[138.8, 139], [0, 2.55], [41.42, 44.8]],
+    "house-back-south": [[138.8, 139], [0, 2.55], [46.6, 49.5]],
+    "house-back-over-doors": [[138.8, 139], [2.25, 2.55], [44.8, 46.6]],
+    "house-back-door-north": [[139, 139.9], [0.15, 2.25], [44.7, 44.8]],
+    "house-back-door-south": [[139, 139.9], [0.15, 2.25], [46.6, 46.7]],
+    "house-sunroom-roof": [[135, 139], [2.55, 2.65], [41.42, 49.5]],
   };
   for (const [id, box] of Object.entries(solids)) {
     expect([byId(id).part, byId(id).collision?.role], id).toEqual([true, "solid-obstacle"]);
     expect(extent(byId(id)), id).toEqual(box);
   }
   const roof = byId("house-sunroom-roof");
-  expect([roof.part, roof.collision?.role, roof.overhead, roof.visual.material]).toEqual([undefined, "solid-obstacle", true, "steel"]);
-  expect(extent(roof)).toEqual([[135, 139], [2.55, 2.65], [41.42, 49.5]]);
+  expect([roof.overhead, roof.indoors, roof.visual.material]).toEqual([true, undefined, "steel"]);
   const sill = byId("house-window-sill");
   expect([sill.part, sill.collision?.role]).toEqual([undefined, "drivable-surface"]);
 
@@ -1375,13 +1381,14 @@ test("each of the kids' house's linings lies inside its hidden part, its seen fa
     ["north", "house-wall-north", 2, 1],
     ["north-sunroom", "house-wall-north", 2, 1],
     ["south", "house-wall-south", 2, 0],
-    ["south-sunroom", "house-wall-south", 2, 0],
+    // The front hall's wall, round the front door's inside.
+    ["front-hall", "house-front-north", 0, 1],
+    ["front-over-door", "house-front-north", 0, 1],
     ["front-north", "house-front-north", 0, 1],
     ["front-south", "house-front-south", 0, 1],
     ["front-under-sill", "house-front-under-sill", 0, 1],
     ["front-over-window", "house-front-over-window", 0, 1],
     ["ceiling", "house-upper-story", 1, 0],
-    ["sunroom-outside", "house-wall-south", 2, 1],
   ];
   expect(document.objects.filter(({ id }: CourseObject) => id.startsWith("house-lining-")).length).toBe(linings.length);
   const wrong: string[] = [];
@@ -1400,4 +1407,104 @@ test("each of the kids' house's linings lies inside its hidden part, its seen fa
   expect(extent(byId("house-upper-story"))[1]![0]!).toBeCloseTo(KIT_OPEN_COTTAGE.back, 9);
   expect(extent(byId("house-sunroom-roof"))[1]![0]!).toBeCloseTo(KIT_OPEN_COTTAGE.back, 9);
   expect(extent(byId("house-lining-ceiling"))[1]![0]!).toBeCloseTo(KIT_OPEN_COTTAGE.back, 9);
+});
+
+test("the kids' house's rooms are lit from indoors by three household lamps, the sunroom by daylight, and every drawn piece without a solid sits on one", () => {
+  const extent = (object: CourseObject) => {
+    const points = corners(object);
+    return (["x", "y", "z"] as const).map((axis) => [Math.min(...points.map((p) => p[axis])), Math.max(...points.map((p) => p[axis]))] as [number, number]);
+  };
+  const ROOMS = { x: [120.2, 135], z: [41.42, 49.5] } as const;
+  // Three household lamps where the plan puts them, colliding with nothing:
+  // the living room's and the back hall's on the ceiling, the kitchen's
+  // pendant over its table's middle, its underside 1.6 m above the floor.
+  const lamps = document.objects.filter(({ lamp }: CourseObject) => lamp === "household");
+  expect(lamps.map(({ id }: CourseObject) => id).sort()).toEqual(["house-lamp-back-hall", "house-lamp-kitchen", "house-lamp-living-room"]);
+  const at = (id: string) => byId(id).transform.position;
+  const table = at("house-kitchen-table-top");
+  for (const [id, x, z] of [["house-lamp-living-room", 122.75, 46.3], ["house-lamp-kitchen", table.x, table.z], ["house-lamp-back-hall", 133.25, 45.7]] as const) {
+    const lamp = byId(id);
+    expect([lamp.indoors, lamp.collision], id).toEqual([true, null]);
+    expect(at(id).x, id).toBeCloseTo(x, 6);
+    expect(at(id).z, id).toBeCloseTo(z, 6);
+  }
+  expect(extent(byId("house-lamp-living-room"))[1][1]).toBeCloseTo(2.55, 6);
+  expect(extent(byId("house-lamp-back-hall"))[1][1]).toBeCloseTo(2.55, 6);
+  expect(extent(byId("house-lamp-kitchen"))[1][0]).toBeCloseTo(0.15 + 1.6, 6);
+  // The ceiling's lining is the indoor roof over the rooms, to the back hall's end.
+  const ceiling = byId("house-lining-ceiling");
+  expect([ceiling.overhead, ceiling.indoors]).toEqual([true, true]);
+  expect(extent(ceiling)[0][0]).toBeCloseTo(ROOMS.x[0], 6);
+  expect(extent(ceiling)[0][1]).toBeCloseTo(ROOMS.x[1], 6);
+  // Every drawn piece of the house wholly in the rooms (the front's linings
+  // and door set into its wall's inner face) is lit from indoors; nothing in
+  // the sunroom or outside is, but the floor running under the sunroom's tiles.
+  const wrong: string[] = [];
+  for (const object of document.objects) {
+    if (object.part || object.kit || object.model || object.id === "house-floor") continue;
+    const [x, , z] = extent(object);
+    const inRooms = x[0] >= ROOMS.x[0] - 0.03 - 1e-6 && x[1] <= ROOMS.x[1] + 1e-6 && z[0] >= ROOMS.z[0] - 1e-6 && z[1] <= ROOMS.z[1] + 1e-6;
+    if (object.id.startsWith("house-") ? Boolean(object.indoors) !== inRooms : object.indoors) wrong.push(object.id);
+  }
+  expect(wrong).toEqual([]);
+  expect(byId("house-floor").indoors).toBe(true);
+  // The rooms' woodwork, linings, and lamps, and the sunroom's walls, bars,
+  // and doors, colliding with nothing, each lie within 1 cm of a solid
+  // wherever a kart could reach them (below 1.5 m), so nothing drawn stands
+  // out into space a kart drives through.
+  const finishing = /^house-(skirting|frame|lining|lamp|front-door-inside|sunroom-(?!tiles$)|back-door-(north|south)-)/;
+  const solids = document.objects.filter(({ collision }: CourseObject) => collision).map(extent);
+  const nearSolid = (point: number[]) =>
+    solids.some((box: [number, number][]) => box.every(([lo, hi], k) => point[k]! >= lo - 0.01 - 1e-9 && point[k]! <= hi + 0.01 + 1e-9));
+  const free: string[] = [];
+  for (const object of document.objects) {
+    if (!finishing.test(object.id) || object.collision || object.part || object.kit || object.model || object.loose || object.attachedTo) continue;
+    const box = extent(object);
+    if (box[1][0] >= 1.5) continue;
+    const steps = [0, 0.25, 0.5, 0.75, 1];
+    const points = steps.flatMap((a) => steps.flatMap((b) => steps.map((c) => [a, b, c].map((t, k) => box[k]![0] + (box[k]![1] - box[k]![0]) * t))));
+    if (!points.every(nearSolid)) free.push(object.id);
+  }
+  expect(free).toEqual([]);
+  expect(document.objects.filter(({ id }: CourseObject) => finishing.test(id)).length).toBeGreaterThan(100);
+});
+
+test("the sunroom's open back doors, and its back wall below the sill, are drawn over their solids' broad faces wherever they are not glass", () => {
+  const extent = (object: CourseObject) => {
+    const points = corners(object);
+    return (["x", "y", "z"] as const).map((axis) => [Math.min(...points.map((p) => p[axis])), Math.max(...points.map((p) => p[axis]))] as [number, number]);
+  };
+  const drawn = document.objects.filter((object: CourseObject) => !object.part && !object.collision && object.id.startsWith("house-")).map(extent);
+  // Each solid, the axis its broad faces face (0 x, 2 z), and where it is glass.
+  const LOW = 0.15 + 0.6 + 0.03;
+  const cases: Array<[string, 0 | 2, (u: number, y: number, box: [number, number][]) => boolean]> = [
+    ["house-back-door-north", 2, (x, y, [bx]) => x > bx[0] + 0.05 && x < bx[1] - 0.05 && y > 0.75 && y < 2.2],
+    ["house-back-door-south", 2, (x, y, [bx]) => x > bx[0] + 0.05 && x < bx[1] - 0.05 && y > 0.75 && y < 2.2],
+    ["house-back-north", 0, (_z, y) => y > LOW],
+    ["house-back-south", 0, (_z, y) => y > LOW],
+  ];
+  const open: string[] = [];
+  for (const [id, axis, glass] of cases) {
+    const solid = byId(id);
+    expect(solid.part, id).toBe(true);
+    const box = extent(solid);
+    const across = axis === 0 ? 2 : 0;
+    for (const end of [0, 1] as const) {
+      const face = box[axis]![end];
+      for (let i = 1; i < 40; i += 1) for (let j = 1; j < 40; j += 1) {
+        const u = box[across]![0] + ((box[across]![1] - box[across]![0]) * i) / 40;
+        const y = box[1]![0] + ((box[1]![1] - box[1]![0]) * j) / 40;
+        if (glass(u, y, box) || y <= 0) continue;
+        const covered = drawn.some((piece: [number, number][]) => {
+          const [lo, hi] = piece[axis]!;
+          const reaches = end === 1 ? hi >= face - 1e-6 && hi <= face + 0.01 + 1e-6 && lo < face : lo <= face + 1e-6 && lo >= face - 0.01 - 1e-6 && hi > face;
+          return reaches && u >= piece[across]![0] - 1e-6 && u <= piece[across]![1] + 1e-6 && y >= piece[1]![0] - 1e-6 && y <= piece[1]![1] + 1e-6;
+        });
+        if (!covered) open.push(`${id} ${"xyz"[axis]}${end ? "+" : "-"} at ${u.toFixed(2)}, ${y.toFixed(2)}`);
+      }
+    }
+  }
+  expect(open.slice(0, 10)).toEqual([]);
+  // A hit on a door sounds as the painted wood it is.
+  expect(["house-back-door-north", "house-back-door-south"].map((id) => byId(id).visual.material)).toEqual(["paint", "paint"]);
 });

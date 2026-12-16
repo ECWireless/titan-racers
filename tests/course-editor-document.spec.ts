@@ -672,6 +672,16 @@ test("places full-size street columns up to their independent budget", () => {
   expect(coursePresetLimitReached(document, "tunnel-lamp")).toBeNull();
 });
 
+test("blocks tunnel lamps and work lights on a course whose indoors is a house's rooms", () => {
+  const document = LONGERON_CROSSING_DOCUMENT;
+  for (const preset of ["tunnel-lamp", "work-light"] as const) {
+    expect(coursePresetLimitReached(document, preset)).toBe("rooms");
+    expect(addCourseObjectPreset(document, preset)).toBe(document);
+  }
+  expect(coursePresetLimitReached(document, "lamp")).toBeNull();
+  expect(coursePresetLimitReached(ROUGH_COURSE_DOCUMENT, "work-light")).toBeNull();
+});
+
 test("moves and turns a crowd barrier, and scales it only along its length", () => {
   const document = FALLS_VIEW_PARK_DOCUMENT;
   const barrier = document.objects.find((o) => o.kit === "crowd-barrier")!;

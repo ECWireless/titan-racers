@@ -29,6 +29,7 @@ type Vector = { x: number; y: number; z: number };
 
 type Finish =
   | "asphalt"
+  | "clayTile"
   | "concrete"
   | "earth"
   | "hedge"
@@ -37,6 +38,8 @@ type Finish =
   | "line"
   | "mulch"
   | "obstacleBlock"
+  | "paint"
+  | "plaster"
   | "sand"
   | "steel"
   | "timber"
@@ -67,8 +70,10 @@ type BlockoutObject = {
   door?: Door;
   editable: boolean;
   id: string;
+  indoors?: true;
   kit?: BuildingKit;
   label?: string;
+  lamp?: "household";
   loose?: { id: string; version: number };
   model?: CourseModel;
   overhead?: true;
@@ -105,9 +110,13 @@ type BoxOptions = {
   door?: Door;
   /** How hard the solid drags on a kart that rubs along it (0.7 unless given). */
   friction?: number;
+  /** Lit only by indoor light: a house's rooms, under their ceiling. */
+  indoors?: boolean;
   /** The building of the Old Valley's kit drawn in the box's place. */
   kit?: BuildingKit;
   label?: string;
+  /** A household lamp: the race hangs its opal lens and light beneath it. */
+  lamp?: "household";
   /** Its loose type (course-loose-types.ts): a kart knocks it about. */
   loose?: string;
   /** The modelled object drawn in the box's place (course-models.ts). */
@@ -146,7 +155,7 @@ export function buildLongeronCrossingBlockout() {
     centre: Vector,
     size: Vector,
     rotation: Vector,
-    { attachedTo, category, door, friction, kit, label, loose, model, overhead, part, role = "solid-obstacle", surface }: BoxOptions,
+    { attachedTo, category, door, friction, indoors, kit, label, lamp, loose, model, overhead, part, role = "solid-obstacle", surface }: BoxOptions,
   ) {
     // A door's leaf is drawn thinner than a solid may be: the rest of its
     // collider lies behind it.
@@ -176,8 +185,10 @@ export function buildLongeronCrossingBlockout() {
       ...(door ? { door } : {}),
       editable: true,
       id,
+      ...(indoors ? { indoors: true as const } : {}),
       ...(kit ? { kit } : {}),
       ...(label ? { label } : {}),
+      ...(lamp ? { lamp } : {}),
       ...(loose ? { loose: looseType(loose) } : {}),
       ...(model ? { model } : {}),
       ...(overhead ? { overhead: true as const } : {}),
@@ -2529,7 +2540,14 @@ export function buildLongeronCrossingBlockout() {
   const PARTITION = { opening: [LINE_Z - 1.2, LINE_Z + 1.2] as Span, x: [125.3, 125.4] as Span };
   /** The hall's partition, along the north side of the living room. */
   const HALL_WALL: Span = [43.25, 43.35];
+  // The house's objects start here: those wholly inside its rooms are
+  // marked indoors at the section's end.
+  const houseFrom = objects.length;
+  // The floorboards run on under the sunroom's tiles and out to the back
+  // doors, indoors: their strip in the back doorway is covered by a
+  // threshold of the sunroom's tiles (below).
   box("house-floor", "timber", [KIDS_HOUSE.front[1], KIDS_HOUSE.back[1]], [0, KIDS_HOUSE.floor], [inner.north, inner.south], {
+    indoors: true,
     label: "Floorboards",
     role: "drivable-surface",
   });
@@ -2554,10 +2572,12 @@ export function buildLongeronCrossingBlockout() {
     overhead: true,
     part: true,
   });
-  // Over the sunroom, its roof at the ceiling's height.
+  // Over the sunroom, its glazed roof at the ceiling's height: drawn as its
+  // rafters alone (below), the glass between them as nothing.
   box("house-sunroom-roof", "steel", [SHELL_BACK, KIDS_HOUSE.back[1]], [ceiling, ceiling + THIN], KIDS_HOUSE.z, {
-    label: "Sunroom roof (glazed in the next build)",
+    label: "Sunroom roof, glazed",
     overhead: true,
+    part: true,
   });
   box("house-wall-north", "obstacleBlock", [KIDS_HOUSE.front[0], KIDS_HOUSE.back[1]], story, [KIDS_HOUSE.z[0], inner.north], { label: "House wall", part: true });
   box("house-wall-south", "obstacleBlock", [KIDS_HOUSE.front[0], KIDS_HOUSE.back[1]], story, [inner.south, KIDS_HOUSE.z[1]], { label: "House wall", part: true });
@@ -2571,38 +2591,43 @@ export function buildLongeronCrossingBlockout() {
   });
   box("house-front-over-window", "obstacleBlock", KIDS_HOUSE.front, [WINDOW.head, ceiling], WINDOW.z, { label: "House wall", overhead: true, part: true });
   // The rooms' walls and ceiling where the parts' faces are seen: thin
-  // drawn linings, colliding with nothing, each inside its part with its
-  // seen face on the part's. The kit's open window's reveals stop at the
-  // front's lining.
+  // drawn plaster linings, colliding with nothing, each inside its part
+  // with its seen face on the part's. The kit's open window's reveals stop
+  // at the front's lining.
   const LINING = KIT_OPEN_COTTAGE.window.lining;
   const lining = (name: string, x: Span, y: Span, z: Span, overhead = false) =>
-    box(`house-lining-${name}`, "obstacleBlock", x, y, z, { label: "Lining (finished in the next build)", overhead, role: null });
+    box(`house-lining-${name}`, "plaster", x, y, z, { label: "Plastered wall", overhead, role: null });
   const above = (span: Span): Span => [KIDS_HOUSE.floor, span[1]];
+  /** The front door's middle (the kit's, KIT_OPEN_COTTAGE.door) and its leaf's span inside, 0.9 × 2.1 m. */
+  const FRONT_DOOR = { head: KIDS_HOUSE.floor + 2.1, z: [KIDS_HOUSE.z[0] + PLOT / 2 + KIT_OPEN_COTTAGE.door - 0.45, KIDS_HOUSE.z[0] + PLOT / 2 + KIT_OPEN_COTTAGE.door + 0.45] as Span };
   lining("north", [KIDS_HOUSE.front[1], SHELL_BACK], above(story), [inner.north - LINING, inner.north]);
+  // The neighbor's wall along the sunroom, in daylight.
   lining("north-sunroom", [SHELL_BACK, KIDS_HOUSE.back[0]], above(story), [inner.north - LINING, inner.north]);
   lining("south", [KIDS_HOUSE.front[1], SHELL_BACK], above(story), [inner.south, inner.south + LINING]);
-  lining("south-sunroom", [SHELL_BACK, KIDS_HOUSE.back[0]], above(story), [inner.south, inner.south + LINING]);
   const frontLining: Span = [KIDS_HOUSE.front[1] - LINING, KIDS_HOUSE.front[1]];
-  lining("front-north", frontLining, above(story), [inner.north, WINDOW.z[0]]);
+  // In the front hall, round the front door, whose inside is painted.
+  lining("front-hall", frontLining, above(story), [inner.north, FRONT_DOOR.z[0]]);
+  lining("front-over-door", frontLining, [FRONT_DOOR.head, ceiling], FRONT_DOOR.z);
+  lining("front-north", frontLining, above(story), [FRONT_DOOR.z[1], WINDOW.z[0]]);
   lining("front-south", frontLining, above(story), [WINDOW.z[1], inner.south]);
   lining("front-under-sill", frontLining, [KIDS_HOUSE.floor, WINDOW.sill - THIN], WINDOW.z);
   lining("front-over-window", frontLining, [WINDOW.head, ceiling], WINDOW.z, true);
   lining("ceiling", [KIDS_HOUSE.front[1], SHELL_BACK], [ceiling, ceiling + LINING], [inner.north, inner.south], true);
-  // Outside, the south wall along the sunroom, which the kit's gable does
-  // not reach, up to the back wall's corner, which draws itself.
-  lining("sunroom-outside", [SHELL_BACK, KIDS_HOUSE.back[0]], story, [KIDS_HOUSE.z[1] - LINING, KIDS_HOUSE.z[1]]);
-  // The back wall, with its glazed pair of doors stood open outward.
-  box("house-back-north", "obstacleBlock", KIDS_HOUSE.back, story, [KIDS_HOUSE.z[0], BACK_DOORS.z[0]], { label: "House wall" });
-  box("house-back-south", "obstacleBlock", KIDS_HOUSE.back, story, [BACK_DOORS.z[1], KIDS_HOUSE.z[1]], { label: "House wall" });
-  box("house-back-over-doors", "obstacleBlock", KIDS_HOUSE.back, up(BACK_DOORS.head, 2.4), BACK_DOORS.z, { label: "House wall", overhead: true });
+  // The back wall, with its glazed pair of doors stood open outward: solid
+  // parts, drawn as the sunroom's glazing (below).
+  box("house-back-north", "obstacleBlock", KIDS_HOUSE.back, story, [KIDS_HOUSE.z[0], BACK_DOORS.z[0]], { label: "House wall", part: true });
+  box("house-back-south", "obstacleBlock", KIDS_HOUSE.back, story, [BACK_DOORS.z[1], KIDS_HOUSE.z[1]], { label: "House wall", part: true });
+  box("house-back-over-doors", "obstacleBlock", KIDS_HOUSE.back, up(BACK_DOORS.head, 2.4), BACK_DOORS.z, { label: "House wall", overhead: true, part: true });
   for (const [side, z] of [["north", [BACK_DOORS.z[0] - THIN, BACK_DOORS.z[0]]], ["south", [BACK_DOORS.z[1], BACK_DOORS.z[1] + THIN]]] as const) {
-    box(`house-back-door-${side}`, "steel", [KIDS_HOUSE.back[1], KIDS_HOUSE.back[1] + 0.9], up(0, BACK_DOORS.head), z, {
+    // In paint, so a hit sounds as the painted door it is.
+    box(`house-back-door-${side}`, "paint", [KIDS_HOUSE.back[1], KIDS_HOUSE.back[1] + 0.9], up(0, BACK_DOORS.head), z, {
       label: "Glazed back door, stood open",
+      part: true,
     });
   }
   // Inside: the hall and stairs along the north side, the living room in
   // front, the kitchen across the back.
-  box("house-hall-wall", "obstacleBlock", [KIDS_HOUSE.front[1], PARTITION.x[0]], up(0, 2.4), HALL_WALL, { label: "Partition" });
+  box("house-hall-wall", "plaster", [KIDS_HOUSE.front[1], PARTITION.x[0]], up(0, 2.4), HALL_WALL, { label: "Partition" });
   for (let step = 0; step < 9; step += 1) {
     box(`house-stairs-${step + 1}`, "timber", [121.6 + step * 0.3, 121.9 + step * 0.3], up(0, ((step + 1) * 2.4) / 10), [inner.north, 42.5], {
       label: "Stairs",
@@ -2615,10 +2640,12 @@ export function buildLongeronCrossingBlockout() {
       ["south", [PARTITION.opening[1], inner.south]],
     ] as const
   ).forEach(([part, z]) => {
-    box(`house-partition-${part}`, "obstacleBlock", PARTITION.x, up(0, 2.4), z, { label: "Partition" });
+    box(`house-partition-${part}`, "plaster", PARTITION.x, up(0, 2.4), z, { label: "Partition" });
   });
-  box("house-partition-lintel-hall", "obstacleBlock", PARTITION.x, up(2.1, 2.4), [42.2, HALL_WALL[0]], { label: "Partition" });
-  box("house-partition-lintel", "obstacleBlock", PARTITION.x, up(2.1, 2.4), PARTITION.opening, { label: "Partition", overhead: true });
+  /** The hall's doorway in the partition, from the front hall into the kitchen. */
+  const HALL_DOOR: Span = [42.2, HALL_WALL[0]];
+  box("house-partition-lintel-hall", "plaster", PARTITION.x, up(2.1, 2.4), HALL_DOOR, { label: "Partition" });
+  box("house-partition-lintel", "plaster", PARTITION.x, up(2.1, 2.4), PARTITION.opening, { label: "Partition", overhead: true });
 
   // The living room's furniture, all clear of the line. The toy box and
   // the shoes are loose; the rest stands fixed.
@@ -2700,10 +2727,13 @@ export function buildLongeronCrossingBlockout() {
   // off the kitchen on the line. Shoes and boots stand along its south wall
   // and coats hang on pegs along its north wall, and a runner lies down the
   // middle.
-  box("house-pantry", "obstacleBlock", BACK_HALL.x, story, [inner.north, BACK_HALL.z[0]], { label: "Pantry, shut" });
-  box("house-washroom", "obstacleBlock", BACK_HALL.x, story, [BACK_HALL.z[1], inner.south], { label: "Washroom, shut" });
-  box("house-pantry-door", "timber", [BACK_HALL.x[0] - 0.04, BACK_HALL.x[0]], up(0, 2), [42.4, 43.3], { label: "Pantry door, shut", role: null });
-  box("house-washroom-door", "timber", [BACK_HALL.x[1], BACK_HALL.x[1] + 0.04], up(0, 2), [47.5, 48.4], { label: "Washroom door, shut", role: null });
+  box("house-pantry", "plaster", BACK_HALL.x, story, [inner.north, BACK_HALL.z[0]], { label: "Pantry, shut" });
+  box("house-washroom", "plaster", BACK_HALL.x, story, [BACK_HALL.z[1], inner.south], { label: "Washroom, shut" });
+  const PANTRY_DOOR: Span = [42.4, 43.3];
+  const WASHROOM_DOOR: Span = [47.5, 48.4];
+  box("house-pantry-door", "timber", [BACK_HALL.x[0] - 0.04, BACK_HALL.x[0]], up(0, 2), PANTRY_DOOR, { label: "Pantry door, shut", role: null });
+  // The washroom opens off the sunroom, in daylight.
+  box("house-washroom-door", "timber", [BACK_HALL.x[1], BACK_HALL.x[1] + 0.04], up(0, 2), WASHROOM_DOOR, { label: "Washroom door, shut", role: null });
   box("house-runner", "verge", [131.9, 134.6], up(0, 0.01), [LINE_Z - 0.4, LINE_Z + 0.4], { label: "Runner", role: null });
   (
     [
@@ -2740,12 +2770,7 @@ export function buildLongeronCrossingBlockout() {
   // the south wall with a kart in pieces on it. Pots stand either side of
   // the back doors, clear of them.
   const SUNROOM: Span = [BACK_HALL.x[1], KIDS_HOUSE.back[0]];
-  box("house-sunroom-tiles", "concrete", SUNROOM, up(0, 0.01), [inner.north, inner.south], { label: "Tiled floor", role: null });
-  for (const [side, z] of [["north", [inner.north + 0.3, BACK_DOORS.z[0] - 0.4]], ["south", [BACK_DOORS.z[1] + 0.4, inner.south - 0.3]]] as const) {
-    for (const [face, x] of [["in", [KIDS_HOUSE.back[0] - 0.03, KIDS_HOUSE.back[0]]], ["out", [KIDS_HOUSE.back[1], KIDS_HOUSE.back[1] + 0.03]]] as const) {
-      box(`house-sunroom-glazing-${side}-${face}`, "steel", x, up(0.6, 2.1), z, { label: "Sunroom glazing", role: null });
-    }
-  }
+  box("house-sunroom-tiles", "clayTile", SUNROOM, up(0, 0.01), [inner.north, inner.south], { label: "Quarry-tiled floor", role: null });
   table("house-plant-shelves", "Plant shelves", { x: 137.05, z: inner.north + 0.35 }, { x: 3.3, z: 0.6 }, 0.8, { x: 1.55, z: 0.22 });
   for (let pot = 0; pot < 7; pot += 1) {
     const x = 135.75 + pot * 0.45;
@@ -2786,6 +2811,241 @@ export function buildLongeronCrossingBlockout() {
       visual: { material: "kerb", scale: vector(radius * 2, radius * 2.2, radius * 2), shape: "cylinder" },
     });
   });
+
+  // The rooms' woodwork, painted Steel: a skirting board along each
+  // plastered wall's foot where it shows, frames round the openings and the
+  // doors, and the front door's inside. None collides; each stands at most
+  // 1 cm proud of the solid it is fixed to, so no kart can reach into it.
+  const WOODWORK = { proud: 0.01, skirting: 0.1, frame: 0.07, liner: 0.01 };
+  const painted = (id: string, x: Span, y: Span, z: Span, label: string) => box(id, "paint", x, y, z, { label, role: null });
+  const skirtingY = up(0, WOODWORK.skirting);
+  /** A skirting board along a wall's face at x (`facing` the room's side), from z to z. */
+  const skirtingX = (id: string, at: number, facing: 1 | -1, z: Span) =>
+    painted(`house-skirting-${id}`, facing > 0 ? [at, at + WOODWORK.proud] : [at - WOODWORK.proud, at], skirtingY, z, "Skirting board");
+  /** A skirting board along a wall's face at z, from x to x. */
+  const skirtingZ = (id: string, at: number, facing: 1 | -1, x: Span) =>
+    painted(`house-skirting-${id}`, x, skirtingY, facing > 0 ? [at, at + WOODWORK.proud] : [at - WOODWORK.proud, at], "Skirting board");
+  const { proud } = WOODWORK;
+  const frameWidth = WOODWORK.frame;
+  // Clear of the counters, the sofa, and the stairs, where no camera sees the wall's foot.
+  skirtingX("living-front", KIDS_HOUSE.front[1], 1, [HALL_WALL[1], inner.south]);
+  skirtingZ("living-hall-wall", HALL_WALL[1], 1, [KIDS_HOUSE.front[1] + proud, PARTITION.x[0] - proud]);
+  skirtingZ("living-south-1", inner.south, -1, [KIDS_HOUSE.front[1] + proud, 121.4]);
+  skirtingZ("living-south-2", inner.south, -1, [123.8, PARTITION.x[0] - proud]);
+  skirtingX("living-partition-1", PARTITION.x[0], -1, [HALL_WALL[1], PARTITION.opening[0] - frameWidth + proud]);
+  skirtingX("living-partition-2", PARTITION.x[0], -1, [PARTITION.opening[1] + frameWidth - proud, inner.south - proud]);
+  skirtingX("kitchen-partition-1", PARTITION.x[1], 1, [inner.north, HALL_DOOR[0] - frameWidth + proud]);
+  skirtingX("kitchen-partition-2", PARTITION.x[1], 1, [HALL_DOOR[1] + frameWidth - proud, PARTITION.opening[0] - frameWidth + proud]);
+  skirtingX("kitchen-partition-3", PARTITION.x[1], 1, [PARTITION.opening[1] + frameWidth - proud, 48.5]);
+  skirtingZ("kitchen-north-1", inner.north, 1, [PARTITION.x[1] + proud, 126.4]);
+  skirtingZ("kitchen-north-2", inner.north, 1, [130.4, BACK_HALL.x[0] - proud]);
+  skirtingX("kitchen-pantry-1", BACK_HALL.x[0], -1, [inner.north, PANTRY_DOOR[0] - frameWidth]);
+  skirtingX("kitchen-pantry-2", BACK_HALL.x[0], -1, [PANTRY_DOOR[1] + frameWidth, BACK_HALL.z[0] - frameWidth]);
+  skirtingX("kitchen-washroom", BACK_HALL.x[0], -1, [BACK_HALL.z[1] + frameWidth, 48.5]);
+  // The back hall's stop 1 cm short of its end, so their indoor-lit ends
+  // never show into the daylit sunroom.
+  const backHallRun: Span = [BACK_HALL.x[0], BACK_HALL.x[1] - proud];
+  skirtingZ("back-hall-north", BACK_HALL.z[0], 1, backHallRun);
+  skirtingZ("back-hall-south", BACK_HALL.z[1], -1, backHallRun);
+  /**
+   * A frame round an opening in the partition, from z to z under its head:
+   * a liner on each jamb and the head, as thick as the partition, and an
+   * architrave on each face given, its jambs, and its head across them.
+   * `faces` names the faces framed and their jambs (the hall's doorway's
+   * south jamb on its west face is the hall wall's corner).
+   */
+  const partitionFrame = (id: string, z: Span, faces: readonly (readonly [side: "west" | "east", jambs: readonly ("north" | "south")[]])[]) => {
+    const head = up(2.1, 2.1)[0];
+    painted(`house-frame-${id}-liner-north`, PARTITION.x, [KIDS_HOUSE.floor, head - WOODWORK.liner], [z[0], z[0] + WOODWORK.liner], "Door frame");
+    painted(`house-frame-${id}-liner-south`, PARTITION.x, [KIDS_HOUSE.floor, head - WOODWORK.liner], [z[1] - WOODWORK.liner, z[1]], "Door frame");
+    painted(`house-frame-${id}-liner-head`, PARTITION.x, [head - WOODWORK.liner, head], [z[0] + WOODWORK.liner, z[1] - WOODWORK.liner], "Door frame");
+    for (const [side, jambs] of faces) {
+      const x: Span = side === "west" ? [PARTITION.x[0] - proud, PARTITION.x[0]] : [PARTITION.x[1], PARTITION.x[1] + proud];
+      const outer: Span = [jambs.includes("north") ? z[0] - frameWidth + WOODWORK.liner : z[0], jambs.includes("south") ? z[1] + frameWidth - WOODWORK.liner : z[1]];
+      if (jambs.includes("north")) painted(`house-frame-${id}-${side}-north`, x, [KIDS_HOUSE.floor, head - WOODWORK.liner], [outer[0], z[0] + WOODWORK.liner], "Architrave");
+      if (jambs.includes("south")) painted(`house-frame-${id}-${side}-south`, x, [KIDS_HOUSE.floor, head - WOODWORK.liner], [z[1] - WOODWORK.liner, outer[1]], "Architrave");
+      painted(`house-frame-${id}-${side}-head`, x, [head - WOODWORK.liner, head - WOODWORK.liner + frameWidth], outer, "Architrave");
+    }
+  };
+  partitionFrame("opening", PARTITION.opening, [["west", ["north", "south"]], ["east", ["north", "south"]]]);
+  partitionFrame("hall-door", HALL_DOOR, [["west", ["north"]], ["east", ["north", "south"]]]);
+  // The back hall's mouth off the kitchen, open to the ceiling: an
+  // architrave up each side.
+  painted("house-frame-back-hall-north", [BACK_HALL.x[0] - proud, BACK_HALL.x[0]], above(story), [BACK_HALL.z[0] - frameWidth, BACK_HALL.z[0]], "Architrave");
+  painted("house-frame-back-hall-south", [BACK_HALL.x[0] - proud, BACK_HALL.x[0]], above(story), [BACK_HALL.z[1], BACK_HALL.z[1] + frameWidth], "Architrave");
+  /** An architrave round a shut door on a wall's face at x: its jambs, and its head across them. */
+  const doorFrame = (id: string, x: Span, z: Span, head: number) => {
+    painted(`house-frame-${id}-north`, x, [KIDS_HOUSE.floor, head], [z[0] - frameWidth, z[0]], "Architrave");
+    painted(`house-frame-${id}-south`, x, [KIDS_HOUSE.floor, head], [z[1], z[1] + frameWidth], "Architrave");
+    painted(`house-frame-${id}-head`, x, [head, head + frameWidth], [z[0] - frameWidth, z[1] + frameWidth], "Architrave");
+  };
+  doorFrame("pantry", [BACK_HALL.x[0] - proud, BACK_HALL.x[0]], PANTRY_DOOR, up(2, 2)[0]);
+  // The front door's inside, painted, set 1 cm back in the lining, in its frame.
+  painted("house-front-door-inside", [frontLining[0] - LINING / 2, frontLining[1] - proud], [KIDS_HOUSE.floor, FRONT_DOOR.head], FRONT_DOOR.z, "Front door, shut");
+  doorFrame("front-door", [KIDS_HOUSE.front[1], KIDS_HOUSE.front[1] + proud], FRONT_DOOR.z, FRONT_DOOR.head);
+
+  // The rooms' three lamps, household fittings, lit day and night: a flush
+  // fitting on the living room's ceiling, an enamel pendant over the
+  // kitchen table, and a flush fitting in the back hall. None collides.
+  /** A round fitting, its axis upright, at a point in plan, between two heights. */
+  const fitting = (id: string, finish: Finish, at: Point, y: Span, diameter: number, label: string, lamp?: "household") =>
+    objects.push({
+      availability: "standard",
+      category: "feature",
+      collision: null,
+      editable: true,
+      id,
+      indoors: true,
+      label,
+      ...(lamp ? { lamp } : {}),
+      transform: { position: vector(at.x, (y[0] + y[1]) / 2, at.z), rotation: ZERO },
+      visual: { material: finish, scale: vector(diameter, y[1] - y[0], diameter), shape: "cylinder" },
+    });
+  const FLUSH = { diameter: 0.3, depth: 0.08 };
+  fitting("house-lamp-living-room", "plaster", { x: 122.75, z: 46.3 }, [ceiling - FLUSH.depth, ceiling], FLUSH.diameter, "Ceiling light", "household");
+  const PENDANT = { cord: 0.012, depth: 0.16, diameter: 0.38, underside: KIDS_HOUSE.floor + 1.6 };
+  fitting("house-lamp-kitchen", "paint", KITCHEN_TABLE, [PENDANT.underside, PENDANT.underside + PENDANT.depth], PENDANT.diameter, "Enamel pendant over the kitchen table", "household");
+  painted(
+    "house-lamp-kitchen-cord",
+    [KITCHEN_TABLE.x - PENDANT.cord / 2, KITCHEN_TABLE.x + PENDANT.cord / 2],
+    [PENDANT.underside + PENDANT.depth, ceiling],
+    [KITCHEN_TABLE.z - PENDANT.cord / 2, KITCHEN_TABLE.z + PENDANT.cord / 2],
+    "Pendant's cord",
+  );
+  fitting("house-lamp-back-hall", "plaster", { x: (BACK_HALL.x[0] + BACK_HALL.x[1]) / 2, z: LINE_Z }, [ceiling - FLUSH.depth, ceiling], FLUSH.diameter, "Ceiling light", "household");
+
+  // Where the back hall meets the sunroom, the pantry's and the washroom's
+  // ends are the sunroom's inner wall, in daylight: each faced with a thin
+  // plaster lining, and the washroom's door with its frame.
+  const DAYLIT = 0.005;
+  box("house-sunroom-wall-pantry", "plaster", [SHELL_BACK, SHELL_BACK + DAYLIT], above(story), [inner.north, BACK_HALL.z[0]], { label: "Plastered wall", role: null });
+  box("house-sunroom-wall-washroom", "plaster", [SHELL_BACK, SHELL_BACK + DAYLIT], above(story), [BACK_HALL.z[1], inner.south], { label: "Plastered wall", role: null });
+  doorFrame("washroom", [SHELL_BACK + DAYLIT, SHELL_BACK + proud], WASHROOM_DOOR, up(2, 2)[0]);
+
+  // The sunroom, a glazed lean-to on daylight. Its back wall and its south
+  // side are a low plastered wall to 0.6 m above the floor under a slim
+  // sill board, and glazing above to the roof: Steel posts about 6 cm
+  // square, a head rail under the roof, and a transom at the doors' head,
+  // their glass drawn as nothing. Its roof is glass on painted rafters. Each
+  // is drawn inside the solid part it belongs to, colliding with nothing.
+  const GLAZING = {
+    /** The low wall's top: 0.6 m above the floor. */
+    low: KIDS_HOUSE.floor + 0.6,
+    sill: 0.03,
+    post: 0.06,
+    /** A rail is a little shallower than a post, so where they cross no two faces meet in one plane. */
+    rail: 0.05,
+    head: ceiling - 0.06,
+    transom: up(BACK_DOORS.head, BACK_DOORS.head)[0],
+  };
+  const sillTop = GLAZING.low + GLAZING.sill;
+  /** The middle of each wall's glazing, across its thickness. */
+  const backBars = (KIDS_HOUSE.back[0] + KIDS_HOUSE.back[1]) / 2;
+  const southBars = (inner.south + KIDS_HOUSE.z[1]) / 2;
+  const centred = (middle: number, width: number): Span => [middle - width / 2, middle + width / 2];
+  const glazed = (id: string, finish: Finish, x: Span, y: Span, z: Span, label: string) => box(`house-sunroom-${id}`, finish, x, y, z, { label, role: null });
+  // The back wall, either side of the doors: its low wall, and the end of
+  // the neighbor's party wall, plastered, where the glazing meets it.
+  // The low wall stands 2 mm out past the floorboards' end, which lies in
+  // the back wall's outer face, so the two faces never share a plane.
+  const lowWall: Span = [KIDS_HOUSE.back[0], KIDS_HOUSE.back[1] + 0.002];
+  glazed("low-wall-north", "plaster", lowWall, [0, GLAZING.low], [KIDS_HOUSE.z[0], BACK_DOORS.z[0]], "Low wall");
+  glazed("low-wall-back-south", "plaster", lowWall, [0, GLAZING.low], [BACK_DOORS.z[1], KIDS_HOUSE.z[1]], "Low wall");
+  glazed("party-wall-end", "plaster", KIDS_HOUSE.back, [GLAZING.low, ceiling], [KIDS_HOUSE.z[0], inner.north], "Party wall's end");
+  glazed("sill-north", "paint", [KIDS_HOUSE.back[0] - proud, KIDS_HOUSE.back[1] + proud], [GLAZING.low, sillTop], [inner.north, BACK_DOORS.z[0]], "Sill board");
+  glazed("sill-back-south", "paint", [KIDS_HOUSE.back[0] - proud, KIDS_HOUSE.back[1] + proud], [GLAZING.low, sillTop], [BACK_DOORS.z[1], KIDS_HOUSE.z[1] + proud], "Sill board");
+  // The south side, from the house's wall to the corner: its low wall, and
+  // the house's wall's end, plastered, where the glazing meets it.
+  glazed("low-wall-south", "plaster", [SHELL_BACK, KIDS_HOUSE.back[0]], [0, GLAZING.low], [inner.south, KIDS_HOUSE.z[1]], "Low wall");
+  glazed("house-wall-end", "plaster", [SHELL_BACK, SHELL_BACK + THIN], [GLAZING.low, ceiling], [inner.south, KIDS_HOUSE.z[1]], "House wall's end");
+  glazed("sill-south", "paint", [SHELL_BACK + THIN, KIDS_HOUSE.back[0] - proud], [GLAZING.low, sillTop], [inner.south - proud, KIDS_HOUSE.z[1] + proud], "Sill board");
+  // Posts, evenly between those at each run's ends.
+  const postY: Span = [sillTop, GLAZING.head];
+  const posts = (id: string, from: number, to: number, count: number, place: (span: Span) => [Span, Span]) => {
+    const gap = (to - from - count * GLAZING.post) / (count + 1);
+    for (let post = 0; post < count; post += 1) {
+      const start = from + gap * (post + 1) + GLAZING.post * post;
+      const [x, z] = place([start, start + GLAZING.post]);
+      glazed(`post-${id}-${post + 1}`, "paint", x, postY, z, "Glazing bar");
+    }
+  };
+  const backPost = (z: Span): [Span, Span] => [centred(backBars, GLAZING.post), z];
+  const southPost = (x: Span): [Span, Span] => [x, centred(southBars, GLAZING.post)];
+  const doorPosts = { north: [BACK_DOORS.z[0] - GLAZING.post, BACK_DOORS.z[0]] as Span, south: [BACK_DOORS.z[1], BACK_DOORS.z[1] + GLAZING.post] as Span };
+  const corner = centred(southBars, GLAZING.post);
+  glazed("post-door-north", "paint", centred(backBars, GLAZING.post), postY, doorPosts.north, "Glazing bar, beside the back doors");
+  glazed("post-door-south", "paint", centred(backBars, GLAZING.post), postY, doorPosts.south, "Glazing bar, beside the back doors");
+  glazed("post-corner", "paint", centred(backBars, GLAZING.post), postY, corner, "Glazing bar, at the corner");
+  posts("back-north", inner.north, doorPosts.north[0], 3, backPost);
+  posts("back-south", doorPosts.south[1], corner[0], 2, backPost);
+  posts("south", SHELL_BACK + THIN, centred(backBars, GLAZING.post)[0], 4, southPost);
+  // The head rail and the transom, round both glazed walls; each runs into
+  // the corner post, inside it.
+  const backRail = centred(backBars, GLAZING.rail);
+  const southRail = centred(southBars, GLAZING.rail);
+  glazed("head-back", "paint", backRail, [GLAZING.head, ceiling], [inner.north, corner[1]], "Head rail");
+  glazed("head-south", "paint", [SHELL_BACK + THIN, backRail[0]], [GLAZING.head, ceiling], southRail, "Head rail");
+  glazed("transom-back", "paint", backRail, [GLAZING.transom, GLAZING.transom + GLAZING.post], [inner.north, southBars], "Transom");
+  glazed("transom-south", "paint", [SHELL_BACK + THIN, backRail[0]], [GLAZING.transom, GLAZING.transom + GLAZING.post], southRail, "Transom");
+  // The roof: a ridge board against the house, and rafters from it to the
+  // back wall's head, every 0.86 m, the outer two on the walls.
+  const ROOF_TIMBER = { depth: THIN, ridge: GLAZING.post, width: GLAZING.post, rafters: 10 };
+  const roofY: Span = [ceiling, ceiling + ROOF_TIMBER.depth];
+  glazed("ridge", "paint", [SHELL_BACK, SHELL_BACK + ROOF_TIMBER.ridge], roofY, [inner.north, corner[1]], "Ridge board");
+  for (let rafter = 0; rafter < ROOF_TIMBER.rafters; rafter += 1) {
+    const middle = inner.north + ROOF_TIMBER.width / 2 + ((southBars - inner.north - ROOF_TIMBER.width / 2) * rafter) / (ROOF_TIMBER.rafters - 1);
+    glazed(`rafter-${rafter + 1}`, "paint", [SHELL_BACK + ROOF_TIMBER.ridge, KIDS_HOUSE.back[1]], roofY, centred(middle, ROOF_TIMBER.width), "Rafter");
+  }
+  // The floorboards' strip in the back doorway, under a threshold of the
+  // sunroom's tiles, 1 cm proud of the wall.
+  glazed("threshold", "clayTile", [KIDS_HOUSE.back[0], KIDS_HOUSE.back[1] + proud], [0, up(0.01, 0.01)[0]], BACK_DOORS.z, "Tiled threshold");
+  // Each open back door, inside its solid: a painted frame and a solid
+  // lower panel to 0.6 m, both the solid's full depth, so a kart meets the
+  // door it sees; and glazing bars above the panel, slimmer, as glass is,
+  // two panes wide and three high, the cross bars shallower than the
+  // upright.
+  const LEAF = { bar: 0.02, frame: 0.05, depth: THIN, upright: 0.035, cross: 0.03, panes: 3 };
+  for (const [side, z] of [["north", [BACK_DOORS.z[0] - THIN, BACK_DOORS.z[0]]], ["south", [BACK_DOORS.z[1], BACK_DOORS.z[1] + THIN]]] as const) {
+    const middle = (z[0] + z[1]) / 2;
+    const x: Span = [KIDS_HOUSE.back[1], KIDS_HOUSE.back[1] + 0.9];
+    const top = up(BACK_DOORS.head, BACK_DOORS.head)[0];
+    const inside: Span = [x[0] + LEAF.frame, x[1] - LEAF.frame];
+    const leaf = (name: string, lx: Span, y: Span, depth: number, label: string) =>
+      box(`house-back-door-${side}-${name}`, "paint", lx, y, centred(middle, depth), { label, role: null });
+    leaf("hinge-stile", [x[0], inside[0]], [KIDS_HOUSE.floor, top], LEAF.depth, "Back door's frame");
+    leaf("lock-stile", [inside[1], x[1]], [KIDS_HOUSE.floor, top], LEAF.depth, "Back door's frame");
+    leaf("top-rail", inside, [top - LEAF.frame, top], LEAF.depth, "Back door's frame");
+    leaf("panel", inside, [KIDS_HOUSE.floor, GLAZING.low], LEAF.depth, "Back door's panel");
+    const glass: Span = [GLAZING.low, top - LEAF.frame];
+    leaf("bar-upright", centred((x[0] + x[1]) / 2, LEAF.bar), glass, LEAF.upright, "Back door's glazing bar");
+    for (let bar = 1; bar < LEAF.panes; bar += 1) {
+      const y = glass[0] + ((glass[1] - glass[0]) * bar) / LEAF.panes;
+      leaf(`bar-${bar}`, inside, centred(y, LEAF.bar), LEAF.cross, "Back door's glazing bar");
+    }
+  }
+
+  // Everything drawn wholly inside the rooms, up to the back hall's end, is
+  // lit only from indoors; the sunroom, the sill, and the outside are not.
+  // The front's linings and the front door's inside are set into the front
+  // wall's inner face, their seen faces in the rooms, so count from just
+  // inside it.
+  const SET_IN = 0.03;
+  for (const object of objects.slice(houseFrom)) {
+    if (object.part || object.kit || object.model) continue;
+    const { position: p, rotation } = object.transform;
+    if (rotation.x !== 0 || rotation.z !== 0) continue;
+    const { x, z } = object.visual.scale;
+    const [cos, sin] = [Math.abs(Math.cos(radians(rotation.y))), Math.abs(Math.sin(radians(rotation.y)))];
+    const [hx, hz] = [(x * cos + z * sin) / 2, (x * sin + z * cos) / 2];
+    if (
+      p.x - hx >= KIDS_HOUSE.front[1] - SET_IN - 1e-6 &&
+      p.x + hx <= SHELL_BACK + 1e-6 &&
+      p.z - hz >= KIDS_HOUSE.z[0] - 1e-6 &&
+      p.z + hz <= KIDS_HOUSE.z[1] + 1e-6
+    ) {
+      object.indoors = true;
+    }
+  }
 
   // The kids' ramp up to the window: an old door laid flat, then odd planks
   // side by side up to the sill, one straight incline, propped on two

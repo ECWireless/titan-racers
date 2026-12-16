@@ -21,6 +21,7 @@ import {
   courseDocumentSchema,
   type CourseObject,
   FALLS_VIEW_PARK_DOCUMENT,
+  getCourseInteriorKind,
   getCourseStartTransform,
   LONGERON_CROSSING_DOCUMENT,
   isCourseBuildingKit,
@@ -70,10 +71,15 @@ function versionElevenFallsViewPark() {
 }
 
 // A course object as a version before sixteen could hold it: earth and
-// sand drawn in an earlier finish.
+// sand, and a house's plaster, paint, and quarry tiles, drawn in an earlier
+// finish, and a household lamp's fitting unlit.
 function downgradeGroundFinish(object: CourseObject) {
   if (object.visual.material === "earth") object.visual.material = "kerb";
   if (object.visual.material === "sand") object.visual.material = "line";
+  if (object.visual.material === "plaster") object.visual.material = "obstacleBlock";
+  if (object.visual.material === "paint") object.visual.material = "steel";
+  if (object.visual.material === "clayTile") object.visual.material = "concrete";
+  if (object.lamp === "household") delete object.lamp;
 }
 
 // Falls View Park as a version-ten course could hold it: no kits, and its
@@ -435,7 +441,7 @@ test("adds indoor objects, overhead objects, and tunnel lamps from schema versio
     courseDocumentSchema.safeParse(extraTunnelLamp).error?.issues,
   ).toContainEqual(
     expect.objectContaining({
-      message: expect.stringContaining("tunnel and work lamps"),
+      message: expect.stringContaining("indoor lamps"),
       path: ["objects"],
     }),
   );
@@ -1280,13 +1286,13 @@ test("adds water and work lights in schema version eight", () => {
   );
   expect(parseCourseDocument(seventeen)).toEqual(seventeen);
   expect(() => parseCourseDocument({ ...seventeen, schemaVersion: 7 })).toThrow(
-    "16 tunnel and work lamps",
+    "16 indoor lamps",
   );
   const versionSix = versionSixFallsViewPark();
   versionSix.objects.push(...seventeen.objects.filter(({ id }) => id.startsWith("extra-tunnel-lamp-")));
   expect(countCourseIndoorLamps(versionSix)).toBe(17);
   expect(() => parseCourseDocument({ ...versionSix, schemaVersion: 6 })).toThrow(
-    "16 tunnel and work lamps",
+    "16 indoor lamps",
   );
 
   // Water is an outdoor box that never collides.
@@ -2302,4 +2308,56 @@ test("validates parts in v16: boxes another piece draws whole, solid or driven o
       if (object.collision?.shape === "cylinder") object.collision.radius += 0.05;
     }),
   ).toContainEqual(["objects", seat, "part"]);
+});
+
+test("validates a house's household lamps and finishes in v16, never mixed with a tunnel's lamps", () => {
+  const issues = (document: CourseDocument) => courseDocumentSchema.safeParse(document).error?.issues;
+  const lampIndex = LONGERON_CROSSING_DOCUMENT.objects.findIndex(({ lamp }) => lamp === "household");
+  expect(lampIndex).toBeGreaterThanOrEqual(0);
+  expect(getCourseInteriorKind(LONGERON_CROSSING_DOCUMENT)).toBe("room");
+  expect(getCourseInteriorKind(FALLS_VIEW_PARK_DOCUMENT)).toBe("tunnel");
+  expect(getCourseInteriorKind(ROUGH_COURSE_DOCUMENT)).toBe("tunnel");
+  // The village validates, its house in plaster, paint, and quarry tiles.
+  expect(issues(LONGERON_CROSSING_DOCUMENT)).toBeUndefined();
+  const finishes = new Set(LONGERON_CROSSING_DOCUMENT.objects.map(({ visual }) => visual.material));
+  for (const finish of ["plaster", "paint", "clayTile"] as const) expect(finishes.has(finish)).toBe(true);
+  // Each finish validates on any object; a household lamp stands indoors.
+  const edited = (edit: (document: CourseDocument) => void) => {
+    const document = structuredClone(LONGERON_CROSSING_DOCUMENT);
+    edit(document);
+    return document;
+  };
+  for (const finish of ["plaster", "paint", "clayTile"] as const) {
+    expect(issues(edited((document) => (document.objects[0]!.visual.material = finish)))).toBeUndefined();
+  }
+  expect(issues(edited((document) => delete document.objects[lampIndex]!.indoors))).toContainEqual(
+    expect.objectContaining({ path: ["objects", lampIndex, "indoors"] }),
+  );
+  // One atlas lights a course's interiors, so household lamps never share a
+  // course with tunnel or work lamps.
+  for (const kind of ["tunnel", "work"] as const) {
+    const allOfKind = edited((document) =>
+      document.objects.forEach((object) => object.lamp === "household" && (object.lamp = kind)),
+    );
+    expect(issues(allOfKind)).toBeUndefined();
+    const mixed = edited((document) => {
+      document.objects.push({ ...structuredClone(document.objects[lampIndex]!), id: `mixed-${kind}-lamp`, lamp: kind });
+    });
+    expect(issues(mixed)).toContainEqual(
+      expect.objectContaining({ message: expect.stringContaining("never both"), path: ["objects"] }),
+    );
+  }
+  // Household lamps light rooms along a level indoor roof's long side, so a
+  // course with them has one.
+  const roofless = edited((document) => {
+    for (const object of document.objects) if (object.overhead && object.indoors) delete object.overhead;
+  });
+  const upright = edited((document) => {
+    document.objects.find(({ id }) => id === "house-lining-ceiling")!.transform.rotation = { x: 0, y: 0, z: 90 };
+  });
+  for (const document of [roofless, upright]) {
+    expect(issues(document)).toContainEqual(
+      expect.objectContaining({ message: expect.stringContaining("level indoor roof"), path: ["objects"] }),
+    );
+  }
 });

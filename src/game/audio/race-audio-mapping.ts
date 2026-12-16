@@ -156,14 +156,14 @@ const GRASS_SURFACE_IDS = new Set([
   "surface.short-grass",
 ]);
 const SAND_SURFACE_ID = "surface.sand";
-const CONCRETE_LOOKS = new Set(["concrete", "kerb", "obstacleBlock", "timber"]);
+const CONCRETE_LOOKS = new Set(["clayTile", "concrete", "kerb", "obstacleBlock", "timber"]);
 const GRAVEL_LOOKS = new Set(["earth", "gravel", "mulch", "sand"]);
 
 /**
  * What a tire rolls on, by how the ground looks and grips. Water wins when
- * the contact is under a course water volume. Timber decks sound like smooth
- * concrete, and sand under any finish like loose gravel; anything unknown
- * sounds like asphalt.
+ * the contact is under a course water volume. Timber decks and quarry tiles
+ * sound like smooth concrete, and sand under any finish like loose gravel;
+ * anything unknown sounds like asphalt.
  */
 export function getAudioSurface(
   physicsSurfaceId: string | null,
@@ -181,6 +181,8 @@ export function getAudioSurface(
 }
 
 const IMPACT_MATERIALS: Readonly<Record<string, ImpactMaterial>> = {
+  // A floor's quarry tiles and a wall's plaster are as hard as concrete.
+  clayTile: "concrete",
   earth: "soft",
   gravel: "soft",
   ground: "soft",
@@ -188,6 +190,9 @@ const IMPACT_MATERIALS: Readonly<Record<string, ImpactMaterial>> = {
   lawn: "soft",
   mulch: "soft",
   obstacleBarrel: "metal",
+  // Painted woodwork: a skirting board, a frame, a glazing bar.
+  paint: "wood",
+  plaster: "concrete",
   ramp: "metal",
   sand: "soft",
   steel: "metal",

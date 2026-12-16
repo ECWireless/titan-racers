@@ -125,6 +125,7 @@ import { getCourseClearingLane } from "@/game/course/course-clearing";
 import { addCourseOrchard, loadCourseOrchardImages } from "@/game/course/course-orchard-scene";
 import {
   type CourseDocument,
+  getCourseInteriorKind,
   getCourseStartTransform,
   isDrawnByCourseKit,
   ROUGH_COURSE_DOCUMENT,
@@ -1185,6 +1186,7 @@ export function SoloTimeTrialCanvas({
         COURSE_DOCUMENT.objects.some((object) => object.indoors)
           ? createCourseInteriorAtlas(
               app.graphicsDevice,
+              COURSE_DOCUMENT,
               sceneLux(enclosureDefinition),
               habitatLight.adaptation,
             )
@@ -1377,6 +1379,55 @@ export function SoloTimeTrialCanvas({
         // A village's floor slabs grow with the park; with no loading
         // screen, they stand from the start, as the park does.
         if (!parkLater) clearing.grow();
+      }
+      // Behind the loading screen, from the second frame on, one batch a
+      // frame is drawn (and cast) wherever it stands, so its shaders compile
+      // then, a frame's worth at a time, and not all at once on the first
+      // frame or when the kart first sees it: the course's indoor batches,
+      // lit only by its own lamps and atlas (their lamps' lenses among
+      // them); the house's own finishes in daylight; and the loose things,
+      // a batch a finish. PlayCanvas 2.20 builds each frame's batches in
+      // `render` after `prerender` and before culling, which the scene's
+      // `precull` begins, so they are taken as built; an unculled caster
+      // casts too.
+      if (COURSE_DOCUMENT.objects.some((object) => object.indoors)) {
+        const { clayTile, paint, plaster } = courseSurfaces.materials;
+        const houseFinishes = new Set<pc.Material>([clayTile, paint, plaster]);
+        const candidates = () => [
+          ...getBatchMeshInstances(app, courseBatch.id).filter(
+            (meshInstance) =>
+              meshInstance.mask === pc.MASK_AFFECT_LIGHTMAPPED ||
+              houseFinishes.has(meshInstance.material),
+          ),
+          ...(looseBatch ? getBatchMeshInstances(app, looseBatch.id) : []),
+        ];
+        const warmed = new Set<string>();
+        const key = (meshInstance: pc.MeshInstance) => `${meshInstance.material.id}:${meshInstance.mask}`;
+        let warmThisFrame = false;
+        const nextFrame = () => (warmThisFrame = true);
+        const warmNext = () => {
+          if (!warmThisFrame) return;
+          warmThisFrame = false;
+          const next = candidates().find(
+            (meshInstance) => meshInstance.cull && !warmed.has(key(meshInstance)),
+          );
+          if (!next) {
+            stopWarming();
+            return;
+          }
+          warmed.add(key(next));
+          next.cull = false;
+          app.once("postrender", () => (next.cull = true));
+        };
+        const stopWarming = () => {
+          app.off("prerender", nextFrame);
+          app.scene.off("precull", warmNext);
+        };
+        app.once("postrender", () => {
+          app.on("prerender", nextFrame);
+          app.scene.on("precull", warmNext);
+        });
+        runtime.addCleanup(stopWarming);
       }
       // Under a sun that casts shadows, the still course casts as one mesh
       // (course-static-shadow.ts), not once per finish in each cascade.
@@ -1915,6 +1966,8 @@ export function SoloTimeTrialCanvas({
         }
       }
       const isUnderRoof = createCourseInteriorTest(COURSE_DOCUMENT);
+      // Its indoors is a tunnel's or a house's rooms: lit and heard as one.
+      const courseInteriorKind = getCourseInteriorKind(COURSE_DOCUMENT);
       const habitatAtlas = app.scene.envAtlas;
       if (interiorAtlas && isUnderRoof && habitatAtlas) {
         const setKartIndoors = createKartInteriorLighting(app, {
@@ -4806,6 +4859,7 @@ export function SoloTimeTrialCanvas({
             getStreamLevel(
               getCourseWaterDistance(courseWater, kart.getPosition()),
             ),
+            courseInteriorKind,
           );
         }
         interpolatedKartPosition.lerp(

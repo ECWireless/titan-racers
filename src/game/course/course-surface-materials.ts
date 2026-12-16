@@ -422,6 +422,69 @@ const FLAG_MEAN_TONE =
   1 / (1 - FLAG.dark * (2 * FLAG_JOINT_SHARE - FLAG_JOINT_SHARE ** 2));
 const FLAG_BASE_TONE = (FLAG_MEAN_TONE * 12) / (11 + FLAG.pale);
 const glsl = (value: number) => value.toFixed(6);
+
+// A house's plain indoor finishes, drawn on whichever axis plane a face
+// lies closest to, so walls and ceilings take the grain as floors do. The
+// first variation is a fine grain a few millimetres across; the second, a
+// trowel's or a brush's mottle: the fine grain's noise drawn tens of
+// centimetres across.
+const PLAIN_TRIPLANAR_ALBEDO = `
+uniform vec3 material_diffuse;
+uniform sampler2D courseGrain;
+uniform vec3 courseFinish;
+void getAlbedo() {
+    vec3 facing = abs(dVertexNormalW);
+    vec2 world = facing.y > max(facing.x, facing.z)
+        ? vPositionW.xz
+        : facing.x > facing.z ? vPositionW.zy : vPositionW.xy;
+    float grain = texture2D(courseGrain, world / 1.8).r;
+    float mottle = texture2D(courseGrain, world / 40.0 + 0.37).r * 0.6
+        + texture2D(courseGrain, mat2(0.8, -0.6, 0.6, 0.8) * world / 110.0 + 0.71).r * 0.4;
+    float variation = (grain - 0.57) * courseFinish.x + (mottle - 0.57) * courseFinish.y;
+    dAlbedo = material_diffuse * (1.0 + variation);
+}
+`;
+
+/** Quarry tiles: square, laid in a grid along the course's axes, in metres. */
+const CLAY_TILE = { joint: 0.006, size: 0.15 } as const;
+
+// Quarry tiles laid in a square grid on the face's plane, each its own tone
+// of the fired clay, with darker grout joints. Each joint is box-filtered
+// over the pixel's footprint, so one thinner than a pixel is averaged rather
+// than sampled; and as a tile shrinks toward a pixel (its footprint from a
+// quarter to over half a tile) joints and tones fade to their mean, so a
+// floor seen far off and low is one even tone instead of a ringing grid.
+const CLAY_TILE_ALBEDO = `
+uniform vec3 material_diffuse;
+uniform sampler2D courseGrain;
+uniform vec3 courseFinish;
+float courseTileHash(vec2 id) {
+    vec3 p = fract(id.xyx * 0.1031);
+    p += dot(p, p.yzx + 33.33);
+    return fract((p.x + p.y) * p.z);
+}
+void getAlbedo() {
+    vec3 facing = abs(dVertexNormalW);
+    vec2 world = facing.y > max(facing.x, facing.z)
+        ? vPositionW.xz
+        : facing.x > facing.z ? vPositionW.zy : vPositionW.xy;
+    vec2 cell = world / ${glsl(CLAY_TILE.size)};
+    vec2 id = floor(cell);
+    // Distance to the nearest joint's centre line, in metres.
+    vec2 edge = (0.5 - abs(cell - id - 0.5)) * ${glsl(CLAY_TILE.size)};
+    vec2 footprint = max(fwidth(world), vec2(0.00001));
+    vec2 reach = 0.5 * footprint;
+    vec2 joint = max(min(edge + reach, vec2(${glsl(CLAY_TILE.joint / 2)}))
+        - max(edge - reach, vec2(${glsl(-CLAY_TILE.joint / 2)})), 0.0) / footprint;
+    float far = smoothstep(${glsl(CLAY_TILE.size * 0.25)}, ${glsl(CLAY_TILE.size * 0.6)}, max(footprint.x, footprint.y));
+    joint = mix(joint, vec2(${glsl(CLAY_TILE.joint / CLAY_TILE.size)}), far);
+    float covered = joint.x + joint.y - joint.x * joint.y;
+    float tone = 1.0 + (courseTileHash(id) - 0.5) * 0.16;
+    tone = mix(tone, 1.0, far);
+    float grain = texture2D(courseGrain, world / 1.8).r;
+    dAlbedo = material_diffuse * tone * (1.0 + (grain - 0.57) * courseFinish.x) * (1.0 - 0.32 * covered);
+}
+`;
 const FLAGS_SURFACE_ALBEDO = `
 uniform vec3 material_diffuse;
 uniform sampler2D courseGrain;
@@ -888,6 +951,19 @@ export function createCourseSurfaceMaterials(
   // The nursery beds' moist, dark brown soil (about 5%), and the same soil
   // spread in a thin layer, such as a bed's top.
   const soil = (layer?: CourseSurfaceLayer) => finish(hex("#4d4136"), 0.06, [0.7, 0.35, 0], layer, "mulch");
+  // A house's code-built finishes, on every face's own plane.
+  const plain = (color: pc.Color, gloss: number, variation: [number, number, number]) => {
+    const material = finish(color, gloss, variation);
+    material.shaderChunks.glsl.set("diffusePS", PLAIN_TRIPLANAR_ALBEDO);
+    material.update();
+    return material;
+  };
+  const clayTile = () => {
+    const material = finish(hex("#8f7a6e"), 0.24, [0.06, 0, 0], "verge");
+    material.shaderChunks.glsl.set("diffusePS", CLAY_TILE_ALBEDO);
+    material.update();
+    return material;
+  };
   const createFinishes = (): RoughCourseMaterials => ({
     asphalt: finish(new pc.Color(...COURSE_ASPHALT_COLOR), 0.18, [0.65, 0.28, 0], "asphalt", "asphalt"),
     baseAsphalt: finish(new pc.Color(...COURSE_ASPHALT_COLOR), 0.18, [0.65, 0.28, 0], undefined, "asphalt"),
@@ -930,6 +1006,17 @@ export function createCourseSurfaceMaterials(
     earthLayer: earth("verge"),
     sand: sand(),
     water: water(),
+    // A house's smooth wall plaster, a clean warm white (about 75%), matt,
+    // with only a faint trowel mottle.
+    plaster: plain(hex("#e6dfd0"), 0.1, [0.05, 0.1, 0]),
+    // Painted woodwork in Steel: skirting, frames, glazing bars, and doors,
+    // in a satin finish.
+    paint: plain(hex("#34404a"), 0.42, [0.03, 0.06, 0]),
+    // Quarry tiles, 15 cm square, a dull, weathered clay brown (about 20%),
+    // waxed to a dull sheen; set by its displayed colour, since the warm sun
+    // and the race's saturation push any redder clay to salmon. Laid on a
+    // floor as a thin layer, as paving is.
+    clayTile: clayTile(),
   });
   const materials = createFinishes();
   const indoorMaterials = interior ? createFinishes() : null;

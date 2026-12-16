@@ -212,8 +212,14 @@ export const COURSE_STREET_LAMP_LIMIT = 8;
 // A course's footprint stays this close to its placement, inside the
 // clearing's fence.
 const COURSE_CLEARING_FOOTPRINT_REACH = 200;
-export type CourseLampKind = "floodlight" | "tunnel" | "work" | "street";
-export const COURSE_INDOOR_LAMP_KINDS = ["tunnel", "work"] as const;
+export type CourseLampKind = "floodlight" | "tunnel" | "work" | "street" | "household";
+/**
+ * Indoor lamps light only indoor objects (their mask parts indoors from
+ * outdoors, not one room or tunnel from another): a tunnel's luminaires, the
+ * youth's work lights, and, from version sixteen's first room, a house's own
+ * household fittings. All three share the indoor lamp limit.
+ */
+export const COURSE_INDOOR_LAMP_KINDS = ["tunnel", "work", "household"] as const;
 /** The bicycles a course can park. */
 export const COURSE_BICYCLES = ["hardtail", "bmx"] as const;
 export type CourseBicycle = (typeof COURSE_BICYCLES)[number];
@@ -702,7 +708,7 @@ function validateCourseObjectsV6(
   if (countCourseIndoorLamps(document) > indoorLampLimit) {
     context.addIssue({
       code: "custom",
-      message: `A course has at most ${indoorLampLimit} tunnel and work lamps`,
+      message: `A course has at most ${indoorLampLimit} indoor lamps`,
       path: ["objects"],
     });
   }
@@ -714,7 +720,7 @@ function validateCourseObjectsV6(
     ) {
       context.addIssue({
         code: "custom",
-        message: "Tunnel and work lamps stand indoors and floodlights outdoors",
+        message: "Tunnel, work, and household lamps stand indoors, and floodlights and street lamps outdoors",
         path: ["objects", index, "indoors"],
       });
     }
@@ -1128,6 +1134,7 @@ const UNBEVELLED_FINISHES = new Set<string>([
   "timber",
   "verge",
   "water",
+  "clayTile",
 ]);
 
 const courseDocumentV11BaseSchema = courseDocumentV10BaseSchema.extend({
@@ -1851,11 +1858,23 @@ const courseDocumentV15Schema = courseDocumentV15BaseSchema.superRefine(
 // round post a modelled object draws, solid (a square's round stone seat):
 // a race and the editor do not draw it, and it casts no shadow, but it
 // collides, sounds, and travels in rooms as the plain box or post it is.
-const visualMaterialV16Schema = z.enum([...visualMaterialV11Schema.options, "earth", "sand"]);
+// It also adds a house's indoor finishes: smooth wall plaster, painted
+// woodwork, and quarry tiles.
+const visualMaterialV16Schema = z.enum([
+  ...visualMaterialV11Schema.options,
+  "earth",
+  "sand",
+  "plaster",
+  "paint",
+  "clayTile",
+]);
 const courseDocumentV16BaseSchema = courseDocumentV15BaseSchema.extend({
   schemaVersion: z.literal(16),
   objects: courseDocumentV15BaseSchema.shape.objects.element
     .extend({
+      // A household lamp is a house's ceiling fitting or pendant: the race
+      // hangs its opal lens and its light beneath it.
+      lamp: z.enum(["floodlight", "tunnel", "work", "street", "household"]).optional(),
       model: z.enum(Object.keys(COURSE_MODELS) as [CourseModel, ...CourseModel[]]).optional(),
       part: z.literal(true).optional(),
       visual: z.discriminatedUnion("shape", [
@@ -1908,6 +1927,26 @@ export const courseDocumentSchema = courseDocumentV16BaseSchema.superRefine(
         });
       }
     });
+    // One interior atlas lights a course's indoors, as a tunnel's or as a
+    // room's (getCourseInteriorKind), so its indoor lamps are of one kind.
+    const household = document.objects.some((object) => object.lamp === "household");
+    if (household && document.objects.some((object) => object.lamp === "tunnel" || object.lamp === "work")) {
+      context.addIssue({
+        code: "custom",
+        message:
+          "A course's indoor lamps are all household lamps, lighting rooms, or all tunnel and work lamps: never both",
+        path: ["objects"],
+      });
+    }
+    // A room's light runs along its indoor roof's long side; household
+    // lamps without such a roof would have no room to light.
+    if (household && !getCourseRoomAxis(document)) {
+      context.addIssue({
+        code: "custom",
+        message: "A course with household lamps has a level indoor roof over its rooms: an overhead, indoor box",
+        path: ["objects"],
+      });
+    }
     document.objects.forEach((object, index) => {
       if (!object.part) return;
       const part = object as unknown as CourseObjectV15;
@@ -1930,6 +1969,51 @@ export const courseDocumentSchema = courseDocumentV16BaseSchema.superRefine(
     });
   },
 );
+
+/**
+ * How a course's indoors is lit: as rooms, by a house's own household lamps
+ * and the daylight at its ends, when it has a household lamp; otherwise as a
+ * lamp-lit tunnel.
+ */
+export type CourseInteriorKind = "room" | "tunnel";
+export function getCourseInteriorKind(document: { objects: readonly { lamp?: string }[] }): CourseInteriorKind {
+  return document.objects.some((object) => object.lamp === "household") ? "room" : "tunnel";
+}
+
+/**
+ * The long horizontal axis of a course's indoor roof (its overhead indoor
+ * boxes), as a unit vector in plan: the largest roof's longer side, turned
+ * as it is. A row house's front and back lie at its ends. Null with no
+ * roof, or when that side stands upright.
+ */
+export function getCourseRoomAxis(document: {
+  objects: readonly {
+    indoors?: boolean;
+    overhead?: boolean;
+    transform: { rotation: { x: number; y: number; z: number } };
+    visual: { shape: string; scale?: { x: number; y: number; z: number } };
+  }[];
+}) {
+  let largest: (typeof document.objects)[number] | null = null;
+  let largestArea = -1;
+  for (const object of document.objects) {
+    const { scale } = object.visual;
+    if (!object.overhead || !object.indoors || object.visual.shape === "arc" || !scale) continue;
+    if (scale.x * scale.z > largestArea) {
+      largest = object;
+      largestArea = scale.x * scale.z;
+    }
+  }
+  if (!largest) return null;
+  const scale = largest.visual.scale!;
+  const side = rotateCourseDirection(
+    scale.x >= scale.z ? { x: 1, y: 0, z: 0 } : { x: 0, y: 0, z: 1 },
+    { x: 0, y: 0, z: 0 },
+    largest.transform.rotation,
+  );
+  const length = Math.hypot(side.x, side.z);
+  return length > 0.5 ? { x: side.x / length, z: side.z / length } : null;
+}
 
 export type CourseDocumentV1 = z.infer<typeof courseDocumentV1Schema>;
 type CourseDocumentV3 = z.infer<typeof courseDocumentV3Schema>;

@@ -3,6 +3,7 @@ import {
   createScrubVoice,
   createTireRollVoice,
 } from "./contact-voices";
+import { getAmbienceMix, type AmbienceInterior } from "./ambience-mapping";
 import { playCueSound } from "./cue-sounds";
 import {
   playDoorSound,
@@ -422,10 +423,11 @@ export type RaceAudio = {
   /** A tipped kart's body sliding on the ground: 0–1, on hard ground or not. */
   updateBodyScrape: (level: number, hard: boolean) => void;
   /**
-   * `indoors` 0 outdoors to 1 in the tunnel, eased across portals; `stream`
-   * 0 out of range to 1 at the water.
+   * `indoors` 0 outdoors to 1 inside, eased across portals, in a tunnel or a
+   * house's rooms (`interior`, a tunnel unless given); `stream` 0 out of
+   * range to 1 at the water.
    */
-  updateAmbience: (indoors: number, stream: number) => void;
+  updateAmbience: (indoors: number, stream: number, interior?: AmbienceInterior) => void;
   dispose: () => void;
 };
 
@@ -757,7 +759,7 @@ export function createRaceAudio(soundOn: boolean): RaceAudio | null {
       if (context.state !== "running") return;
       motorVoice.update(state, context.currentTime);
     },
-    updateAmbience(indoors, streamAt) {
+    updateAmbience(indoors, streamAt, interior = "tunnel") {
       if (disposed) return;
       indoorAmount = indoors;
       streamLevel = streamAt;
@@ -773,11 +775,10 @@ export function createRaceAudio(soundOn: boolean): RaceAudio | null {
         streamQuietSince ??= now;
         if (now - streamQuietSince > 0.5) stream.setRunning(false);
       }
-      // Equal power: the two beds are unrelated noise, so equal gains would
-      // dip about 3 dB halfway through a portal.
-      setAmbience(habitatBed.gain, Math.sqrt(1 - indoors), now, 0.05);
-      setAmbience(tunnelTone.gain, Math.sqrt(indoors), now, 0.05);
-      setAmbience(echoWet.gain, indoors * 0.22, now, 0.05);
+      const mix = getAmbienceMix(indoors, interior);
+      setAmbience(habitatBed.gain, mix.habitatBed, now, 0.05);
+      setAmbience(tunnelTone.gain, mix.tunnelTone, now, 0.05);
+      setAmbience(echoWet.gain, mix.echo, now, 0.05);
       setAmbience(stream.gain, streamAt * STREAM_GAIN, now, 0.08);
     },
     updateBodyScrape(level, hard) {

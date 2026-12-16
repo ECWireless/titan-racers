@@ -3,7 +3,9 @@ import { growCourseKitGeometry } from "./course-building-kit";
 import { getCourseClearingGround } from "./course-clearing";
 import { growCourseParkGeometry } from "./course-park";
 import { getHabitatLight } from "../enclosure/habitat-light";
-import type { CourseDocument } from "./course-document";
+import { getApprovedEnclosure, sceneLux } from "../enclosure/island-three";
+import { type CourseDocument, getCourseInteriorKind } from "./course-document";
+import { createCourseInteriorAtlasPixels } from "./course-interior";
 import { courseLampLux } from "./course-lamps";
 import { loadCourseModelMeshes, needsCourseModelMeshes } from "./course-model-meshes";
 import { getCourseSignGlyphs } from "./course-sign";
@@ -17,7 +19,8 @@ import {
 /**
  * Builds the CPU-side parts of a race on this course while the page is
  * otherwise idle, such as the home screen while a kart is chosen: the
- * finishes' pixels, the habitat's light and its environment atlas, the
+ * finishes' pixels, the habitat's light and its environment atlas, a
+ * house's rooms' atlas, the
  * planting's and kit buildings' geometry, its clearing's ground, and its signs' letters. Each is cached per page, so
  * a race on the same course finds it ready, or part built. Steps run one at
  * a time while the page is idle, or, where the browser cannot say (Safari),
@@ -41,6 +44,9 @@ export function prewarmCourseScene(document: CourseDocument) {
   const steps: Array<() => unknown> = [
     ...prewarmCourseSurfacePixels,
     () => getHabitatLight(document.enclosure, courseLampLux(document)).atlasPixels(),
+    // A house's rooms' light, with the light the race gives it; a tunnel's
+    // costs little and is left to the race.
+    ...(getCourseInteriorKind(document) === "room" ? [() => prewarmRoomAtlas(document)] : []),
     ...Array.from(
       { length: NURSERY_TREE_VARIANTS },
       (_, variant) => () => createNurseryTreeGeometry(variant),
@@ -102,4 +108,15 @@ export function prewarmCourseScene(document: CourseDocument) {
   };
   schedule(next);
   return stop;
+}
+
+/** A room course's interior atlas pixels, built as its race will ask for them. */
+function prewarmRoomAtlas(document: CourseDocument) {
+  const definition = getApprovedEnclosure(document.enclosure);
+  if (!definition || !document.objects.some((object) => object.indoors)) return;
+  createCourseInteriorAtlasPixels(
+    document,
+    sceneLux(definition),
+    getHabitatLight(document.enclosure, courseLampLux(document)).adaptation,
+  );
 }

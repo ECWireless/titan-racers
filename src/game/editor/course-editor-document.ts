@@ -13,6 +13,7 @@ import {
   countCourseTrees,
   COURSE_INDOOR_LAMP_LIMIT,
   countCourseIndoorLamps,
+  getCourseInteriorKind,
   countCourseLamps,
   type CourseDocument,
   type CourseObject,
@@ -456,11 +457,18 @@ export function addCourseObjectPreset(
   });
 }
 
-/** The lamp, tree, or hedge limit a preset has reached, if any. */
+/**
+ * The lamp, tree, or hedge limit a preset has reached, if any; or "rooms"
+ * for a tunnel or work lamp on a course whose indoors is a house's rooms,
+ * lit by household lamps, which never share a course with them.
+ */
 export function coursePresetLimitReached(
   document: CourseDocument,
   preset: CourseObjectPreset,
-) {
+): number | "rooms" | null {
+  if ((preset === "tunnel-lamp" || preset === "work-light") && getCourseInteriorKind(document) === "room") {
+    return "rooms";
+  }
   if (
     preset === "lamp" &&
     countCourseLamps(document, "floodlight") >= COURSE_LAMP_LIMIT
@@ -496,8 +504,8 @@ export function coursePresetLimitReached(
 /**
  * Marks an object indoors (lit only by indoor light) or overhead (a roof the
  * editor can cut away; beneath an indoor one, the race counts a kart
- * indoors). The schema's rules hold: tunnel and work lamps stand indoors
- * and floodlights outdoors, and an indoor roof never supports a kart
+ * indoors). The schema's rules hold: tunnel, work, and household lamps
+ * stand indoors and floodlights outdoors, and an indoor roof never supports a kart
  * (outdoor earthworks over one may). A change that breaks one leaves the
  * course unchanged.
  */
