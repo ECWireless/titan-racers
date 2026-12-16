@@ -121,11 +121,12 @@ export const ROOM_EYE_ADAPTATION = 220;
 
 // Light colours, linear at unit luminance: the daylight seen out of a house
 // on its shaded side, near 6,500 K (sRGB's own white); and the bounce off
-// its walls, ceiling, and floor under lamps and daylight, a little warmer,
-// near 6,000 K (warmer firsts, near 4,000–5,000 K, browned the plaster and
-// the ceiling on the renders).
+// its walls, ceiling, and floor under its warm-white lamps and the daylight,
+// warmer, nearer 5,000 K. The lead chose this bounce, with the lamps at their
+// bulbs' own warm white (course-lamps.ts), by driving the rooms under three
+// warmths, from near 6,000 K to this, the warmest.
 const DAYLIGHT_WHITE = [1, 1, 1] as const;
-const ROOM_BOUNCE = [1.05, 1.0, 0.92] as const;
+const ROOM_BOUNCE = [1.11, 1.0, 0.82] as const;
 
 /**
  * The light arriving from a world direction in a room whose ends lie along
@@ -248,39 +249,45 @@ export function createCourseInteriorAtlas(
 }
 
 /**
- * Whether a point is indoors: beneath one of the course's overhead indoor
- * objects (a tunnel's roof, always a box). Null when the course has none.
+ * The course's overhead indoor objects (a tunnel's or a house's roof, always
+ * a box), each with its local axes in the world, found once, and a point's
+ * coordinates in its frame: its offset's projections onto those axes.
  */
-export function createCourseInteriorTest(document: CourseDocument) {
-  // Each roof's local axes in the world, found once: a point's local
-  // coordinates are its offset's projections onto them.
+export function getCourseIndoorRoofFrames(document: CourseDocument) {
   const level = { x: 0, y: 0, z: 0 };
-  const roofs = document.objects
+  return document.objects
     .filter(isCoursePrimitiveObject)
     .filter((object) => object.overhead && object.indoors)
     .map(({ transform: { position, rotation }, visual: { scale } }) => {
       const axis = (x: number, y: number, z: number) =>
         rotateCourseDirection({ x, y, z }, level, rotation);
+      const x = axis(1, 0, 0);
+      const y = axis(0, 1, 0);
+      const z = axis(0, 0, 1);
       return {
-        position,
         scale,
-        x: axis(1, 0, 0),
-        y: axis(0, 1, 0),
-        z: axis(0, 0, 1),
+        local(point: { x: number; y: number; z: number }) {
+          const dx = point.x - position.x;
+          const dy = point.y - position.y;
+          const dz = point.z - position.z;
+          const along = (axis: typeof x) => dx * axis.x + dy * axis.y + dz * axis.z;
+          return { x: along(x), y: along(y), z: along(z) };
+        },
       };
     });
+}
+
+/**
+ * Whether a point is indoors: beneath one of the course's overhead indoor
+ * objects (a tunnel's roof, always a box). Null when the course has none.
+ */
+export function createCourseInteriorTest(document: CourseDocument) {
+  const roofs = getCourseIndoorRoofFrames(document);
   if (roofs.length === 0) return null;
   return (point: { x: number; y: number; z: number }) =>
-    roofs.some(({ position, scale, x, y, z }) => {
-      const dx = point.x - position.x;
-      const dy = point.y - position.y;
-      const dz = point.z - position.z;
-      const along = (axis: typeof x) => dx * axis.x + dy * axis.y + dz * axis.z;
-      return (
-        Math.abs(along(x)) <= scale.x / 2 &&
-        Math.abs(along(z)) <= scale.z / 2 &&
-        along(y) < -scale.y / 2
-      );
+    roofs.some(({ scale, local }) => {
+      const at = local(point);
+      return Math.abs(at.x) <= scale.x / 2 && Math.abs(at.z) <= scale.z / 2 && at.y < -scale.y / 2;
     });
 }
 

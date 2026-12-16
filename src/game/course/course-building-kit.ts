@@ -47,6 +47,11 @@ const KIT_BLOCK = 60;
 
 /** The suffix of an overhead piece's block key, and its entities' names. */
 export const KIT_OVERHEAD = ":overhead";
+/**
+ * The suffix of the block key of the models standing indoors, which draw
+ * apart in the room's light (course-trees.ts) and cast no sun shadow.
+ */
+export const KIT_INDOORS = ":indoors";
 export type CourseKitBlock = { key: string; meshes: KitMeshes };
 export type CourseKitGeometry = {
   /** One set of meshes per street block, one mesh per material. */
@@ -420,14 +425,16 @@ function addUnit(geometry: CourseKitGeometry, { object, build, turned, seed, blo
         ny,
         -nx * sin + nz * cos,
       ];
-  // An overhead piece (a hall's roof) draws apart, so the editor can hide it with the roofs.
+  // An overhead piece (a hall's roof) draws apart, so the editor can hide
+  // it with the roofs; and a model indoors, in the room's light.
   const block = blockAt ?? { x, z };
-  const key = `${Math.floor(block.x / KIT_BLOCK + 0.5)}:${Math.floor(block.z / KIT_BLOCK + 0.5)}${object.overhead ? KIT_OVERHEAD : ""}`;
+  const key = `${Math.floor(block.x / KIT_BLOCK + 0.5)}:${Math.floor(block.z / KIT_BLOCK + 0.5)}${object.overhead ? KIT_OVERHEAD : object.indoors ? KIT_INDOORS : ""}`;
   let found = geometry.blocks.find((candidate) => candidate.key === key);
   if (!found) {
     found = { key, meshes: createEmptyKitMeshes() };
     geometry.blocks.push(found);
   }
   mergeKitMeshes(found.meshes, meshes, place, turn, { seed });
-  mergeKitShadow(geometry.standIn, standIn, place, turn);
+  // Nothing indoors is lit by the sun, so an indoor model casts no sun shadow.
+  if (!object.indoors) mergeKitShadow(geometry.standIn, standIn, place, turn);
 }

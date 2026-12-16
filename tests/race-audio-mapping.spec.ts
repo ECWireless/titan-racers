@@ -150,6 +150,10 @@ test.describe("race audio mapping", () => {
     expect(getAudioSurface("surface.standard-course", "timber", false)).toBe(
       "concrete",
     );
+    // A house's quarry tiles roll as its floorboards did: smooth and hard.
+    expect(getAudioSurface("surface.standard-course", "clayTile", false)).toBe(
+      "concrete",
+    );
     expect(getAudioSurface("surface.lawn-grass", "lawn", false)).toBe("grass");
     expect(getAudioSurface("surface.standard-course", "mulch", false)).toBe(
       "gravel",
@@ -180,6 +184,8 @@ test.describe("race audio mapping", () => {
     expect(hit("fence-arc-collision-3")).toBe("wood");
     expect(hit("kerb-2")).toBe("concrete");
     expect(hit("hedge-1")).toBe("soft");
+    // Glass never collides; it is named all the same.
+    expect(getImpactMaterial("glass")).toBe("ceramic");
     expect(hit("course-tree-collider-12")).toBe("wood");
     expect(hit("course-bicycle-collider-2")).toBe("metal");
     expect(hit("course-clearing-fence-4")).toBe("metal");

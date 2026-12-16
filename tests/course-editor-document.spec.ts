@@ -752,3 +752,16 @@ test("moves thin details without thickening them, and keeps rounds and signs tru
     z: 0.5,
   });
 });
+
+test("keeps a pane of glass outdoors and off the roofs, and lets a model stand indoors", () => {
+  const document = LONGERON_CROSSING_DOCUMENT;
+  const pane = { id: "house-sunroom-glass-south", kind: "object" } as const;
+  expect(document.objects.find(({ id }) => id === pane.id)?.visual.material).toBe("glass");
+  expect(updateSelectionPlacement(document, pane, { indoors: true, overhead: false })).toBe(document);
+  expect(updateSelectionPlacement(document, pane, { indoors: false, overhead: true })).toBe(document);
+  // A sack may be carried indoors, where the room's light takes it.
+  const sack = { id: document.objects.find(({ model }) => model === "sack")!.id, kind: "object" } as const;
+  const indoors = updateSelectionPlacement(document, sack, { indoors: true, overhead: false });
+  expect(indoors).not.toBe(document);
+  expect(indoors.objects.find(({ id }) => id === sack.id)?.indoors).toBe(true);
+});

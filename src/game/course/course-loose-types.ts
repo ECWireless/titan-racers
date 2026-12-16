@@ -28,10 +28,22 @@ const solid = (mass: number, friction: number, restitution: number) => ({
 // was lightened. A published type version never changes; new values are a
 // new version.
 const COURSE_LOOSE_TYPES = {
-  // A grown-up's leather shoe, 28 cm long, rubber-soled.
+  // Footwear, 28 cm long, each kind a left and a right foot of the same
+  // build (the right drawn as the left's mirror image, course-moving-models.ts).
+  // A grown-up's canvas sneaker, rubber-soled.
   "loose.shoe": { 1: solid(0.35, 0.7, 0.2) },
+  "loose.shoe-right": { 1: solid(0.35, 0.7, 0.2) },
   // A rubber garden boot, 30 cm tall.
   "loose.boot": { 1: solid(0.8, 0.7, 0.15) },
+  "loose.boot-right": { 1: solid(0.8, 0.7, 0.15) },
+  // A clog: a carved alder sole under a leather upper, 0.45 kg. Its wood
+  // slides more readily than rubber and knocks back a little.
+  "loose.clog": { 1: solid(0.45, 0.5, 0.25) },
+  "loose.clog-right": { 1: solid(0.45, 0.5, 0.25) },
+  // A leather walking boot to the ankle, lug-soled: a little heavier than
+  // the sneaker, 0.55 kg.
+  "loose.walking-boot": { 1: solid(0.55, 0.7, 0.15) },
+  "loose.walking-boot-right": { 1: solid(0.55, 0.7, 0.15) },
   // A size-5 soccer ball, 22 cm across, pumped up: it bounces, and grass slows
   // its roll over a few meters.
   "loose.ball": {
@@ -111,7 +123,14 @@ const sound = (material: ImpactMaterial, pieces = 1): CourseLooseSound => ({
 // How each type sounds, whatever its version.
 const COURSE_LOOSE_SOUNDS: Record<keyof typeof COURSE_LOOSE_TYPES, CourseLooseSound> = {
   "loose.shoe": sound("soft"),
+  "loose.shoe-right": sound("soft"),
   "loose.boot": sound("soft"),
+  "loose.boot-right": sound("soft"),
+  // A clog's wooden sole knocks.
+  "loose.clog": sound("wood"),
+  "loose.clog-right": sound("wood"),
+  "loose.walking-boot": sound("soft"),
+  "loose.walking-boot-right": sound("soft"),
   "loose.ball": sound("soft"),
   "loose.cushion": sound("soft"),
   // Thin plastic has no ring of its own: a dull pat.

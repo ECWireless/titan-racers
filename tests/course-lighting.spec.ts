@@ -5,7 +5,7 @@ import {
   buildCourseLighting,
   projectCourseLighting,
 } from "../src/game/course/build-course-lighting";
-import { FALLS_VIEW_PARK_DOCUMENT, ROUGH_COURSE_DOCUMENT } from "../src/game/course/course-document";
+import { FALLS_VIEW_PARK_DOCUMENT, LONGERON_CROSSING_DOCUMENT, ROUGH_COURSE_DOCUMENT } from "../src/game/course/course-document";
 import { getNearShadowCascadeReach } from "../src/game/render/scene-look";
 
 test("projects the enclosure sun from the course's mirror angle", () => {
@@ -117,4 +117,30 @@ test("street lamps leave the floodlight exposure key unchanged", async () => {
   expect(courseLampLux(document)).toBe(key);
   document.objects = document.objects.filter((o) => o.lamp !== "floodlight");
   expect(courseLampLux(document)).toBe(0);
+});
+
+test("Longeron Crossing's kitchen pendant lights its table as brightly as the living room lamp lights its floor, and nothing under the top", async () => {
+  const { HOUSEHOLD_CANDELA, HOUSEHOLD_REACH, lampIlluminance, PENDANT_CANDELA, PENDANT_REACH } = await import("../src/game/course/course-lamps");
+  const byId = (id: string) => LONGERON_CROSSING_DOCUMENT.objects.find((object) => object.id === id)!;
+  const underside = (id: string) => {
+    const { transform, visual } = byId(id);
+    // Its lens hangs 1 cm beneath it.
+    return transform.position.y - (visual.shape === "arc" ? 0 : visual.scale.y) / 2 - 0.01;
+  };
+  const top = (id: string) => {
+    const { transform, visual } = byId(id);
+    return transform.position.y + (visual.shape === "arc" ? 0 : visual.scale.y) / 2;
+  };
+  const FLOOR = 0.15;
+  const pendant = underside("house-lamp-kitchen");
+  const table = top("house-kitchen-table-top");
+  const living = lampIlluminance(HOUSEHOLD_CANDELA, HOUSEHOLD_REACH, underside("house-lamp-living-room") - FLOOR);
+  const onTable = (along: number) => lampIlluminance(PENDANT_CANDELA, PENDANT_REACH, Math.hypot(pendant - table, along));
+  console.log(`living room floor beneath its lamp: ${living.toFixed(1)}; kitchen table's middle: ${onTable(0).toFixed(1)}, 0.45 m along: ${onTable(0.45).toFixed(1)}, 0.65 m along: ${onTable(0.65).toFixed(1)}`);
+  // Its middle plainly brighter than that floor; as bright out by the cups.
+  expect(onTable(0)).toBeGreaterThan(2 * living);
+  expect(onTable(0.65)).toBeGreaterThanOrEqual(0.95 * living);
+  // Nothing on the floor, or on the roof of a kart (19 cm tall at most) beneath the top.
+  expect(lampIlluminance(PENDANT_CANDELA, PENDANT_REACH, pendant - FLOOR)).toBe(0);
+  expect(lampIlluminance(PENDANT_CANDELA, PENDANT_REACH, pendant - (FLOOR + 0.19))).toBe(0);
 });

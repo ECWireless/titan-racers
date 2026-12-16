@@ -22,7 +22,10 @@ import {
 } from "./course-surface-textures";
 import type { CourseVisualMaterial } from "./course-document";
 import {
+  createCourseKitIndoorMaterials,
   createCourseKitMaterials,
+  GLASS_FRESNEL,
+  type CourseKitIndoorMaterials,
   type CourseKitMaterials,
   type CourseKitScans,
 } from "./course-building-kit-materials";
@@ -213,6 +216,34 @@ const WATER_END = `
 // Reads the alpha the water's end chunk sets just before it in main.
 const WATER_OUTPUT_ALPHA = `
 gl_FragColor.a = courseWaterAlpha;
+`;
+// How much of a pane's reflection is added on the gamma-encoded screen.
+// Adding there overstates a faint reflection against a bright background,
+// so it may be less than one.
+const GLASS_REFLECTION_SHARE = 1.0;
+// A window pane's colour and alpha: its body (the tint it scatters back) at
+// its opacity, and its reflection added in full, with what is behind dimmed
+// by as much as the reflection covers. Normal blending then gives the body
+// at its opacity plus the reflection, over the rest of what is behind.
+// Only the body takes fog (no course has any): fogging the reflection as a
+// colour of its own would add the fog's colour a second time.
+const GLASS_END = `
+    vec3 glassBody = gammaCorrectOutput(toneMap(addFog(litArgs_albedo * dDiffuseLight + litArgs_emission)));
+    vec3 glassShine = vec3(0.0);
+#ifdef LIT_SPECULAR
+    glassShine += dSpecularLight;
+#endif
+#ifdef LIT_REFLECTIONS
+    glassShine += dReflection.rgb * dReflection.a;
+#endif
+    vec3 glassReflection = gammaCorrectOutput(toneMap(glassShine)) * ${GLASS_REFLECTION_SHARE.toFixed(3)};
+    float courseGlassAlpha = clamp(
+        litArgs_opacity + max(glassReflection.r, max(glassReflection.g, glassReflection.b)), 0.001, 1.0);
+    gl_FragColor.rgb = clamp((glassBody * litArgs_opacity + glassReflection) / courseGlassAlpha, 0.0, 1.0);
+`;
+// Reads the alpha the glass's end chunk sets just before it in main.
+const GLASS_OUTPUT_ALPHA = `
+gl_FragColor.a = courseGlassAlpha;
 `;
 // The share of the bed's light clear water passes down through a 0.3 m
 // stream and back up: it takes about a quarter of the red and almost none of
@@ -444,6 +475,114 @@ void getAlbedo() {
     dAlbedo = material_diffuse * (1.0 + variation);
 }
 `;
+
+// Wall plaster, hand-trowelled: the kit's scanned plaster (its stucco's,
+// course-building-kit-materials.ts) on whichever axis plane a face lies
+// closest to, its tone kept in part (coursePlaster.z) and its fine relief
+// shown; and over it the trowel's broad, soft undulations, a few tens of
+// centimetres across, which tilt the face so the light falls unevenly across
+// a wall. Each is faded to flat as it shrinks toward a pixel, so a wall seen
+// from across the room or at a grazing angle neither swims nor shimmers.
+// courseFinish: x, the fine grain's share; y, the trowel's tilt; z, how
+// much paler faces turned down (a ceiling) are, as a ceiling is skimmed.
+const PLASTER_ALBEDO = `
+uniform vec3 material_diffuse;
+uniform sampler2D courseGrain;
+uniform vec3 courseFinish;
+uniform sampler2D coursePlasterAlbedo;
+uniform sampler2D coursePlasterSurface;
+// x: repeats per metre, y: relief, z: share of the scan's tone kept, w: its mean roughness.
+uniform vec4 coursePlaster;
+vec4 coursePlasterSample;
+vec3 coursePlasterTilt;
+float coursePlasterHash(vec2 p) {
+    p = fract(p * vec2(0.1031, 0.1030));
+    p += dot(p, p.yx + 33.33);
+    return fract((p.x + p.y) * p.x);
+}
+// Value noise and its gradient, for a smooth height and its slope at once.
+vec3 coursePlasterNoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 w = f * f * (3.0 - 2.0 * f);
+    vec2 dw = 6.0 * f * (1.0 - f);
+    float a = coursePlasterHash(i);
+    float b = coursePlasterHash(i + vec2(1.0, 0.0));
+    float c = coursePlasterHash(i + vec2(0.0, 1.0));
+    float d = coursePlasterHash(i + vec2(1.0, 1.0));
+    float k = a - b - c + d;
+    return vec3(a + (b - a) * w.x + (c - a) * w.y + k * w.x * w.y, dw * (vec2(b - a, c - a) + k * w.yx));
+}
+// The trowelled coat's slope, in units of its tilt: two octaves of its
+// height, about 45 cm and 17 cm across, the finer turned against the walls.
+vec2 coursePlasterTrowel(vec2 p) {
+    const mat2 TURN = mat2(0.8, -0.6, 0.6, 0.8);
+    vec2 broad = coursePlasterNoise(p / 0.45 + 3.7).yz / 0.45;
+    vec2 fine = transpose(TURN) * coursePlasterNoise(TURN * p / 0.17 + 11.3).yz * (0.45 / 0.17);
+    return broad + fine;
+}
+void getAlbedo() {
+    vec3 normal = dVertexNormalW;
+    vec3 facing = abs(normal);
+    // The face's plane and its two axes in the world.
+    vec3 u;
+    vec3 v;
+    if (facing.y > max(facing.x, facing.z)) {
+        u = vec3(1.0, 0.0, 0.0);
+        v = vec3(0.0, 0.0, 1.0);
+    } else if (facing.x > facing.z) {
+        u = vec3(0.0, 0.0, 1.0);
+        v = vec3(0.0, 1.0, 0.0);
+    } else {
+        u = vec3(1.0, 0.0, 0.0);
+        v = vec3(0.0, 1.0, 0.0);
+    }
+    vec2 world = vec2(dot(vPositionW, u), dot(vPositionW, v));
+    vec2 footprint = max(fwidth(world), vec2(0.00001));
+    float pixel = max(footprint.x, footprint.y);
+    // The scan, its rows running down the wall.
+    vec2 at = vec2(world.x, -world.y) * coursePlaster.x;
+    vec3 ratio = texture2D(coursePlasterAlbedo, at).rgb * 4.0;
+    coursePlasterSample = texture2D(coursePlasterSurface, at);
+    float brightness = dot(ratio, vec3(0.2126, 0.7152, 0.0722));
+    float grain = texture2D(courseGrain, world / 1.8).r;
+    // The trowel's slope, fading out as its finer octave nears a pixel and
+    // gone before the broader does.
+    float fade = 1.0 - smoothstep(0.02, 0.12, pixel);
+    vec2 slope = coursePlasterTrowel(world) * courseFinish.y * fade;
+    // The scan's own relief, in the same frame, fading as its texels do.
+    vec2 relief = (coursePlasterSample.rg * 2.0 - 1.0) * vec2(1.0, -1.0) * coursePlaster.y
+        * (1.0 - smoothstep(0.004, 0.02, pixel));
+    coursePlasterTilt = (u * (slope.x + relief.x) + v * (slope.y + relief.y));
+    float ceiling = step(0.5, -normal.y) * courseFinish.z;
+    dAlbedo = material_diffuse * mix(1.0, brightness, coursePlaster.z)
+        * (1.0 + (grain - 0.57) * courseFinish.x) * (1.0 + ceiling);
+}
+`;
+
+const PLASTER_NORMAL = `
+void getNormal() {
+    dNormalW = normalize(dVertexNormalW + coursePlasterTilt - dVertexNormalW * dot(coursePlasterTilt, dVertexNormalW));
+}
+`;
+
+// The plaster keeps its gloss on average; the scan only varies it.
+const PLASTER_GLOSS = `
+uniform float material_gloss;
+void getGlossiness() {
+    float relative = (1.0 - coursePlasterSample.b) / max(1.0 - coursePlaster.w, 0.05);
+    dGlossiness = clamp(material_gloss * relative, 0.0, 1.0) + 0.0000001;
+}
+`;
+
+/**
+ * The kit's plaster scan as wall plaster lays it: metres a repeat, its
+ * relief, the share of its tone kept, and its packed roughness's mean
+ * (course-building-kit-materials.ts's PLASTER: 1.5 m, 0.79). Laid smaller
+ * and its tone and relief softened, as a room's trowelled coat is finer and
+ * smoother than a house's render outside.
+ */
+const WALL_PLASTER = { metres: 1.2, normal: 0.35, tone: 0.35, roughness: 0.79 } as const;
 
 /** Quarry tiles: square, laid in a grid along the course's axes, in metres. */
 const CLAY_TILE = { joint: 0.006, size: 0.15 } as const;
@@ -964,6 +1103,67 @@ export function createCourseSurfaceMaterials(
     material.update();
     return material;
   };
+  // The plaster's scan is the kit's (useKitScans); until it comes, and on a
+  // course without it, flat stand-ins: its mean tone, and a level surface.
+  const flatPlaster = {
+    albedo: new pc.Texture(device, {
+      name: "course-plaster-flat-albedo",
+      width: 1,
+      height: 1,
+      format: pc.PIXELFORMAT_SRGBA8,
+      levels: [new Uint8Array([137, 137, 137, 255])],
+      mipmaps: false,
+    }),
+    surface: new pc.Texture(device, {
+      name: "course-plaster-flat-surface",
+      width: 1,
+      height: 1,
+      format: pc.PIXELFORMAT_RGBA8,
+      levels: [new Uint8Array([128, 128, 201, 255])],
+      mipmaps: false,
+    }),
+  };
+  const plaster = () => {
+    const material = finish(hex("#ead9b6"), 0.1, [0.04, 0.035, 0.05]);
+    material.shaderChunks.glsl.set("diffusePS", PLASTER_ALBEDO);
+    material.shaderChunks.glsl.set("normalMapPS", PLASTER_NORMAL);
+    material.shaderChunks.glsl.set("glossPS", PLASTER_GLOSS);
+    material.setParameter("coursePlaster", [1 / WALL_PLASTER.metres, WALL_PLASTER.normal, WALL_PLASTER.tone, WALL_PLASTER.roughness]);
+    material.setParameter("coursePlasterAlbedo", flatPlaster.albedo);
+    material.setParameter("coursePlasterSurface", flatPlaster.surface);
+    material.update();
+    return material;
+  };
+  // Window glass, about 4 mm float glass, as a pane in a glazed opening,
+  // seen from either side of its thin box (each side's far face culled). A
+  // real pane passes most light, scatters back a faint tint, and reflects
+  // about 8% head-on (4% from each face), rising steeply toward grazing
+  // views. Here: a light cool tint at 16% opacity, and that reflection, set
+  // as a linear specular colour (the engine reads it as sRGB, so converted)
+  // with GLASS_FRESNEL's rise. Normal blending scales the whole colour by
+  // the alpha, reflection included, which would leave a sixth of it, so the
+  // glass's own ending (GLASS_END) adds the reflection in full and dims what
+  // is behind by as much as it covers; GLASS_REFLECTION_SHARE is how much of
+  // it is added on the gamma-encoded screen. Not modelled: refraction, the
+  // second face's double image, and sorting among the panes in their one
+  // batch. Blended, it writes no depth and casts no shadow.
+  const glass = () => {
+    const material = new pc.StandardMaterial();
+    material.name = "course-glass";
+    material.diffuse = hex("#b9cdcf");
+    material.opacity = 0.16;
+    material.blendType = pc.BLEND_NORMAL;
+    material.depthWrite = false;
+    material.useMetalness = false;
+    material.specular = new pc.Color(0.076, 0.08, 0.085).gamma();
+    material.gloss = 0.95;
+    material.shaderChunks.version = "2.20";
+    material.shaderChunks.glsl.set("fresnelSchlickPS", GLASS_FRESNEL);
+    material.shaderChunks.glsl.set("endPS", GLASS_END);
+    material.shaderChunks.glsl.set("outputAlphaPS", GLASS_OUTPUT_ALPHA);
+    material.update();
+    return material;
+  };
   const createFinishes = (): RoughCourseMaterials => ({
     asphalt: finish(new pc.Color(...COURSE_ASPHALT_COLOR), 0.18, [0.65, 0.28, 0], "asphalt", "asphalt"),
     baseAsphalt: finish(new pc.Color(...COURSE_ASPHALT_COLOR), 0.18, [0.65, 0.28, 0], undefined, "asphalt"),
@@ -1006,9 +1206,10 @@ export function createCourseSurfaceMaterials(
     earthLayer: earth("verge"),
     sand: sand(),
     water: water(),
-    // A house's smooth wall plaster, a clean warm white (about 75%), matt,
-    // with only a faint trowel mottle.
-    plaster: plain(hex("#e6dfd0"), 0.1, [0.05, 0.1, 0]),
+    // A house's wall plaster, a warm cream (about 70%), matt, trowelled by
+    // hand: the soft, broad unevenness of its coat shows in how the light
+    // falls across it. A ceiling, skimmed, is a little paler.
+    plaster: plaster(),
     // Painted woodwork in Steel: skirting, frames, glazing bars, and doors,
     // in a satin finish.
     paint: plain(hex("#34404a"), 0.42, [0.03, 0.06, 0]),
@@ -1017,6 +1218,8 @@ export function createCourseSurfaceMaterials(
     // and the race's saturation push any redder clay to salmon. Laid on a
     // floor as a thin layer, as paving is.
     clayTile: clayTile(),
+    // A glazed opening's pane.
+    glass: glass(),
   });
   const materials = createFinishes();
   const indoorMaterials = interior ? createFinishes() : null;
@@ -1144,9 +1347,11 @@ export function createCourseSurfaceMaterials(
     scanTextures.push(result);
     return result;
   };
-  // The Old Valley kit's buildings (outdoors only), made only for a course
-  // that draws them, and the scans they sample as each arrives.
+  // The Old Valley kit's buildings, made only for a course that draws them,
+  // and the scans they sample as each arrives; and its indoor copies, only
+  // for a course that draws a model indoors.
   let kit: CourseKitMaterials | undefined;
+  let indoorKit: CourseKitIndoorMaterials | undefined;
   const kitScans: Partial<CourseKitScans> = {};
   let scansUsed = false;
   let waterSeconds = 0;
@@ -1173,6 +1378,18 @@ export function createCourseSurfaceMaterials(
         kit.useScans(kitScans);
       }
       return kit;
+    },
+    /**
+     * The kit's mineral and coat as models indoors take them, in the
+     * interior's light, made on first use; null with no interior.
+     */
+    indoorKitMaterials() {
+      if (!interior) return null;
+      if (!indoorKit) {
+        indoorKit = createCourseKitIndoorMaterials(device, interior);
+        indoorKit.useScans(kitScans);
+      }
+      return indoorKit;
     },
     materials,
     posters,
@@ -1246,8 +1463,12 @@ export function createCourseSurfaceMaterials(
         wood: textures.wood,
       });
       kit?.useScans(kitScans);
+      indoorKit?.useScans(kitScans);
     },
-    /** Switches the kit's plaster to its scan; until then it stays flat. */
+    /**
+     * Switches the kit's plaster, and the house's wall plaster, to its scan;
+     * until then they stay flat.
+     */
     useKitScans(images: CourseKitImages) {
       if (kitScans.plaster) return;
       kitScans.plaster = {
@@ -1255,9 +1476,19 @@ export function createCourseSurfaceMaterials(
         surface: scanTexture("course-plaster-surface", images.plaster.surface, pc.PIXELFORMAT_RGBA8),
       };
       kit?.useScans(kitScans);
+      indoorKit?.useScans(kitScans);
+      for (const finishes of [materials, indoorMaterials]) {
+        if (!finishes) continue;
+        finishes.plaster.setParameter("coursePlasterAlbedo", kitScans.plaster.albedo);
+        finishes.plaster.setParameter("coursePlasterSurface", kitScans.plaster.surface);
+        finishes.plaster.update();
+      }
     },
     destroy() {
       kit?.destroy();
+      indoorKit?.destroy();
+      flatPlaster.albedo.destroy();
+      flatPlaster.surface.destroy();
       [materials, indoorMaterials].forEach((finishes) =>
         Object.values(finishes ?? {}).forEach((material) => material.destroy()),
       );

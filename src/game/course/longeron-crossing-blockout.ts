@@ -32,6 +32,7 @@ type Finish =
   | "clayTile"
   | "concrete"
   | "earth"
+  | "glass"
   | "hedge"
   | "kerb"
   | "lawn"
@@ -2543,12 +2544,13 @@ export function buildLongeronCrossingBlockout() {
   // The house's objects start here: those wholly inside its rooms are
   // marked indoors at the section's end.
   const houseFrom = objects.length;
-  // The floorboards run on under the sunroom's tiles and out to the back
-  // doors, indoors: their strip in the back doorway is covered by a
-  // threshold of the sunroom's tiles (below).
-  box("house-floor", "timber", [KIDS_HOUSE.front[1], KIDS_HOUSE.back[1]], [0, KIDS_HOUSE.floor], [inner.north, inner.south], {
+  // The house is floored in quarry tiles throughout. The floor runs on
+  // under the sunroom and out to the back doors, indoors, lit by the rooms'
+  // light; in the daylit sunroom and the back doorway it is covered by the
+  // same tiles, lit by daylight, a centimeter above it (below).
+  box("house-floor", "clayTile", [KIDS_HOUSE.front[1], KIDS_HOUSE.back[1]], [0, KIDS_HOUSE.floor], [inner.north, inner.south], {
     indoors: true,
-    label: "Floorboards",
+    label: "Quarry-tiled floor",
     role: "drivable-surface",
   });
   // The kit's open cottage draws the house's outside: its front with the
@@ -2647,46 +2649,86 @@ export function buildLongeronCrossingBlockout() {
   box("house-partition-lintel-hall", "plaster", PARTITION.x, up(2.1, 2.4), HALL_DOOR, { label: "Partition" });
   box("house-partition-lintel", "plaster", PARTITION.x, up(2.1, 2.4), PARTITION.opening, { label: "Partition", overhead: true });
 
-  // The living room's furniture, all clear of the line. The toy box and
-  // the shoes are loose; the rest stands fixed.
-  box("house-rug", "verge", [121.2, 124.6], up(0, 0.01), [44.3, 47.3], { label: "Rug", role: null });
-  box("house-sofa", "steel", [121.4, 123.8], up(0, 0.45), [48.15, inner.south], { label: "Sofa" });
-  box("house-sofa-back", "steel", [121.4, 123.8], up(0.45, 0.85), [48.8, inner.south], { label: "Sofa" });
-  box("house-armchair", "verge", [120.5, 121.4], up(0, 0.45), [43.6, 44.5], { label: "Armchair" });
-  box("house-armchair-back", "verge", [120.5, 120.8], up(0.45, 0.85), [43.6, 44.5], { label: "Armchair" });
-  box("house-bookcase", "timber", [124.85, 125.15], up(0, 1.8), [47.2, 49], { label: "Bookcase" });
-  box("house-wall-screen", "steel", [123.4, 124.9], up(1, 1.85), [HALL_WALL[1], HALL_WALL[1] + 0.05], { label: "Wall screen", role: null });
+  /**
+   * A piece of the house's furniture modelled in Blender (course-models.ts),
+   * its box standing on the floor at `at`, turned `yaw` about its middle,
+   * or hung `foot` above the floor. Its solids, if any, are the boxes and
+   * posts laid out beside it, marked `part`, which it is drawn over; inside
+   * the rooms it is lit by their light, in the sunroom by the sun.
+   */
+  const furniture = (id: string, model: CourseModel, at: Point, yaw: number, label: string, { foot = 0, indoors = true } = {}) => {
+    const { size } = COURSE_MODELS[model];
+    placed(id, "kerb", vector(at.x, KIDS_HOUSE.floor + foot + size.y / 2, at.z), size, vector(0, yaw, 0), {
+      indoors,
+      label,
+      model,
+      role: null,
+    });
+  };
+
+  // The living room's furniture, all clear of the line, each modelled over
+  // the solids it had as boxes. The toy box and the shoes are loose, each
+  // drawn as its model. The sofa stands against the south wall facing
+  // north, the armchair in the north-west corner facing east, the bookcase
+  // against the partition facing west, its back run 0.15 m behind its solid
+  // to the partition's face.
+  furniture("house-rug", "rug-living", { x: 122.9, z: 45.8 }, 0, "Rug");
+  furniture("house-sofa-model", "sofa", { x: 122.6, z: 48.725 }, 180, "Sofa");
+  box("house-sofa", "steel", [121.4, 123.8], up(0, 0.45), [48.15, inner.south], { label: "Sofa", part: true });
+  box("house-sofa-back", "steel", [121.4, 123.8], up(0.45, 0.85), [48.8, inner.south], { label: "Sofa", part: true });
+  furniture("house-armchair-model", "armchair", { x: 120.95, z: 44.05 }, 90, "Armchair");
+  box("house-armchair", "verge", [120.5, 121.4], up(0, 0.45), [43.6, 44.5], { label: "Armchair", part: true });
+  box("house-armchair-back", "verge", [120.5, 120.8], up(0.45, 0.85), [43.6, 44.5], { label: "Armchair", part: true });
+  furniture("house-bookcase-model", "bookcase", { x: 125.075, z: 48.1 }, -90, "Bookcase");
+  box("house-bookcase", "timber", [124.85, 125.15], up(0, 1.8), [47.2, 49], { label: "Bookcase", part: true });
+  furniture("house-wall-screen", "wall-screen", { x: 124.15, z: HALL_WALL[1] + 0.025 }, 0, "Wall screen", { foot: 1 });
+  // A shelf on the front wall north of the window, over the armchair.
+  furniture("house-wall-shelf", "wall-shelf", { x: KIDS_HOUSE.front[1] + COURSE_MODELS["wall-shelf"].size.z / 2, z: 44.05 }, 90, "Wall shelf", { foot: 1 });
   box("house-toy-box", "line", [120.5, 121.1], up(0, 0.4), [47.9, 48.5], { label: "Toy box", loose: "toy-box" });
-  box("house-shoe-1", "kerb", [124.05, 124.33], up(0, THIN), [48.55, 48.65], { label: "Shoe", loose: "shoe" });
-  box("house-shoe-2", "kerb", [124.1, 124.38], up(0, THIN), [48.72, 48.82], { label: "Shoe", loose: "shoe" });
+  // A pair of sneakers kicked off by the bookcase, lying east and west, toes
+  // to the west: the right foot to the north of the left.
+  const SHOE = COURSE_MODELS.shoe.size;
+  placed("house-sneaker-right", "kerb", vector(124.19, KIDS_HOUSE.floor + SHOE.y / 2, 48.6), SHOE, vector(0, 90, 0), {
+    label: "Sneaker, right",
+    loose: "shoe-right",
+  });
+  placed("house-sneaker-left", "kerb", vector(124.24, KIDS_HOUSE.floor + SHOE.y / 2, 48.77), SHOE, vector(0, 90, 0), { label: "Sneaker, left", loose: "shoe" });
   /** A table: its top on four legs, open beneath, standing on the floorboards unless told otherwise. */
-  const table = (id: string, label: string, at: Point, top: Point, height: number, legs: Point, floor = KIDS_HOUSE.floor) => {
+  const table = (id: string, label: string, at: Point, top: Point, height: number, legs: Point, floor = KIDS_HOUSE.floor, part = false) => {
     box(`${id}-top`, "timber", [at.x - top.x / 2, at.x + top.x / 2], [floor + height - THIN, floor + height], [at.z - top.z / 2, at.z + top.z / 2], {
       label,
       overhead: true,
+      part,
     });
     [-1, 1].forEach((sx, column) => {
       [-1, 1].forEach((sz, row) => {
         const leg = { x: at.x + sx * legs.x, z: at.z + sz * legs.z };
         box(`${id}-leg-${column * 2 + row + 1}`, "timber", [leg.x - THIN / 2, leg.x + THIN / 2], [floor, floor + height - THIN], [leg.z - THIN / 2, leg.z + THIN / 2], {
           label: `${label}: leg`,
+          part,
         });
       });
     });
   };
-  table("house-coffee-table", "Coffee table", { x: 122.6, z: 47.3 }, { x: 1.2, z: 0.6 }, 0.45, { x: 0.5, z: 0.2 });
+  furniture("house-coffee-table-model", "coffee-table", { x: 122.6, z: 47.3 }, 0, "Coffee table");
+  table("house-coffee-table", "Coffee table", { x: 122.6, z: 47.3 }, { x: 1.2, z: 0.6 }, 0.45, { x: 0.5, z: 0.2 }, KIDS_HOUSE.floor, true);
 
   // The kitchen: counters along the south wall and part of the north wall,
-  // and the kitchen table square across the line. A kart goes under it,
+  // and the kitchen table square across the line, laid. A kart goes under it,
   // between its legs. A chair stands at each end of it and two more are
   // pulled aside, all clear of the line.
   /** The back hall, from the kitchen to the sunroom: as wide as the back doors. */
   const BACK_HALL = { x: [131.5, SHELL_BACK] as Span, z: BACK_DOORS.z };
   const KITCHEN_TABLE = { x: 128.4, z: LINE_Z };
-  box("house-counter-south", "kerb", [PARTITION.x[1], BACK_HALL.x[0]], up(0, 0.9), [48.5, inner.south], { label: "Kitchen counter" });
-  box("house-counter-north", "kerb", [126.4, 130.4], up(0, 0.9), [inner.north, 42.3], { label: "Kitchen counter" });
+  // The counter along the south wall faces north; the dresser on the north
+  // wall faces south. Each is modelled over its base, its solid.
+  furniture("house-counter-south-model", "kitchen-counter", { x: (PARTITION.x[1] + BACK_HALL.x[0]) / 2, z: (48.5 + inner.south) / 2 }, 180, "Kitchen counter");
+  box("house-counter-south", "kerb", [PARTITION.x[1], BACK_HALL.x[0]], up(0, 0.9), [48.5, inner.south], { label: "Kitchen counter", part: true });
+  furniture("house-counter-north-model", "kitchen-dresser", { x: 128.4, z: (inner.north + 42.3) / 2 }, 0, "Dresser");
+  box("house-counter-north", "kerb", [126.4, 130.4], up(0, 0.9), [inner.north, 42.3], { label: "Dresser", part: true });
   // A long table: its legs stand wider apart than the doorways either side.
-  table("house-kitchen-table", "Kitchen table", KITCHEN_TABLE, { x: 0.9, z: 2.6 }, 0.75, { x: 0.37, z: 1.25 });
+  furniture("house-kitchen-table-model", "kitchen-table", KITCHEN_TABLE, 0, "Kitchen table");
+  table("house-kitchen-table", "Kitchen table", KITCHEN_TABLE, { x: 0.9, z: 2.6 }, 0.75, { x: 0.37, z: 1.25 }, KIDS_HOUSE.floor, true);
   /**
    * A loose chair: its seat on four legs, its back on the side away from
    * where it faces. The seat is the thing; its back and legs move with it.
@@ -2721,6 +2763,34 @@ export function buildLongeronCrossingBlockout() {
   chair("house-chair-2", { x: KITCHEN_TABLE.x, z: KITCHEN_TABLE.z + 1.65 }, 0);
   chair("house-chair-3", { x: 126.5, z: 43.6 }, 150);
   chair("house-chair-4", { x: 126.9, z: 47.7 }, 25);
+  // The table as a family left it: the teapot, three cups, the jug, and a
+  // stack of three plates, each modelled crockery standing indoors, solid
+  // as such a model is (no kart reaches the top), round a bowl of fruit in
+  // its middle.
+  (
+    [
+      ["crock-teapot", 128.2, 46.25, 35, "Teapot"],
+      ["crock-cup", 128.62, 46.05, 110, "Cup"],
+      ["crock-cup", 128.18, 45.3, 250, "Cup"],
+      ["crock-cup", 128.5, 46.7, 15, "Cup"],
+      ["crock-jug", 128.62, 45.18, 300, "Jug"],
+      ["crock-plates-3", 128.35, 44.85, 8, "Three plates"],
+    ] as const
+  ).forEach(([model, x, z, yaw, label], k) => {
+    const { size } = COURSE_MODELS[model];
+    placed(`house-kitchen-table-crockery-${k + 1}`, "kerb", vector(x, KIDS_HOUSE.floor + 0.75 + size.y / 2, z), size, vector(0, yaw, 0), {
+      indoors: true,
+      label: `On the kitchen table: ${label.toLowerCase()}`,
+      model,
+    });
+  });
+  const FRUIT_BOWL = COURSE_MODELS["fruit-bowl"].size;
+  placed("house-kitchen-table-fruit-bowl", "kerb", vector(KITCHEN_TABLE.x, KIDS_HOUSE.floor + 0.75 + FRUIT_BOWL.y / 2, KITCHEN_TABLE.z), FRUIT_BOWL, vector(0, 20, 0), {
+    indoors: true,
+    label: "On the kitchen table: a bowl of fruit",
+    model: "fruit-bowl",
+    role: null,
+  });
 
   // The back hall, from the kitchen to the sunroom, between the pantry and
   // the washroom (shut rooms, built here as solid blocks). Its mouth opens
@@ -2731,39 +2801,42 @@ export function buildLongeronCrossingBlockout() {
   box("house-washroom", "plaster", BACK_HALL.x, story, [BACK_HALL.z[1], inner.south], { label: "Washroom, shut" });
   const PANTRY_DOOR: Span = [42.4, 43.3];
   const WASHROOM_DOOR: Span = [47.5, 48.4];
-  box("house-pantry-door", "timber", [BACK_HALL.x[0] - 0.04, BACK_HALL.x[0]], up(0, 2), PANTRY_DOOR, { label: "Pantry door, shut", role: null });
+  // Each door flat on its wall: the pantry's facing the kitchen (west), the
+  // washroom's facing the sunroom (east).
+  const DOOR_DEPTH = COURSE_MODELS["panel-door"].size.z;
+  furniture("house-pantry-door", "panel-door", { x: BACK_HALL.x[0] - DOOR_DEPTH / 2, z: (PANTRY_DOOR[0] + PANTRY_DOOR[1]) / 2 }, -90, "Pantry door, shut");
   // The washroom opens off the sunroom, in daylight.
-  box("house-washroom-door", "timber", [BACK_HALL.x[1], BACK_HALL.x[1] + 0.04], up(0, 2), WASHROOM_DOOR, { label: "Washroom door, shut", role: null });
-  box("house-runner", "verge", [131.9, 134.6], up(0, 0.01), [LINE_Z - 0.4, LINE_Z + 0.4], { label: "Runner", role: null });
-  (
-    [
-      [0, 8, "Shoe"],
-      [0.34, -12, "Boot"],
-      [0.75, 5, "Shoe"],
-      [1.15, 20, "Boot"],
-      [1.5, -6, "Shoe"],
-      [1.95, 10, "Boot"],
-      [2.3, -15, "Shoe"],
-    ] as const
-  ).forEach(([along, turn, kind], index) => {
-    // Each stands toes out from the wall, no more than 0.3 m into the hall.
-    const height = kind === "Boot" ? 0.3 : THIN;
-    placed(
-      `house-hall-${kind.toLowerCase()}-${index + 1}`,
-      "kerb",
-      { x: 132.2 + along, y: KIDS_HOUSE.floor + height / 2, z: BACK_HALL.z[1] - 0.15 },
-      { x: 0.11, y: height, z: 0.28 },
-      { x: 0, y: turn, z: 0 },
-      { label: kind, loose: kind.toLowerCase() },
-    );
+  furniture("house-washroom-door", "panel-door", { x: BACK_HALL.x[1] + DOOR_DEPTH / 2, z: (WASHROOM_DOOR[0] + WASHROOM_DOOR[1]) / 2 }, 90, "Washroom door, shut", {
+    indoors: false,
   });
-  box("house-hall-pegs", "timber", [132, 134.6], up(1.6, 1.66), [BACK_HALL.z[0], BACK_HALL.z[0] + 0.06], { label: "Coat pegs", role: null });
-  [132.3, 132.9, 133.6, 134.2].forEach((x, coat) => {
-    box(`house-hall-coat-${coat + 1}`, coat % 2 ? "steel" : "verge", [x - 0.18, x + 0.18], up(1, 1.62), [BACK_HALL.z[0], BACK_HALL.z[0] + 0.18], {
-      label: "Coat on a peg",
-      role: null,
+  furniture("house-runner", "hall-runner", { x: 133.25, z: LINE_Z }, 0, "Runner");
+  // Three pairs of footwear along its south wall, from the kitchen end:
+  // rubber garden boots, clogs, and walking boots. Each stands toes out (its
+  // model's toe toward -z, north), no more than 0.3 m into the hall; a
+  // pair's two side by side, the left foot on the west, 3 cm apart at their
+  // middles and turned the same way by 4 degrees more or less, so 2 to 4 cm
+  // apart along their length; the pairs about 0.6 m apart. Each kind's
+  // model is its left foot; the right is drawn as its mirror image.
+  const FOOTWEAR = [
+    { kind: "boot", label: "Rubber boot", size: COURSE_MODELS.boot.size, x: 132.35, turns: [8, 4] },
+    { kind: "clog", label: "Clog", size: COURSE_MODELS.clog.size, x: 133.2, turns: [-3, -7] },
+    { kind: "walking-boot", label: "Walking boot", size: COURSE_MODELS["walking-boot"].size, x: 134.05, turns: [5, 1] },
+  ] as const;
+  for (const { kind, label, size, x, turns } of FOOTWEAR) {
+    (["left", "right"] as const).forEach((foot, index) => {
+      const side = index === 0 ? -1 : 1;
+      placed(
+        `house-hall-${kind}-${foot}`,
+        "kerb",
+        { x: x + side * (size.x / 2 + 0.015), y: KIDS_HOUSE.floor + size.y / 2, z: BACK_HALL.z[1] - 0.15 },
+        size,
+        { x: 0, y: turns[index]!, z: 0 },
+        { label: `${label}, ${foot}`, loose: foot === "left" ? kind : `${kind}-right` },
+      );
     });
-  });
+  }
+  // The coats on their pegs, on the pantry's south face.
+  furniture("house-hall-coat-rail", "coat-rail", { x: 133.3, z: BACK_HALL.z[0] + COURSE_MODELS["coat-rail"].size.z / 2 }, 0, "Coats on their pegs", { foot: 0.95 });
 
   // The sunroom across the back of the house, glazed toward the yard: plant
   // shelves along the north side, a wicker chair, and the kid's workbench on
@@ -2771,16 +2844,16 @@ export function buildLongeronCrossingBlockout() {
   // the back doors, clear of them.
   const SUNROOM: Span = [BACK_HALL.x[1], KIDS_HOUSE.back[0]];
   box("house-sunroom-tiles", "clayTile", SUNROOM, up(0, 0.01), [inner.north, inner.south], { label: "Quarry-tiled floor", role: null });
-  table("house-plant-shelves", "Plant shelves", { x: 137.05, z: inner.north + 0.35 }, { x: 3.3, z: 0.6 }, 0.8, { x: 1.55, z: 0.22 });
-  for (let pot = 0; pot < 7; pot += 1) {
-    const x = 135.75 + pot * 0.45;
-    box(`house-plant-${pot + 1}`, "verge", [x - 0.13, x + 0.13], up(0.8, 1.1 + (pot % 3) * 0.08), [inner.north + 0.22, inner.north + 0.48], {
-      label: "Potted plant",
-      role: null,
-    });
-  }
+  // Each modelled over its solids, in the sun: the staging facing south
+  // with its potted herbs, the wicker chair turned to the doors, the
+  // workbench facing north, and the pots by the doors.
+  const PLANT_STAGING = { x: 137.05, z: inner.north + 0.35 };
+  furniture("house-plant-shelves-model", "plant-staging", PLANT_STAGING, 0, "Plant staging", { indoors: false });
+  table("house-plant-shelves", "Plant shelves", PLANT_STAGING, { x: 3.3, z: 0.6 }, 0.8, { x: 1.55, z: 0.22 }, KIDS_HOUSE.floor, true);
+  furniture("house-wicker-chair-model", "wicker-chair", { x: 136, z: 43.4 }, 30, "Wicker chair", { indoors: false });
   placed("house-wicker-chair", "timber", { x: 136, y: KIDS_HOUSE.floor + 0.225, z: 43.4 }, { x: 0.7, y: 0.45, z: 0.7 }, { x: 0, y: 30, z: 0 }, {
     label: "Wicker chair",
+    part: true,
   });
   placed(
     "house-wicker-chair-back",
@@ -2788,10 +2861,24 @@ export function buildLongeronCrossingBlockout() {
     { x: 136 - 0.3 * Math.sin(radians(30)), y: KIDS_HOUSE.floor + 0.65, z: 43.4 - 0.3 * Math.cos(radians(30)) },
     { x: 0.7, y: 0.4, z: THIN },
     { x: 0, y: 30, z: 0 },
-    { label: "Wicker chair" },
+    { label: "Wicker chair", part: true },
   );
-  table("house-workbench", "The kid's workbench", { x: 137.2, z: inner.south - 0.35 }, { x: 2.6, z: 0.6 }, 0.9, { x: 1.2, z: 0.22 });
-  box("house-workbench-kart", "steel", [136.9, 137.4], up(0.9, 1.08), [inner.south - 0.58, inner.south - 0.12], { label: "A kart in pieces on the workbench" });
+  const WORKBENCH = { x: 137.2, z: inner.south - 0.35 };
+  furniture("house-workbench-model", "workbench", WORKBENCH, 180, "The kid's workbench", { indoors: false });
+  table("house-workbench", "The kid's workbench", WORKBENCH, { x: 2.6, z: 0.6 }, 0.9, { x: 1.2, z: 0.22 }, KIDS_HOUSE.floor, true);
+  box("house-workbench-kart", "steel", [136.9, 137.4], up(0.9, 1.08), [inner.south - 0.58, inner.south - 0.12], {
+    label: "A kart in pieces on the workbench",
+    part: true,
+  });
+  // The kid's phone, stood on the workbench toward its west end, near its
+  // front edge, in the clear between the vise and the jar of screwdrivers
+  // and the rag (the workbench model's things, 0.75 m and 0.095 m from its
+  // middle in its own frame).
+  const PHONE_ON_BENCH = COURSE_MODELS.phone.size;
+  placed("house-workbench-phone", "kerb", vector(WORKBENCH.x - 0.75, KIDS_HOUSE.floor + 0.9 + PHONE_ON_BENCH.y / 2, WORKBENCH.z - 0.095), PHONE_ON_BENCH, vector(0, 0, 0), {
+    label: "The kid's phone on the workbench",
+    model: "phone",
+  });
   (
     [
       [138.4, BACK_DOORS.z[0] - 0.5 - 0.22, 0.22],
@@ -2807,8 +2894,15 @@ export function buildLongeronCrossingBlockout() {
       editable: true,
       id: `house-sunroom-pot-${pot + 1}`,
       label: "Potted plant",
+      part: true,
       transform: { position: vector(x, KIDS_HOUSE.floor + radius * 1.1, z), rotation: ZERO },
       visual: { material: "kerb", scale: vector(radius * 2, radius * 2.2, radius * 2), shape: "cylinder" },
+    });
+    // A lemon tree in the bigger pots, rosemary in the smaller, each
+    // turned its own way, drawn over its pot's post.
+    const lemon = pot % 2 === 0;
+    furniture(`house-sunroom-pot-${pot + 1}-model`, lemon ? "pot-lemon" : "pot-rosemary", { x, z }, [20, 135, 250, 65][pot]!, lemon ? "Lemon tree in a pot" : "Rosemary in a pot", {
+      indoors: false,
     });
   });
 
@@ -3005,13 +3099,15 @@ export function buildLongeronCrossingBlockout() {
   // two panes wide and three high, the cross bars shallower than the
   // upright.
   const LEAF = { bar: 0.02, frame: 0.05, depth: THIN, upright: 0.035, cross: 0.03, panes: 3 };
+  /** A pane of glass's thickness: about 6 mm. */
+  const PANE = 0.006;
   for (const [side, z] of [["north", [BACK_DOORS.z[0] - THIN, BACK_DOORS.z[0]]], ["south", [BACK_DOORS.z[1], BACK_DOORS.z[1] + THIN]]] as const) {
     const middle = (z[0] + z[1]) / 2;
     const x: Span = [KIDS_HOUSE.back[1], KIDS_HOUSE.back[1] + 0.9];
     const top = up(BACK_DOORS.head, BACK_DOORS.head)[0];
     const inside: Span = [x[0] + LEAF.frame, x[1] - LEAF.frame];
-    const leaf = (name: string, lx: Span, y: Span, depth: number, label: string) =>
-      box(`house-back-door-${side}-${name}`, "paint", lx, y, centred(middle, depth), { label, role: null });
+    const leaf = (name: string, lx: Span, y: Span, depth: number, label: string, finish: Finish = "paint") =>
+      box(`house-back-door-${side}-${name}`, finish, lx, y, centred(middle, depth), { label, role: null });
     leaf("hinge-stile", [x[0], inside[0]], [KIDS_HOUSE.floor, top], LEAF.depth, "Back door's frame");
     leaf("lock-stile", [inside[1], x[1]], [KIDS_HOUSE.floor, top], LEAF.depth, "Back door's frame");
     leaf("top-rail", inside, [top - LEAF.frame, top], LEAF.depth, "Back door's frame");
@@ -3022,7 +3118,20 @@ export function buildLongeronCrossingBlockout() {
       const y = glass[0] + ((glass[1] - glass[0]) * bar) / LEAF.panes;
       leaf(`bar-${bar}`, inside, centred(y, LEAF.bar), LEAF.cross, "Back door's glazing bar");
     }
+    // Its glass: one pane at the middle of the leaf's depth, its edges in
+    // the stiles, rail, and panel, the bars standing proud of it both sides.
+    leaf("glass", [inside[0] - 0.01, inside[1] + 0.01], [glass[0] - 0.01, glass[1] + 0.01], PANE, "Back door's glass", "glass");
   }
+  // The sunroom's glass: a pane in each glazed opening, at the middle of
+  // its bars' depth, so they stand proud of it on both faces, each pane's
+  // edges in the bars, sill, rail, or wall end that frame it, and no two
+  // overlapping. Its back wall either side of the doors and over them, its
+  // south side, and its roof, one pane a plane. Glass never collides.
+  glazed("glass-back-north", "glass", centred(backBars, PANE), [sillTop - 0.01, GLAZING.head + GLAZING.rail / 2], [inner.north - 0.01, doorPosts.north[0] + GLAZING.post / 2], "Glass");
+  glazed("glass-over-doors", "glass", centred(backBars, PANE), [GLAZING.transom + GLAZING.post / 2, GLAZING.head + GLAZING.rail / 2], [doorPosts.north[0] + GLAZING.post / 2, doorPosts.south[1] - GLAZING.post / 2], "Glass");
+  glazed("glass-back-south", "glass", centred(backBars, PANE), [sillTop - 0.01, GLAZING.head + GLAZING.rail / 2], [doorPosts.south[1] - GLAZING.post / 2, southBars], "Glass");
+  glazed("glass-south", "glass", [SHELL_BACK + THIN - 0.01, backBars], [sillTop - 0.01, GLAZING.head + GLAZING.rail / 2], centred(southBars, PANE), "Glass");
+  glazed("glass-roof", "glass", [SHELL_BACK + ROOF_TIMBER.ridge / 2, KIDS_HOUSE.back[1]], centred(roofY[0] + ROOF_TIMBER.depth / 2, PANE), [inner.north, southBars], "Glass");
 
   // Everything drawn wholly inside the rooms, up to the back hall's end, is
   // lit only from indoors; the sunroom, the sill, and the outside are not.

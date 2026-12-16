@@ -1,5 +1,6 @@
 import * as pc from "playcanvas";
 
+import { applyAdaptedEnvironmentAtlas } from "../render/scene-look";
 import {
   KIT_DIAL_SUN,
   KIT_FELT_LAP,
@@ -619,7 +620,7 @@ void getNormal() {
 // at grazing angles only to the specularity itself, so a dielectric's 4%
 // never grows. Glass does: toward its gloss squared as the view grazes it,
 // as the engine's own clear coat does. Re-verify on any engine upgrade.
-const WINDOW_FRESNEL = `
+export const GLASS_FRESNEL = `
 float pow5(float x) {
     float x2 = x * x;
     return x2 * x2 * x;
@@ -640,18 +641,10 @@ void getGlossiness() {
 }
 `;
 
-/**
- * The kit's three materials, and the plain one its shadow stand-in casts
- * with. They sample the scans once `useScans` gives them; until then (or
- * for any scan that fails) a flat grey stands in. The caller destroys them.
- */
-export function createCourseKitMaterials(
-  device: pc.GraphicsDevice,
-) {
-  // A flat stand-in for each scan: its mean colour (a quarter, as packed)
-  // and a level surface at its mean roughness.
-  // Albedo is sRGB, as the scans are; the surface (normal and roughness)
-  // stays linear.
+// A flat stand-in for each scan: its mean colour (a quarter, as packed) and
+// a level surface at its mean roughness. Albedo is sRGB, as the scans are;
+// the surface (normal and roughness) stays linear.
+function createFlatScans(device: pc.GraphicsDevice) {
   const flat = (name: string, format: number, r: number, g: number, b: number) =>
     new pc.Texture(device, {
       name,
@@ -661,11 +654,20 @@ export function createCourseKitMaterials(
       levels: [new Uint8Array([r, g, b, 255])],
       mipmaps: false,
     });
-  const flatAlbedo = flat("course-kit-flat-albedo", pc.PIXELFORMAT_SRGBA8, 137, 137, 137);
-  const flatSurface = flat("course-kit-flat-surface", pc.PIXELFORMAT_RGBA8, 128, 128, 190);
+  return {
+    albedo: flat("course-kit-flat-albedo", pc.PIXELFORMAT_SRGBA8, 137, 137, 137),
+    surface: flat("course-kit-flat-surface", pc.PIXELFORMAT_RGBA8, 128, 128, 190),
+  };
+}
 
+/**
+ * The kit's mineral finishes (stucco, tar, concrete, timber, cloth, the
+ * dial), with a way to bind the scans they sample; until then, and for any
+ * scan that fails, the flat stand-ins.
+ */
+function createMineralMaterial(flats: ReturnType<typeof createFlatScans>, name: string) {
   const mineral = new pc.StandardMaterial();
-  mineral.name = "course-kit-mineral";
+  mineral.name = name;
   mineral.diffuseVertexColor = true;
   mineral.aoVertexColor = true;
   mineral.aoVertexColorChannel = "a";
@@ -674,7 +676,7 @@ export function createCourseKitMaterials(
   mineral.gloss = 0.15;
   (mineral as pc.StandardMaterial & { forceUv1: boolean }).forceUv1 = true;
   // The normal map's UVs give the shader UV0 and a tangent frame from them.
-  mineral.normalMap = flatSurface;
+  mineral.normalMap = flats.surface;
   mineral.shaderChunks.version = "2.20";
   mineral.shaderChunks.glsl.set("diffusePS", MINERAL_ALBEDO);
   mineral.shaderChunks.glsl.set("normalMapPS", MINERAL_NORMAL);
@@ -685,20 +687,24 @@ export function createCourseKitMaterials(
   mineral.setParameter("kitScanRoughness", [PLASTER.roughness, GRIT.roughness, CONCRETE.roughness, WOOD.roughness]);
   mineral.setParameter("kitTar", KIT_TAR);
   const bindScans = (scans: Partial<CourseKitScans> | null) => {
-    mineral.setParameter("kitPlasterAlbedo", scans?.plaster?.albedo ?? flatAlbedo);
-    mineral.setParameter("kitPlasterSurface", scans?.plaster?.surface ?? flatSurface);
-    mineral.setParameter("kitGritAlbedo", scans?.asphalt?.albedo ?? flatAlbedo);
-    mineral.setParameter("kitGritSurface", scans?.asphalt?.surface ?? flatSurface);
-    mineral.setParameter("kitConcreteAlbedo", scans?.smoothConcrete?.albedo ?? flatAlbedo);
-    mineral.setParameter("kitConcreteSurface", scans?.smoothConcrete?.surface ?? flatSurface);
-    mineral.setParameter("kitWoodAlbedo", scans?.wood?.albedo ?? flatAlbedo);
-    mineral.setParameter("kitWoodSurface", scans?.wood?.surface ?? flatSurface);
+    mineral.setParameter("kitPlasterAlbedo", scans?.plaster?.albedo ?? flats.albedo);
+    mineral.setParameter("kitPlasterSurface", scans?.plaster?.surface ?? flats.surface);
+    mineral.setParameter("kitGritAlbedo", scans?.asphalt?.albedo ?? flats.albedo);
+    mineral.setParameter("kitGritSurface", scans?.asphalt?.surface ?? flats.surface);
+    mineral.setParameter("kitConcreteAlbedo", scans?.smoothConcrete?.albedo ?? flats.albedo);
+    mineral.setParameter("kitConcreteSurface", scans?.smoothConcrete?.surface ?? flats.surface);
+    mineral.setParameter("kitWoodAlbedo", scans?.wood?.albedo ?? flats.albedo);
+    mineral.setParameter("kitWoodSurface", scans?.wood?.surface ?? flats.surface);
   };
   bindScans(null);
   mineral.update();
+  return { bindScans, mineral };
+}
 
+/** The kit's coated parts: each vertex's colour, its alpha the finish's gloss. */
+function createCoatMaterial(name: string) {
   const coat = new pc.StandardMaterial();
-  coat.name = "course-kit-coat";
+  coat.name = name;
   coat.diffuseVertexColor = true;
   coat.useMetalness = true;
   coat.metalness = 0;
@@ -708,6 +714,20 @@ export function createCourseKitMaterials(
   coat.shaderChunks.glsl.set("glossPS", COAT_GLOSS);
   coat.shaderChunks.glsl.set("metalnessPS", COAT_METALNESS);
   coat.update();
+  return coat;
+}
+
+/**
+ * The kit's three materials, and the plain one its shadow stand-in casts
+ * with. They sample the scans once `useScans` gives them; until then (or
+ * for any scan that fails) a flat grey stands in. The caller destroys them.
+ */
+export function createCourseKitMaterials(
+  device: pc.GraphicsDevice,
+) {
+  const flats = createFlatScans(device);
+  const { bindScans, mineral } = createMineralMaterial(flats, "course-kit-mineral");
+  const coat = createCoatMaterial("course-kit-coat");
 
   const window = new pc.StandardMaterial();
   window.name = "course-kit-window";
@@ -716,12 +736,12 @@ export function createCourseKitMaterials(
   window.metalness = 0;
   window.gloss = 0.96;
   (window as pc.StandardMaterial & { forceUv1: boolean }).forceUv1 = true;
-  window.normalMap = flatSurface;
+  window.normalMap = flats.surface;
   window.shaderChunks.version = "2.20";
   window.shaderChunks.glsl.set("diffusePS", WINDOW_ALBEDO);
   window.shaderChunks.glsl.set("normalMapPS", WINDOW_NORMAL);
   window.shaderChunks.glsl.set("glossPS", WINDOW_GLOSS);
-  window.shaderChunks.glsl.set("fresnelSchlickPS", WINDOW_FRESNEL);
+  window.shaderChunks.glsl.set("fresnelSchlickPS", GLASS_FRESNEL);
   window.setParameter("kitBars", KIT_STEEL);
   window.update();
 
@@ -742,10 +762,46 @@ export function createCourseKitMaterials(
     },
     destroy() {
       [coat, mineral, shadow, window].forEach((material) => material.destroy());
-      flatAlbedo.destroy();
-      flatSurface.destroy();
+      flats.albedo.destroy();
+      flats.surface.destroy();
     },
   };
 }
 
 export type CourseKitMaterials = ReturnType<typeof createCourseKitMaterials>;
+
+/**
+ * Indoor copies of the kit's mineral and coat, for models standing in a
+ * house's rooms: lit by the interior's environment (`atlas`, stored as the
+ * habitat's is, brightened by the race's `adaptation`) and, through their
+ * mesh instances' indoor mask, only by lights that reach indoors (its
+ * household lamps), never the sun. A model's baked shading (the mineral's
+ * vertex alpha, the coat's darkened colour) still multiplies the room's
+ * ambient light, as outdoors it does the sky's. The caller destroys them.
+ */
+export function createCourseKitIndoorMaterials(
+  device: pc.GraphicsDevice,
+  { adaptation, atlas }: { adaptation: number; atlas: pc.Texture },
+) {
+  const flats = createFlatScans(device);
+  const { bindScans, mineral } = createMineralMaterial(flats, "course-kit-mineral-indoors");
+  const coat = createCoatMaterial("course-kit-coat-indoors");
+  applyAdaptedEnvironmentAtlas(mineral, atlas, adaptation);
+  applyAdaptedEnvironmentAtlas(coat, atlas, adaptation);
+  return {
+    coat,
+    mineral,
+    /** Switches the mineral finishes to the scans given; the rest stay flat. */
+    useScans(scans: Partial<CourseKitScans>) {
+      bindScans(scans);
+      mineral.update();
+    },
+    destroy() {
+      [coat, mineral].forEach((material) => material.destroy());
+      flats.albedo.destroy();
+      flats.surface.destroy();
+    },
+  };
+}
+
+export type CourseKitIndoorMaterials = ReturnType<typeof createCourseKitIndoorMaterials>;

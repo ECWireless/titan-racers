@@ -1,10 +1,11 @@
 import type { CourseObject } from "./course-document";
 import { COURSE_MODELS, type CourseModel } from "./course-models";
+import { conjugate, rotate, type Quaternion, type Vec3 } from "./course-pose";
 
 /**
  * The loose and door types drawn as a modelled object (course-models.ts) in
- * place of their box. Each is drawn wholly in the kit's coat, which is lit
- * outdoors.
+ * place of their box. Each is drawn wholly in the kit's coat: outdoors, the
+ * coat the sun lights; indoors, its indoor copy, which the room's light does.
  */
 export const COURSE_MOVING_MODELS: Readonly<Record<string, CourseModel>> = {
   "door.wicket-gate": "wicket-gate",
@@ -15,34 +16,159 @@ export const COURSE_MOVING_MODELS: Readonly<Record<string, CourseModel>> = {
   "loose.plates-2": "crock-plates-2",
   "loose.plates-3": "crock-plates-3",
   "loose.skittle": "skittle",
+  "loose.chair": "kitchen-chair",
+  "loose.shoe": "shoe",
+  "loose.shoe-right": "shoe",
+  "loose.boot": "boot",
+  "loose.boot-right": "boot",
+  "loose.clog": "clog",
+  "loose.clog-right": "clog",
+  "loose.walking-boot": "walking-boot",
+  "loose.walking-boot-right": "walking-boot",
+  "loose.toy-box": "toy-box",
 };
 
 /**
- * The model a loose thing or a door's leaf is drawn as: its type's, if it
- * stands outdoors and its box is that model's size, within a millimeter.
- * Null for any other, which is drawn as its box.
+ * The loose types drawn as their model's mirror image: each kind of
+ * footwear's right foot, its model being the left.
  */
-export function getCourseMovingModel({
-  door,
-  indoors,
-  loose,
-  visual,
-}: Pick<CourseObject, "door" | "indoors" | "loose" | "visual">): CourseModel | null {
+const COURSE_MIRRORED_LOOSE_TYPES: ReadonlySet<string> = new Set([
+  "loose.shoe-right",
+  "loose.boot-right",
+  "loose.clog-right",
+  "loose.walking-boot-right",
+]);
+
+type Placed = Pick<CourseObject, "transform" | "visual">;
+type MovingThing = Pick<CourseObject, "door" | "indoors" | "loose" | "visual"> & { transform?: CourseObject["transform"] };
+
+/**
+ * Where a loose thing's or a door leaf's model is drawn: the model, and the
+ * middle of what it draws in the thing's own frame, in meters from its box's
+ * middle. A thing with nothing attached to it is drawn at its box's middle.
+ */
+export type CourseMovingModelPlacement = { model: CourseModel; center: Vec3 };
+
+// A course turns objects by their Euler angles in degrees, X then Y then Z
+// as PlayCanvas composes them (course-document.ts, quaternionFromEulerAngles).
+function turnOf({ x, y, z }: Vec3): Quaternion {
+  const half = Math.PI / 360;
+  const [sx, cx, sy, cy, sz, cz] = [Math.sin(x * half), Math.cos(x * half), Math.sin(y * half), Math.cos(y * half), Math.sin(z * half), Math.cos(z * half)];
+  return {
+    w: cx * cy * cz + sx * sy * sz,
+    x: sx * cy * cz - cx * sy * sz,
+    y: cx * sy * cz + sx * cy * sz,
+    z: cx * cy * sz - sx * sy * cz,
+  };
+}
+
+/**
+ * The bounds of a thing together with everything attached to it, in the
+ * thing's own frame, about its box's middle: each attached box's corners
+ * brought into that frame. Null if any is not a box.
+ */
+export function getCourseMovingBounds(thing: Placed, attached: readonly Placed[]) {
+  if (thing.visual.shape !== "box") return null;
+  const home = conjugate(turnOf(thing.transform.rotation));
+  const origin = thing.transform.position;
+  const low = { x: -thing.visual.scale.x / 2, y: -thing.visual.scale.y / 2, z: -thing.visual.scale.z / 2 };
+  const high = { x: -low.x, y: -low.y, z: -low.z };
+  for (const part of attached) {
+    if (part.visual.shape !== "box") return null;
+    const turn = turnOf(part.transform.rotation);
+    const { scale } = part.visual;
+    for (const sx of [-1, 1]) {
+      for (const sy of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          const corner = rotate(turn, { x: (sx * scale.x) / 2, y: (sy * scale.y) / 2, z: (sz * scale.z) / 2 });
+          const local = rotate(home, {
+            x: corner.x + part.transform.position.x - origin.x,
+            y: corner.y + part.transform.position.y - origin.y,
+            z: corner.z + part.transform.position.z - origin.z,
+          });
+          for (const axis of ["x", "y", "z"] as const) {
+            low[axis] = Math.min(low[axis], local[axis]);
+            high[axis] = Math.max(high[axis], local[axis]);
+          }
+        }
+      }
+    }
+  }
+  return { low, high };
+}
+
+/**
+ * Where a loose thing or a door's leaf is drawn as its type's model, indoors
+ * or out: when the bounds of its box and of every box attached to it (a
+ * chair's back and legs on its seat), in its own frame, are that model's
+ * size, within a millimeter. The model stands at those bounds' middle, turned
+ * with the thing. Null for any other, which is drawn as its boxes.
+ */
+export function getCourseMovingModelPlacement(
+  thing: MovingThing,
+  attached: readonly Placed[] = [],
+): CourseMovingModelPlacement | null {
+  const { door, loose, visual } = thing;
   const type = (loose ?? door?.type)?.id;
   const model = type !== undefined && Object.hasOwn(COURSE_MOVING_MODELS, type) ? COURSE_MOVING_MODELS[type] : undefined;
-  if (!model || indoors || visual.shape !== "box") return null;
+  if (!model || visual.shape !== "box") return null;
   const { size } = COURSE_MODELS[model];
-  return (["x", "y", "z"] as const).every((axis) => Math.abs(visual.scale[axis] - size[axis]) <= 1e-3) ? model : null;
+  const fits = (extent: Vec3) => (["x", "y", "z"] as const).every((axis) => Math.abs(extent[axis] - size[axis]) <= 1e-3);
+  if (attached.length === 0) return fits(visual.scale) ? { model, center: { x: 0, y: 0, z: 0 } } : null;
+  if (!thing.transform) return null;
+  const bounds = getCourseMovingBounds(thing as Placed, attached);
+  if (!bounds) return null;
+  const { low, high } = bounds;
+  if (!fits({ x: high.x - low.x, y: high.y - low.y, z: high.z - low.z })) return null;
+  return { model, center: { x: (low.x + high.x) / 2, y: (low.y + high.y) / 2, z: (low.z + high.z) / 2 } };
+}
+
+/** The model a loose thing or a door's leaf is drawn as (getCourseMovingModelPlacement), or null. */
+export function getCourseMovingModel(thing: MovingThing, attached: readonly Placed[] = []): CourseModel | null {
+  return getCourseMovingModelPlacement(thing, attached)?.model ?? null;
+}
+
+/** Each object's attached parts, by the ID of the object they are attached to. */
+export function getCourseAttachedParts<Part extends { attachedTo?: string }>(objects: readonly Part[]) {
+  const attached = new Map<string, Part[]>();
+  for (const object of objects) {
+    if (object.attachedTo === undefined) continue;
+    const parts = attached.get(object.attachedTo);
+    if (parts) parts.push(object);
+    else attached.set(object.attachedTo, [object]);
+  }
+  return attached;
+}
+
+/**
+ * Each loose thing and door leaf of a course drawn as a model, by ID, with
+ * where it is drawn (getCourseMovingModelPlacement), and the IDs of the
+ * parts attached to those drawn so, which the model draws in their place.
+ */
+export function getCourseMovingModels(objects: readonly CourseObject[]) {
+  const attached = getCourseAttachedParts(objects);
+  const placements = new Map<string, CourseMovingModelPlacement>();
+  const drawnByModel = new Set<string>();
+  for (const object of objects) {
+    if (!object.loose && !object.door) continue;
+    const parts = attached.get(object.id) ?? [];
+    const placement = getCourseMovingModelPlacement(object, parts);
+    if (!placement) continue;
+    placements.set(object.id, placement);
+    for (const part of parts) drawnByModel.add(part.id);
+  }
+  return { drawnByModel, placements };
 }
 
 /**
  * Whether a moving thing is drawn as its model's mirror image. A door's
  * model is modelled hung on its right (its +x edge), so a door hung on its
  * left is that leaf seen in a mirror: hinges, latch, and brace all change
- * sides together.
+ * sides together. Footwear is modelled as the left foot, so a right foot's
+ * type (COURSE_MIRRORED_LOOSE_TYPES) is its mirror image.
  */
-export function isCourseMovingModelMirrored({ door }: Pick<CourseObject, "door">) {
-  return door?.hinge === "left";
+export function isCourseMovingModelMirrored({ door, loose }: Pick<CourseObject, "door" | "loose">) {
+  return door?.hinge === "left" || (loose !== undefined && COURSE_MIRRORED_LOOSE_TYPES.has(loose.id));
 }
 
 /** A mesh mirrored across its x = 0 plane, its triangles rewound to face outward still. */
@@ -53,4 +179,10 @@ export function mirrorCourseModelMesh<Mesh extends { indices: number[]; normals:
     [indices[index + 1], indices[index + 2]] = [indices[index + 2]!, indices[index + 1]!];
   }
   return { ...mesh, indices, normals: flip(mesh.normals), positions: flip(mesh.positions) };
+}
+
+/** A mesh moved by an offset, in its own frame. */
+export function offsetCourseModelMesh<Mesh extends { positions: number[] }>(mesh: Mesh, { x, y, z }: Vec3): Mesh {
+  if (x === 0 && y === 0 && z === 0) return mesh;
+  return { ...mesh, positions: mesh.positions.map((value, index) => value + [x, y, z][index % 3]!) };
 }

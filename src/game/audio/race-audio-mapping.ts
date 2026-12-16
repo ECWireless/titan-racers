@@ -184,6 +184,8 @@ const IMPACT_MATERIALS: Readonly<Record<string, ImpactMaterial>> = {
   // A floor's quarry tiles and a wall's plaster are as hard as concrete.
   clayTile: "concrete",
   earth: "soft",
+  // Glass never collides; were it struck, it would ring hard and brittle.
+  glass: "ceramic",
   gravel: "soft",
   ground: "soft",
   hedge: "soft",
@@ -247,7 +249,8 @@ export const BUILDING_KIT_IMPACT_MATERIALS: Record<CourseBuildingKit, ImpactMate
  * head's or rooflight's walling as a workshop's, a pile of soil sacks packed
  * hard as a block, crockery's stoneware, the timber of a juice press, a
  * stack of lugs, a potting bench, or a skittle, or a flower border's edging
- * stones. A model that is not solid is never hit: a frame's parts sound as
+ * stones, a toy box's or a kitchen chair's wood, a clog's carved sole, a shoe's or a boot's
+ * rubber and canvas. A model that is not solid is never hit: a frame's parts sound as
  * the boxes they are.
  */
 const MODEL_IMPACT_MATERIALS: Record<SolidCourseModel, ImpactMaterial> = {
@@ -295,6 +298,13 @@ const MODEL_IMPACT_MATERIALS: Record<SolidCourseModel, ImpactMaterial> = {
   skittle: "wood",
   "flower-border-a": "concrete",
   "flower-border-b": "concrete",
+  "toy-box": "wood",
+  "kitchen-chair": "wood",
+  shoe: "soft",
+  boot: "soft",
+  // A clog's carved sole knocks; a walking boot is leather and rubber.
+  clog: "wood",
+  "walking-boot": "soft",
 };
 
 /**

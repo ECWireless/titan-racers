@@ -36,8 +36,13 @@ import {
   getCourseKit,
 } from "./course-kits";
 import { getCourseModelMesh } from "./course-model-meshes";
-import type { CourseModel } from "./course-models";
-import { getCourseMovingModel, isCourseMovingModelMirrored, mirrorCourseModelMesh } from "./course-moving-models";
+import {
+  type CourseMovingModelPlacement,
+  getCourseMovingModels,
+  isCourseMovingModelMirrored,
+  mirrorCourseModelMesh,
+  offsetCourseModelMesh,
+} from "./course-moving-models";
 import { createCourseSignGeometry, type CourseSignGlyphs } from "./course-sign";
 import {
   createCoursePosterGeometry,
@@ -133,10 +138,11 @@ type BuildRoughCourseOptions = {
   indoorMaterials?: RoughCourseMaterials | null;
   materials: RoughCourseMaterials;
   /**
-   * The kit's coat, which modelled moving things (crockery, a gate's leaf)
-   * are drawn in. Without it, each draws as its plain box.
+   * The kit's coat, which modelled moving things (crockery, a gate's leaf, a
+   * chair) are drawn in: outdoors, or, for one indoors, its indoor copy.
+   * Without it, each draws as its plain boxes.
    */
-  movingCoat?: () => pc.StandardMaterial;
+  movingCoat?: (indoors: boolean) => pc.StandardMaterial;
   /** Without them, a poster draws as its plain box. */
   posters?: CoursePosterFinishes;
   /** Without them, a sign draws as its plain box. */
@@ -221,6 +227,8 @@ export function buildRoughCourse(
   const objects = selectCourseObjectsForBuild(document, includeCollisionFixtures);
   const surfaceResolver = new CourseSurfaceResolver(objects);
   const village = document.enclosure.clearing?.setting === "village";
+  // Moving things drawn as models, and the parts those models draw too.
+  const movingModels = movingCoat ? getCourseMovingModels(objects) : null;
 
   try {
     objects.forEach(
@@ -232,7 +240,7 @@ export function buildRoughCourse(
         const printed = object.poster !== undefined && posters !== undefined;
         const flags = drawsCourseFlags(object, village);
         const topOnly = drawsCourseTopFaceOnly(object) || drawsCourseGroundTopOnly(object, village);
-        const movingModel = movingCoat ? getCourseMovingModel(object) : null;
+        const movingModel = movingModels?.placements.get(object.id) ?? null;
         const generated = movingModel
           ? createCourseMovingMesh(app.graphicsDevice, movingModel, isCourseMovingModelMirrored(object))
           : flags
@@ -243,7 +251,7 @@ export function buildRoughCourse(
           entity = createEntity(
             projection,
             movingModel
-              ? movingCoat!()
+              ? movingCoat!(Boolean(object.indoors))
               : printed
               ? posters.material(object.poster!, indoors)
               : lettered
@@ -293,9 +301,16 @@ export function buildRoughCourse(
         // A building of the kit draws with them too, but keeps its box's
         // collision: only its box's visual goes. So does a modelled object,
         // and a part, which a kit piece or modelled object draws whole.
-        if (isDrawnByCourseKit(object) || object.part) {
+        // So does a part attached to a loose thing drawn as its model, which
+        // draws it whole (a chair's back and legs).
+        if (isDrawnByCourseKit(object) || object.part || movingModels?.drawnByModel.has(object.id)) {
           const visual = entity.render ?? entity.model;
           if (visual) visual.enabled = false;
+        }
+        // A pane of glass casts no shadow.
+        if (object.visual.material === "glass") {
+          const visual = entity.render ?? entity.model;
+          if (visual) visual.castShadows = false;
         }
         courseEntities.set(object.id, entity);
 
@@ -535,16 +550,22 @@ function createCourseObjectMesh(
 }
 
 /**
- * A modelled moving thing's mesh, in meters about its box's center. It is
+ * A modelled moving thing's mesh, in meters about its box's center, its
+ * model standing at its placement's center (a chair's, over its seat). It is
  * built to size because the moving batch that draws loose things turns their
  * normals by their entities' matrices as they are, which a squashed one
  * would bend. It casts its own shadow, since the kit's shadow stand-in is
- * fixed in place. `mirrored` draws its mirror image (a door hung on its
- * left).
+ * fixed in place (indoors, keepCourseVisualIndoors stops it). `mirrored`
+ * draws its mirror image (a door hung on its left, a right foot).
  */
-function createCourseMovingMesh(device: pc.GraphicsDevice, model: CourseModel, mirrored = false): CourseObjectMesh {
+function createCourseMovingMesh(
+  device: pc.GraphicsDevice,
+  { center, model }: CourseMovingModelPlacement,
+  mirrored = false,
+): CourseObjectMesh {
   const { coat } = getCourseModelMesh(model).meshes;
-  return { castShadows: true, mesh: createKitMesh(device, mirrored ? mirrorCourseModelMesh(coat) : coat), toSize: true };
+  const mesh = offsetCourseModelMesh(mirrored ? mirrorCourseModelMesh(coat) : coat, center);
+  return { castShadows: true, mesh: createKitMesh(device, mesh), toSize: true };
 }
 
 // A unit box's faces: each outward normal, then two edges whose cross

@@ -104,7 +104,7 @@ import {
   addCourseClearing,
   buildRoughCourse,
 } from "@/game/course/build-rough-course";
-import { getCourseMovingModel } from "@/game/course/course-moving-models";
+import { getCourseMovingModels } from "@/game/course/course-moving-models";
 import { addCourseStaticShadow } from "@/game/course/course-static-shadow";
 import {
   createCourseInteriorAtlas,
@@ -119,7 +119,12 @@ import {
   getCourseWaterVolumes,
   isUnderCourseWater,
 } from "@/game/course/course-water";
-import { loadCourseModelMeshes, needsCourseModelMeshes } from "@/game/course/course-model-meshes";
+import { joinCourseBatchGroup } from "@/game/course/course-batch-groups";
+import {
+  drawsCourseIndoorModels,
+  loadCourseModelMeshes,
+  needsCourseModelMeshes,
+} from "@/game/course/course-model-meshes";
 import { loadCourseKitImages, loadCourseSurfaceImages } from "@/game/course/course-surface-textures";
 import { getCourseClearingLane } from "@/game/course/course-clearing";
 import { addCourseOrchard, loadCourseOrchardImages } from "@/game/course/course-orchard-scene";
@@ -1199,6 +1204,12 @@ export function SoloTimeTrialCanvas({
           : undefined,
       );
       runtime.addCleanup(() => courseSurfaces.destroy());
+      // A model standing indoors (a laid table's crockery, a kitchen chair)
+      // draws in the kit's indoor finishes, in the room's light; only a
+      // course with one makes them.
+      const indoorKit = drawsCourseIndoorModels(COURSE_DOCUMENT)
+        ? courseSurfaces.indoorKitMaterials()
+        : null;
       if (courseSurfaceImages) courseSurfaces.useScans(courseSurfaceImages);
       if (kitImages) courseSurfaces.useKitScans(kitImages);
       const courseWater = getCourseWaterVolumes(COURSE_DOCUMENT);
@@ -1259,7 +1270,8 @@ export function SoloTimeTrialCanvas({
       } = buildRoughCourse(app, {
         indoorMaterials: courseSurfaces.indoorMaterials,
         materials: courseSurfaces.materials,
-        movingCoat: () => courseSurfaces.kitMaterials().coat,
+        movingCoat: (indoors) =>
+          (indoors ? indoorKit?.coat : undefined) ?? courseSurfaces.kitMaterials().coat,
         posters: courseSurfaces.posters,
         signs: courseSurfaces.signs,
         topFaces: courseSurfaces.topFaces,
@@ -1306,6 +1318,7 @@ export function SoloTimeTrialCanvas({
       const parkLater = countdownHeldRef.current;
       const trees = addCourseTrees(app, COURSE_DOCUMENT, {
         colliders: true,
+        indoorKit,
         kit: drawsKit ? courseSurfaces.kitMaterials() : undefined,
         materials: treeMaterials,
         parkLater,
@@ -1325,18 +1338,17 @@ export function SoloTimeTrialCanvas({
         if (obstacleEntities.has(id as CourseTestObstacleId)) return;
         if (courseDoors?.movingIds.has(id)) return;
         if (courseLoose?.movingIds.has(id)) return;
-        entity.forEach((node) => {
-          const visual = (node as pc.Entity).render ?? (node as pc.Entity).model;
-          // A kit building's box keeps only its collision.
-          if (visual?.enabled) visual.batchGroupId = courseBatch.id;
-        });
+        // A kit building's box keeps only its collision.
+        joinCourseBatchGroup(entity, courseBatch.id);
       });
       // Loose things draw in one moving batch per finish, as the kart does,
       // rather than one draw each. A gate drawn as its model wears the same
-      // coat, so its leaf draws with them.
+      // coat, so its leaf draws with them. Which leaves are drawn as models
+      // is decided as buildRoughCourse decides it, attached parts and all.
+      const { placements: movingPlacements } = getCourseMovingModels(COURSE_DOCUMENT.objects);
       const modelledLeaves = COURSE_DOCUMENT.objects.flatMap((object) => {
         const leaf =
-          object.door && courseDoors?.movingIds.has(object.id) && getCourseMovingModel(object)
+          object.door && courseDoors?.movingIds.has(object.id) && movingPlacements.has(object.id)
             ? courseEntities.get(object.id)
             : undefined;
         return leaf ? [leaf] : [];
@@ -1345,12 +1357,9 @@ export function SoloTimeTrialCanvas({
         courseLoose || modelledLeaves.length > 0
           ? app.batcher.addGroup("course-loose", true, Number.POSITIVE_INFINITY)
           : null;
-      [...(courseLoose?.roots ?? []), ...modelledLeaves].forEach((root) =>
-        root.forEach((node) => {
-          const visual = (node as pc.Entity).render ?? (node as pc.Entity).model;
-          if (visual) visual.batchGroupId = looseBatch!.id;
-        }),
-      );
+      // A chair drawn as its model leaves its back's and legs' boxes out:
+      // the batcher would draw them, hidden or not.
+      [...(courseLoose?.roots ?? []), ...modelledLeaves].forEach((root) => joinCourseBatchGroup(root, looseBatch!.id));
       // The habitat floor around the course, in its clearing, and its
       // fence; the ground and posts batch with the course's finishes.
       // A village's clearing is an orchard: its grass, lane, and gate are
@@ -1385,14 +1394,17 @@ export function SoloTimeTrialCanvas({
       // then, a frame's worth at a time, and not all at once on the first
       // frame or when the kart first sees it: the course's indoor batches,
       // lit only by its own lamps and atlas (their lamps' lenses among
-      // them); the house's own finishes in daylight; and the loose things,
-      // a batch a finish. PlayCanvas 2.20 builds each frame's batches in
-      // `render` after `prerender` and before culling, which the scene's
-      // `precull` begins, so they are taken as built; an unculled caster
-      // casts too.
+      // them); the house's own finishes in daylight, its glass among them;
+      // and the loose things, a batch a finish (those indoors in the kit's
+      // indoor coat). The kit's own draws, its indoor ones too, are left to
+      // the kit's first frame, which draws them all (course-trees.ts), so
+      // each has one owner. PlayCanvas 2.20 builds
+      // each frame's batches in `render` after `prerender` and before
+      // culling, which the scene's `precull` begins, so they are taken as
+      // built; an unculled caster casts too.
       if (COURSE_DOCUMENT.objects.some((object) => object.indoors)) {
-        const { clayTile, paint, plaster } = courseSurfaces.materials;
-        const houseFinishes = new Set<pc.Material>([clayTile, paint, plaster]);
+        const { clayTile, glass, paint, plaster } = courseSurfaces.materials;
+        const houseFinishes = new Set<pc.Material>([clayTile, glass, paint, plaster]);
         const candidates = () => [
           ...getBatchMeshInstances(app, courseBatch.id).filter(
             (meshInstance) =>

@@ -17,7 +17,7 @@ import {
 } from "../src/game/course/course-document";
 import { getCourseLooseBodies } from "../src/game/course/course-loose-objects";
 import { getCourseModelMesh, loadCourseModelMeshes } from "../src/game/course/course-model-meshes";
-import { getCourseMovingModel } from "../src/game/course/course-moving-models";
+import { getCourseAttachedParts, getCourseMovingModel, getCourseMovingModels, isCourseMovingModelMirrored } from "../src/game/course/course-moving-models";
 import { drawsCourseFlags, drawsCourseGroundTopOnly, drawsCourseTopFaceOnly } from "../src/game/course/course-visual-policy";
 import { buildLongeronCrossingBlockout } from "../src/game/course/longeron-crossing-blockout";
 import { createRaceSessionConfig } from "../src/game/race/race-course";
@@ -110,9 +110,9 @@ test("recovers and starts on open pavement", () => {
   }
 });
 
-test("lets 63 things come loose, each one body however many parts it has", () => {
+test("lets 62 things come loose, each one body however many parts it has", () => {
   const bodies = getCourseLooseBodies(document);
-  expect(bodies).toHaveLength(63);
+  expect(bodies).toHaveLength(62);
   // The four chairs carry their backs and legs; nothing else has parts.
   expect(bodies.filter(({ members }) => members.length > 1).map(({ id }) => id)).toEqual(
     [1, 2, 3, 4].map((chair) => `house-chair-${chair}-seat`),
@@ -766,8 +766,9 @@ test("the pump stands over its column, its trough before it, and the terrace's t
     }
   }
   // The square's kit buildings' and models' triangles, of the course's.
+  const attached = getCourseAttachedParts(document.objects);
   const triangles = (objects: CourseObject[]) =>
-    objects.reduce((sum, object) => sum + estimateCourseObjectTriangles(object), 0);
+    objects.reduce((sum, object) => sum + estimateCourseObjectTriangles(object, attached.get(object.id)), 0);
   const square = triangles(document.objects.filter(({ id }: CourseObject) => id.startsWith("square-")));
   console.log(`the square's kit and models: ${square} triangles of the course's ${triangles(document.objects)} (limit ${COURSE_BUILDING_KIT_TRIANGLE_LIMIT})`);
 });
@@ -845,7 +846,8 @@ test("the scaffold, the kicker, the crate shop's store, and the board ramp stand
     expect(Math.min(...corners.map(({ z }) => z)), fitting.id).toBeGreaterThanOrEqual(47.9 + 1);
   }
   // The roofs' kit buildings' and models' triangles, of the course's.
-  const triangles = (objects: CourseObject[]) => objects.reduce((sum, object) => sum + estimateCourseObjectTriangles(object), 0);
+  const attached = getCourseAttachedParts(document.objects);
+  const triangles = (objects: CourseObject[]) => objects.reduce((sum, object) => sum + estimateCourseObjectTriangles(object, attached.get(object.id)), 0);
   const area = triangles(document.objects.filter(({ id }: CourseObject) => id.startsWith("roofs-") || id.startsWith("workshop-")));
   console.log(`the roofs' kit and models: ${area} triangles of the course's ${triangles(document.objects)} (limit ${COURSE_BUILDING_KIT_TRIANGLE_LIMIT})`);
 });
@@ -1508,3 +1510,301 @@ test("the sunroom's open back doors, and its back wall below the sill, are drawn
   // A hit on a door sounds as the painted wood it is.
   expect(["house-back-door-north", "house-back-door-south"].map((id) => byId(id).visual.material)).toEqual(["paint", "paint"]);
 });
+
+test("the house is quarry-tiled throughout, its sunroom glazed with panes that never collide, its kitchen table laid, and the kid's phone on the workbench", () => {
+  const extent = (object: CourseObject) => {
+    const points = corners(object);
+    return (["x", "y", "z"] as const).map((axis) => [Math.min(...points.map((p) => p[axis])), Math.max(...points.map((p) => p[axis]))] as [number, number]);
+  };
+  // The floor: quarry tiles, still driven on as the standard course, lit from indoors.
+  const floor = byId("house-floor");
+  expect([floor.visual.material, floor.indoors, floor.collision?.role, floor.collision?.surfaceMaterial.id]).toEqual([
+    "clayTile",
+    true,
+    "drivable-surface",
+    "surface.standard-course",
+  ]);
+  // The same tiles in daylight over it, in the sunroom and the back doorway; the stairs timber.
+  for (const id of ["house-sunroom-tiles", "house-sunroom-threshold"]) {
+    expect([byId(id).visual.material, byId(id).indoors, byId(id).collision], id).toEqual(["clayTile", undefined, null]);
+  }
+  expect(document.objects.filter(({ id }: CourseObject) => id.startsWith("house-stairs-")).every(({ visual }: CourseObject) => visual.material === "timber")).toBe(true);
+  // Seven panes: the back wall either side of the doors and over them, the south side, the roof, and each door leaf.
+  const panes = document.objects.filter(({ visual }: CourseObject) => visual.material === "glass");
+  expect(panes.map(({ id }: CourseObject) => id).sort()).toEqual(
+    [
+      "house-back-door-north-glass",
+      "house-back-door-south-glass",
+      "house-sunroom-glass-back-north",
+      "house-sunroom-glass-back-south",
+      "house-sunroom-glass-over-doors",
+      "house-sunroom-glass-roof",
+      "house-sunroom-glass-south",
+    ].sort(),
+  );
+  for (const pane of panes) {
+    expect([pane.collision, pane.indoors, pane.overhead, pane.part, pane.model], pane.id).toEqual([null, undefined, undefined, undefined, undefined]);
+    // Thin: 6 mm through.
+    expect(Math.min(...extent(pane).map(([lo, hi]) => hi - lo)), pane.id).toBeCloseTo(0.006, 6);
+  }
+  // No two panes overlap by more than the corner post they meet in.
+  panes.forEach((a: CourseObject, k: number) =>
+    panes.slice(k + 1).forEach((b: CourseObject) => {
+      const overlap = extent(a).map(([lo, hi], axis) => Math.min(hi, extent(b)[axis]![1]) - Math.max(lo, extent(b)[axis]![0]));
+      // Where two meet in a corner post, they cross along a line 3 mm square at most.
+      if (overlap.every((each) => each > 1e-6)) expect(overlap.sort((p, q) => p - q)[1], `${a.id} and ${b.id}`).toBeLessThan(0.0031);
+    }),
+  );
+  // The roof's pane at the middle of its rafters' depth.
+  const rafter = extent(byId("house-sunroom-rafter-1"))[1];
+  const roof = extent(byId("house-sunroom-glass-roof"))[1];
+  expect((roof[0] + roof[1]) / 2).toBeCloseTo((rafter[0] + rafter[1]) / 2, 6);
+
+  // The kitchen table laid: a teapot, three cups, the jug, and three plates, modelled, indoors, on its top, clear of its middle.
+  const top = byId("house-kitchen-table-top");
+  const [tx, ty, tz] = extent(top);
+  const crockery = document.objects.filter(({ id }: CourseObject) => id.startsWith("house-kitchen-table-crockery-"));
+  expect(crockery.map(({ model }: CourseObject) => model).sort()).toEqual(
+    ["crock-cup", "crock-cup", "crock-cup", "crock-jug", "crock-plates-3", "crock-teapot"].sort(),
+  );
+  for (const thing of crockery) {
+    const [x, y, z] = extent(thing);
+    expect([thing.indoors, thing.collision?.role], thing.id).toEqual([true, "solid-obstacle"]);
+    expect(y[0], thing.id).toBeCloseTo(ty[1], 6);
+    expect(y[0], thing.id).toBeCloseTo(0.15 + 0.75, 6);
+    expect(x[0] >= tx[0] && x[1] <= tx[1] && z[0] >= tz[0] && z[1] <= tz[1], thing.id).toBe(true);
+    // Its box clear of a 0.25 m circle at the table's middle.
+    const nearest = { x: Math.min(Math.max(128.4, x[0]), x[1]), z: Math.min(Math.max(45.7, z[0]), z[1]) };
+    expect(Math.hypot(nearest.x - 128.4, nearest.z - 45.7), thing.id).toBeGreaterThan(0.25);
+  }
+  crockery.forEach((a: CourseObject, k: number) =>
+    crockery.slice(k + 1).forEach((b: CourseObject) => {
+      const [ax, , az] = extent(a);
+      const [bx, , bz] = extent(b);
+      expect(ax[1] <= bx[0] || bx[1] <= ax[0] || az[1] <= bz[0] || bz[1] <= az[0], `${a.id} and ${b.id}`).toBe(true);
+    }),
+  );
+  // The phone on the workbench toward its west end, outdoors, clear of the kart on it.
+  const phone = byId("house-workbench-phone");
+  const bench = extent(byId("house-workbench-top"));
+  const kart = extent(byId("house-workbench-kart"));
+  const [px, py, pz] = extent(phone);
+  expect([phone.model, phone.indoors]).toEqual(["phone", undefined]);
+  expect(py[0]).toBeCloseTo(bench[1][1], 6);
+  expect(px[0] >= bench[0][0] && px[1] <= (bench[0][0] + bench[0][1]) / 2 && pz[0] >= bench[2][0] && pz[1] <= bench[2][1]).toBe(true);
+  expect(px[1]).toBeLessThan(kart[0][0]);
+
+  // Under the kit's raised triangle limit.
+  const attachedParts = getCourseAttachedParts(document.objects);
+  const triangles = document.objects.reduce((sum: number, object: CourseObject) => sum + estimateCourseObjectTriangles(object, attachedParts.get(object.id)), 0);
+  console.log(`the course's kit and models: ${triangles} triangles (limit ${COURSE_BUILDING_KIT_TRIANGLE_LIMIT})`);
+  expect(COURSE_BUILDING_KIT_TRIANGLE_LIMIT).toBe(250_000);
+  expect(triangles).toBeLessThanOrEqual(COURSE_BUILDING_KIT_TRIANGLE_LIMIT);
+});
+
+test("the house's furniture is modelled: each frame over its old boxes, which are its brief's solids in its own frame, and no old stand-in drawn", () => {
+  const FLOOR = 0.15;
+  const extent = (object: CourseObject) => {
+    const points = corners(object);
+    return (["x", "y", "z"] as const).map((axis) => [Math.min(...points.map((p) => p[axis])), Math.max(...points.map((p) => p[axis]))] as [number, number]);
+  };
+  type Span = [number, number];
+  type Solid = { x: Span; y: Span; z: Span } | { radius: number; height: number };
+  const leg = (x: number, z: number, height: number): Solid => ({ x: [x - 0.05, x + 0.05], y: [0, height], z: [z - 0.05, z + 0.05] });
+  const legs = (x: number, z: number, height: number) => [-1, 1].flatMap((sx) => [-1, 1].map((sz) => leg(sx * x, sz * z, height)));
+  // The solid boxes each modelled frame is drawn over: the parts the model
+  // stands for and the shapes a kart meets, in the model's own frame (x and
+  // z from its box's middle, y from its foot).
+  const FRAMES: Array<[frame: string, model: string, parts: string[], solids: Solid[]]> = [
+    ["house-sofa-model", "sofa", ["house-sofa", "house-sofa-back"], [
+      { x: [-1.2, 1.2], y: [0, 0.45], z: [-0.575, 0.575] },
+      { x: [-1.2, 1.2], y: [0.45, 0.85], z: [-0.575, -0.075] },
+    ]],
+    ["house-armchair-model", "armchair", ["house-armchair", "house-armchair-back"], [
+      { x: [-0.45, 0.45], y: [0, 0.45], z: [-0.45, 0.45] },
+      { x: [-0.45, 0.45], y: [0.45, 0.85], z: [-0.45, -0.15] },
+    ]],
+    ["house-bookcase-model", "bookcase", ["house-bookcase"], [{ x: [-0.9, 0.9], y: [0, 1.8], z: [-0.075, 0.225] }]],
+    ["house-coffee-table-model", "coffee-table", ["house-coffee-table-top", ...[1, 2, 3, 4].map((k) => `house-coffee-table-leg-${k}`)], [
+      { x: [-0.6, 0.6], y: [0.35, 0.45], z: [-0.3, 0.3] },
+      ...legs(0.5, 0.2, 0.35),
+    ]],
+    ["house-kitchen-table-model", "kitchen-table", ["house-kitchen-table-top", ...[1, 2, 3, 4].map((k) => `house-kitchen-table-leg-${k}`)], [
+      { x: [-0.45, 0.45], y: [0.65, 0.75], z: [-1.3, 1.3] },
+      ...legs(0.37, 1.25, 0.65),
+    ]],
+    ["house-counter-south-model", "kitchen-counter", ["house-counter-south"], [{ x: [-3.05, 3.05], y: [0, 0.9], z: [-0.4, 0.4] }]],
+    ["house-counter-north-model", "kitchen-dresser", ["house-counter-north"], [{ x: [-2, 2], y: [0, 0.9], z: [-0.34, 0.34] }]],
+    ["house-plant-shelves-model", "plant-staging", ["house-plant-shelves-top", ...[1, 2, 3, 4].map((k) => `house-plant-shelves-leg-${k}`)], [
+      { x: [-1.65, 1.65], y: [0.7, 0.8], z: [-0.3, 0.3] },
+      ...legs(1.55, 0.22, 0.7),
+    ]],
+    ["house-wicker-chair-model", "wicker-chair", ["house-wicker-chair", "house-wicker-chair-back"], [
+      { x: [-0.35, 0.35], y: [0, 0.45], z: [-0.35, 0.35] },
+      { x: [-0.35, 0.35], y: [0.45, 0.85], z: [-0.35, -0.25] },
+    ]],
+    ["house-workbench-model", "workbench", ["house-workbench-top", ...[1, 2, 3, 4].map((k) => `house-workbench-leg-${k}`), "house-workbench-kart"], [
+      { x: [-1.3, 1.3], y: [0.8, 0.9], z: [-0.3, 0.3] },
+      ...legs(1.2, 0.22, 0.8),
+      { x: [-0.2, 0.3], y: [0.9, 1.08], z: [-0.23, 0.23] },
+    ]],
+    // Each pot's post at the model's middle, of one of two sizes.
+    ["house-sunroom-pot-1-model", "pot-lemon", ["house-sunroom-pot-1"], [{ radius: 0.22, height: 0.484 }]],
+    ["house-sunroom-pot-2-model", "pot-rosemary", ["house-sunroom-pot-2"], [{ radius: 0.15, height: 0.33 }]],
+    ["house-sunroom-pot-3-model", "pot-lemon", ["house-sunroom-pot-3"], [{ radius: 0.2, height: 0.44 }]],
+    ["house-sunroom-pot-4-model", "pot-rosemary", ["house-sunroom-pot-4"], [{ radius: 0.14, height: 0.308 }]],
+  ];
+  const yaws = new Set<number>();
+  for (const [frameId, model, partIds, solids] of FRAMES) {
+    const frame = byId(frameId);
+    expect([frame.model, frame.collision], frameId).toEqual([model, null]);
+    // Standing on the floor.
+    expect(extent(frame)[1][0], frameId).toBeCloseTo(FLOOR, 6);
+    const remaining = [...solids];
+    for (const id of partIds) {
+      const part = byId(id);
+      expect([part.part, part.collision?.role], id).toEqual([true, "solid-obstacle"]);
+      const points = local(frame, part);
+      const box = (["x", "y", "z"] as const).map((axis) => [Math.min(...points.map((p) => p[axis])), Math.max(...points.map((p) => p[axis]))]);
+      box[1] = box[1]!.map((y) => y - FLOOR);
+      const match = remaining.findIndex((solid) =>
+        "radius" in solid
+          ? part.collision?.shape === "cylinder" &&
+            Math.abs(part.collision.radius - solid.radius) < 1e-3 &&
+            Math.abs(part.collision.height - solid.height) < 1e-3 &&
+            Math.abs(box[0]![0]! + box[0]![1]!) < 2e-3 &&
+            Math.abs(box[2]![0]! + box[2]![1]!) < 2e-3 &&
+            Math.abs(box[1]![0]!) < 1e-3
+          : (["x", "y", "z"] as const).every((axis, k) => Math.abs(box[k]![0]! - solid[axis][0]) < 1e-3 && Math.abs(box[k]![1]! - solid[axis][1]) < 1e-3),
+      );
+      expect(match, `${id} in ${frameId}: ${JSON.stringify(box)}`).toBeGreaterThanOrEqual(0);
+      remaining.splice(match, 1);
+    }
+    expect(remaining, frameId).toEqual([]);
+    if (model.startsWith("pot-")) yaws.add(frame.transform.rotation.y);
+  }
+  // The four pots each turned a different way.
+  expect(yaws.size).toBe(4);
+  // Each model inside the rooms is lit by their light; the sunroom's are not.
+  for (const object of document.objects) {
+    if (!object.model || !object.id.startsWith("house-")) continue;
+    const [x, , z] = extent(object);
+    if (x[1] < 120.2 || z[1] < 41.42 || z[0] > 49.5) continue; // in front of the house, or off its plot
+    expect(Boolean(object.indoors), object.id).toBe(x[0] >= 120.2 - 1e-6 && x[1] <= 135 + 1e-6);
+  }
+
+  // The props hung or laid where they belong.
+  const shelf = extent(byId("house-wall-shelf"));
+  const armchair = extent(byId("house-armchair"));
+  expect(byId("house-wall-shelf").model).toBe("wall-shelf");
+  expect(shelf[0][0]).toBeCloseTo(120.2, 6); // its back on the front wall's inside face
+  expect(shelf[1][0]).toBeCloseTo(FLOOR + 1, 6);
+  expect((shelf[2][0] + shelf[2][1]) / 2).toBeCloseTo((armchair[2][0] + armchair[2][1]) / 2, 6);
+  expect(shelf[2][1]).toBeLessThan(45.7 - 0.75); // north of the window
+  const rail = extent(byId("house-hall-coat-rail"));
+  expect(rail[1][0]).toBeCloseTo(FLOOR + 0.95, 6);
+  expect(rail[2][0]).toBeCloseTo(extent(byId("house-pantry"))[2][1], 6);
+  // Each door flat on its wall, its back the wall's face.
+  expect(extent(byId("house-pantry-door"))[0][1]).toBeCloseTo(extent(byId("house-pantry"))[0][0], 6);
+  expect(extent(byId("house-washroom-door"))[0][0]).toBeCloseTo(extent(byId("house-washroom"))[0][1], 6);
+  const bowl = byId("house-kitchen-table-fruit-bowl");
+  expect([bowl.model, bowl.collision, bowl.indoors]).toEqual(["fruit-bowl", null, true]);
+  expect(extent(bowl)[1][0]).toBeCloseTo(FLOOR + 0.75, 6);
+  expect([bowl.transform.position.x, bowl.transform.position.z]).toEqual([128.4, 45.7]);
+
+  // The old stand-ins: gone, or solid parts drawn by their models, or now models themselves.
+  for (const id of ["house-hall-pegs", ...[1, 2, 3, 4].map((k) => `house-hall-coat-${k}`), ...[1, 2, 3, 4, 5, 6, 7].map((k) => `house-plant-${k}`)]) {
+    expect(document.objects.some((object: CourseObject) => object.id === id), id).toBe(false);
+  }
+  for (const [id, model] of [
+    ["house-rug", "rug-living"],
+    ["house-wall-screen", "wall-screen"],
+    ["house-runner", "hall-runner"],
+    ["house-pantry-door", "panel-door"],
+    ["house-washroom-door", "panel-door"],
+  ] as const) {
+    expect(byId(id).model, id).toBe(model);
+  }
+  for (const [, , partIds] of FRAMES) for (const id of partIds) expect(byId(id).part, id).toBe(true);
+  // Every loose chair, piece of footwear, and the toy box drawn as its model.
+  const { drawnByModel, placements } = getCourseMovingModels(document.objects);
+  const MODELLED = { "loose.chair": "kitchen-chair", "loose.shoe": "shoe", "loose.shoe-right": "shoe", "loose.boot": "boot", "loose.boot-right": "boot", "loose.clog": "clog", "loose.clog-right": "clog", "loose.walking-boot": "walking-boot", "loose.walking-boot-right": "walking-boot", "loose.toy-box": "toy-box" } as Record<string, string>;
+  const loose = document.objects.filter(({ loose }: CourseObject) => Object.hasOwn(MODELLED, loose?.id ?? ""));
+  expect(loose.map(({ loose }: CourseObject) => loose!.id.slice(6)).sort()).toEqual(
+    ["boot", "boot-right", "chair", "chair", "chair", "chair", "clog", "clog-right", "shoe", "shoe-right", "toy-box", "walking-boot", "walking-boot-right"],
+  );
+  for (const thing of loose) expect(placements.get(thing.id)?.model, thing.id).toBe(MODELLED[thing.loose!.id]);
+  // A chair's back and legs are drawn by its model.
+  expect([...drawnByModel].filter((id) => id.startsWith("house-chair-")).length).toBe(20);
+  // The living room's sneakers the hall's size, lying east and west about their old middles.
+  for (const [id, x, z] of [["house-sneaker-right", 124.19, 48.6], ["house-sneaker-left", 124.24, 48.77]] as const) {
+    const shoe = byId(id);
+    expect([shoe.transform.position.x, shoe.transform.position.z, shoe.transform.rotation.y], id).toEqual([x, z, 90]);
+    expect(shoe.visual.shape === "box" && shoe.visual.scale, id).toEqual({ x: 0.11, y: 0.1, z: 0.28 });
+  }
+
+  // The house's share of the estimate, under the limit.
+  const attached = getCourseAttachedParts(document.objects);
+  const estimate = (object: CourseObject) => estimateCourseObjectTriangles(object, attached.get(object.id));
+  const total = document.objects.reduce((sum: number, object: CourseObject) => sum + estimate(object), 0);
+  const house = document.objects.filter(({ id }: CourseObject) => id.startsWith("house-")).reduce((sum: number, object: CourseObject) => sum + estimate(object), 0);
+  console.log(`the course's kit and models: ${total} triangles, the house's ${house} (limit ${COURSE_BUILDING_KIT_TRIANGLE_LIMIT})`);
+  expect(total).toBeLessThan(COURSE_BUILDING_KIT_TRIANGLE_LIMIT);
+});
+test("the house's footwear is four pairs, each a different kind, each pair together, the right foot mirrored", () => {
+  const KINDS = ["shoe", "boot", "clog", "walking-boot"];
+  const footwear = document.objects.filter(({ loose }: CourseObject) => KINDS.some((kind) => loose?.id === `loose.${kind}` || loose?.id === `loose.${kind}-right`));
+  expect(footwear.length).toBe(8);
+  const pairs = KINDS.map((kind) => {
+    const lefts = footwear.filter(({ loose }: CourseObject) => loose!.id === `loose.${kind}`);
+    const rights = footwear.filter(({ loose }: CourseObject) => loose!.id === `loose.${kind}-right`);
+    // Each kind exactly one left and one right: no kind repeated.
+    expect([lefts.length, rights.length], kind).toEqual([1, 1]);
+    const [left, right] = [lefts[0]!, rights[0]!];
+    // The two of a pair together, the same size, the right drawn mirrored.
+    const apart = Math.hypot(left.transform.position.x - right.transform.position.x, left.transform.position.z - right.transform.position.z);
+    expect(apart, kind).toBeLessThan(0.2);
+    expect(left.visual.shape === "box" && left.visual.scale, kind).toEqual(right.visual.shape === "box" && right.visual.scale);
+    expect([isCourseMovingModelMirrored(left), isCourseMovingModelMirrored(right)], kind).toEqual([false, true]);
+    return { kind, left, right };
+  });
+  // The living room's sneakers; the hall's three pairs along its south wall,
+  // from the kitchen end: rubber boots, clogs, walking boots, toes out.
+  expect(pairs[0]!.left.id).toBe("house-sneaker-left");
+  // They lie toes to the west, so the right foot is the northern one.
+  expect(pairs[0]!.right.transform.position.z).toBeLessThan(pairs[0]!.left.transform.position.z);
+  const hall = pairs.slice(1);
+  expect(hall.map(({ left, right }) => [left.id, right.id])).toEqual(
+    ["boot", "clog", "walking-boot"].map((kind) => [`house-hall-${kind}-left`, `house-hall-${kind}-right`]),
+  );
+  const wall = Math.min(...corners(byId("house-washroom")).map(({ z }) => z));
+  const plan = ({ left, right }: (typeof hall)[number]) => {
+    const points = [...corners(left), ...corners(right)];
+    return { east: Math.max(...points.map(({ x }) => x)), into: wall - Math.min(...points.map(({ z }) => z)), west: Math.min(...points.map(({ x }) => x)) };
+  };
+  for (const pair of hall) {
+    const { left, right } = pair;
+    // Toes out, the left foot on the west, each turned a little.
+    for (const shoe of [left, right]) {
+      expect(Math.abs(shoe.transform.rotation.y), shoe.id).toBeLessThanOrEqual(10);
+      expect(Math.max(...corners(shoe).map(({ z }) => z)), shoe.id).toBeLessThan(wall);
+    }
+    expect(left.transform.position.x).toBeLessThan(right.transform.position.x);
+    expect(left.transform.rotation.y).not.toBe(right.transform.rotation.y);
+    // 2 to 4 cm apart, to half a millimeter: their facing sides, west to
+    // east, at heel and toe.
+    const side = (shoe: CourseObject, sign: number) => corners(shoe).filter((point, k) => (k < 4) === (sign < 0)).map(({ x }) => x);
+    const gaps = [0, 1, 2, 3].map((k) => side(right, -1)[k]! - side(left, 1)[k]!);
+    for (const gap of gaps) expect(gap, pair.kind).toBeGreaterThanOrEqual(0.0195);
+    for (const gap of gaps) expect(gap, pair.kind).toBeLessThanOrEqual(0.0405);
+    // None more than 0.3 m into the hall.
+    expect(plan(pair).into, pair.kind).toBeLessThanOrEqual(0.3);
+  }
+  // The pairs about 0.5 to 0.7 m apart.
+  for (let k = 1; k < hall.length; k++) {
+    const between = plan(hall[k]!).west - plan(hall[k - 1]!).east;
+    expect(between).toBeGreaterThanOrEqual(0.5);
+    expect(between).toBeLessThanOrEqual(0.7);
+  }
+});
+

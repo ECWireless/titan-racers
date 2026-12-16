@@ -1,4 +1,4 @@
-// Every modelled object's mesh file (blender/ writes them), some 6.4 MB in
+// Every modelled object's mesh file (blender/ writes them), some 8.7 MB in
 // all. Imported only by course-model-meshes.ts's dynamic import, so the files
 // load in a chunk of their own, for a course that draws them.
 import type { CourseModel } from "./course-models";
@@ -84,6 +84,31 @@ import flowerBorderAJson from "./model-meshes/flower-border-a.json";
 import flowerBorderBJson from "./model-meshes/flower-border-b.json";
 import daisyDriftJson from "./model-meshes/daisy-drift.json";
 import windowRampJson from "./model-meshes/window-ramp.json";
+import sofaJson from "./model-meshes/sofa.json";
+import armchairJson from "./model-meshes/armchair.json";
+import bookcaseJson from "./model-meshes/bookcase.json";
+import coffeeTableJson from "./model-meshes/coffee-table.json";
+import rugLivingJson from "./model-meshes/rug-living.json";
+import hallRunnerJson from "./model-meshes/hall-runner.json";
+import wallScreenJson from "./model-meshes/wall-screen.json";
+import wallShelfJson from "./model-meshes/wall-shelf.json";
+import toyBoxJson from "./model-meshes/toy-box.json";
+import kitchenTableJson from "./model-meshes/kitchen-table.json";
+import kitchenChairJson from "./model-meshes/kitchen-chair.json";
+import kitchenCounterJson from "./model-meshes/kitchen-counter.json";
+import kitchenDresserJson from "./model-meshes/kitchen-dresser.json";
+import fruitBowlJson from "./model-meshes/fruit-bowl.json";
+import coatRailJson from "./model-meshes/coat-rail.json";
+import shoeJson from "./model-meshes/shoe.json";
+import bootJson from "./model-meshes/boot.json";
+import clogJson from "./model-meshes/clog.json";
+import walkingBootJson from "./model-meshes/walking-boot.json";
+import panelDoorJson from "./model-meshes/panel-door.json";
+import plantStagingJson from "./model-meshes/plant-staging.json";
+import wickerChairJson from "./model-meshes/wicker-chair.json";
+import workbenchJson from "./model-meshes/workbench.json";
+import potLemonJson from "./model-meshes/pot-lemon.json";
+import potRosemaryJson from "./model-meshes/pot-rosemary.json";
 
 type EncodedMesh = { positions: number[]; normals: number[]; colors: number[]; uvs: number[]; uvs1: number[]; indices: number[] };
 type ModelMeshFile = {
@@ -177,4 +202,29 @@ export const COURSE_MODEL_MESH_FILES: Record<CourseModel, ModelMeshFile> = {
   "flower-border-b": flowerBorderBJson,
   "daisy-drift": daisyDriftJson,
   "window-ramp": windowRampJson,
+  sofa: sofaJson,
+  armchair: armchairJson,
+  bookcase: bookcaseJson,
+  "coffee-table": coffeeTableJson,
+  "rug-living": rugLivingJson,
+  "hall-runner": hallRunnerJson,
+  "wall-screen": wallScreenJson,
+  "wall-shelf": wallShelfJson,
+  "toy-box": toyBoxJson,
+  "kitchen-table": kitchenTableJson,
+  "kitchen-chair": kitchenChairJson,
+  "kitchen-counter": kitchenCounterJson,
+  "kitchen-dresser": kitchenDresserJson,
+  "fruit-bowl": fruitBowlJson,
+  "coat-rail": coatRailJson,
+  shoe: shoeJson,
+  boot: bootJson,
+  clog: clogJson,
+  "walking-boot": walkingBootJson,
+  "panel-door": panelDoorJson,
+  "plant-staging": plantStagingJson,
+  "wicker-chair": wickerChairJson,
+  workbench: workbenchJson,
+  "pot-lemon": potLemonJson,
+  "pot-rosemary": potRosemaryJson,
 };

@@ -14,7 +14,7 @@ import { KIT_PASSAGE } from "./course-building-kit-passage";
 import { getCourseDoorType } from "./course-door-types";
 import { getCourseLooseType } from "./course-loose-types";
 import { COURSE_MODELS, planMarketStallGoods, type CourseModel } from "./course-models";
-import { getCourseMovingModel } from "./course-moving-models";
+import { getCourseAttachedParts, getCourseMovingModel } from "./course-moving-models";
 import { getCoursePoster } from "./course-posters";
 import fallsViewParkDocumentJson from "./falls-view-park.v16.json";
 import type { OfficialCourseId } from "./course-ids";
@@ -273,7 +273,7 @@ type Range = { readonly min: number; readonly max: number };
  * The kit is drawn in detail. A course's kit pieces together stay under
  * this many triangles, each counted by its estimate below.
  */
-export const COURSE_BUILDING_KIT_TRIANGLE_LIMIT = 225_000;
+export const COURSE_BUILDING_KIT_TRIANGLE_LIMIT = 250_000;
 /**
  * The costliest modelled display crate's triangles, and its block's two:
  * a crate of each produce a stall shows (KIT_PRODUCE).
@@ -1820,23 +1820,25 @@ function validateCourseObjectsV15(
 
 /**
  * The triangles of the mesh an object is drawn as: the model it names, or
- * its loose or door type's (course-moving-models.ts), which counts as a
- * placed one does though it is drawn apart.
+ * its loose or door type's (course-moving-models.ts), indoors or out, which
+ * counts as a placed one does though it is drawn apart. A loose thing with
+ * parts attached (a chair's back and legs on its seat) is matched with them.
  */
-function estimateCourseModelTriangles(object: CourseObject) {
-  const model = object.model ?? getCourseMovingModel(object);
+function estimateCourseModelTriangles(object: CourseObject, attached: readonly CourseObject[] = []) {
+  const model = object.model ?? getCourseMovingModel(object, attached);
   return model ? COURSE_MODELS[model].triangles : 0;
 }
 
 /**
  * A valid course object's triangles toward the kit's limit: its kit
- * piece's estimate and its model's mesh.
+ * piece's estimate and its model's mesh. A loose thing's attached parts,
+ * if it has any, are given with it: its model may draw them too.
  */
-export function estimateCourseObjectTriangles(object: CourseObject) {
+export function estimateCourseObjectTriangles(object: CourseObject, attached: readonly CourseObject[] = []) {
   return (
     (isCourseBuildingKit(object) && object.visual.shape === "box"
       ? estimateCourseBuildingKitTriangles(object.kit as CourseBuildingKit, object.visual.scale, object.id)
-      : 0) + estimateCourseModelTriangles(object)
+      : 0) + estimateCourseModelTriangles(object, attached)
   );
 }
 
@@ -1859,7 +1861,8 @@ const courseDocumentV15Schema = courseDocumentV15BaseSchema.superRefine(
 // a race and the editor do not draw it, and it casts no shadow, but it
 // collides, sounds, and travels in rooms as the plain box or post it is.
 // It also adds a house's indoor finishes: smooth wall plaster, painted
-// woodwork, and quarry tiles.
+// woodwork, and quarry tiles; and glass, a glazed opening's pane. A modelled
+// object, frame, or prop may stand indoors.
 const visualMaterialV16Schema = z.enum([
   ...visualMaterialV11Schema.options,
   "earth",
@@ -1867,6 +1870,7 @@ const visualMaterialV16Schema = z.enum([
   "plaster",
   "paint",
   "clayTile",
+  "glass",
 ]);
 const courseDocumentV16BaseSchema = courseDocumentV15BaseSchema.extend({
   schemaVersion: z.literal(16),
@@ -1890,8 +1894,9 @@ const courseDocumentV16BaseSchema = courseDocumentV15BaseSchema.extend({
 export const courseDocumentSchema = courseDocumentV16BaseSchema.superRefine(
   (document, context) => {
     // A modelled object's mesh counts toward the kit's triangles.
+    const attachedParts = getCourseAttachedParts(document.objects as CourseObject[]);
     const modelTriangles = document.objects.reduce(
-      (sum, object) => sum + estimateCourseModelTriangles(object as CourseObject),
+      (sum, object) => sum + estimateCourseModelTriangles(object as CourseObject, attachedParts.get(object.id)),
       0,
     );
     // The earlier rules read no model or finish that version sixteen adds.
@@ -1906,7 +1911,10 @@ export const courseDocumentSchema = courseDocumentV16BaseSchema.superRefine(
       const { size, standing } = model;
       // A frame or a prop does not collide: a frame's solids are parts.
       const solid = !("solid" in model && model.solid === false);
-      const box = object as unknown as CourseObjectV15;
+      // From version sixteen's furnished rooms, it may stand indoors, lit
+      // by the room's light (course-trees.ts draws it in the kit's indoor
+      // finishes); otherwise as outdoors.
+      const box = { ...object, indoors: undefined } as unknown as CourseObjectV15;
       const { visual } = object;
       if (
         visual.shape !== "box" ||
@@ -1921,8 +1929,8 @@ export const courseDocumentSchema = courseDocumentV16BaseSchema.superRefine(
         context.addIssue({
           code: "custom",
           message: solid
-            ? `A modelled object is a standard outdoor box of its model's size (${size.x} × ${size.y} × ${size.z} m)${standing ? ", upright" : ""}, colliding as that solid box, that is nothing else: not bevelled, a kit piece, loose, a door, lamp, sign, or park piece, and not overhead`
-            : `A modelled frame or prop is a standard, upright outdoor box of its model's size (${size.x} × ${size.y} × ${size.z} m) with no collision, that is nothing else: not bevelled, a kit piece, loose, a door, lamp, sign, or park piece, and not overhead`,
+            ? `A modelled object is a standard box of its model's size (${size.x} × ${size.y} × ${size.z} m)${standing ? ", upright" : ""}, outdoors or indoors, colliding as that solid box, that is nothing else: not bevelled, a kit piece, loose, a door, lamp, sign, or park piece, and not overhead`
+            : `A modelled frame or prop is a standard, upright box of its model's size (${size.x} × ${size.y} × ${size.z} m), outdoors or indoors, with no collision, that is nothing else: not bevelled, a kit piece, loose, a door, lamp, sign, or park piece, and not overhead`,
           path: ["objects", index, "model"],
         });
       }
@@ -1947,6 +1955,29 @@ export const courseDocumentSchema = courseDocumentV16BaseSchema.superRefine(
         path: ["objects"],
       });
     }
+    // Glass is a pane in a glazed opening, seen from both sides: a
+    // standard outdoor box with no collision that is nothing else. It never
+    // collides, casts no shadow, and is never indoors or a roof.
+    document.objects.forEach((object, index) => {
+      if (object.visual.material !== "glass") return;
+      if (
+        object.visual.shape !== "box" ||
+        object.visual.bevel ||
+        object.collision !== null ||
+        !isBareOutdoorObject(object as unknown as CourseObjectV15) ||
+        object.overhead ||
+        object.planting ||
+        object.kit ||
+        object.model ||
+        object.part
+      ) {
+        context.addIssue({
+          code: "custom",
+          message: "Glass is a standard outdoor box without collision that is nothing else: not a roof, bevelled, a kit piece, modelled object, part, loose, a door, lamp, sign, poster, park piece, bicycle, or planting",
+          path: ["objects", index, "visual", "material"],
+        });
+      }
+    });
     document.objects.forEach((object, index) => {
       if (!object.part) return;
       const part = object as unknown as CourseObjectV15;

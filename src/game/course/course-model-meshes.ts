@@ -9,7 +9,7 @@ import {
 } from "./course-building-kit-geometry";
 import { isDrawnByCourseKit, type CourseDocument } from "./course-document";
 import type { CourseModel } from "./course-models";
-import { getCourseMovingModel } from "./course-moving-models";
+import { getCourseMovingModels } from "./course-moving-models";
 
 let files: typeof import("./course-model-mesh-files").COURSE_MODEL_MESH_FILES | undefined;
 let loading: Promise<void> | undefined;
@@ -43,7 +43,18 @@ export function areCourseModelMeshesLoaded() {
  * object, or a loose thing or door drawn as one.
  */
 export function needsCourseModelMeshes(document: CourseDocument) {
-  return document.objects.some((object) => isDrawnByCourseKit(object) || getCourseMovingModel(object) !== null);
+  return document.objects.some(isDrawnByCourseKit) || getCourseMovingModels(document.objects).placements.size > 0;
+}
+
+/**
+ * Whether a course draws a model indoors, in the room's light: a modelled
+ * object, or a loose thing or door drawn as one. Only such a course makes
+ * the kit's indoor finishes.
+ */
+export function drawsCourseIndoorModels(document: CourseDocument) {
+  if (document.objects.some((object) => object.model && object.indoors)) return true;
+  const { placements } = getCourseMovingModels(document.objects);
+  return document.objects.some((object) => object.indoors && placements.has(object.id));
 }
 
 const decoded = new Map<CourseModel, { meshes: KitMeshes; standIn: KitShadowData }>();

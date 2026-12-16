@@ -4,9 +4,9 @@ import { PHYSICS_GROUP, PHYSICS_MASK } from "../physics/collision-groups";
 import { createBicycleGeometry } from "./course-bicycle-geometry";
 import type { CourseBicycle, CourseDocument } from "./course-document";
 import { growCourseHedgeGeometry } from "./course-hedge-geometry";
-import { growCourseKitGeometry } from "./course-building-kit";
+import { growCourseKitGeometry, KIT_INDOORS } from "./course-building-kit";
 import { KIT_FINISHES, type KitMeshData } from "./course-building-kit-geometry";
-import type { CourseKitMaterials } from "./course-building-kit-materials";
+import type { CourseKitIndoorMaterials, CourseKitMaterials } from "./course-building-kit-materials";
 import { growCourseParkGeometry } from "./course-park";
 import { PARK_FINISHES } from "./course-park-geometry";
 import {
@@ -349,12 +349,19 @@ export function addCourseTrees(
   document: CourseDocument,
   {
     colliders,
+    indoorKit,
     kit,
     materials,
     parkLater = false,
     surfaces,
   }: {
     colliders: boolean;
+    /**
+     * The kit's indoor mineral and coat, which models standing indoors draw
+     * in, taking only indoor light. Without them (the editor) they draw in
+     * the kit's own.
+     */
+    indoorKit?: CourseKitIndoorMaterials | null;
     /** The kit's materials, which its buildings draw in. */
     kit?: CourseKitMaterials;
     materials: CourseTreeMaterials;
@@ -528,24 +535,32 @@ export function addCourseTrees(
     const geometry = growCourseKitGeometry(document, Infinity)!;
     const drawn: pc.MeshInstance[] = [];
     for (const block of geometry.blocks) {
+      // Models indoors draw apart, one draw a finish, in the room's light.
+      const indoors = block.key.endsWith(KIT_INDOORS);
       for (const finish of KIT_FINISHES) {
         const data = block.meshes[finish];
         if (data.indices.length === 0) continue;
         const meshInstance = new pc.MeshInstance(
           createKitMesh(device, data),
-          kitMaterials[finish],
+          indoors && indoorKit && finish !== "window" ? indoorKit[finish] : kitMaterials[finish],
         );
         const entity = new pc.Entity(`course-kit-${finish}-${block.key}`);
         entity.addComponent("render", {
           castShadows: false,
           meshInstances: [meshInstance],
         });
+        // Lit only by lights that reach indoors, set once the render
+        // component has its mesh instances (keepCourseVisualIndoors).
+        if (indoors && indoorKit) meshInstance.mask = pc.MASK_AFFECT_LIGHTMAPPED;
         root.addChild(entity);
         drawn.push(meshInstance);
       }
     }
     // Drawn whole for their first frame, so every block's shaders compile
-    // and its buffers upload before the race is ready, then culled.
+    // and its buffers upload before the race is ready, then culled. This
+    // first frame alone warms the kit, its indoor finishes too: the scene's
+    // one-a-frame warm-up leaves the kit out, as it may stand after that
+    // warm-up has finished.
     drawn.forEach((meshInstance) => (meshInstance.cull = false));
     app.once("postrender", () =>
       drawn.forEach((meshInstance) => (meshInstance.cull = true)),

@@ -43801,7 +43801,7 @@
       "editable": true,
       "id": "house-floor",
       "indoors": true,
-      "label": "Floorboards",
+      "label": "Quarry-tiled floor",
       "transform": {
         "position": {
           "x": 129.6,
@@ -43815,7 +43815,7 @@
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "clayTile",
         "scale": {
           "x": 18.8,
           "y": 0.15,
@@ -45791,10 +45791,11 @@
       "id": "house-rug",
       "indoors": true,
       "label": "Rug",
+      "model": "rug-living",
       "transform": {
         "position": {
           "x": 122.9,
-          "y": 0.155,
+          "y": 0.156,
           "z": 45.8
         },
         "rotation": {
@@ -45804,11 +45805,42 @@
         }
       },
       "visual": {
-        "material": "verge",
+        "material": "kerb",
         "scale": {
           "x": 3.4,
-          "y": 0.01,
+          "y": 0.012,
           "z": 3
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sofa-model",
+      "indoors": true,
+      "label": "Sofa",
+      "model": "sofa",
+      "transform": {
+        "position": {
+          "x": 122.6,
+          "y": 0.575,
+          "z": 48.725
+        },
+        "rotation": {
+          "x": 0,
+          "y": 180,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2.4,
+          "y": 0.85,
+          "z": 1.15
         },
         "shape": "box"
       }
@@ -45845,8 +45877,8 @@
       },
       "editable": true,
       "id": "house-sofa",
-      "indoors": true,
       "label": "Sofa",
+      "part": true,
       "transform": {
         "position": {
           "x": 122.6,
@@ -45901,8 +45933,8 @@
       },
       "editable": true,
       "id": "house-sofa-back",
-      "indoors": true,
       "label": "Sofa",
+      "part": true,
       "transform": {
         "position": {
           "x": 122.6,
@@ -45921,6 +45953,37 @@
           "x": 2.4,
           "y": 0.4,
           "z": 0.5
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-armchair-model",
+      "indoors": true,
+      "label": "Armchair",
+      "model": "armchair",
+      "transform": {
+        "position": {
+          "x": 120.95,
+          "y": 0.575,
+          "z": 44.05
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.9,
+          "y": 0.85,
+          "z": 0.9
         },
         "shape": "box"
       }
@@ -45957,8 +46020,8 @@
       },
       "editable": true,
       "id": "house-armchair",
-      "indoors": true,
       "label": "Armchair",
+      "part": true,
       "transform": {
         "position": {
           "x": 120.95,
@@ -46013,8 +46076,8 @@
       },
       "editable": true,
       "id": "house-armchair-back",
-      "indoors": true,
       "label": "Armchair",
+      "part": true,
       "transform": {
         "position": {
           "x": 120.65,
@@ -46033,6 +46096,37 @@
           "x": 0.3,
           "y": 0.4,
           "z": 0.9
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-bookcase-model",
+      "indoors": true,
+      "label": "Bookcase",
+      "model": "bookcase",
+      "transform": {
+        "position": {
+          "x": 125.075,
+          "y": 1.05,
+          "z": 48.1
+        },
+        "rotation": {
+          "x": 0,
+          "y": -90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.8,
+          "y": 1.8,
+          "z": 0.45
         },
         "shape": "box"
       }
@@ -46069,8 +46163,8 @@
       },
       "editable": true,
       "id": "house-bookcase",
-      "indoors": true,
       "label": "Bookcase",
+      "part": true,
       "transform": {
         "position": {
           "x": 125,
@@ -46101,6 +46195,7 @@
       "id": "house-wall-screen",
       "indoors": true,
       "label": "Wall screen",
+      "model": "wall-screen",
       "transform": {
         "position": {
           "x": 124.15,
@@ -46114,11 +46209,42 @@
         }
       },
       "visual": {
-        "material": "steel",
+        "material": "kerb",
         "scale": {
           "x": 1.5,
           "y": 0.85,
           "z": 0.05
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-wall-shelf",
+      "indoors": true,
+      "label": "Wall shelf",
+      "model": "wall-shelf",
+      "transform": {
+        "position": {
+          "x": 120.33,
+          "y": 1.6,
+          "z": 44.05
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.2,
+          "y": 0.9,
+          "z": 0.26
         },
         "shape": "box"
       }
@@ -46189,9 +46315,9 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 0.14,
+          "x": 0.055,
           "y": 0.05,
-          "z": 0.05
+          "z": 0.14
         },
         "offset": {
           "position": {
@@ -46214,11 +46340,11 @@
         }
       },
       "editable": true,
-      "id": "house-shoe-1",
+      "id": "house-sneaker-right",
       "indoors": true,
-      "label": "Shoe",
+      "label": "Sneaker, right",
       "loose": {
-        "id": "loose.shoe",
+        "id": "loose.shoe-right",
         "version": 1
       },
       "transform": {
@@ -46229,16 +46355,16 @@
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 90,
           "z": 0
         }
       },
       "visual": {
         "material": "kerb",
         "scale": {
-          "x": 0.28,
+          "x": 0.11,
           "y": 0.1,
-          "z": 0.1
+          "z": 0.28
         },
         "shape": "box"
       }
@@ -46249,9 +46375,9 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
-          "x": 0.14,
+          "x": 0.055,
           "y": 0.05,
-          "z": 0.05
+          "z": 0.14
         },
         "offset": {
           "position": {
@@ -46274,9 +46400,9 @@
         }
       },
       "editable": true,
-      "id": "house-shoe-2",
+      "id": "house-sneaker-left",
       "indoors": true,
-      "label": "Shoe",
+      "label": "Sneaker, left",
       "loose": {
         "id": "loose.shoe",
         "version": 1
@@ -46289,6 +46415,37 @@
         },
         "rotation": {
           "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.11,
+          "y": 0.1,
+          "z": 0.28
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-coffee-table-model",
+      "indoors": true,
+      "label": "Coffee table",
+      "model": "coffee-table",
+      "transform": {
+        "position": {
+          "x": 122.6,
+          "y": 0.45,
+          "z": 47.3
+        },
+        "rotation": {
+          "x": 0,
           "y": 0,
           "z": 0
         }
@@ -46296,9 +46453,9 @@
       "visual": {
         "material": "kerb",
         "scale": {
-          "x": 0.28,
-          "y": 0.1,
-          "z": 0.1
+          "x": 1.2,
+          "y": 0.6,
+          "z": 0.6
         },
         "shape": "box"
       }
@@ -46335,9 +46492,9 @@
       },
       "editable": true,
       "id": "house-coffee-table-top",
-      "indoors": true,
       "label": "Coffee table",
       "overhead": true,
+      "part": true,
       "transform": {
         "position": {
           "x": 122.6,
@@ -46392,8 +46549,8 @@
       },
       "editable": true,
       "id": "house-coffee-table-leg-1",
-      "indoors": true,
       "label": "Coffee table: leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 122.1,
@@ -46448,8 +46605,8 @@
       },
       "editable": true,
       "id": "house-coffee-table-leg-2",
-      "indoors": true,
       "label": "Coffee table: leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 122.1,
@@ -46504,8 +46661,8 @@
       },
       "editable": true,
       "id": "house-coffee-table-leg-3",
-      "indoors": true,
       "label": "Coffee table: leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 123.1,
@@ -46560,8 +46717,8 @@
       },
       "editable": true,
       "id": "house-coffee-table-leg-4",
-      "indoors": true,
       "label": "Coffee table: leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 123.1,
@@ -46580,6 +46737,37 @@
           "x": 0.1,
           "y": 0.35,
           "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-counter-south-model",
+      "indoors": true,
+      "label": "Kitchen counter",
+      "model": "kitchen-counter",
+      "transform": {
+        "position": {
+          "x": 128.45,
+          "y": 1.275,
+          "z": 48.9
+        },
+        "rotation": {
+          "x": 0,
+          "y": 180,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 6.1,
+          "y": 2.25,
+          "z": 0.8
         },
         "shape": "box"
       }
@@ -46616,8 +46804,8 @@
       },
       "editable": true,
       "id": "house-counter-south",
-      "indoors": true,
       "label": "Kitchen counter",
+      "part": true,
       "transform": {
         "position": {
           "x": 128.45,
@@ -46636,6 +46824,37 @@
           "x": 6.1,
           "y": 0.9,
           "z": 0.8
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-counter-north-model",
+      "indoors": true,
+      "label": "Dresser",
+      "model": "kitchen-dresser",
+      "transform": {
+        "position": {
+          "x": 128.4,
+          "y": 1.15,
+          "z": 41.96
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 4,
+          "y": 2,
+          "z": 0.68
         },
         "shape": "box"
       }
@@ -46672,8 +46891,8 @@
       },
       "editable": true,
       "id": "house-counter-north",
-      "indoors": true,
-      "label": "Kitchen counter",
+      "label": "Dresser",
+      "part": true,
       "transform": {
         "position": {
           "x": 128.4,
@@ -46692,6 +46911,37 @@
           "x": 4,
           "y": 0.9,
           "z": 0.68
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-kitchen-table-model",
+      "indoors": true,
+      "label": "Kitchen table",
+      "model": "kitchen-table",
+      "transform": {
+        "position": {
+          "x": 128.4,
+          "y": 0.525,
+          "z": 45.7
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.9,
+          "y": 0.75,
+          "z": 2.6
         },
         "shape": "box"
       }
@@ -46728,9 +46978,9 @@
       },
       "editable": true,
       "id": "house-kitchen-table-top",
-      "indoors": true,
       "label": "Kitchen table",
       "overhead": true,
+      "part": true,
       "transform": {
         "position": {
           "x": 128.4,
@@ -46785,8 +47035,8 @@
       },
       "editable": true,
       "id": "house-kitchen-table-leg-1",
-      "indoors": true,
       "label": "Kitchen table: leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 128.03,
@@ -46841,8 +47091,8 @@
       },
       "editable": true,
       "id": "house-kitchen-table-leg-2",
-      "indoors": true,
       "label": "Kitchen table: leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 128.03,
@@ -46897,8 +47147,8 @@
       },
       "editable": true,
       "id": "house-kitchen-table-leg-3",
-      "indoors": true,
       "label": "Kitchen table: leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 128.77,
@@ -46953,8 +47203,8 @@
       },
       "editable": true,
       "id": "house-kitchen-table-leg-4",
-      "indoors": true,
       "label": "Kitchen table: leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 128.77,
@@ -48363,6 +48613,379 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
+          "x": 0.09,
+          "y": 0.08,
+          "z": 0.09
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "house-kitchen-table-crockery-1",
+      "indoors": true,
+      "label": "On the kitchen table: teapot",
+      "model": "crock-teapot",
+      "transform": {
+        "position": {
+          "x": 128.2,
+          "y": 0.98,
+          "z": 46.25
+        },
+        "rotation": {
+          "x": 0,
+          "y": 35,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.18,
+          "y": 0.16,
+          "z": 0.18
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.04,
+          "y": 0.045,
+          "z": 0.04
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "house-kitchen-table-crockery-2",
+      "indoors": true,
+      "label": "On the kitchen table: cup",
+      "model": "crock-cup",
+      "transform": {
+        "position": {
+          "x": 128.62,
+          "y": 0.945,
+          "z": 46.05
+        },
+        "rotation": {
+          "x": 0,
+          "y": 110,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.08,
+          "y": 0.09,
+          "z": 0.08
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.04,
+          "y": 0.045,
+          "z": 0.04
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "house-kitchen-table-crockery-3",
+      "indoors": true,
+      "label": "On the kitchen table: cup",
+      "model": "crock-cup",
+      "transform": {
+        "position": {
+          "x": 128.18,
+          "y": 0.945,
+          "z": 45.3
+        },
+        "rotation": {
+          "x": 0,
+          "y": 250,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.08,
+          "y": 0.09,
+          "z": 0.08
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.04,
+          "y": 0.045,
+          "z": 0.04
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "house-kitchen-table-crockery-4",
+      "indoors": true,
+      "label": "On the kitchen table: cup",
+      "model": "crock-cup",
+      "transform": {
+        "position": {
+          "x": 128.5,
+          "y": 0.945,
+          "z": 46.7
+        },
+        "rotation": {
+          "x": 0,
+          "y": 15,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.08,
+          "y": 0.09,
+          "z": 0.08
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.075,
+          "y": 0.14,
+          "z": 0.075
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "house-kitchen-table-crockery-5",
+      "indoors": true,
+      "label": "On the kitchen table: jug",
+      "model": "crock-jug",
+      "transform": {
+        "position": {
+          "x": 128.62,
+          "y": 1.04,
+          "z": 45.18
+        },
+        "rotation": {
+          "x": 0,
+          "y": 300,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.15,
+          "y": 0.28,
+          "z": 0.15
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.13,
+          "y": 0.03,
+          "z": 0.13
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "house-kitchen-table-crockery-6",
+      "indoors": true,
+      "label": "On the kitchen table: three plates",
+      "model": "crock-plates-3",
+      "transform": {
+        "position": {
+          "x": 128.35,
+          "y": 0.93,
+          "z": 44.85
+        },
+        "rotation": {
+          "x": 0,
+          "y": 8,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.26,
+          "y": 0.06,
+          "z": 0.26
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-kitchen-table-fruit-bowl",
+      "indoors": true,
+      "label": "On the kitchen table: a bowl of fruit",
+      "model": "fruit-bowl",
+      "transform": {
+        "position": {
+          "x": 128.4,
+          "y": 1,
+          "z": 45.7
+        },
+        "rotation": {
+          "x": 0,
+          "y": 20,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.34,
+          "y": 0.2,
+          "z": 0.34
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
           "x": 1.75,
           "y": 1.275,
           "z": 1.59
@@ -48477,24 +49100,25 @@
       "id": "house-pantry-door",
       "indoors": true,
       "label": "Pantry door, shut",
+      "model": "panel-door",
       "transform": {
         "position": {
-          "x": 131.48,
+          "x": 131.46,
           "y": 1.15,
           "z": 42.85
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": -90,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "kerb",
         "scale": {
-          "x": 0.04,
+          "x": 0.9,
           "y": 2,
-          "z": 0.9
+          "z": 0.08
         },
         "shape": "box"
       }
@@ -48506,24 +49130,25 @@
       "editable": true,
       "id": "house-washroom-door",
       "label": "Washroom door, shut",
+      "model": "panel-door",
       "transform": {
         "position": {
-          "x": 135.02,
+          "x": 135.04,
           "y": 1.15,
           "z": 47.95
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 90,
           "z": 0
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "kerb",
         "scale": {
-          "x": 0.04,
+          "x": 0.9,
           "y": 2,
-          "z": 0.9
+          "z": 0.08
         },
         "shape": "box"
       }
@@ -48536,10 +49161,11 @@
       "id": "house-runner",
       "indoors": true,
       "label": "Runner",
+      "model": "hall-runner",
       "transform": {
         "position": {
           "x": 133.25,
-          "y": 0.155,
+          "y": 0.156,
           "z": 45.7
         },
         "rotation": {
@@ -48549,10 +49175,10 @@
         }
       },
       "visual": {
-        "material": "verge",
+        "material": "kerb",
         "scale": {
           "x": 2.7,
-          "y": 0.01,
+          "y": 0.012,
           "z": 0.8
         },
         "shape": "box"
@@ -48565,7 +49191,7 @@
         "friction": 0.7,
         "halfExtents": {
           "x": 0.055,
-          "y": 0.05,
+          "y": 0.15,
           "z": 0.14
         },
         "offset": {
@@ -48589,17 +49215,17 @@
         }
       },
       "editable": true,
-      "id": "house-hall-shoe-1",
+      "id": "house-hall-boot-left",
       "indoors": true,
-      "label": "Shoe",
+      "label": "Rubber boot, left",
       "loose": {
-        "id": "loose.shoe",
+        "id": "loose.boot",
         "version": 1
       },
       "transform": {
         "position": {
-          "x": 132.2,
-          "y": 0.2,
+          "x": 132.28,
+          "y": 0.3,
           "z": 46.45
         },
         "rotation": {
@@ -48612,7 +49238,7 @@
         "material": "kerb",
         "scale": {
           "x": 0.11,
-          "y": 0.1,
+          "y": 0.3,
           "z": 0.28
         },
         "shape": "box"
@@ -48649,22 +49275,22 @@
         }
       },
       "editable": true,
-      "id": "house-hall-boot-2",
+      "id": "house-hall-boot-right",
       "indoors": true,
-      "label": "Boot",
+      "label": "Rubber boot, right",
       "loose": {
-        "id": "loose.boot",
+        "id": "loose.boot-right",
         "version": 1
       },
       "transform": {
         "position": {
-          "x": 132.54,
+          "x": 132.42,
           "y": 0.3,
           "z": 46.45
         },
         "rotation": {
           "x": 0,
-          "y": -12,
+          "y": 4,
           "z": 0
         }
       },
@@ -48709,17 +49335,137 @@
         }
       },
       "editable": true,
-      "id": "house-hall-shoe-3",
+      "id": "house-hall-clog-left",
       "indoors": true,
-      "label": "Shoe",
+      "label": "Clog, left",
       "loose": {
-        "id": "loose.shoe",
+        "id": "loose.clog",
         "version": 1
       },
       "transform": {
         "position": {
-          "x": 132.95,
+          "x": 133.13,
           "y": 0.2,
+          "z": 46.45
+        },
+        "rotation": {
+          "x": 0,
+          "y": -3,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.11,
+          "y": 0.1,
+          "z": 0.28
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.055,
+          "y": 0.05,
+          "z": 0.14
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "house-hall-clog-right",
+      "indoors": true,
+      "label": "Clog, right",
+      "loose": {
+        "id": "loose.clog-right",
+        "version": 1
+      },
+      "transform": {
+        "position": {
+          "x": 133.27,
+          "y": 0.2,
+          "z": 46.45
+        },
+        "rotation": {
+          "x": 0,
+          "y": -7,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.11,
+          "y": 0.1,
+          "z": 0.28
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.055,
+          "y": 0.08,
+          "z": 0.14
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "house-hall-walking-boot-left",
+      "indoors": true,
+      "label": "Walking boot, left",
+      "loose": {
+        "id": "loose.walking-boot",
+        "version": 1
+      },
+      "transform": {
+        "position": {
+          "x": 133.98,
+          "y": 0.23,
           "z": 46.45
         },
         "rotation": {
@@ -48732,7 +49478,7 @@
         "material": "kerb",
         "scale": {
           "x": 0.11,
-          "y": 0.1,
+          "y": 0.16,
           "z": 0.28
         },
         "shape": "box"
@@ -48745,7 +49491,7 @@
         "friction": 0.7,
         "halfExtents": {
           "x": 0.055,
-          "y": 0.15,
+          "y": 0.08,
           "z": 0.14
         },
         "offset": {
@@ -48769,22 +49515,22 @@
         }
       },
       "editable": true,
-      "id": "house-hall-boot-4",
+      "id": "house-hall-walking-boot-right",
       "indoors": true,
-      "label": "Boot",
+      "label": "Walking boot, right",
       "loose": {
-        "id": "loose.boot",
+        "id": "loose.walking-boot-right",
         "version": 1
       },
       "transform": {
         "position": {
-          "x": 133.35,
-          "y": 0.3,
+          "x": 134.12,
+          "y": 0.23,
           "z": 46.45
         },
         "rotation": {
           "x": 0,
-          "y": 20,
+          "y": 1,
           "z": 0
         }
       },
@@ -48792,187 +49538,7 @@
         "material": "kerb",
         "scale": {
           "x": 0.11,
-          "y": 0.3,
-          "z": 0.28
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "obstacle",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 0.055,
-          "y": 0.05,
-          "z": 0.14
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "solid-obstacle",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.standard-course",
-          "version": 1
-        }
-      },
-      "editable": true,
-      "id": "house-hall-shoe-5",
-      "indoors": true,
-      "label": "Shoe",
-      "loose": {
-        "id": "loose.shoe",
-        "version": 1
-      },
-      "transform": {
-        "position": {
-          "x": 133.7,
-          "y": 0.2,
-          "z": 46.45
-        },
-        "rotation": {
-          "x": 0,
-          "y": -6,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "kerb",
-        "scale": {
-          "x": 0.11,
-          "y": 0.1,
-          "z": 0.28
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "obstacle",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 0.055,
-          "y": 0.15,
-          "z": 0.14
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "solid-obstacle",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.standard-course",
-          "version": 1
-        }
-      },
-      "editable": true,
-      "id": "house-hall-boot-6",
-      "indoors": true,
-      "label": "Boot",
-      "loose": {
-        "id": "loose.boot",
-        "version": 1
-      },
-      "transform": {
-        "position": {
-          "x": 134.15,
-          "y": 0.3,
-          "z": 46.45
-        },
-        "rotation": {
-          "x": 0,
-          "y": 10,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "kerb",
-        "scale": {
-          "x": 0.11,
-          "y": 0.3,
-          "z": 0.28
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "obstacle",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 0.055,
-          "y": 0.05,
-          "z": 0.14
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "solid-obstacle",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.standard-course",
-          "version": 1
-        }
-      },
-      "editable": true,
-      "id": "house-hall-shoe-7",
-      "indoors": true,
-      "label": "Shoe",
-      "loose": {
-        "id": "loose.shoe",
-        "version": 1
-      },
-      "transform": {
-        "position": {
-          "x": 134.5,
-          "y": 0.2,
-          "z": 46.45
-        },
-        "rotation": {
-          "x": 0,
-          "y": -15,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "kerb",
-        "scale": {
-          "x": 0.11,
-          "y": 0.1,
+          "y": 0.16,
           "z": 0.28
         },
         "shape": "box"
@@ -48983,14 +49549,15 @@
       "category": "marker",
       "collision": null,
       "editable": true,
-      "id": "house-hall-pegs",
+      "id": "house-hall-coat-rail",
       "indoors": true,
-      "label": "Coat pegs",
+      "label": "Coats on their pegs",
+      "model": "coat-rail",
       "transform": {
         "position": {
           "x": 133.3,
-          "y": 1.78,
-          "z": 44.83
+          "y": 1.475,
+          "z": 44.9
         },
         "rotation": {
           "x": 0,
@@ -48999,131 +49566,11 @@
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "kerb",
         "scale": {
           "x": 2.6,
-          "y": 0.06,
-          "z": 0.06
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "house-hall-coat-1",
-      "indoors": true,
-      "label": "Coat on a peg",
-      "transform": {
-        "position": {
-          "x": 132.3,
-          "y": 1.46,
-          "z": 44.89
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "verge",
-        "scale": {
-          "x": 0.36,
-          "y": 0.62,
-          "z": 0.18
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "house-hall-coat-2",
-      "indoors": true,
-      "label": "Coat on a peg",
-      "transform": {
-        "position": {
-          "x": 132.9,
-          "y": 1.46,
-          "z": 44.89
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "steel",
-        "scale": {
-          "x": 0.36,
-          "y": 0.62,
-          "z": 0.18
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "house-hall-coat-3",
-      "indoors": true,
-      "label": "Coat on a peg",
-      "transform": {
-        "position": {
-          "x": 133.6,
-          "y": 1.46,
-          "z": 44.89
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "verge",
-        "scale": {
-          "x": 0.36,
-          "y": 0.62,
-          "z": 0.18
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "house-hall-coat-4",
-      "indoors": true,
-      "label": "Coat on a peg",
-      "transform": {
-        "position": {
-          "x": 134.2,
-          "y": 1.46,
-          "z": 44.89
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "steel",
-        "scale": {
-          "x": 0.36,
-          "y": 0.62,
-          "z": 0.18
+          "y": 0.75,
+          "z": 0.2
         },
         "shape": "box"
       }
@@ -49153,6 +49600,36 @@
           "x": 3.8,
           "y": 0.01,
           "z": 7.68
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-plant-shelves-model",
+      "label": "Plant staging",
+      "model": "plant-staging",
+      "transform": {
+        "position": {
+          "x": 137.05,
+          "y": 0.875,
+          "z": 41.97
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 3.3,
+          "y": 1.45,
+          "z": 0.6
         },
         "shape": "box"
       }
@@ -49191,6 +49668,7 @@
       "id": "house-plant-shelves-top",
       "label": "Plant shelves",
       "overhead": true,
+      "part": true,
       "transform": {
         "position": {
           "x": 137.05,
@@ -49246,6 +49724,7 @@
       "editable": true,
       "id": "house-plant-shelves-leg-1",
       "label": "Plant shelves: leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 135.5,
@@ -49301,6 +49780,7 @@
       "editable": true,
       "id": "house-plant-shelves-leg-2",
       "label": "Plant shelves: leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 135.5,
@@ -49356,6 +49836,7 @@
       "editable": true,
       "id": "house-plant-shelves-leg-3",
       "label": "Plant shelves: leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 138.6,
@@ -49411,6 +49892,7 @@
       "editable": true,
       "id": "house-plant-shelves-leg-4",
       "label": "Plant shelves: leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 138.6,
@@ -49438,200 +49920,27 @@
       "category": "marker",
       "collision": null,
       "editable": true,
-      "id": "house-plant-1",
-      "label": "Potted plant",
+      "id": "house-wicker-chair-model",
+      "label": "Wicker chair",
+      "model": "wicker-chair",
       "transform": {
         "position": {
-          "x": 135.75,
-          "y": 1.1,
-          "z": 41.97
+          "x": 136,
+          "y": 0.575,
+          "z": 43.4
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": 30,
           "z": 0
         }
       },
       "visual": {
-        "material": "verge",
+        "material": "kerb",
         "scale": {
-          "x": 0.26,
-          "y": 0.3,
-          "z": 0.26
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "house-plant-2",
-      "label": "Potted plant",
-      "transform": {
-        "position": {
-          "x": 136.2,
-          "y": 1.14,
-          "z": 41.97
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "verge",
-        "scale": {
-          "x": 0.26,
-          "y": 0.38,
-          "z": 0.26
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "house-plant-3",
-      "label": "Potted plant",
-      "transform": {
-        "position": {
-          "x": 136.65,
-          "y": 1.18,
-          "z": 41.97
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "verge",
-        "scale": {
-          "x": 0.26,
-          "y": 0.46,
-          "z": 0.26
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "house-plant-4",
-      "label": "Potted plant",
-      "transform": {
-        "position": {
-          "x": 137.1,
-          "y": 1.1,
-          "z": 41.97
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "verge",
-        "scale": {
-          "x": 0.26,
-          "y": 0.3,
-          "z": 0.26
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "house-plant-5",
-      "label": "Potted plant",
-      "transform": {
-        "position": {
-          "x": 137.55,
-          "y": 1.14,
-          "z": 41.97
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "verge",
-        "scale": {
-          "x": 0.26,
-          "y": 0.38,
-          "z": 0.26
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "house-plant-6",
-      "label": "Potted plant",
-      "transform": {
-        "position": {
-          "x": 138,
-          "y": 1.18,
-          "z": 41.97
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "verge",
-        "scale": {
-          "x": 0.26,
-          "y": 0.46,
-          "z": 0.26
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "house-plant-7",
-      "label": "Potted plant",
-      "transform": {
-        "position": {
-          "x": 138.45,
-          "y": 1.1,
-          "z": 41.97
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "verge",
-        "scale": {
-          "x": 0.26,
-          "y": 0.3,
-          "z": 0.26
+          "x": 0.7,
+          "y": 0.85,
+          "z": 0.7
         },
         "shape": "box"
       }
@@ -49669,6 +49978,7 @@
       "editable": true,
       "id": "house-wicker-chair",
       "label": "Wicker chair",
+      "part": true,
       "transform": {
         "position": {
           "x": 136,
@@ -49724,6 +50034,7 @@
       "editable": true,
       "id": "house-wicker-chair-back",
       "label": "Wicker chair",
+      "part": true,
       "transform": {
         "position": {
           "x": 135.85,
@@ -49742,6 +50053,36 @@
           "x": 0.7,
           "y": 0.4,
           "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-workbench-model",
+      "label": "The kid's workbench",
+      "model": "workbench",
+      "transform": {
+        "position": {
+          "x": 137.2,
+          "y": 0.8,
+          "z": 48.95
+        },
+        "rotation": {
+          "x": 0,
+          "y": 180,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2.6,
+          "y": 1.3,
+          "z": 0.6
         },
         "shape": "box"
       }
@@ -49780,6 +50121,7 @@
       "id": "house-workbench-top",
       "label": "The kid's workbench",
       "overhead": true,
+      "part": true,
       "transform": {
         "position": {
           "x": 137.2,
@@ -49835,6 +50177,7 @@
       "editable": true,
       "id": "house-workbench-leg-1",
       "label": "The kid's workbench: leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 136,
@@ -49890,6 +50233,7 @@
       "editable": true,
       "id": "house-workbench-leg-2",
       "label": "The kid's workbench: leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 136,
@@ -49945,6 +50289,7 @@
       "editable": true,
       "id": "house-workbench-leg-3",
       "label": "The kid's workbench: leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 138.4,
@@ -50000,6 +50345,7 @@
       "editable": true,
       "id": "house-workbench-leg-4",
       "label": "The kid's workbench: leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 138.4,
@@ -50055,6 +50401,7 @@
       "editable": true,
       "id": "house-workbench-kart",
       "label": "A kart in pieces on the workbench",
+      "part": true,
       "transform": {
         "position": {
           "x": 137.15,
@@ -50073,6 +50420,62 @@
           "x": 0.5,
           "y": 0.18,
           "z": 0.46
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.05,
+          "y": 0.08,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "house-workbench-phone",
+      "label": "The kid's phone on the workbench",
+      "model": "phone",
+      "transform": {
+        "position": {
+          "x": 136.45,
+          "y": 1.13,
+          "z": 48.855
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.1,
+          "y": 0.16,
+          "z": 0.1
         },
         "shape": "box"
       }
@@ -50108,6 +50511,7 @@
       "editable": true,
       "id": "house-sunroom-pot-1",
       "label": "Potted plant",
+      "part": true,
       "transform": {
         "position": {
           "x": 138.4,
@@ -50128,6 +50532,36 @@
           "z": 0.44
         },
         "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-pot-1-model",
+      "label": "Lemon tree in a pot",
+      "model": "pot-lemon",
+      "transform": {
+        "position": {
+          "x": 138.4,
+          "y": 0.825,
+          "z": 44.08
+        },
+        "rotation": {
+          "x": 0,
+          "y": 20,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 1.35,
+          "z": 0.8
+        },
+        "shape": "box"
       }
     },
     {
@@ -50161,6 +50595,7 @@
       "editable": true,
       "id": "house-sunroom-pot-2",
       "label": "Potted plant",
+      "part": true,
       "transform": {
         "position": {
           "x": 138.55,
@@ -50181,6 +50616,36 @@
           "z": 0.3
         },
         "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-pot-2-model",
+      "label": "Rosemary in a pot",
+      "model": "pot-rosemary",
+      "transform": {
+        "position": {
+          "x": 138.55,
+          "y": 0.46,
+          "z": 43.65
+        },
+        "rotation": {
+          "x": 0,
+          "y": 135,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.4,
+          "y": 0.62,
+          "z": 0.4
+        },
+        "shape": "box"
       }
     },
     {
@@ -50214,6 +50679,7 @@
       "editable": true,
       "id": "house-sunroom-pot-3",
       "label": "Potted plant",
+      "part": true,
       "transform": {
         "position": {
           "x": 138.4,
@@ -50234,6 +50700,36 @@
           "z": 0.4
         },
         "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-pot-3-model",
+      "label": "Lemon tree in a pot",
+      "model": "pot-lemon",
+      "transform": {
+        "position": {
+          "x": 138.4,
+          "y": 0.825,
+          "z": 47.3
+        },
+        "rotation": {
+          "x": 0,
+          "y": 250,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.8,
+          "y": 1.35,
+          "z": 0.8
+        },
+        "shape": "box"
       }
     },
     {
@@ -50267,6 +50763,7 @@
       "editable": true,
       "id": "house-sunroom-pot-4",
       "label": "Potted plant",
+      "part": true,
       "transform": {
         "position": {
           "x": 138.15,
@@ -50287,6 +50784,36 @@
           "z": 0.28
         },
         "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-pot-4-model",
+      "label": "Rosemary in a pot",
+      "model": "pot-rosemary",
+      "transform": {
+        "position": {
+          "x": 138.15,
+          "y": 0.46,
+          "z": 47.69
+        },
+        "rotation": {
+          "x": 0,
+          "y": 65,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.4,
+          "y": 0.62,
+          "z": 0.4
+        },
+        "shape": "box"
       }
     },
     {
@@ -53069,6 +53596,35 @@
       "category": "marker",
       "collision": null,
       "editable": true,
+      "id": "house-back-door-north-glass",
+      "label": "Back door's glass",
+      "transform": {
+        "position": {
+          "x": 139.45,
+          "y": 1.475,
+          "z": 44.75
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "glass",
+        "scale": {
+          "x": 0.82,
+          "y": 1.47,
+          "z": 0.006
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
       "id": "house-back-door-south-hinge-stile",
       "label": "Back door's frame",
       "transform": {
@@ -53263,6 +53819,180 @@
           "x": 0.8,
           "y": 0.02,
           "z": 0.03
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-back-door-south-glass",
+      "label": "Back door's glass",
+      "transform": {
+        "position": {
+          "x": 139.45,
+          "y": 1.475,
+          "z": 46.65
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "glass",
+        "scale": {
+          "x": 0.82,
+          "y": 1.47,
+          "z": 0.006
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-glass-back-north",
+      "label": "Glass",
+      "transform": {
+        "position": {
+          "x": 138.9,
+          "y": 1.6425,
+          "z": 43.19
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "glass",
+        "scale": {
+          "x": 0.006,
+          "y": 1.745,
+          "z": 3.16
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-glass-over-doors",
+      "label": "Glass",
+      "transform": {
+        "position": {
+          "x": 138.9,
+          "y": 2.3975,
+          "z": 45.7
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "glass",
+        "scale": {
+          "x": 0.006,
+          "y": 0.235,
+          "z": 1.86
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-glass-back-south",
+      "label": "Glass",
+      "transform": {
+        "position": {
+          "x": 138.9,
+          "y": 1.6425,
+          "z": 48.015
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "glass",
+        "scale": {
+          "x": 0.006,
+          "y": 1.745,
+          "z": 2.77
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-glass-south",
+      "label": "Glass",
+      "transform": {
+        "position": {
+          "x": 136.995,
+          "y": 1.6425,
+          "z": 49.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "glass",
+        "scale": {
+          "x": 3.81,
+          "y": 1.745,
+          "z": 0.006
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-sunroom-glass-roof",
+      "label": "Glass",
+      "transform": {
+        "position": {
+          "x": 137.015,
+          "y": 2.6,
+          "z": 45.51
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "glass",
+        "scale": {
+          "x": 3.97,
+          "y": 0.006,
+          "z": 7.78
         },
         "shape": "box"
       }

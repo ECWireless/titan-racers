@@ -41,6 +41,7 @@ import {
 } from "../src/game/course/course-kits";
 import { KART_SUBSTEP_POLICY } from "../src/game/collision/kart-collision-model";
 import { COURSE_EDITOR_OBJECT_LIMIT } from "../src/game/editor/course-editor-document";
+import { getCourseAttachedParts } from "../src/game/course/course-moving-models";
 import {
   getCourseWaterVolumes,
   isUnderCourseWater,
@@ -71,14 +72,15 @@ function versionElevenFallsViewPark() {
 }
 
 // A course object as a version before sixteen could hold it: earth and
-// sand, and a house's plaster, paint, and quarry tiles, drawn in an earlier
-// finish, and a household lamp's fitting unlit.
+// sand, a house's plaster, paint, and quarry tiles, and a pane's glass,
+// drawn in an earlier finish, and a household lamp's fitting unlit.
 function downgradeGroundFinish(object: CourseObject) {
   if (object.visual.material === "earth") object.visual.material = "kerb";
   if (object.visual.material === "sand") object.visual.material = "line";
   if (object.visual.material === "plaster") object.visual.material = "obstacleBlock";
   if (object.visual.material === "paint") object.visual.material = "steel";
   if (object.visual.material === "clayTile") object.visual.material = "concrete";
+  if (object.visual.material === "glass") object.visual.material = "steel";
   if (object.lamp === "household") delete object.lamp;
 }
 
@@ -220,6 +222,12 @@ function findObject(id: string) {
     .filter(isCoursePrimitiveObject)
     .find((object) => object.id === id);
 }
+
+/** Longeron Crossing's estimated triangles, a loose thing's model measured with what is attached to it. */
+const estimateLongeronTriangles = () => {
+  const attached = getCourseAttachedParts(LONGERON_CROSSING_DOCUMENT.objects);
+  return LONGERON_CROSSING_DOCUMENT.objects.reduce((sum, object) => sum + estimateCourseObjectTriangles(object, attached.get(object.id)), 0);
+};
 
 test("parses the versioned rough course with stable IDs and ordered checkpoints", () => {
   expect(ROUGH_COURSE_DOCUMENT.schemaVersion).toBe(16);
@@ -2026,7 +2034,8 @@ test("validates the kit's house rows in v15, and older versions upgrade unchange
       objects: [...others, ...Array.from({ length: count }, (_, k) => row(k))],
     });
   let fits = 0;
-  for (let used = others.reduce((sum, object) => sum + estimateCourseObjectTriangles(object), 0); ; fits++) {
+  const attached = getCourseAttachedParts(LONGERON_CROSSING_DOCUMENT.objects);
+  for (let used = others.reduce((sum, object) => sum + estimateCourseObjectTriangles(object, attached.get(object.id)), 0); ; fits++) {
     const { id, visual } = row(fits);
     if (visual.shape !== "box") break;
     used += estimateCourseBuildingKitTriangles("house-row", visual.scale, id);
@@ -2162,8 +2171,7 @@ test("validates the kit's smaller pieces in v15: their sizes, collision, and the
   // Enough workshops pass the course's triangle limit.
   const workshop = { x: 36, y: 3, z: 13 };
   // Its modelled objects count too.
-  const room = COURSE_BUILDING_KIT_TRIANGLE_LIMIT -
-    LONGERON_CROSSING_DOCUMENT.objects.reduce((sum, object) => sum + estimateCourseObjectTriangles(object), 0);
+  const room = COURSE_BUILDING_KIT_TRIANGLE_LIMIT - estimateLongeronTriangles();
   const fits = Math.floor(room / estimateCourseBuildingKitTriangles("workshop", workshop, "workshop"));
   const many = (count: number) => Array.from({ length: count }, (_, k) => piece("workshop", workshop, `workshop-${k}`));
   expect(issuePaths(...many(fits))).toBeUndefined();
@@ -2181,12 +2189,14 @@ test("validates modelled objects in v16, and version fifteen upgrades unchanged"
     return courseDocumentSchema.safeParse(document).error?.issues.map(({ path }) => path);
   };
   expect(issuePaths(() => {})).toBeUndefined();
+  // Indoors or out: a model indoors stands in the room's light.
+  expect(issuePaths((object) => (object.indoors = true))).toBeUndefined();
   // A sack only stands, turned any way about Y; a ladder leans any way.
   expect(issuePaths((object) => (object.transform.rotation = { x: 180, y: 45, z: 180 }))).toBeUndefined();
   const leaning = structuredClone(LONGERON_CROSSING_DOCUMENT);
   leaning.objects[index("ladder")]!.transform.rotation = { x: 30, y: 45, z: 10 };
   expect(courseDocumentSchema.safeParse(leaning).success).toBe(true);
-  // A standard outdoor box of its model's size, colliding as that box, and nothing else.
+  // A standard box of its model's size, colliding as that box, and nothing else.
   for (const edit of [
     (object: CourseObject) => {
       if (object.visual.shape === "box" && object.collision?.shape === "box") {
@@ -2201,7 +2211,6 @@ test("validates modelled objects in v16, and version fifteen upgrades unchanged"
     (object: CourseObject) => (object.kit = "market-stall"),
     (object: CourseObject) => (object.kit = "crowd-barrier"),
     (object: CourseObject) => (object.loose = { id: "loose.shoe", version: 1 }),
-    (object: CourseObject) => (object.indoors = true),
     (object: CourseObject) => (object.overhead = true),
     (object: CourseObject) => (object.park = "bench"),
     (object: CourseObject) => (object.availability = "collision-test"),
@@ -2223,8 +2232,40 @@ test("validates modelled objects in v16, and version fifteen upgrades unchanged"
   expect(frameIssues((object) => (object.transform.rotation = { x: 0, y: 30, z: 0 }))).toBeUndefined();
   expect(frameIssues((object) => (object.collision = structuredClone(LONGERON_CROSSING_DOCUMENT.objects[sack]!.collision)))).toContainEqual(["objects", swings, "model"]);
   expect(frameIssues((object) => (object.transform.rotation = { x: 10, y: 0, z: 0 }))).toContainEqual(["objects", swings, "model"]);
+  // A frame and a prop may stand indoors too, by the same rules: a model
+  // indoors is a sack of the wrong size no more than outdoors.
+  expect(frameIssues((object) => (object.indoors = true))).toBeUndefined();
+  expect(
+    frameIssues((object) => {
+      object.indoors = true;
+      object.collision = structuredClone(LONGERON_CROSSING_DOCUMENT.objects[sack]!.collision);
+    }),
+  ).toContainEqual(["objects", swings, "model"]);
+  const bench = index("bench");
+  const propIssues = (edit: (object: CourseObject) => void) => {
+    const document = structuredClone(LONGERON_CROSSING_DOCUMENT);
+    edit(document.objects[bench]!);
+    return courseDocumentSchema.safeParse(document).error?.issues.map(({ path }) => path);
+  };
+  expect(LONGERON_CROSSING_DOCUMENT.objects[bench]!.collision).toBeNull();
+  expect(propIssues((object) => (object.indoors = true))).toBeUndefined();
+  expect(
+    propIssues((object) => {
+      object.indoors = true;
+      object.transform.rotation = { x: 10, y: 0, z: 0 };
+    }),
+  ).toContainEqual(["objects", bench, "model"]);
+  expect(
+    issuePaths((object) => {
+      object.indoors = true;
+      if (object.visual.shape === "box" && object.collision?.shape === "box") {
+        object.visual.scale.x = 0.6;
+        object.collision.halfExtents.x = 0.3;
+      }
+    }),
+  ).toContainEqual(["objects", sack, "model"]);
   // Each model's mesh counts toward the kit's triangle limit.
-  const used = LONGERON_CROSSING_DOCUMENT.objects.reduce((sum, object) => sum + estimateCourseObjectTriangles(object), 0);
+  const used = estimateLongeronTriangles();
   const fits = Math.floor((COURSE_BUILDING_KIT_TRIANGLE_LIMIT - used) / COURSE_MODELS.sack.triangles);
   const sacks = (count: number) =>
     Array.from({ length: count }, (_, k) => ({
@@ -2360,4 +2401,42 @@ test("validates a house's household lamps and finishes in v16, never mixed with 
       expect.objectContaining({ message: expect.stringContaining("level indoor roof"), path: ["objects"] }),
     );
   }
+});
+
+test("validates glass in v16: a pane is an outdoor box without collision that is nothing else", () => {
+  const index = LONGERON_CROSSING_DOCUMENT.objects.findIndex(({ id }) => id === "house-sunroom-glass-roof");
+  const pane = LONGERON_CROSSING_DOCUMENT.objects[index]!;
+  expect([pane.visual.material, pane.collision, pane.indoors, pane.overhead]).toEqual(["glass", null, undefined, undefined]);
+  const issuePaths = (edit: (object: CourseObject) => void) => {
+    const document = structuredClone(LONGERON_CROSSING_DOCUMENT);
+    edit(document.objects[index]!);
+    return courseDocumentSchema.safeParse(document).error?.issues.map(({ path }) => path);
+  };
+  expect(issuePaths(() => {})).toBeUndefined();
+  // Turned any way, it is still a pane.
+  expect(issuePaths((object) => (object.transform.rotation = { x: 0, y: 30, z: 0 }))).toBeUndefined();
+  const glassPath = ["objects", index, "visual", "material"];
+  // Never colliding, indoors, a roof, or anything else.
+  const solid = structuredClone(LONGERON_CROSSING_DOCUMENT.objects.find(({ id }) => id === "house-back-north")!.collision);
+  for (const edit of [
+    (object: CourseObject) => {
+      if (object.visual.shape === "box") {
+        object.collision = { ...structuredClone(solid!), halfExtents: { x: object.visual.scale.x / 2, y: object.visual.scale.y / 2, z: object.visual.scale.z / 2 } } as CourseObject["collision"];
+      }
+    },
+    (object: CourseObject) => (object.indoors = true),
+    (object: CourseObject) => (object.overhead = true),
+    (object: CourseObject) => (object.loose = { id: "loose.shoe", version: 1 }),
+    (object: CourseObject) => {
+      if (object.visual.shape === "box") object.visual.bevel = 0.002;
+    },
+  ]) {
+    expect(issuePaths(edit)).toContainEqual(glassPath);
+  }
+  // Only a box.
+  expect(
+    issuePaths((object) => {
+      object.visual = { material: "glass", scale: { x: 0.1, y: 0.1, z: 0.1 }, shape: "cylinder" };
+    }),
+  ).toContainEqual(glassPath);
 });

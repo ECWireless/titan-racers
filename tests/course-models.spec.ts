@@ -3,18 +3,33 @@ import { readFileSync } from "node:fs";
 
 import { expect, test } from "@playwright/test";
 
+import { joinCourseBatchGroup } from "../src/game/course/course-batch-groups";
 import { growCourseKitGeometry } from "../src/game/course/course-building-kit";
-import { LONGERON_CROSSING_DOCUMENT, rotateByEulerAngles } from "../src/game/course/course-document";
-import { getCourseModelMesh, loadCourseModelMeshes } from "../src/game/course/course-model-meshes";
+import { KIT_INDOORS } from "../src/game/course/course-building-kit";
+import {
+  type CourseObject,
+  FALLS_VIEW_PARK_DOCUMENT,
+  LONGERON_CROSSING_DOCUMENT,
+  rotateByEulerAngles,
+} from "../src/game/course/course-document";
+import { drawsCourseIndoorModels, getCourseModelMesh, loadCourseModelMeshes } from "../src/game/course/course-model-meshes";
 import { COURSE_MODELS, MARKET_STALL_GOODS, type CourseModel } from "../src/game/course/course-models";
 import {
   COURSE_MOVING_MODELS,
+  getCourseAttachedParts,
+  getCourseMovingBounds,
   getCourseMovingModel,
+  getCourseMovingModelPlacement,
+  getCourseMovingModels,
   isCourseMovingModelMirrored,
   mirrorCourseModelMesh,
+  offsetCourseModelMesh,
 } from "../src/game/course/course-moving-models";
+import { getCourseLooseSound, getCourseLooseType } from "../src/game/course/course-loose-types";
 
 const NAMES = Object.keys(COURSE_MODELS) as CourseModel[];
+// The four kinds of footwear, each a left (its model) and a right foot.
+const FOOTWEAR = ["shoe", "boot", "clog", "walking-boot"] as const;
 // Each model's file as Blender wrote it, read apart from the game's own list of them.
 const FILES = Object.fromEntries(
   NAMES.map((name) => [name, JSON.parse(readFileSync(`src/game/course/model-meshes/${name}.json`, "utf8"))]),
@@ -155,20 +170,198 @@ test("a door hung on its left is drawn as its model's mirror image, still facing
     }
   }
 });
+test("each kind of footwear's right foot builds and sounds as its left, and is drawn as its model's mirror image", () => {
+  for (const kind of FOOTWEAR) {
+    const left = { id: `loose.${kind}`, version: 1 };
+    const right = { id: `loose.${kind}-right`, version: 1 };
+    expect(getCourseLooseType(right), kind).toEqual(getCourseLooseType(left));
+    expect(getCourseLooseType(left), kind).not.toBeNull();
+    expect(getCourseLooseSound(right.id), kind).toEqual(getCourseLooseSound(left.id));
+    expect(getCourseLooseSound(left.id)?.material, kind).toBe(kind === "clog" ? "wood" : "soft");
+    expect(isCourseMovingModelMirrored({ door: undefined, loose: left }), kind).toBe(false);
+    expect(isCourseMovingModelMirrored({ door: undefined, loose: right }), kind).toBe(true);
+  }
+  // A walking boot is a little heavier than a sneaker.
+  const mass = (kind: string) => getCourseLooseType({ id: `loose.${kind}`, version: 1 })!.mass;
+  expect(mass("walking-boot")).toBeGreaterThan(mass("shoe"));
+  expect(mass("walking-boot")).toBeLessThan(mass("boot"));
+  // A right foot is drawn as its left's model, as a door leaf is.
+  for (const kind of FOOTWEAR) {
+    expect(COURSE_MOVING_MODELS[`loose.${kind}`], kind).toBe(kind);
+    expect(COURSE_MOVING_MODELS[`loose.${kind}-right`], kind).toBe(kind);
+  }
+  expect(isCourseMovingModelMirrored({ door: undefined, loose: { id: "loose.cup", version: 1 } })).toBe(false);
+});
+
 
 test("Longeron Crossing has every loose and door type drawn as a model, each a box of its model's size", () => {
+  const attached = getCourseAttachedParts(LONGERON_CROSSING_DOCUMENT.objects);
   for (const [id, model] of Object.entries(COURSE_MOVING_MODELS)) {
     const things = LONGERON_CROSSING_DOCUMENT.objects.filter(({ door, loose }) => (loose ?? door?.type)?.id === id);
     expect(things.length, id).toBeGreaterThan(0);
     for (const thing of things) {
-      expect(getCourseMovingModel(thing), thing.id).toBe(model);
-      // Of another size, or indoors, where the coat is not lit, it is drawn as its box.
+      // A chair with its back and legs, the rest alone.
+      const parts = attached.get(thing.id) ?? [];
+      expect(getCourseMovingModel(thing, parts), thing.id).toBe(model);
+      // Of another size it is drawn as its box; outdoors or indoors, as its
+      // model still, in the coat or its indoor copy.
       const wider = structuredClone(thing);
-      if (wider.visual.shape === "box") wider.visual.scale.x += 0.002;
-      expect(getCourseMovingModel(wider), thing.id).toBeNull();
-      expect(getCourseMovingModel({ ...thing, indoors: true }), thing.id).toBeNull();
+      if (wider.visual.shape === "box") wider.visual.scale.x += parts.length ? 0.5 : 0.002;
+      expect(getCourseMovingModel(wider, parts), thing.id).toBeNull();
+      expect(getCourseMovingModel({ ...thing, indoors: true } as CourseObject, parts), thing.id).toBe(model);
+      expect(getCourseMovingModel({ ...thing, indoors: undefined } as CourseObject, parts), thing.id).toBe(model);
     }
     // It is drawn in the coat alone.
     expect(getCourseModelMesh(model).meshes.mineral.indices, model).toEqual([]);
   }
+});
+
+// A loose cup of crafted boxes: its own box, and what may be attached to it.
+const cupThing = (scale: { x: number; y: number; z: number }, rotation = { x: 0, y: 30, z: 0 }) => {
+  const cup = LONGERON_CROSSING_DOCUMENT.objects.find(({ loose }) => loose?.id === "loose.cup")!;
+  return {
+    ...structuredClone(cup),
+    id: "crafted-cup",
+    indoors: true as const,
+    transform: { position: { x: 4, y: 1, z: -2 }, rotation },
+    visual: { ...cup.visual, scale } as CourseObject["visual"],
+  };
+};
+/** A box attached to a thing, at a point in its frame, turned with it. */
+const attach = (thing: ReturnType<typeof cupThing>, id: string, at: { x: number; y: number; z: number }, scale: { x: number; y: number; z: number }) => {
+  const offset = rotateByEulerAngles(thing.transform.rotation, at);
+  const { position } = thing.transform;
+  return {
+    ...structuredClone(thing),
+    attachedTo: thing.id,
+    id,
+    loose: undefined,
+    transform: { position: { x: position.x + offset.x, y: position.y + offset.y, z: position.z + offset.z }, rotation: thing.transform.rotation },
+    visual: { ...thing.visual, scale } as CourseObject["visual"],
+  } as CourseObject;
+};
+
+test("a loose thing indoors is drawn as its model, and one with nothing attached exactly as before", () => {
+  const { size } = COURSE_MODELS["crock-cup"];
+  const cup = cupThing({ ...size });
+  expect(getCourseMovingModelPlacement(cup)).toEqual({ model: "crock-cup", center: { x: 0, y: 0, z: 0 } });
+  expect(getCourseMovingModelPlacement({ ...cup, indoors: undefined })).toEqual({ model: "crock-cup", center: { x: 0, y: 0, z: 0 } });
+  // Within a millimeter of its model's size, and no further.
+  expect(getCourseMovingModel(cupThing({ ...size, x: size.x + 0.0009 }))).toBe("crock-cup");
+  expect(getCourseMovingModel(cupThing({ ...size, x: size.x + 0.0011 }))).toBeNull();
+  // Its mesh is the model's own, unmoved.
+  const coat = getCourseModelMesh("crock-cup").meshes.coat;
+  expect(offsetCourseModelMesh(coat, { x: 0, y: 0, z: 0 })).toBe(coat);
+});
+
+test("a loose thing with parts attached is matched as their bounds together, its model drawn at their middle and the parts not drawn", () => {
+  const { size } = COURSE_MODELS["crock-cup"];
+  // A cup's body below and its rim above, the rim attached: together the cup's box, their middle 2 cm above the body's.
+  const body = cupThing({ x: size.x, y: 0.05, z: size.z }, { x: 0, y: 75, z: 0 });
+  const rim = attach(body, "crafted-cup-rim", { x: 0, y: 0.045, z: 0 }, { x: size.x, y: 0.04, z: size.z });
+  const placement = getCourseMovingModelPlacement(body, [rim])!;
+  expect(placement.model).toBe("crock-cup");
+  expect(placement.center.x).toBeCloseTo(0, 9);
+  expect(placement.center.y).toBeCloseTo(0.02, 9);
+  expect(placement.center.z).toBeCloseTo(0, 9);
+  // The body alone is not the cup's size; nor with a rim that reaches too far.
+  expect(getCourseMovingModel(body)).toBeNull();
+  const tall = attach(body, "crafted-cup-rim", { x: 0, y: 0.047, z: 0 }, { x: size.x, y: 0.04, z: size.z });
+  expect(getCourseMovingModel(body, [tall])).toBeNull();
+  // Across a course: the thing is drawn as its model, the rim by it.
+  const { drawnByModel, placements } = getCourseMovingModels([body as CourseObject, rim]);
+  expect(placements.get(body.id)?.model).toBe("crock-cup");
+  expect([...drawnByModel]).toEqual([rim.id]);
+  // Its mesh moved to that middle, in the thing's frame.
+  const coat = getCourseModelMesh("crock-cup").meshes.coat;
+  const moved = offsetCourseModelMesh(coat, placement.center);
+  expect(moved.positions[1]! - coat.positions[1]!).toBeCloseTo(0.02, 9);
+  expect(moved.positions[0]! - coat.positions[0]!).toBeCloseTo(0, 9);
+  expect(coat.positions).toEqual(getCourseModelMesh("crock-cup").meshes.coat.positions);
+});
+
+test("Longeron Crossing's kitchen chairs are each 0.45 × 0.9 × 0.45 m with their backs and legs, drawn as the chair's model", () => {
+  const attached = getCourseAttachedParts(LONGERON_CROSSING_DOCUMENT.objects);
+  const chairs = LONGERON_CROSSING_DOCUMENT.objects.filter(({ loose }) => loose?.id === "loose.chair");
+  expect(chairs.map(({ id }) => id)).toEqual(["house-chair-1-seat", "house-chair-2-seat", "house-chair-3-seat", "house-chair-4-seat"]);
+  for (const seat of chairs) {
+    const parts = attached.get(seat.id)!;
+    expect(parts.length, seat.id).toBe(5);
+    const { low, high } = getCourseMovingBounds(seat, parts)!;
+    // To the seed's rounding of positions, a micrometer or so.
+    expect(high.x - low.x, seat.id).toBeCloseTo(0.45, 5);
+    expect(high.y - low.y, seat.id).toBeCloseTo(0.9, 5);
+    expect(high.z - low.z, seat.id).toBeCloseTo(0.45, 5);
+    // Its middle 5 cm above its seat's.
+    expect((low.y + high.y) / 2, seat.id).toBeCloseTo(0.05, 5);
+    // Drawn as the kitchen chair, which faces -z with its back at +z, as
+    // the chair's own back stands (its back's middle 0.175 m toward +z).
+    expect(getCourseMovingModel(seat, parts), seat.id).toBe("kitchen-chair");
+    const back = parts.find(({ id }) => id === `${seat.id.replace(/-seat$/, "")}-back`)!;
+    // Each chair turns about Y alone.
+    expect([seat.transform.rotation.x, seat.transform.rotation.z], seat.id).toEqual([0, 0]);
+    const offset = rotateByEulerAngles({ x: 0, y: -seat.transform.rotation.y, z: 0 }, {
+      x: back.transform.position.x - seat.transform.position.x,
+      y: back.transform.position.y - seat.transform.position.y,
+      z: back.transform.position.z - seat.transform.position.z,
+    });
+    expect(offset.x, seat.id).toBeCloseTo(0, 5);
+    expect(offset.z, seat.id).toBeCloseTo(0.175, 5);
+  }
+});
+
+test("only a course with a model indoors draws one apart in the room's light, casting no sun shadow", () => {
+  expect(drawsCourseIndoorModels(LONGERON_CROSSING_DOCUMENT)).toBe(true);
+  expect(drawsCourseIndoorModels(FALLS_VIEW_PARK_DOCUMENT)).toBe(false);
+  const outdoors = structuredClone(LONGERON_CROSSING_DOCUMENT);
+  for (const object of outdoors.objects) if (object.model || object.loose || object.attachedTo) delete object.indoors;
+  expect(drawsCourseIndoorModels(outdoors)).toBe(false);
+  // A loose thing indoors drawn as its model counts too.
+  const cup = cupThing({ ...COURSE_MODELS["crock-cup"].size });
+  expect(drawsCourseIndoorModels({ ...outdoors, objects: [...outdoors.objects, cup] })).toBe(true);
+  // Longeron's models indoors (the rooms' furniture and the laid table) draw in one block of their own.
+  const kit = growCourseKitGeometry(LONGERON_CROSSING_DOCUMENT, Infinity)!;
+  const indoorBlocks = kit.blocks.filter(({ key }) => key.endsWith(KIT_INDOORS));
+  expect(indoorBlocks).toHaveLength(1);
+  const indoorModels = LONGERON_CROSSING_DOCUMENT.objects.filter(({ model, indoors }) => model && indoors);
+  expect(indoorModels.length).toBeGreaterThan(0);
+  for (const piece of ["coat", "mineral"] as const) {
+    const triangles = indoorModels.reduce((sum, { model }) => sum + getCourseModelMesh(model!).meshes[piece].indices.length / 3, 0);
+    expect(indoorBlocks[0]!.meshes[piece].indices.length / 3, piece).toBe(triangles);
+  }
+  // Their shadow stand-ins are left out; outdoors, they would be in.
+  const outdoorKit = growCourseKitGeometry(outdoors, Infinity)!;
+  const standIns = indoorModels.reduce((sum, { model }) => sum + getCourseModelMesh(model!).standIn.indices.length, 0);
+  expect(outdoorKit.blocks.filter(({ key }) => key.endsWith(KIT_INDOORS))).toEqual([]);
+  expect(outdoorKit.standIn.indices.length - kit.standIn.indices.length).toBe(standIns);
+});
+
+test("Falls View Park is unchanged by the house's furniture: its seed the same bytes, and none of its loose things newly drawn as a model", async () => {
+  const { createHash } = await import("node:crypto");
+  const seed = readFileSync("src/game/course/falls-view-park.v16.json");
+  expect(createHash("sha256").update(seed).digest("hex")).toBe("5a17c07e8ef4cf76d6d8d98d971aafdb7e1bba9ae10e3d75016f7b4ff8d643ec");
+  const furniture = new Set(["kitchen-chair", "shoe", "boot", "toy-box"]);
+  const { placements } = getCourseMovingModels(FALLS_VIEW_PARK_DOCUMENT.objects);
+  expect([...placements.values()].filter(({ model }) => furniture.has(model))).toEqual([]);
+  expect(FALLS_VIEW_PARK_DOCUMENT.objects.filter(({ loose }) => loose?.id === "loose.chair" || loose?.id === "loose.toy-box" || FOOTWEAR.some((kind) => loose?.id.startsWith(`loose.${kind}`)))).toEqual([]);
+});
+
+test("a loose thing's batch takes only its shown visuals: a chair drawn as its model leaves its back's and legs' boxes out", () => {
+  // As the race builds it (build-rough-course.ts), the seat draws the model
+  // and its attached back and legs are hidden; the batcher would draw a
+  // hidden visual it was given, so none may be.
+  const attached = getCourseAttachedParts(LONGERON_CROSSING_DOCUMENT.objects);
+  const { drawnByModel, placements } = getCourseMovingModels(LONGERON_CROSSING_DOCUMENT.objects);
+  for (const seat of LONGERON_CROSSING_DOCUMENT.objects.filter(({ loose }) => loose?.id === "loose.chair")) {
+    expect(placements.get(seat.id)?.model, seat.id).toBe("kitchen-chair");
+    const members = [seat, ...attached.get(seat.id)!];
+    const nodes = members.map(({ id }) => ({ id, render: { enabled: !drawnByModel.has(id), batchGroupId: -1 } }));
+    const root = { forEach: (visit: (node: unknown) => void) => [{ render: null }, ...nodes].forEach(visit) };
+    joinCourseBatchGroup(root, 7);
+    expect(nodes.filter(({ render }) => render.batchGroupId === 7).map(({ id }) => id), seat.id).toEqual([seat.id]);
+  }
+  // A model component is treated the same.
+  const hidden = { model: { enabled: false, batchGroupId: -1 } };
+  joinCourseBatchGroup({ forEach: (visit) => visit(hidden) }, 3);
+  expect(hidden.model.batchGroupId).toBe(-1);
 });
