@@ -21,6 +21,7 @@ from mathutils.bvhtree import BVHTree
 CONCRETE = 4
 TIMBER = 6
 CLOTH = 7
+SOIL = 10
 CLOTH_PLAIN = 0
 CLOTH_APPLES = 2000
 CLOTH_PEARS = 4000
@@ -86,6 +87,11 @@ def slatted(board: float) -> Finish:
 
 def concrete() -> Finish:
     return Finish("mineral", CONCRETE)
+
+
+def soil() -> Finish:
+    """Garden soil, laid by world position: its UV0 is not read."""
+    return Finish("mineral", SOIL)
 
 
 def cloth(pattern: int = CLOTH_PLAIN) -> Finish:

@@ -126,6 +126,22 @@ export const COURSE_MODELS = {
   "umbrella-crock": { size: { x: 0.3, y: 0.95, z: 0.3 }, standing: true, triangles: 420 },
   "kids-drawings": { size: { x: 0.85, y: 0.5, z: 0.02 }, standing: false, solid: false, triangles: 300 },
   "stair-things": { size: { x: 0.6, y: 0.5, z: 0.42 }, standing: false, solid: false, triangles: 520 },
+  // The back yards: the kids' own yard, the vegetable garden, and the rags
+  // the kids tie at each way through.
+  "rag-tie": { size: { x: 0.24, y: 0.34, z: 0.24 }, standing: false, solid: false, triangles: 64 },
+  "patio-table": { size: { x: 1.46, y: 0.75, z: 0.96 }, standing: true, solid: false, triangles: 380 },
+  "mattress-stop": { size: { x: 0.3, y: 0.9, z: 1.9 }, standing: false, triangles: 900 },
+  cushion: { size: { x: 0.15, y: 0.5, z: 0.5 }, standing: false, triangles: 130 },
+  "tire-swing": { size: { x: 0.62, y: 1.62, z: 0.3 }, standing: false, solid: false, triangles: 419 },
+  "nursery-pot": { size: { x: 0.26, y: 0.18, z: 0.26 }, standing: false, triangles: 84 },
+  "garden-shed": { size: { x: 2.4, y: 2.5, z: 2.5 }, standing: true, solid: false, triangles: 537 },
+  "compost-bays": { size: { x: 1.94, y: 1.25, z: 2.14 }, standing: true, solid: false, triangles: 440 },
+  "espalier-apple": { size: { x: 3, y: 1.8, z: 0.6 }, standing: true, solid: false, triangles: 1_400 },
+  "veg-bed-leaves": { size: { x: 5.34, y: 0.7, z: 1.24 }, standing: true, solid: false, triangles: 2_000 },
+  "veg-bed-cabbages": { size: { x: 5.34, y: 0.75, z: 1.24 }, standing: true, solid: false, triangles: 2_380 },
+  "veg-bed-roots": { size: { x: 5.34, y: 0.8, z: 1.24 }, standing: true, solid: false, triangles: 2_000 },
+  "veg-bed-beans": { size: { x: 5.34, y: 2, z: 1.24 }, standing: true, solid: false, triangles: 2_791 },
+  "watering-can": { size: { x: 0.32, y: 0.3, z: 0.32 }, standing: false, triangles: 320 },
 } as const;
 
 export type CourseModel = keyof typeof COURSE_MODELS;

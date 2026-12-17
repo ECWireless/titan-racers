@@ -51,7 +51,10 @@ const COURSE_LOOSE_TYPES = {
   },
   // A fiber-filled sofa back cushion.
   "loose.cushion": { 1: solid(0.7, 0.8, 0.05) },
-  // An empty black plastic nursery pot, 26 cm across, upturned.
+  // An old single cotton-and-foam mattress stood on its long edge, light enough that a kart at speed tips it.
+  "loose.mattress": { 1: solid(7, 0.7, 0.02) },
+  // A small thin-walled clay seed pot, 26 cm across, upturned: light for
+  // fired clay, its wall only a few millimeters thick.
   "loose.nursery-pot": { 1: solid(0.2, 0.5, 0.3) },
   // Empty terracotta pots, by rim: 28–30 cm, 32–34 cm, and 36 cm. A pot's
   // wall thickens with its size, so its weight grows nearly as its volume.
@@ -64,7 +67,8 @@ const COURSE_LOOSE_TYPES = {
   "loose.clay-pot-wide": {
     1: { friction: 0.6, mass: 5, restitution: 0.1, rollingFriction: 0.003 },
   },
-  // An empty plastic 9-liter watering can.
+  // A small empty galvanized watering can, 32 cm across and about five
+  // liters, of thin sheet steel: light.
   "loose.watering-can": {
     1: { friction: 0.5, mass: 0.5, restitution: 0.2, rollingFriction: 0.003 },
   },
@@ -133,12 +137,14 @@ const COURSE_LOOSE_SOUNDS: Record<keyof typeof COURSE_LOOSE_TYPES, CourseLooseSo
   "loose.walking-boot-right": sound("soft"),
   "loose.ball": sound("soft"),
   "loose.cushion": sound("soft"),
-  // Thin plastic has no ring of its own: a dull pat.
-  "loose.nursery-pot": sound("soft"),
+  "loose.mattress": sound("soft"),
+  // A thin clay wall gives a light knock.
+  "loose.nursery-pot": sound("ceramic"),
   "loose.clay-pot-small": sound("ceramic"),
   "loose.clay-pot-medium": sound("ceramic"),
   "loose.clay-pot-wide": sound("ceramic"),
-  "loose.watering-can": sound("soft"),
+  // Thin galvanized sheet rings as metal.
+  "loose.watering-can": sound("metal"),
   "loose.toy-wagon": sound("metal"),
   "loose.toy-box": sound("wood"),
   "loose.chair": sound("wood"),

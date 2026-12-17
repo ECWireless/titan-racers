@@ -22,7 +22,7 @@ import {
 
 /** Scans the kit samples, as course-surface-materials.ts uploads them. */
 export type CourseKitScans = Record<
-  "plaster" | "asphalt" | "smoothConcrete" | "wood",
+  "plaster" | "asphalt" | "smoothConcrete" | "wood" | "soil",
   { albedo: pc.Texture; surface: pc.Texture }
 >;
 
@@ -35,6 +35,18 @@ const GRIT = { metres: 0.55, normal: 0.6, roughness: 0.612 };
 const CONCRETE = { metres: 1, normal: 0.5, roughness: 0.627 };
 // The course's own sawn timber scan, as course-surface-materials.ts lays it.
 const WOOD = { metres: 0.6, normal: 0.6, roughness: 0.405, tint: 0.15 };
+// Garden soil (KIT_MINERAL_CODE.soil): the course's bed soil scan (Ground048,
+// the nursery beds' and the beaten earth's), laid by world position. Drawn
+// at 0.5 m rather than the beds' 1 m, so its bark and twigs shrink to the
+// crumbs of raked fine tilth, its 512 texels about 1 mm each: a kart's eye
+// 0.4 m up sees soil 1.5 m off at about 1.5 mm a pixel across and 6 mm
+// along its view, so the crumbs hold there and blur to their mean no
+// closer. A second, coarser look at 2.3 times its size and turned keeps the
+// repeat from showing on a bed's top. It keeps half the scan's own hue, a
+// little warmer than the nursery beds' soil, so turned earth reads richer
+// than the trodden path beside it; its relief whole, and the gloss of
+// moist, freshly turned earth.
+const SOIL = { metres: 0.5, normal: 1, roughness: 0.669, tint: 0.5, coarse: 0.43, gloss: 0.08 };
 /** How metal gold leaf is: nearly wholly. */
 const GILT_METAL = 0.85;
 
@@ -59,8 +71,9 @@ export const KIT_TILE_LAPS = (() => {
 
 // Finishes by code (KIT_MINERAL_CODE): 1 stucco, 2 tar tiles, 3 plain
 // tar, 4 concrete, 5 felt, 6 timber, 7 cloth, 8 the turret clock's dial,
-// 9 a whole slope of lapped tar tiles (code 2's tiles and the rows' laps).
-// Code 9 takes the tar's branch with 2, 3, and 5; the dial is the last.
+// 9 a whole slope of lapped tar tiles (code 2's tiles and the rows' laps),
+// 10 garden soil. Code 9 takes the tar's branch with 2, 3, and 5; soil is
+// tested first, so it never reaches the tar's; the dial is the last.
 const MINERAL_ALBEDO = `
 uniform sampler2D kitPlasterAlbedo;
 uniform sampler2D kitPlasterSurface;
@@ -70,6 +83,8 @@ uniform sampler2D kitConcreteAlbedo;
 uniform sampler2D kitConcreteSurface;
 uniform sampler2D kitWoodAlbedo;
 uniform sampler2D kitWoodSurface;
+uniform sampler2D kitSoilAlbedo;
+uniform sampler2D kitSoilSurface;
 // Repeats per metre of the plaster, the tar's grit, the concrete, and the wood.
 uniform vec4 kitScanScale;
 // Each scan's relief strength and mean roughness.
@@ -85,6 +100,13 @@ float kitRoughnessMean;
 float kitGloss;
 // Gilt on the turret's dial is gold leaf: metal.
 float kitMetal;
+// Soil's relief, laid by world position, as a tilt of the face's own
+// normal in world space.
+vec3 kitSoilTilt;
+// Two turns, by a 3-4-5 and a 7-24-25 triangle's angles, as the course's
+// ground turns its scans.
+const mat2 kitTurnA = mat2(0.8, -0.6, 0.6, 0.8);
+const mat2 kitTurnB = mat2(0.28, 0.96, -0.96, 0.28);
 
 float kitHash(vec2 p) {
     p = fract(p * vec2(0.1031, 0.1030));
@@ -149,7 +171,42 @@ void getAlbedo() {
     vec2 uv = vUv0;
     vec3 tint = kitVertexColor();
     vec2 pixel = fwidth(uv);
-    if (kitCode < 1.5) {
+    if (kitCode > 9.5) {
+        // Garden soil, raked: the bed soil scan laid by world position, so
+        // a model's faces need no UVs for it and neighbouring beds run on
+        // without a seam. Faces turned up take it from above, turned, with
+        // a coarser look over it; sides take it from the two planes they
+        // face, as the course's triplanar finishes do.
+        vec3 facing = pow(abs(dVertexNormalW), vec3(4.0));
+        vec3 w = facing / (facing.x + facing.y + facing.z);
+        vec3 at = vPositionW * ${float(1 / SOIL.metres)};
+        // Image rows run down from its top, so world up is -v on the sides.
+        vec2 side = vec2(at.z, -at.y);
+        vec2 front = vec2(at.x, -at.y);
+        vec2 above = kitTurnA * at.xz;
+        vec4 sideSurface = texture2D(kitSoilSurface, side);
+        vec4 aboveSurface = texture2D(kitSoilSurface, above);
+        vec4 frontSurface = texture2D(kitSoilSurface, front);
+        vec3 coarse = texture2D(kitSoilAlbedo, kitTurnB * at.xz * ${float(SOIL.coarse)} + vec2(0.37, 0.71)).rgb * 4.0;
+        vec3 top = mix(texture2D(kitSoilAlbedo, above).rgb * 4.0, coarse, 0.35);
+        vec3 ratio = texture2D(kitSoilAlbedo, side).rgb * 4.0 * w.x
+            + top * w.y
+            + texture2D(kitSoilAlbedo, front).rgb * 4.0 * w.z;
+        kitSurface = sideSurface * w.x + aboveSurface * w.y + frontSurface * w.z;
+        float brightness = dot(ratio, vec3(0.2126, 0.7152, 0.0722));
+        vec3 hue = mix(vec3(1.0), ratio / max(brightness, 0.002), ${float(SOIL.tint)});
+        dAlbedo = tint * brightness * hue;
+        // Each plane's relief tilts the face along that plane's image axes:
+        // x along the image's u, its up (OpenGL green) toward falling v.
+        vec2 x = (sideSurface.rg * 2.0 - 1.0) * ${float(SOIL.normal)};
+        vec2 y = (aboveSurface.rg * 2.0 - 1.0) * ${float(SOIL.normal)};
+        vec2 z = (frontSurface.rg * 2.0 - 1.0) * ${float(SOIL.normal)};
+        vec2 yWorld = y.x * vec2(kitTurnA[0][0], kitTurnA[1][0]) - y.y * vec2(kitTurnA[0][1], kitTurnA[1][1]);
+        kitSoilTilt = w.x * vec3(0.0, x.y, x.x) + w.y * vec3(yWorld.x, 0.0, yWorld.y) + w.z * vec3(z.x, z.y, 0.0);
+        kitRelief = 0.0;
+        kitRoughnessMean = ${float(SOIL.roughness)};
+        kitGloss = ${float(SOIL.gloss)};
+    } else if (kitCode < 1.5) {
         // Stucco: the wash over the plaster scan, laid on the wall.
         vec2 at = vec2(uv.x, -uv.y) * kitScanScale.x;
         vec3 ratio = texture2D(kitPlasterAlbedo, at).rgb * 4.0;
@@ -428,9 +485,16 @@ void getAlbedo() {
 `;
 
 // The scans' relief, tilted in the frame of the surface's metres; stucco
-// samples its scan with v flipped, so its relief's v flips too.
+// samples its scan with v flipped, so its relief's v flips too. Soil is
+// laid by world position, so its relief tilts the face's normal in the world.
 const MINERAL_NORMAL = `
 void getNormal() {
+    if (kitCode > 9.5) {
+        // Only the tilt across the face: on a ridge's slope the part along
+        // the face's own normal would light one side harder than the other.
+        dNormalW = normalize(dVertexNormalW + kitSoilTilt - dVertexNormalW * dot(kitSoilTilt, dVertexNormalW));
+        return;
+    }
     vec2 slope = (kitSurface.rg * 2.0 - 1.0) * kitRelief;
     if (kitCode < 1.5) slope.y = -slope.y;
     dNormalW = normalize(dTBN * vec3(slope, 1.0));
@@ -662,8 +726,8 @@ function createFlatScans(device: pc.GraphicsDevice) {
 
 /**
  * The kit's mineral finishes (stucco, tar, concrete, timber, cloth, the
- * dial), with a way to bind the scans they sample; until then, and for any
- * scan that fails, the flat stand-ins.
+ * dial, soil), with a way to bind the scans they sample; until then, and
+ * for any scan that fails, the flat stand-ins.
  */
 function createMineralMaterial(flats: ReturnType<typeof createFlatScans>, name: string) {
   const mineral = new pc.StandardMaterial();
@@ -695,6 +759,8 @@ function createMineralMaterial(flats: ReturnType<typeof createFlatScans>, name: 
     mineral.setParameter("kitConcreteSurface", scans?.smoothConcrete?.surface ?? flats.surface);
     mineral.setParameter("kitWoodAlbedo", scans?.wood?.albedo ?? flats.albedo);
     mineral.setParameter("kitWoodSurface", scans?.wood?.surface ?? flats.surface);
+    mineral.setParameter("kitSoilAlbedo", scans?.soil?.albedo ?? flats.albedo);
+    mineral.setParameter("kitSoilSurface", scans?.soil?.surface ?? flats.surface);
   };
   bindScans(null);
   mineral.update();

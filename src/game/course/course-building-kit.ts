@@ -13,6 +13,7 @@ import {
   planArchHouse,
   planHouseRow,
   stream,
+  type KitFinish,
   type KitMeshes,
   type KitShadowData,
 } from "./course-building-kit-geometry";
@@ -375,6 +376,7 @@ export function growCourseKitGeometry(document: CourseDocument, budgetMs: number
           }
         }
       }
+      gatherModelsBesideBuildings(units);
       cached = {
         document,
         key,
@@ -392,6 +394,93 @@ export function growCourseKitGeometry(document: CourseDocument, budgetMs: number
     if (performance.now() >= until) break;
   }
   return cached.built === units.length ? geometry : null;
+}
+
+/**
+ * How near a street block holding models alone a model in a block with
+ * buildings may stand and be drawn with that block's models instead.
+ */
+const KIT_BESIDE = KIT_BLOCK / 5;
+
+/**
+ * A block is culled whole, by one box round everything in it: a few models
+ * standing out past its buildings, beside a block of models alone, stretch
+ * its box over ground where nothing of its own stands, and its buildings
+ * draw in views that never see them. So a model in a block with buildings
+ * that stands outside its buildings' plan, within `KIT_BESIDE` of the
+ * models of a neighbouring block with no buildings that already draws every
+ * finish the model needs, joins that block (the nearest, if two; of two as
+ * near, the one at lesser x, then lesser z), which costs no draw. A model
+ * among its block's buildings stays with them. Each block's reach and finishes are
+ * measured from its own pieces alone, so the rule never chains. Plans take
+ * all eight corners of a model's box, so one tilted reaches as far as it
+ * does. Models indoors or overhead draw apart and stay.
+ */
+function gatherModelsBesideBuildings(units: Unit[]) {
+  const square = ({ x, z }: { x: number; z: number }) => [Math.floor(x / KIT_BLOCK + 0.5), Math.floor(z / KIT_BLOCK + 0.5)] as const;
+  const keyOf = (unit: Unit) => square(unit.blockAt ?? unit.object.transform.position).join(":");
+  const apart = (unit: Unit) => unit.object.overhead || unit.object.indoors;
+  const plan = ({ object }: Unit) => {
+    const { position, rotation } = object.transform;
+    const size = object.visual.shape === "box" ? object.visual.scale : { x: 0, y: 0, z: 0 };
+    const corners = [-1, 1].flatMap((a) =>
+      [-1, 1].flatMap((b) =>
+        [-1, 1].map((c) => rotateByEulerAngles(rotation, { x: (a * size.x) / 2, y: (b * size.y) / 2, z: (c * size.z) / 2 })),
+      ),
+    );
+    return {
+      x: [Math.min(...corners.map((p) => p.x)) + position.x, Math.max(...corners.map((p) => p.x)) + position.x],
+      z: [Math.min(...corners.map((p) => p.z)) + position.z, Math.max(...corners.map((p) => p.z)) + position.z],
+    };
+  };
+  // The finishes a model's mesh draws in.
+  const finishesOf = ({ object }: Unit) => {
+    const { meshes } = getCourseModelMesh(object.model!);
+    return (Object.keys(meshes) as KitFinish[]).filter((finish) => meshes[finish].indices.length > 0);
+  };
+  type Plan = { x: number[]; z: number[]; at: { x: number; z: number }; finishes: Set<KitFinish> };
+  const grow = (plans: Map<string, Plan>, key: string, unit: Unit) => {
+    const { x, z } = plan(unit);
+    const found = plans.get(key);
+    const [sx, sz] = square(unit.blockAt ?? unit.object.transform.position);
+    const finishes = unit.object.model ? finishesOf(unit) : [];
+    if (!found) plans.set(key, { x: [...x], z: [...z], at: { x: sx * KIT_BLOCK, z: sz * KIT_BLOCK }, finishes: new Set(finishes) });
+    else {
+      found.x = [Math.min(found.x[0]!, x[0]!), Math.max(found.x[1]!, x[1]!)];
+      found.z = [Math.min(found.z[0]!, z[0]!), Math.max(found.z[1]!, z[1]!)];
+      finishes.forEach((finish) => found.finishes.add(finish));
+    }
+  };
+  // Each block's buildings' plan, and each model-only block's models'.
+  const buildings = new Map<string, Plan>();
+  for (const unit of units) if (!unit.object.model && !apart(unit)) grow(buildings, keyOf(unit), unit);
+  const alone = new Map<string, Plan>();
+  for (const unit of units) if (unit.object.model && !apart(unit) && !buildings.has(keyOf(unit))) grow(alone, keyOf(unit), unit);
+  if (alone.size === 0) return;
+  for (const unit of units) {
+    const own = buildings.get(keyOf(unit));
+    if (!unit.object.model || apart(unit) || !own) continue;
+    const { x, z } = plan(unit);
+    const among = x[0]! >= own.x[0]! && x[1]! <= own.x[1]! && z[0]! >= own.z[0]! && z[1]! <= own.z[1]!;
+    if (among) continue;
+    const needs = finishesOf(unit);
+    let nearest: { at: { x: number; z: number }; gap: number } | null = null;
+    for (const block of alone.values()) {
+      if (!needs.every((finish) => block.finishes.has(finish))) continue;
+      const gap = Math.hypot(
+        Math.max(0, block.x[0]! - x[1]!, x[0]! - block.x[1]!),
+        Math.max(0, block.z[0]! - z[1]!, z[0]! - block.z[1]!),
+      );
+      if (gap > KIT_BESIDE) continue;
+      // Of two as near, the block at lesser x, then z, whatever the objects' order.
+      const nearer =
+        !nearest ||
+        gap < nearest.gap ||
+        (gap === nearest.gap && (block.at.x < nearest.at.x || (block.at.x === nearest.at.x && block.at.z < nearest.at.z)));
+      if (nearer) nearest = { at: block.at, gap };
+    }
+    if (nearest) unit.blockAt = nearest.at;
+  }
 }
 
 function addUnit(geometry: CourseKitGeometry, { object, build, turned, seed, blockAt }: Unit) {

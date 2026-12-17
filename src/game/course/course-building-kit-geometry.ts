@@ -79,6 +79,11 @@ export const KIT_MINERAL_CODE = {
    * (course-building-kit-materials.ts).
    */
   lappedTiles: 9,
+  /**
+   * Garden soil, raked: the bed soil scan laid by world position (no UVs
+   * needed), tinted by the vertex colour and shaded by its baked alpha.
+   */
+  soil: 10,
 } as const;
 
 /** Felt strips are this wide; the shader draws their laps. */

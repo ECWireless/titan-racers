@@ -58273,7 +58273,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "flagstone",
         "scale": {
           "x": 2.6,
           "y": 0.5,
@@ -58328,7 +58328,7 @@
         }
       },
       "visual": {
-        "material": "kerb",
+        "material": "earth",
         "scale": {
           "x": 2.8,
           "y": 0.5,
@@ -58383,7 +58383,7 @@
         }
       },
       "visual": {
-        "material": "kerb",
+        "material": "earth",
         "scale": {
           "x": 2.5,
           "y": 0.5,
@@ -58713,7 +58713,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "flagstone",
         "scale": {
           "x": 2.6,
           "y": 0.5,
@@ -59153,7 +59153,7 @@
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "fence",
         "scale": {
           "x": 0.1,
           "y": 1.6,
@@ -59208,7 +59208,7 @@
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "fence",
         "scale": {
           "x": 14.5,
           "y": 1.6,
@@ -59224,24 +59224,55 @@
       "editable": true,
       "id": "yard-1-back-gate",
       "label": "Back gate, shut",
+      "model": "back-gate",
       "transform": {
         "position": {
-          "x": 153.45,
-          "y": 0.825,
+          "x": 153.4,
+          "y": 0.85,
           "z": 15.2
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": -90,
           "z": 0
         }
       },
       "visual": {
-        "material": "steel",
+        "material": "kerb",
         "scale": {
-          "x": 0.18,
-          "y": 1.65,
-          "z": 1
+          "x": 0.9,
+          "y": 1.7,
+          "z": 0.04
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-1-back-gate-street",
+      "label": "Back gate, shut: its street side",
+      "model": "back-gate",
+      "transform": {
+        "position": {
+          "x": 153.5,
+          "y": 0.85,
+          "z": 15.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.9,
+          "y": 1.7,
+          "z": 0.04
         },
         "shape": "box"
       }
@@ -59253,24 +59284,55 @@
       "editable": true,
       "id": "yard-2-back-gate",
       "label": "Back gate, shut",
+      "model": "back-gate",
       "transform": {
         "position": {
-          "x": 153.45,
-          "y": 0.825,
+          "x": 153.4,
+          "y": 0.85,
           "z": 23.28
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": -90,
           "z": 0
         }
       },
       "visual": {
-        "material": "steel",
+        "material": "kerb",
         "scale": {
-          "x": 0.18,
-          "y": 1.65,
-          "z": 1
+          "x": 0.9,
+          "y": 1.7,
+          "z": 0.04
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-2-back-gate-street",
+      "label": "Back gate, shut: its street side",
+      "model": "back-gate",
+      "transform": {
+        "position": {
+          "x": 153.5,
+          "y": 0.85,
+          "z": 23.28
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.9,
+          "y": 1.7,
+          "z": 0.04
         },
         "shape": "box"
       }
@@ -59282,24 +59344,55 @@
       "editable": true,
       "id": "yard-3-back-gate",
       "label": "Back gate, shut",
+      "model": "back-gate",
       "transform": {
         "position": {
-          "x": 153.45,
-          "y": 0.825,
+          "x": 153.4,
+          "y": 0.85,
           "z": 31.36
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": -90,
           "z": 0
         }
       },
       "visual": {
-        "material": "steel",
+        "material": "kerb",
         "scale": {
-          "x": 0.18,
-          "y": 1.65,
-          "z": 1
+          "x": 0.9,
+          "y": 1.7,
+          "z": 0.04
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-3-back-gate-street",
+      "label": "Back gate, shut: its street side",
+      "model": "back-gate",
+      "transform": {
+        "position": {
+          "x": 153.5,
+          "y": 0.85,
+          "z": 31.36
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.9,
+          "y": 1.7,
+          "z": 0.04
         },
         "shape": "box"
       }
@@ -59311,24 +59404,55 @@
       "editable": true,
       "id": "yard-4-back-gate",
       "label": "Back gate, shut",
+      "model": "back-gate",
       "transform": {
         "position": {
-          "x": 153.45,
-          "y": 0.825,
+          "x": 153.4,
+          "y": 0.85,
           "z": 39.44
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": -90,
           "z": 0
         }
       },
       "visual": {
-        "material": "steel",
+        "material": "kerb",
         "scale": {
-          "x": 0.18,
-          "y": 1.65,
-          "z": 1
+          "x": 0.9,
+          "y": 1.7,
+          "z": 0.04
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-4-back-gate-street",
+      "label": "Back gate, shut: its street side",
+      "model": "back-gate",
+      "transform": {
+        "position": {
+          "x": 153.5,
+          "y": 0.85,
+          "z": 39.44
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.9,
+          "y": 1.7,
+          "z": 0.04
         },
         "shape": "box"
       }
@@ -59340,24 +59464,55 @@
       "editable": true,
       "id": "yard-5-back-gate",
       "label": "Back gate, shut",
+      "model": "back-gate",
       "transform": {
         "position": {
-          "x": 153.45,
-          "y": 0.825,
+          "x": 153.4,
+          "y": 0.85,
           "z": 47.52
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": -90,
           "z": 0
         }
       },
       "visual": {
-        "material": "steel",
+        "material": "kerb",
         "scale": {
-          "x": 0.18,
-          "y": 1.65,
-          "z": 1
+          "x": 0.9,
+          "y": 1.7,
+          "z": 0.04
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-5-back-gate-street",
+      "label": "Back gate, shut: its street side",
+      "model": "back-gate",
+      "transform": {
+        "position": {
+          "x": 153.5,
+          "y": 0.85,
+          "z": 47.52
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.9,
+          "y": 1.7,
+          "z": 0.04
         },
         "shape": "box"
       }
@@ -59396,13 +59551,44 @@
       "category": "marker",
       "collision": null,
       "editable": true,
-      "id": "yard-5-tire-swing-rope",
-      "label": "Tire swing's rope",
+      "id": "yard-5-tire-swing",
+      "label": "Tire swing",
+      "model": "tire-swing",
       "transform": {
         "position": {
-          "x": 146,
-          "y": 1.675,
-          "z": 43.5
+          "x": 145.3812,
+          "y": 1.2778,
+          "z": 41.655
+        },
+        "rotation": {
+          "x": 0,
+          "y": 119.9,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.62,
+          "y": 1.62,
+          "z": 0.3
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-5-patio-table",
+      "label": "Patio table",
+      "model": "patio-table",
+      "transform": {
+        "position": {
+          "x": 140.2,
+          "y": 0.375,
+          "z": 47.95
         },
         "rotation": {
           "x": 0,
@@ -59413,38 +59599,9 @@
       "visual": {
         "material": "kerb",
         "scale": {
-          "x": 0.04,
-          "y": 1.85,
-          "z": 0.04
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "yard-5-tire-swing",
-      "label": "Tire swing",
-      "transform": {
-        "position": {
-          "x": 146,
-          "y": 0.6,
-          "z": 43.5
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "asphalt",
-        "scale": {
-          "x": 0.6,
-          "y": 0.3,
-          "z": 0.16
+          "x": 1.46,
+          "y": 0.75,
+          "z": 0.96
         },
         "shape": "box"
       }
@@ -59483,6 +59640,7 @@
       "id": "yard-5-patio-table-top",
       "label": "Patio table",
       "overhead": true,
+      "part": true,
       "transform": {
         "position": {
           "x": 140.2,
@@ -59538,6 +59696,7 @@
       "editable": true,
       "id": "yard-5-patio-table-leg-1",
       "label": "Patio table: leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 139.6,
@@ -59593,6 +59752,7 @@
       "editable": true,
       "id": "yard-5-patio-table-leg-2",
       "label": "Patio table: leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 139.6,
@@ -59648,6 +59808,7 @@
       "editable": true,
       "id": "yard-5-patio-table-leg-3",
       "label": "Patio table: leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 140.8,
@@ -59703,6 +59864,7 @@
       "editable": true,
       "id": "yard-5-patio-table-leg-4",
       "label": "Patio table: leg",
+      "part": true,
       "transform": {
         "position": {
           "x": 140.8,
@@ -59721,61 +59883,6 @@
           "x": 0.1,
           "y": 0.62,
           "z": 0.1
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "obstacle",
-      "collision": {
-        "friction": 0.7,
-        "halfExtents": {
-          "x": 0.15,
-          "y": 0.45,
-          "z": 0.95
-        },
-        "offset": {
-          "position": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "rotation": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
-        },
-        "restitution": 0,
-        "role": "solid-obstacle",
-        "shape": "box",
-        "surfaceMaterial": {
-          "id": "surface.standard-course",
-          "version": 1
-        }
-      },
-      "editable": true,
-      "id": "yard-5-mattress",
-      "label": "An old mattress stood on edge (the kids' crash pad)",
-      "transform": {
-        "position": {
-          "x": 151.7,
-          "y": 0.45,
-          "z": 45.7
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "line",
-        "scale": {
-          "x": 0.3,
-          "y": 0.9,
-          "z": 1.9
         },
         "shape": "box"
       }
@@ -60823,10 +60930,11 @@
       "editable": true,
       "id": "yard-rail-rag-1",
       "label": "Strip of rag tied on by the kids",
+      "model": "rag-tie",
       "transform": {
         "position": {
           "x": 148.3,
-          "y": 0.925,
+          "y": 0.74,
           "z": 41.42
         },
         "rotation": {
@@ -60836,11 +60944,11 @@
         }
       },
       "visual": {
-        "material": "line",
+        "material": "kerb",
         "scale": {
-          "x": 0.16,
-          "y": 0.25,
-          "z": 0.16
+          "x": 0.24,
+          "y": 0.34,
+          "z": 0.24
         },
         "shape": "box"
       }
@@ -60852,10 +60960,11 @@
       "editable": true,
       "id": "yard-rail-rag-2",
       "label": "Strip of rag tied on by the kids",
+      "model": "rag-tie",
       "transform": {
         "position": {
           "x": 153.3,
-          "y": 0.925,
+          "y": 0.74,
           "z": 41.42
         },
         "rotation": {
@@ -60865,11 +60974,11 @@
         }
       },
       "visual": {
-        "material": "line",
+        "material": "kerb",
         "scale": {
-          "x": 0.16,
-          "y": 0.25,
-          "z": 0.16
+          "x": 0.24,
+          "y": 0.34,
+          "z": 0.24
         },
         "shape": "box"
       }
@@ -60907,6 +61016,7 @@
       "editable": true,
       "id": "yard-4-bed-1",
       "label": "Raised bed",
+      "part": true,
       "transform": {
         "position": {
           "x": 145.45,
@@ -60934,12 +61044,13 @@
       "category": "marker",
       "collision": null,
       "editable": true,
-      "id": "yard-4-bed-1-greens",
-      "label": "Vegetables",
+      "id": "yard-4-bed-1-planting",
+      "label": "Raised bed, planted",
+      "model": "veg-bed-beans",
       "transform": {
         "position": {
           "x": 145.45,
-          "y": 0.375,
+          "y": 1,
           "z": 34.7
         },
         "rotation": {
@@ -60949,11 +61060,11 @@
         }
       },
       "visual": {
-        "material": "verge",
+        "material": "kerb",
         "scale": {
-          "x": 5.1,
-          "y": 0.15,
-          "z": 0.9
+          "x": 5.34,
+          "y": 2,
+          "z": 1.24
         },
         "shape": "box"
       }
@@ -60991,6 +61102,7 @@
       "editable": true,
       "id": "yard-4-bed-2",
       "label": "Raised bed",
+      "part": true,
       "transform": {
         "position": {
           "x": 145.45,
@@ -61018,12 +61130,13 @@
       "category": "marker",
       "collision": null,
       "editable": true,
-      "id": "yard-4-bed-2-greens",
-      "label": "Vegetables",
+      "id": "yard-4-bed-2-planting",
+      "label": "Raised bed, planted",
+      "model": "veg-bed-roots",
       "transform": {
         "position": {
           "x": 145.45,
-          "y": 0.375,
+          "y": 0.4,
           "z": 36.5
         },
         "rotation": {
@@ -61033,11 +61146,11 @@
         }
       },
       "visual": {
-        "material": "verge",
+        "material": "kerb",
         "scale": {
-          "x": 5.1,
-          "y": 0.15,
-          "z": 0.9
+          "x": 5.34,
+          "y": 0.8,
+          "z": 1.24
         },
         "shape": "box"
       }
@@ -61075,6 +61188,7 @@
       "editable": true,
       "id": "yard-4-bed-3",
       "label": "Raised bed",
+      "part": true,
       "transform": {
         "position": {
           "x": 145.45,
@@ -61102,8 +61216,9 @@
       "category": "marker",
       "collision": null,
       "editable": true,
-      "id": "yard-4-bed-3-greens",
-      "label": "Vegetables",
+      "id": "yard-4-bed-3-planting",
+      "label": "Raised bed, planted",
+      "model": "veg-bed-cabbages",
       "transform": {
         "position": {
           "x": 145.45,
@@ -61117,11 +61232,11 @@
         }
       },
       "visual": {
-        "material": "verge",
+        "material": "kerb",
         "scale": {
-          "x": 5.1,
-          "y": 0.15,
-          "z": 0.9
+          "x": 5.34,
+          "y": 0.75,
+          "z": 1.24
         },
         "shape": "box"
       }
@@ -61159,6 +61274,7 @@
       "editable": true,
       "id": "yard-4-bed-4",
       "label": "Raised bed",
+      "part": true,
       "transform": {
         "position": {
           "x": 145.45,
@@ -61186,12 +61302,13 @@
       "category": "marker",
       "collision": null,
       "editable": true,
-      "id": "yard-4-bed-4-greens",
-      "label": "Vegetables",
+      "id": "yard-4-bed-4-planting",
+      "label": "Raised bed, planted",
+      "model": "veg-bed-leaves",
       "transform": {
         "position": {
           "x": 145.45,
-          "y": 0.375,
+          "y": 0.35,
           "z": 40.1
         },
         "rotation": {
@@ -61201,11 +61318,11 @@
         }
       },
       "visual": {
-        "material": "verge",
+        "material": "kerb",
         "scale": {
-          "x": 5.1,
-          "y": 0.15,
-          "z": 0.9
+          "x": 5.34,
+          "y": 0.7,
+          "z": 1.24
         },
         "shape": "box"
       }
@@ -61243,6 +61360,7 @@
       "editable": true,
       "id": "yard-4-shed",
       "label": "Tool shed",
+      "part": true,
       "transform": {
         "position": {
           "x": 152.25,
@@ -61270,57 +61388,27 @@
       "category": "marker",
       "collision": null,
       "editable": true,
-      "id": "yard-4-shed-roof-front",
-      "label": "Roof",
-      "overhead": true,
+      "id": "yard-4-garden-shed",
+      "label": "Tool shed",
+      "model": "garden-shed",
       "transform": {
         "position": {
-          "x": 151.596131,
-          "y": 2.02955,
+          "x": 152.25,
+          "y": 1.25,
           "z": 34.7
         },
         "rotation": {
           "x": 0,
           "y": 0,
-          "z": 25
+          "z": 0
         }
       },
       "visual": {
-        "material": "asphalt",
+        "material": "kerb",
         "scale": {
-          "x": 1.48956,
-          "y": 0.1,
-          "z": 2.2
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "yard-4-shed-roof-back",
-      "label": "Roof",
-      "overhead": true,
-      "transform": {
-        "position": {
-          "x": 152.903869,
-          "y": 2.02955,
-          "z": 34.7
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": -25
-        }
-      },
-      "visual": {
-        "material": "asphalt",
-        "scale": {
-          "x": 1.48956,
-          "y": 0.1,
-          "z": 2.2
+          "x": 2.4,
+          "y": 2.5,
+          "z": 2.5
         },
         "shape": "box"
       }
@@ -61358,6 +61446,7 @@
       "editable": true,
       "id": "yard-4-bean-pole-1",
       "label": "Bean poles",
+      "part": true,
       "transform": {
         "position": {
           "x": 143.6,
@@ -61413,6 +61502,7 @@
       "editable": true,
       "id": "yard-4-bean-pole-2",
       "label": "Bean poles",
+      "part": true,
       "transform": {
         "position": {
           "x": 144.8,
@@ -61468,6 +61558,7 @@
       "editable": true,
       "id": "yard-4-bean-pole-3",
       "label": "Bean poles",
+      "part": true,
       "transform": {
         "position": {
           "x": 146,
@@ -61523,6 +61614,7 @@
       "editable": true,
       "id": "yard-4-bean-pole-4",
       "label": "Bean poles",
+      "part": true,
       "transform": {
         "position": {
           "x": 147.2,
@@ -61578,6 +61670,7 @@
       "editable": true,
       "id": "yard-4-compost-1",
       "label": "Compost bay",
+      "part": true,
       "transform": {
         "position": {
           "x": 152.35,
@@ -61633,6 +61726,7 @@
       "editable": true,
       "id": "yard-4-compost-2",
       "label": "Compost bay",
+      "part": true,
       "transform": {
         "position": {
           "x": 152.35,
@@ -61651,6 +61745,36 @@
           "x": 1.9,
           "y": 1,
           "z": 1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-4-compost-bays",
+      "label": "Compost bays",
+      "model": "compost-bays",
+      "transform": {
+        "position": {
+          "x": 152.35,
+          "y": 0.625,
+          "z": 37.05
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.94,
+          "y": 1.25,
+          "z": 2.14
         },
         "shape": "box"
       }
@@ -61688,6 +61812,7 @@
       "editable": true,
       "id": "yard-4-wheelbarrow",
       "label": "Wheelbarrow",
+      "model": "wheelbarrow",
       "transform": {
         "position": {
           "x": 142.2,
@@ -61853,6 +61978,7 @@
       "editable": true,
       "id": "yard-espalier-2",
       "label": "Apple tree trained along the wires",
+      "part": true,
       "transform": {
         "position": {
           "x": 142,
@@ -61906,6 +62032,7 @@
       "editable": true,
       "id": "yard-espalier-3",
       "label": "Apple tree trained along the wires",
+      "part": true,
       "transform": {
         "position": {
           "x": 145,
@@ -61959,6 +62086,7 @@
       "editable": true,
       "id": "yard-espalier-4",
       "label": "Apple tree trained along the wires",
+      "part": true,
       "transform": {
         "position": {
           "x": 148,
@@ -62012,6 +62140,7 @@
       "editable": true,
       "id": "yard-espalier-5",
       "label": "Apple tree trained along the wires",
+      "part": true,
       "transform": {
         "position": {
           "x": 151,
@@ -62123,6 +62252,7 @@
       "id": "yard-espalier-tier-1",
       "label": "Apple branches trained along a wire, high enough to drive under",
       "overhead": true,
+      "part": true,
       "transform": {
         "position": {
           "x": 146.25,
@@ -62141,35 +62271,6 @@
           "x": 13.7,
           "y": 0.1,
           "z": 0.12
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "yard-espalier-leaves-1",
-      "label": "Leaves",
-      "transform": {
-        "position": {
-          "x": 146.25,
-          "y": 0.62,
-          "z": 33.34
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "verge",
-        "scale": {
-          "x": 13.7,
-          "y": 0.24,
-          "z": 0.6
         },
         "shape": "box"
       }
@@ -62208,6 +62309,7 @@
       "id": "yard-espalier-tier-2",
       "label": "Apple branches trained along a wire, high enough to drive under",
       "overhead": true,
+      "part": true,
       "transform": {
         "position": {
           "x": 146.25,
@@ -62226,35 +62328,6 @@
           "x": 13.7,
           "y": 0.1,
           "z": 0.12
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "yard-espalier-leaves-2",
-      "label": "Leaves",
-      "transform": {
-        "position": {
-          "x": 146.25,
-          "y": 1.07,
-          "z": 33.34
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "verge",
-        "scale": {
-          "x": 13.7,
-          "y": 0.24,
-          "z": 0.6
         },
         "shape": "box"
       }
@@ -62293,6 +62366,7 @@
       "id": "yard-espalier-tier-3",
       "label": "Apple branches trained along a wire, high enough to drive under",
       "overhead": true,
+      "part": true,
       "transform": {
         "position": {
           "x": 146.25,
@@ -62320,12 +62394,13 @@
       "category": "marker",
       "collision": null,
       "editable": true,
-      "id": "yard-espalier-leaves-3",
-      "label": "Leaves",
+      "id": "yard-espalier-tree-1",
+      "label": "Apple tree trained along the wires",
+      "model": "espalier-apple",
       "transform": {
         "position": {
-          "x": 146.25,
-          "y": 1.52,
+          "x": 142,
+          "y": 0.9,
           "z": 33.34
         },
         "rotation": {
@@ -62335,11 +62410,449 @@
         }
       },
       "visual": {
-        "material": "verge",
+        "material": "kerb",
         "scale": {
-          "x": 13.7,
-          "y": 0.24,
+          "x": 3,
+          "y": 1.8,
           "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-espalier-tree-2",
+      "label": "Apple tree trained along the wires",
+      "model": "espalier-apple",
+      "transform": {
+        "position": {
+          "x": 145,
+          "y": 0.9,
+          "z": 33.34
+        },
+        "rotation": {
+          "x": 0,
+          "y": 180,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 3,
+          "y": 1.8,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-espalier-tree-3",
+      "label": "Apple tree trained along the wires",
+      "model": "espalier-apple",
+      "transform": {
+        "position": {
+          "x": 148,
+          "y": 0.9,
+          "z": 33.34
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 3,
+          "y": 1.8,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-espalier-tree-4",
+      "label": "Apple tree trained along the wires",
+      "model": "espalier-apple",
+      "transform": {
+        "position": {
+          "x": 151,
+          "y": 0.9,
+          "z": 33.34
+        },
+        "rotation": {
+          "x": 0,
+          "y": 180,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 3,
+          "y": 1.8,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-espalier-wire-west-1",
+      "label": "Training wire",
+      "transform": {
+        "position": {
+          "x": 139.985,
+          "y": 0.6,
+          "z": 33.34
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 1.03,
+          "y": 0.006,
+          "z": 0.003
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-espalier-wire-west-1-made-off",
+      "label": "Training wire, made off round its post",
+      "transform": {
+        "position": {
+          "x": 139.4,
+          "y": 0.6,
+          "z": 33.34
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 0.152,
+          "y": 0.012,
+          "z": 0.152
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-espalier-wire-west-2",
+      "label": "Training wire",
+      "transform": {
+        "position": {
+          "x": 139.985,
+          "y": 1.05,
+          "z": 33.34
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 1.03,
+          "y": 0.006,
+          "z": 0.003
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-espalier-wire-west-2-made-off",
+      "label": "Training wire, made off round its post",
+      "transform": {
+        "position": {
+          "x": 139.4,
+          "y": 1.05,
+          "z": 33.34
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 0.152,
+          "y": 0.012,
+          "z": 0.152
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-espalier-wire-west-3",
+      "label": "Training wire",
+      "transform": {
+        "position": {
+          "x": 139.985,
+          "y": 1.5,
+          "z": 33.34
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 1.03,
+          "y": 0.006,
+          "z": 0.003
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-espalier-wire-west-3-made-off",
+      "label": "Training wire, made off round its post",
+      "transform": {
+        "position": {
+          "x": 139.4,
+          "y": 1.5,
+          "z": 33.34
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 0.152,
+          "y": 0.012,
+          "z": 0.152
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-espalier-wire-east-1",
+      "label": "Training wire",
+      "transform": {
+        "position": {
+          "x": 152.765,
+          "y": 0.6,
+          "z": 33.34
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 0.53,
+          "y": 0.006,
+          "z": 0.003
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-espalier-wire-east-1-made-off",
+      "label": "Training wire, made off round its post",
+      "transform": {
+        "position": {
+          "x": 153.1,
+          "y": 0.6,
+          "z": 33.34
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 0.152,
+          "y": 0.012,
+          "z": 0.152
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-espalier-wire-east-2",
+      "label": "Training wire",
+      "transform": {
+        "position": {
+          "x": 152.765,
+          "y": 1.05,
+          "z": 33.34
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 0.53,
+          "y": 0.006,
+          "z": 0.003
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-espalier-wire-east-2-made-off",
+      "label": "Training wire, made off round its post",
+      "transform": {
+        "position": {
+          "x": 153.1,
+          "y": 1.05,
+          "z": 33.34
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 0.152,
+          "y": 0.012,
+          "z": 0.152
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-espalier-wire-east-3",
+      "label": "Training wire",
+      "transform": {
+        "position": {
+          "x": 152.765,
+          "y": 1.5,
+          "z": 33.34
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 0.53,
+          "y": 0.006,
+          "z": 0.003
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-espalier-wire-east-3-made-off",
+      "label": "Training wire, made off round its post",
+      "transform": {
+        "position": {
+          "x": 153.1,
+          "y": 1.5,
+          "z": 33.34
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 0.152,
+          "y": 0.012,
+          "z": 0.152
         },
         "shape": "box"
       }
@@ -62351,10 +62864,11 @@
       "editable": true,
       "id": "yard-espalier-rag-1",
       "label": "Strip of rag tied on by the kids",
+      "model": "rag-tie",
       "transform": {
         "position": {
           "x": 148,
-          "y": 0.325,
+          "y": 0.755,
           "z": 33.34
         },
         "rotation": {
@@ -62364,11 +62878,11 @@
         }
       },
       "visual": {
-        "material": "line",
+        "material": "kerb",
         "scale": {
-          "x": 0.18,
-          "y": 0.25,
-          "z": 0.18
+          "x": 0.24,
+          "y": 0.34,
+          "z": 0.24
         },
         "shape": "box"
       }
@@ -62380,10 +62894,11 @@
       "editable": true,
       "id": "yard-espalier-rag-2",
       "label": "Strip of rag tied on by the kids",
+      "model": "rag-tie",
       "transform": {
         "position": {
           "x": 151,
-          "y": 0.325,
+          "y": 0.755,
           "z": 33.34
         },
         "rotation": {
@@ -62393,11 +62908,11 @@
         }
       },
       "visual": {
-        "material": "line",
+        "material": "kerb",
         "scale": {
-          "x": 0.18,
-          "y": 0.25,
-          "z": 0.18
+          "x": 0.24,
+          "y": 0.34,
+          "z": 0.24
         },
         "shape": "box"
       }
@@ -63900,13 +64415,13 @@
       "category": "marker",
       "collision": null,
       "editable": true,
-      "id": "yard-hedge-rag-1",
-      "label": "Strip of rag tied on by the kids",
+      "id": "yard-hedge-stake-1",
+      "label": "A stake pushed into the hedge",
       "transform": {
         "position": {
-          "x": 148.6,
-          "y": 0.725,
-          "z": 25.86
+          "x": 148.55,
+          "y": 0.5,
+          "z": 25.81
         },
         "rotation": {
           "x": 0,
@@ -63915,11 +64430,70 @@
         }
       },
       "visual": {
-        "material": "line",
+        "material": "timber",
         "scale": {
-          "x": 0.1,
-          "y": 0.45,
-          "z": 0.1
+          "x": 0.03,
+          "y": 1,
+          "z": 0.03
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-hedge-rag-1",
+      "label": "Strip of rag tied on by the kids",
+      "model": "rag-tie",
+      "transform": {
+        "position": {
+          "x": 148.55,
+          "y": 0.67,
+          "z": 25.81
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.24,
+          "y": 0.34,
+          "z": 0.24
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-hedge-stake-2",
+      "label": "A stake pushed into the hedge",
+      "transform": {
+        "position": {
+          "x": 150.45,
+          "y": 0.5,
+          "z": 25.81
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.03,
+          "y": 1,
+          "z": 0.03
         },
         "shape": "box"
       }
@@ -63931,11 +64505,12 @@
       "editable": true,
       "id": "yard-hedge-rag-2",
       "label": "Strip of rag tied on by the kids",
+      "model": "rag-tie",
       "transform": {
         "position": {
-          "x": 150.4,
-          "y": 0.725,
-          "z": 25.86
+          "x": 150.45,
+          "y": 0.67,
+          "z": 25.81
         },
         "rotation": {
           "x": 0,
@@ -63944,11 +64519,11 @@
         }
       },
       "visual": {
-        "material": "line",
+        "material": "kerb",
         "scale": {
-          "x": 0.1,
-          "y": 0.45,
-          "z": 0.1
+          "x": 0.24,
+          "y": 0.34,
+          "z": 0.24
         },
         "shape": "box"
       }
@@ -64733,6 +65308,65 @@
       "collision": {
         "friction": 0.7,
         "halfExtents": {
+          "x": 0.15,
+          "y": 0.45,
+          "z": 0.95
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "yard-5-mattress",
+      "label": "An old mattress stood on edge (the kids' crash pad)",
+      "loose": {
+        "id": "loose.mattress",
+        "version": 1
+      },
+      "transform": {
+        "position": {
+          "x": 151.7,
+          "y": 0.45,
+          "z": 45.7
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.3,
+          "y": 0.9,
+          "z": 1.9
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
           "x": 7.2,
           "y": 0.45,
           "z": 0.05
@@ -65120,13 +65754,13 @@
       "category": "marker",
       "collision": null,
       "editable": true,
-      "id": "yard-ramp-rag-1",
-      "label": "Strip of rag tied on by the kids",
+      "id": "yard-ramp-stake-1",
+      "label": "A stake driven in beside the ramp",
       "transform": {
         "position": {
-          "x": 148.4,
-          "y": 0.225,
-          "z": 23.2
+          "x": 148.385,
+          "y": 0.3,
+          "z": 22.95
         },
         "rotation": {
           "x": 0,
@@ -65135,11 +65769,70 @@
         }
       },
       "visual": {
-        "material": "line",
+        "material": "timber",
         "scale": {
-          "x": 0.08,
-          "y": 0.45,
-          "z": 0.08
+          "x": 0.03,
+          "y": 0.6,
+          "z": 0.03
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-ramp-rag-1",
+      "label": "Strip of rag tied on by the kids",
+      "model": "rag-tie",
+      "transform": {
+        "position": {
+          "x": 148.385,
+          "y": 0.42,
+          "z": 22.95
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.24,
+          "y": 0.34,
+          "z": 0.24
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-ramp-stake-2",
+      "label": "A stake driven in beside the ramp",
+      "transform": {
+        "position": {
+          "x": 150.615,
+          "y": 0.3,
+          "z": 22.95
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 0.03,
+          "y": 0.6,
+          "z": 0.03
         },
         "shape": "box"
       }
@@ -65151,11 +65844,12 @@
       "editable": true,
       "id": "yard-ramp-rag-2",
       "label": "Strip of rag tied on by the kids",
+      "model": "rag-tie",
       "transform": {
         "position": {
-          "x": 150.6,
-          "y": 0.225,
-          "z": 23.2
+          "x": 150.615,
+          "y": 0.42,
+          "z": 22.95
         },
         "rotation": {
           "x": 0,
@@ -65164,11 +65858,11 @@
         }
       },
       "visual": {
-        "material": "line",
+        "material": "kerb",
         "scale": {
-          "x": 0.08,
-          "y": 0.45,
-          "z": 0.08
+          "x": 0.24,
+          "y": 0.34,
+          "z": 0.24
         },
         "shape": "box"
       }
@@ -66195,7 +66889,7 @@
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "fence",
         "scale": {
           "x": 9,
           "y": 1.6,
@@ -66250,7 +66944,7 @@
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "fence",
         "scale": {
           "x": 2.5,
           "y": 1.6,
@@ -66305,7 +66999,7 @@
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "fence",
         "scale": {
           "x": 0.1,
           "y": 1.6,
@@ -66321,10 +67015,11 @@
       "editable": true,
       "id": "yard-1-gate-rag-1",
       "label": "Strip of rag tied on by the kids",
+      "model": "rag-tie",
       "transform": {
         "position": {
-          "x": 148.05,
-          "y": 1.35,
+          "x": 147.95,
+          "y": 1.33,
           "z": 9.1
         },
         "rotation": {
@@ -66334,11 +67029,11 @@
         }
       },
       "visual": {
-        "material": "line",
+        "material": "kerb",
         "scale": {
-          "x": 0.14,
-          "y": 0.3,
-          "z": 0.14
+          "x": 0.24,
+          "y": 0.34,
+          "z": 0.24
         },
         "shape": "box"
       }
@@ -66389,7 +67084,7 @@
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "fence",
         "scale": {
           "x": 0.1,
           "y": 1.6,
@@ -66405,10 +67100,11 @@
       "editable": true,
       "id": "yard-1-gate-rag-2",
       "label": "Strip of rag tied on by the kids",
+      "model": "rag-tie",
       "transform": {
         "position": {
-          "x": 150.95,
-          "y": 1.35,
+          "x": 151.05,
+          "y": 1.33,
           "z": 9.1
         },
         "rotation": {
@@ -66418,10 +67114,1373 @@
         }
       },
       "visual": {
-        "material": "line",
+        "material": "kerb",
+        "scale": {
+          "x": 0.24,
+          "y": 0.34,
+          "z": 0.24
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-back-post-1",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 153.45,
+          "y": 0.84,
+          "z": 9.1
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.116,
+          "y": 1.68,
+          "z": 0.116
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-back-post-2",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 153.45,
+          "y": 0.84,
+          "z": 10.963333
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.116,
+          "y": 1.68,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-back-post-3",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 153.45,
+          "y": 0.84,
+          "z": 12.826667
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.116,
+          "y": 1.68,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-back-post-4",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 153.45,
+          "y": 0.84,
+          "z": 14.69
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.116,
+          "y": 1.68,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-back-post-5",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 153.45,
+          "y": 0.84,
+          "z": 15.71
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.116,
+          "y": 1.68,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-back-post-6",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 153.45,
+          "y": 0.84,
+          "z": 17.18
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.116,
+          "y": 1.68,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-back-post-7",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 153.45,
+          "y": 0.84,
+          "z": 19.043333
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.116,
+          "y": 1.68,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-back-post-8",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 153.45,
+          "y": 0.84,
+          "z": 20.906667
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.116,
+          "y": 1.68,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-back-post-9",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 153.45,
+          "y": 0.84,
+          "z": 22.77
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.116,
+          "y": 1.68,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-back-post-10",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 153.45,
+          "y": 0.84,
+          "z": 23.79
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.116,
+          "y": 1.68,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-back-post-11",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 153.45,
+          "y": 0.84,
+          "z": 25.26
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.116,
+          "y": 1.68,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-back-post-12",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 153.45,
+          "y": 0.84,
+          "z": 27.123333
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.116,
+          "y": 1.68,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-back-post-13",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 153.45,
+          "y": 0.84,
+          "z": 28.986667
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.116,
+          "y": 1.68,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-back-post-14",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 153.45,
+          "y": 0.84,
+          "z": 30.85
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.116,
+          "y": 1.68,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-back-post-15",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 153.45,
+          "y": 0.84,
+          "z": 31.87
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.116,
+          "y": 1.68,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-back-post-16",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 153.45,
+          "y": 0.84,
+          "z": 33.34
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.116,
+          "y": 1.68,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-back-post-17",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 153.45,
+          "y": 0.84,
+          "z": 35.203333
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.116,
+          "y": 1.68,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-back-post-18",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 153.45,
+          "y": 0.84,
+          "z": 37.066667
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.116,
+          "y": 1.68,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-back-post-19",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 153.45,
+          "y": 0.84,
+          "z": 38.93
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.116,
+          "y": 1.68,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-back-post-20",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 153.45,
+          "y": 0.84,
+          "z": 39.95
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.116,
+          "y": 1.68,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-back-post-21",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 153.45,
+          "y": 0.84,
+          "z": 41.42
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.116,
+          "y": 1.68,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-back-post-22",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 153.45,
+          "y": 0.84,
+          "z": 43.283333
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.116,
+          "y": 1.68,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-back-post-23",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 153.45,
+          "y": 0.84,
+          "z": 45.146667
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.116,
+          "y": 1.68,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-back-post-24",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 153.45,
+          "y": 0.84,
+          "z": 47.01
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.116,
+          "y": 1.68,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-back-post-25",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 153.45,
+          "y": 0.84,
+          "z": 48.03
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.116,
+          "y": 1.68,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-back-post-26",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 153.45,
+          "y": 0.84,
+          "z": 49.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.116,
+          "y": 1.68,
+          "z": 0.116
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-back-capping-1",
+      "label": "Fence's capping rail",
+      "transform": {
+        "position": {
+          "x": 153.45,
+          "y": 1.62,
+          "z": 11.955
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
         "scale": {
           "x": 0.14,
-          "y": 0.3,
+          "y": 0.04,
+          "z": 5.57
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-back-capping-2",
+      "label": "Fence's capping rail",
+      "transform": {
+        "position": {
+          "x": 153.45,
+          "y": 1.62,
+          "z": 19.24
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.14,
+          "y": 0.04,
+          "z": 7.16
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-back-capping-3",
+      "label": "Fence's capping rail",
+      "transform": {
+        "position": {
+          "x": 153.45,
+          "y": 1.62,
+          "z": 27.32
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.14,
+          "y": 0.04,
+          "z": 7.16
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-back-capping-4",
+      "label": "Fence's capping rail",
+      "transform": {
+        "position": {
+          "x": 153.45,
+          "y": 1.62,
+          "z": 35.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.14,
+          "y": 0.04,
+          "z": 7.16
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-back-capping-5",
+      "label": "Fence's capping rail",
+      "transform": {
+        "position": {
+          "x": 153.45,
+          "y": 1.62,
+          "z": 43.48
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.14,
+          "y": 0.04,
+          "z": 7.16
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-back-capping-6",
+      "label": "Fence's capping rail",
+      "transform": {
+        "position": {
+          "x": 153.45,
+          "y": 1.62,
+          "z": 48.705
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.14,
+          "y": 0.04,
+          "z": 1.45
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-south-post-1",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 139.05,
+          "y": 0.84,
+          "z": 49.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.1,
+          "y": 1.68,
+          "z": 0.116
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-south-post-2",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 141.45,
+          "y": 0.84,
+          "z": 49.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.1,
+          "y": 1.68,
+          "z": 0.116
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-south-post-3",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 143.85,
+          "y": 0.84,
+          "z": 49.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.1,
+          "y": 1.68,
+          "z": 0.116
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-south-post-4",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 146.25,
+          "y": 0.84,
+          "z": 49.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.1,
+          "y": 1.68,
+          "z": 0.116
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-south-post-5",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 148.65,
+          "y": 0.84,
+          "z": 49.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.1,
+          "y": 1.68,
+          "z": 0.116
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-south-post-6",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 151.05,
+          "y": 0.84,
+          "z": 49.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.1,
+          "y": 1.68,
+          "z": 0.116
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-south-capping-1",
+      "label": "Fence's capping rail",
+      "transform": {
+        "position": {
+          "x": 146.25,
+          "y": 1.62,
+          "z": 49.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 14.5,
+          "y": 0.04,
+          "z": 0.14
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-north-west-post-1",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 139.05,
+          "y": 0.84,
+          "z": 9.1
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.1,
+          "y": 1.68,
+          "z": 0.116
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-north-west-post-2",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 141.275,
+          "y": 0.84,
+          "z": 9.1
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.1,
+          "y": 1.68,
+          "z": 0.116
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-north-west-post-3",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 143.5,
+          "y": 0.84,
+          "z": 9.1
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.1,
+          "y": 1.68,
+          "z": 0.116
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-north-west-post-4",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 145.725,
+          "y": 0.84,
+          "z": 9.1
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.1,
+          "y": 1.68,
+          "z": 0.116
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-north-west-post-5",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 147.95,
+          "y": 0.84,
+          "z": 9.1
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.1,
+          "y": 1.68,
+          "z": 0.116
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-north-west-capping-1",
+      "label": "Fence's capping rail",
+      "transform": {
+        "position": {
+          "x": 143.5,
+          "y": 1.62,
+          "z": 9.1
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 9,
+          "y": 0.04,
+          "z": 0.14
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-north-east-post-1",
+      "label": "Fence post",
+      "transform": {
+        "position": {
+          "x": 151.05,
+          "y": 0.84,
+          "z": 9.1
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 0.1,
+          "y": 1.68,
+          "z": 0.116
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-fence-north-east-capping-1",
+      "label": "Fence's capping rail",
+      "transform": {
+        "position": {
+          "x": 152.25,
+          "y": 1.62,
+          "z": 9.1
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "fence",
+        "scale": {
+          "x": 2.5,
+          "y": 0.04,
           "z": 0.14
         },
         "shape": "box"

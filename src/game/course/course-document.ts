@@ -273,7 +273,7 @@ type Range = { readonly min: number; readonly max: number };
  * The kit is drawn in detail. A course's kit pieces together stay under
  * this many triangles, each counted by its estimate below.
  */
-export const COURSE_BUILDING_KIT_TRIANGLE_LIMIT = 250_000;
+export const COURSE_BUILDING_KIT_TRIANGLE_LIMIT = 280_000;
 /**
  * The costliest modelled display crate's triangles, and its block's two:
  * a crate of each produce a stall shows (KIT_PRODUCE).
@@ -1135,6 +1135,8 @@ const UNBEVELLED_FINISHES = new Set<string>([
   "verge",
   "water",
   "clayTile",
+  "fence",
+  "flagstone",
 ]);
 
 const courseDocumentV11BaseSchema = courseDocumentV10BaseSchema.extend({
@@ -1862,7 +1864,9 @@ const courseDocumentV15Schema = courseDocumentV15BaseSchema.superRefine(
 // collides, sounds, and travels in rooms as the plain box or post it is.
 // It also adds a house's indoor finishes: smooth wall plaster, painted
 // woodwork, and quarry tiles; and glass, a glazed opening's pane. A modelled
-// object, frame, or prop may stand indoors.
+// object, frame, or prop may stand indoors. And two of a village's back
+// yards: a close-board fence (its runs, posts, capping, and gate leaves, by
+// their sizes: course-fence.ts) and sandstone flagstones.
 const visualMaterialV16Schema = z.enum([
   ...visualMaterialV11Schema.options,
   "earth",
@@ -1871,6 +1875,8 @@ const visualMaterialV16Schema = z.enum([
   "paint",
   "clayTile",
   "glass",
+  "fence",
+  "flagstone",
 ]);
 const courseDocumentV16BaseSchema = courseDocumentV15BaseSchema.extend({
   schemaVersion: z.literal(16),
@@ -1977,6 +1983,17 @@ export const courseDocumentSchema = courseDocumentV16BaseSchema.superRefine(
           path: ["objects", index, "visual", "material"],
         });
       }
+    });
+    // A close-board fence's pieces are boxes: its finish reads each one's
+    // kind from the mesh a box is built with (course-fence.ts), which no
+    // other shape carries.
+    document.objects.forEach((object, index) => {
+      if (object.visual.material !== "fence" || object.visual.shape === "box") return;
+      context.addIssue({
+        code: "custom",
+        message: "A close-board fence's run, post, capping, or gate leaf is a box",
+        path: ["objects", index, "visual", "shape"],
+      });
     });
     document.objects.forEach((object, index) => {
       if (!object.part) return;

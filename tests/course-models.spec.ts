@@ -62,14 +62,17 @@ test("each model's box and triangles match its mesh file", () => {
 });
 
 test("each mesh keeps inside its box, its triangles facing the way their normals do", () => {
+  // Every model's every piece is counted before anything is asserted, so
+  // one bad mesh never hides another behind it.
+  const bad: string[] = [];
   for (const name of NAMES) {
     const { meshes, standIn } = getCourseModelMesh(name);
     const { size } = COURSE_MODELS[name];
     const half = [size.x / 2, size.y / 2, size.z / 2];
-    for (const { positions, normals, indices } of [meshes.mineral, meshes.coat, standIn]) {
-      const outside = positions.filter((value, i) => Math.abs(value) > half[i % 3]! + 1e-9);
-      expect(outside, name).toEqual([]);
-      // A back face is culled, in the race and in the shadow pass.
+    for (const [piece, { positions, normals, indices }] of [["mineral", meshes.mineral], ["coat", meshes.coat], ["stand-in", standIn]] as const) {
+      const outside = positions.filter((value, i) => Math.abs(value) > half[i % 3]! + 1e-9).length;
+      // A back face is culled, in the race and in the shadow pass. A
+      // triangle with no area (its face's normal zero) counts as turned.
       let turned = 0;
       for (let t = 0; t < indices.length; t += 3) {
         const corners = [indices[t]!, indices[t + 1]!, indices[t + 2]!];
@@ -79,9 +82,10 @@ test("each mesh keeps inside its box, its triangles facing the way their normals
         const along = corners.reduce((sum, i) => sum + face[0]! * normals[3 * i]! + face[1]! * normals[3 * i + 1]! + face[2]! * normals[3 * i + 2]!, 0);
         if (!(along > 0)) turned += 1;
       }
-      expect(turned, name).toBe(0);
+      if (outside > 0 || turned > 0) bad.push(`${name} ${piece}: ${outside} coordinates outside, ${turned} triangles turned`);
     }
   }
+  expect(bad).toEqual([]);
 });
 
 test("a stall's sack keeps to its place beneath the counter however it is turned", () => {
@@ -194,7 +198,7 @@ test("each kind of footwear's right foot builds and sounds as its left, and is d
 });
 
 
-test("Longeron Crossing has every loose and door type drawn as a model, each a box of its model's size", () => {
+test("Longeron Crossing has every loose and door type drawn as a model, each a box (or a round thing's cylinder) of its model's size", () => {
   const attached = getCourseAttachedParts(LONGERON_CROSSING_DOCUMENT.objects);
   for (const [id, model] of Object.entries(COURSE_MOVING_MODELS)) {
     const things = LONGERON_CROSSING_DOCUMENT.objects.filter(({ door, loose }) => (loose ?? door?.type)?.id === id);
@@ -207,6 +211,11 @@ test("Longeron Crossing has every loose and door type drawn as a model, each a b
       // model still, in the coat or its indoor copy.
       const wider = structuredClone(thing);
       if (wider.visual.shape === "box") wider.visual.scale.x += parts.length ? 0.5 : 0.002;
+      // A round one stays round.
+      if (wider.visual.shape === "cylinder") {
+        wider.visual.scale.x += 0.002;
+        wider.visual.scale.z += 0.002;
+      }
       expect(getCourseMovingModel(wider, parts), thing.id).toBeNull();
       expect(getCourseMovingModel({ ...thing, indoors: true } as CourseObject, parts), thing.id).toBe(model);
       expect(getCourseMovingModel({ ...thing, indoors: undefined } as CourseObject, parts), thing.id).toBe(model);
@@ -252,6 +261,49 @@ test("a loose thing indoors is drawn as its model, and one with nothing attached
   // Its mesh is the model's own, unmoved.
   const coat = getCourseModelMesh("crock-cup").meshes.coat;
   expect(offsetCourseModelMesh(coat, { x: 0, y: 0, z: 0 })).toBe(coat);
+});
+
+test("a round loose thing, an upright cylinder with nothing attached, is drawn as its model when its bounds are the model's", () => {
+  const { size } = COURSE_MODELS["crock-bowl"];
+  const bowl = LONGERON_CROSSING_DOCUMENT.objects.find(({ loose }) => loose?.id === "loose.bowl")!;
+  // Colliding as the upright cylinder it is, as the yard's watering can does.
+  const can = LONGERON_CROSSING_DOCUMENT.objects.find(({ id }) => id === "yard-4-watering-can")!;
+  expect(can.collision).toMatchObject({ shape: "cylinder", axis: 1 });
+  const round = (scale: { x: number; y: number; z: number }) =>
+    ({
+      ...structuredClone(bowl),
+      id: "crafted-bowl",
+      collision: { ...structuredClone(can.collision!), height: scale.y, radius: scale.x / 2 },
+      visual: { material: bowl.visual.material, scale, shape: "cylinder" },
+    }) as CourseObject;
+  expect(getCourseMovingModelPlacement(round({ ...size }))).toEqual({ model: "crock-bowl", center: { x: 0, y: 0, z: 0 } });
+  // Within a millimeter of its model's size, and no further.
+  expect(getCourseMovingModel(round({ ...size, y: size.y + 0.0009 }))).toBe("crock-bowl");
+  expect(getCourseMovingModel(round({ ...size, y: size.y + 0.0011 }))).toBeNull();
+  // Out of round, or with a part attached, it is drawn as its cylinder.
+  expect(getCourseMovingModel(round({ ...size, x: size.x + 0.0005 }))).toBeNull();
+  const thing = round({ ...size });
+  expect(getCourseMovingModel(thing, [{ transform: thing.transform, visual: { ...thing.visual, shape: "box" } as CourseObject["visual"] }])).toBeNull();
+  // A sphere never is.
+  expect(getCourseMovingModel({ ...thing, visual: { ...thing.visual, shape: "sphere" } as CourseObject["visual"] })).toBeNull();
+  // Turned about y it still stands upright; tipped on x or z, it lies on its
+  // side, and is drawn as its cylinder.
+  const turned = (rotation: { x: number; y: number; z: number }) => ({ ...thing, transform: { ...thing.transform, rotation } }) as CourseObject;
+  expect(getCourseMovingModel(turned({ x: 0, y: 75, z: 0 }))).toBe("crock-bowl");
+  expect(getCourseMovingModel(turned({ x: 90, y: 0, z: 0 }))).toBeNull();
+  expect(getCourseMovingModel(turned({ x: 0, y: 0, z: 90 }))).toBeNull();
+  expect(getCourseMovingModel(turned({ x: 0, y: 30, z: 4 }))).toBeNull();
+  // Its collider an upright cylinder too, or none: not along x or z, nor
+  // turned by its offset, nor a box.
+  const colliding = (collision: CourseObject["collision"]) => ({ ...thing, collision }) as CourseObject;
+  const cylinder = thing.collision as Extract<CourseObject["collision"], { shape: "cylinder" }>;
+  expect(getCourseMovingModel(colliding(null))).toBe("crock-bowl");
+  for (const axis of [0, 2] as const) expect(getCourseMovingModel(colliding({ ...cylinder, axis })), `axis ${axis}`).toBeNull();
+  for (const rotation of [{ x: 90, y: 0, z: 0 }, { x: 0, y: 0, z: 90 }, { x: 0, y: 45, z: 0 }]) {
+    expect(getCourseMovingModel(colliding({ ...cylinder, offset: { ...cylinder.offset, rotation } })), JSON.stringify(rotation)).toBeNull();
+  }
+  expect(getCourseMovingModel(colliding(bowl.collision))).toBeNull();
+  expect(bowl.collision?.shape).toBe("box");
 });
 
 test("a loose thing with parts attached is matched as their bounds together, its model drawn at their middle and the parts not drawn", () => {

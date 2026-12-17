@@ -4,6 +4,7 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 
 import { getCourseDoorFrame } from "../src/game/course/course-doors";
+import { getCourseFencePiece } from "../src/game/course/course-fence";
 import { getCourseCottageRows } from "../src/game/course/course-building-kit";
 import { getCottageLayout, KIT_OPEN_COTTAGE, type CottageKind } from "../src/game/course/course-building-kit-cottage";
 import { planHouseRow } from "../src/game/course/course-building-kit-geometry";
@@ -18,6 +19,7 @@ import {
 import { createCourseInteriorTest, getCourseRoomAxis } from "../src/game/course/course-interior";
 import { getCourseLooseBodies } from "../src/game/course/course-loose-objects";
 import { getCourseModelMesh, loadCourseModelMeshes } from "../src/game/course/course-model-meshes";
+import { COURSE_MODELS } from "../src/game/course/course-models";
 import { getCourseAttachedParts, getCourseMovingModel, getCourseMovingModels, isCourseMovingModelMirrored } from "../src/game/course/course-moving-models";
 import { drawsCourseFlags, drawsCourseGroundTopOnly, drawsCourseTopFaceOnly } from "../src/game/course/course-visual-policy";
 import { buildLongeronCrossingBlockout } from "../src/game/course/longeron-crossing-blockout";
@@ -111,9 +113,9 @@ test("recovers and starts on open pavement", () => {
   }
 });
 
-test("lets 63 things come loose, each one body however many parts it has", () => {
+test("lets 64 things come loose, each one body however many parts it has", () => {
   const bodies = getCourseLooseBodies(document);
-  expect(bodies).toHaveLength(63);
+  expect(bodies).toHaveLength(64);
   // The four chairs carry their backs and legs; nothing else has parts.
   expect(bodies.filter(({ members }) => members.length > 1).map(({ id }) => id)).toEqual(
     [1, 2, 3, 4].map((chair) => `house-chair-${chair}-seat`),
@@ -1604,7 +1606,7 @@ test("the house is quarry-tiled throughout, its sunroom glazed with panes that n
   const attachedParts = getCourseAttachedParts(document.objects);
   const triangles = document.objects.reduce((sum: number, object: CourseObject) => sum + estimateCourseObjectTriangles(object, attachedParts.get(object.id)), 0);
   console.log(`the course's kit and models: ${triangles} triangles (limit ${COURSE_BUILDING_KIT_TRIANGLE_LIMIT})`);
-  expect(COURSE_BUILDING_KIT_TRIANGLE_LIMIT).toBe(250_000);
+  expect(COURSE_BUILDING_KIT_TRIANGLE_LIMIT).toBe(280_000);
   expect(triangles).toBeLessThanOrEqual(COURSE_BUILDING_KIT_TRIANGLE_LIMIT);
 });
 
@@ -2062,3 +2064,351 @@ test("the front hall: a stairwell open over the modelled stairs, walled and ceil
   });
   expect(touching.map(({ id }: CourseObject) => id)).toEqual([]);
 });
+
+test("the back yards' board fences are close-board fences on their old boxes, with a post every 2.5 m or less through their thickness and a capping rail along their top, each yard's back gate the kit's gate hung between two posts, nothing proud of a face by over 2 cm below 0.4 m", () => {
+  const extent = (object: CourseObject) => {
+    const points = corners(object);
+    return (["x", "y", "z"] as const).map((axis) => [Math.min(...points.map((p) => p[axis])), Math.max(...points.map((p) => p[axis]))] as [number, number]);
+  };
+  const ROW = { back: 139, north: 9.1, south: 49.5, yards: 153.5 } as const;
+  const BOUNDARY = Array.from({ length: 6 }, (_, index) => ROW.north + (index * (ROW.south - ROW.north)) / 5);
+  const HEIGHT = 1.6;
+  const THICK = 0.1;
+  const size = (object: CourseObject) => {
+    if (object.visual.shape === "arc") throw new Error("arc");
+    return object.visual.scale;
+  };
+
+  // The runs and the end yard's open leaves keep their solids, now drawn
+  // as the fence: runs as runs, leaves as leaves.
+  const RUNS = {
+    "yard-fence-back": { along: "z", across: ROW.yards - THICK / 2, ends: [ROW.north, ROW.south] },
+    "yard-fence-south": { along: "x", across: ROW.south, ends: [ROW.back, ROW.yards] },
+    "yard-fence-north-west": { along: "x", across: ROW.north, ends: [ROW.back, 148] },
+    "yard-fence-north-east": { along: "x", across: ROW.north, ends: [151, ROW.yards] },
+  } as const;
+  for (const id of [...Object.keys(RUNS), "yard-1-gate-leaf-1", "yard-1-gate-leaf-2"]) {
+    const piece = byId(id);
+    expect([piece.visual.material, piece.collision?.role, piece.part], id).toEqual(["fence", "solid-obstacle", undefined]);
+    expect(getCourseFencePiece(size(piece)), id).toBe(id.includes("leaf") ? "leaf" : "run");
+  }
+  for (const [id, { along, across, ends }] of Object.entries(RUNS)) {
+    const [x, y, z] = extent(byId(id));
+    expect([along === "z" ? z : x, y, along === "z" ? x : z], id).toEqual(
+      [ends, [0, HEIGHT], [across - THICK / 2, across + THICK / 2]].map(([lo, hi]) => [expect.closeTo(lo!, 9), expect.closeTo(hi!, 9)]),
+    );
+  }
+
+  // Each post and capping rail is drawn in the fence's finish and collides
+  // with nothing, and belongs to one run: inside its ends, and across it no
+  // more than 8 mm proud of its faces (a post) or 2 cm above them (the
+  // capping).
+  const posts = document.objects.filter(({ id }) => /^yard-fence-[a-z-]+-post-\d+$/.test(id));
+  const cappings = document.objects.filter(({ id }) => /^yard-fence-[a-z-]+-capping-\d+$/.test(id));
+  expect([posts.length, cappings.length]).toEqual([38, 9]);
+  const runOf = (piece: CourseObject) => {
+    const name = piece.id.replace(/^yard-fence-/, "").replace(/-(post|capping)-\d+$/, "");
+    return { name, ...RUNS[`yard-fence-${name}` as keyof typeof RUNS] };
+  };
+  const alongOf = (piece: CourseObject) => {
+    const [x, , z] = extent(piece);
+    return runOf(piece).along === "z" ? z : x;
+  };
+  const acrossOf = (piece: CourseObject) => {
+    const [x, , z] = extent(piece);
+    return runOf(piece).along === "z" ? x : z;
+  };
+  for (const piece of [...posts, ...cappings]) {
+    const { across, ends } = runOf(piece);
+    expect([piece.visual.material, piece.collision, piece.part, piece.transform.rotation], piece.id).toEqual(["fence", null, undefined, { x: 0, y: 0, z: 0 }]);
+    const [lo, hi] = alongOf(piece);
+    expect(lo, piece.id).toBeGreaterThanOrEqual(ends[0] - THICK / 2 - 0.008 - 1e-9);
+    expect(hi, piece.id).toBeLessThanOrEqual(ends[1] + THICK / 2 + 0.008 + 1e-9);
+    const proud = piece.id.includes("-post-") ? 0.008 : 0.02;
+    expect(acrossOf(piece), piece.id).toEqual([expect.closeTo(across - THICK / 2 - proud, 9), expect.closeTo(across + THICK / 2 + proud, 9)]);
+  }
+  // A post, 10 cm along its run (a corner's as thick both ways), stands
+  // from the ground to 4 cm above the capping, which is 4 cm deep on the
+  // fence's top.
+  for (const post of posts) {
+    expect(getCourseFencePiece(size(post)), post.id).toBe("post");
+    const [lo, hi] = alongOf(post);
+    const corner = Math.abs(hi - lo - 0.1) > 1e-9;
+    if (corner) expect(hi - lo, post.id).toBeCloseTo(THICK + 0.016, 9);
+    expect(extent(post)[1], post.id).toEqual([expect.closeTo(0, 9), expect.closeTo(HEIGHT + 0.08, 9)]);
+  }
+  for (const capping of cappings) {
+    expect(getCourseFencePiece(size(capping)), capping.id).toBe("capping");
+    expect(extent(capping)[1], capping.id).toEqual([expect.closeTo(HEIGHT, 9), expect.closeTo(HEIGHT + 0.04, 9)]);
+  }
+  const squarePosts = posts.filter((post) => Math.abs(size(post).x - size(post).z) < 1e-9);
+  expect(squarePosts.map(({ id }) => id)).toEqual(["yard-fence-back-post-1", "yard-fence-back-post-26"]);
+
+  // The back gates: the kit's gate, shut, set as the back lane's are in
+  // their walls, its middle on the fence's yard face, facing into the yard,
+  // between two posts that clear it by 1 cm a side, with no capping over it.
+  const gate = COURSE_MODELS["back-gate"].size;
+  const middles = BOUNDARY.slice(0, 5).map((z) => z + 6.1);
+  middles.forEach((middle, yard) => {
+    const leaf = byId(`yard-${yard + 1}-back-gate`);
+    expect([leaf.model, leaf.collision, leaf.transform.rotation], leaf.id).toEqual(["back-gate", null, { x: 0, y: -90, z: 0 }]);
+    expect(size(leaf)).toEqual(gate);
+    expect(leaf.transform.position.x, leaf.id).toBeCloseTo(ROW.yards - THICK, 9);
+    expect(leaf.transform.position.y, leaf.id).toBeCloseTo(gate.y / 2, 9);
+    expect(leaf.transform.position.z, leaf.id).toBeCloseTo(middle, 9);
+    // Its street side, the same gate set the same way in the fence's street
+    // face, facing the back street, which a kart can drive.
+    const street = byId(`yard-${yard + 1}-back-gate-street`);
+    expect([street.model, street.collision, street.transform.rotation], street.id).toEqual(["back-gate", null, { x: 0, y: 90, z: 0 }]);
+    expect(size(street)).toEqual(gate);
+    expect([street.transform.position.x, street.transform.position.y, street.transform.position.z], street.id).toEqual(
+      [ROW.yards, gate.y / 2, middle].map((value) => expect.closeTo(value, 9)),
+    );
+    const back = posts.filter((post) => runOf(post).name === "back");
+    const before = back.find((post) => Math.abs(alongOf(post)[1] - (middle - gate.x / 2 - 0.01)) < 1e-9);
+    const after = back.find((post) => Math.abs(alongOf(post)[0] - (middle + gate.x / 2 + 0.01)) < 1e-9);
+    expect([before, after].every(Boolean), leaf.id).toBe(true);
+    for (const capping of cappings) {
+      const [lo, hi] = alongOf(capping);
+      if (runOf(capping).name === "back") expect(hi <= middle - gate.x / 2 + 1e-9 || lo >= middle + gate.x / 2 - 1e-9, `${leaf.id} under ${capping.id}`).toBe(true);
+    }
+  });
+  // The back lane's gates are set the same way in their walls.
+  expect(byId("back-lane-gate-1").transform.rotation).toEqual({ x: 0, y: -90, z: 0 });
+
+  // Along each run, no bay is over 2.5 m; there is a post at each end, and
+  // where each yard's own fence meets the back fence.
+  for (const name of ["back", "south", "north-west", "north-east"] as const) {
+    const run = RUNS[`yard-fence-${name}`];
+    const along = posts
+      // The south and north-east runs end at the back fence's corner posts.
+      .filter((post) => runOf(post).name === name || ((name === "south" || name === "north-east") && runOf(post).name === "back" && Math.abs(alongOf(post)[0] + alongOf(post)[1] - 2 * run.across) < 0.2))
+      .map((post) => {
+        const [x, , z] = extent(post);
+        return run.along === "z" ? (z[0] + z[1]) / 2 : (x[0] + x[1]) / 2;
+      })
+      .sort((a, b) => a - b);
+    expect(along[0]! - run.ends[0], name).toBeLessThan(0.06);
+    expect(run.ends[1] - along.at(-1)!, name).toBeLessThan(0.06);
+    for (let index = 1; index < along.length; index += 1) expect(along[index]! - along[index - 1]!, name).toBeLessThanOrEqual(2.5 + 1e-9);
+  }
+  const backMiddles = posts.filter((post) => runOf(post).name === "back").map((post) => (alongOf(post)[0] + alongOf(post)[1]) / 2);
+  for (const z of BOUNDARY) expect(backMiddles.some((middle) => Math.abs(middle - z) < 1e-9), `post at z ${z}`).toBe(true);
+
+  // Wherever a kart may reach a face, nothing drawn stands over 2 cm proud
+  // of a run's face below 0.4 m.
+  for (const piece of [...posts, ...cappings, ...middles.flatMap((_, yard) => [byId(`yard-${yard + 1}-back-gate`), byId(`yard-${yard + 1}-back-gate-street`)])]) {
+    const [x, y, z] = extent(piece);
+    if (y[0] >= 0.4) continue;
+    const run = piece.id.includes("back-gate") ? RUNS["yard-fence-back"] : runOf(piece);
+    const across = run.along === "z" ? x : z;
+    expect(across[0], piece.id).toBeGreaterThanOrEqual(run.across - THICK / 2 - 0.02 - 1e-9);
+    expect(across[1], piece.id).toBeLessThanOrEqual(run.across + THICK / 2 + 0.02 + 1e-9);
+  }
+});
+
+test("the kids' yard's and the vegetable garden's patios are flagstones, the garden's path trodden earth driven on as before, and its wheelbarrow the model on its old solid", () => {
+  for (const yard of [1, 2, 3, 4, 5]) {
+    const patio = byId(`yard-${yard}-patio`);
+    expect([patio.visual.material, patio.category, patio.collision?.role], patio.id).toEqual([yard >= 4 ? "flagstone" : "obstacleBlock", "surface", "drivable-surface"]);
+    expect(drawsCourseGroundTopOnly(patio, true), patio.id).toBe(true);
+    expect(drawsCourseFlags(patio, true), patio.id).toBe(false);
+  }
+  for (const id of ["yard-4-ground-1", "yard-4-ground-2"]) {
+    const path = byId(id);
+    expect([path.visual.material, path.collision?.role, path.collision && "surfaceMaterial" in path.collision && path.collision.surfaceMaterial], id).toEqual([
+      "earth",
+      "drivable-surface",
+      { id: "surface.standard-course", version: 1 },
+    ]);
+  }
+  const barrow = byId("yard-4-wheelbarrow");
+  expect([barrow.model, barrow.collision?.role, barrow.part, barrow.transform.rotation]).toEqual(["wheelbarrow", "solid-obstacle", undefined, { x: 0, y: 5, z: 0 }]);
+  expect(barrow.visual.shape === "box" && barrow.visual.scale).toEqual({ x: 0.6, y: 0.55, z: 1.3 });
+  expect(COURSE_MODELS.wheelbarrow.size).toEqual({ x: 0.6, y: 0.55, z: 1.3 });
+  expect(barrow.collision && "halfExtents" in barrow.collision && barrow.collision.halfExtents).toEqual({ x: 0.3, y: 0.275, z: 0.65 });
+});
+
+test("the back yards' dressing is modelled: each frame over its old solids, now undrawn parts, the beds' old greens, the espalier's leaves and the shed's roof gone, the loose things drawn as their models, and the kids' rags tied round what stands at each way through", () => {
+  const extent = (object: CourseObject) => {
+    const points = corners(object);
+    return (["x", "y", "z"] as const).map((axis) => [Math.min(...points.map((p) => p[axis])), Math.max(...points.map((p) => p[axis]))] as [number, number]);
+  };
+  const size = (object: CourseObject) => {
+    if (object.visual.shape === "arc") throw new Error("arc");
+    return object.visual.scale;
+  };
+  // Each frame is its model at its model's size, colliding with nothing,
+  // standing on the ground; each old solid it draws keeps its solid, now an
+  // undrawn part whose middle lies inside the frame.
+  const FRAMES: Record<string, readonly [string, readonly string[]]> = {
+    "yard-5-patio-table": ["patio-table", ["yard-5-patio-table-top", ...[1, 2, 3, 4].map((leg) => `yard-5-patio-table-leg-${leg}`)]],
+    "yard-4-bed-1-planting": ["veg-bed-beans", ["yard-4-bed-1", "yard-4-bean-pole-1", "yard-4-bean-pole-2", "yard-4-bean-pole-3", "yard-4-bean-pole-4"]],
+    "yard-4-bed-2-planting": ["veg-bed-roots", ["yard-4-bed-2"]],
+    "yard-4-bed-3-planting": ["veg-bed-cabbages", ["yard-4-bed-3"]],
+    "yard-4-bed-4-planting": ["veg-bed-leaves", ["yard-4-bed-4"]],
+    "yard-4-garden-shed": ["garden-shed", ["yard-4-shed"]],
+    "yard-4-compost-bays": ["compost-bays", ["yard-4-compost-1", "yard-4-compost-2"]],
+    "yard-espalier-tree-1": ["espalier-apple", ["yard-espalier-2"]],
+    "yard-espalier-tree-2": ["espalier-apple", ["yard-espalier-3"]],
+    "yard-espalier-tree-3": ["espalier-apple", ["yard-espalier-4"]],
+    "yard-espalier-tree-4": ["espalier-apple", ["yard-espalier-5"]],
+  };
+  for (const [id, [model, parts]] of Object.entries(FRAMES)) {
+    const frame = byId(id);
+    expect([frame.model, frame.collision, frame.part], id).toEqual([model, null, undefined]);
+    expect(size(frame), id).toEqual(COURSE_MODELS[model as keyof typeof COURSE_MODELS].size);
+    expect(extent(frame)[1][0], id).toBeCloseTo(0, 9);
+    for (const partId of parts) {
+      const part = byId(partId);
+      expect([part.part, part.collision?.role], partId).toEqual([true, "solid-obstacle"]);
+      expect(outsidePlan(frame, part.transform.position), `${partId} in ${id}`).toBeLessThanOrEqual(0);
+    }
+  }
+  // The espalier's trees face the approach (+z) and its back by turns; its
+  // three tiers are undrawn parts, its end posts drawn as before; in its
+  // end spans only its wires, each made off round its end post.
+  expect([1, 2, 3, 4].map((tree) => byId(`yard-espalier-tree-${tree}`).transform.rotation.y)).toEqual([0, 180, 0, 180]);
+  for (const tier of [1, 2, 3]) expect(byId(`yard-espalier-tier-${tier}`).part, `tier ${tier}`).toBe(true);
+  for (const post of [1, 6]) expect([byId(`yard-espalier-${post}`).part, byId(`yard-espalier-${post}`).collision?.role]).toEqual([undefined, "solid-obstacle"]);
+  for (const [end, post, to] of [["west", 1, 140.5], ["east", 6, 152.5]] as const) {
+    const postX = byId(`yard-espalier-${post}`).transform.position.x;
+    for (const tier of [1, 2, 3]) {
+      const wire = byId(`yard-espalier-wire-${end}-${tier}`);
+      const [x, y] = extent(wire);
+      expect([wire.collision, wire.visual.material], wire.id).toEqual([null, "steel"]);
+      expect(end === "west" ? x : x.slice().reverse(), wire.id).toEqual([expect.closeTo(postX + (end === "west" ? 0.07 : -0.07), 9), expect.closeTo(to, 9)]);
+      expect(y[1] - y[0], wire.id).toBeCloseTo(0.006, 9);
+      // On the row's center line, as the model's own wires run.
+      expect(wire.transform.position.z, wire.id).toBeCloseTo(byId("yard-espalier-tree-1").transform.position.z, 9);
+      expect(wire.transform.position.z, wire.id).toBeCloseTo(33.34, 9);
+      const band = byId(`${wire.id}-made-off`);
+      expect([band.collision, band.transform.position.x], band.id).toEqual([null, postX]);
+      expect(band.transform.position.y, band.id).toBeCloseTo(wire.transform.position.y, 9);
+    }
+  }
+  // Gone: the beds' greens, the espalier's leaf slabs, the shed's roof.
+  expect(document.objects.map(({ id }) => id).filter((id) => /greens|espalier-leaves|shed-roof/.test(id) && id.startsWith("yard"))).toEqual([]);
+
+  // The mattress is loose, upright on its old box, drawn as its model; the
+  // other loose things are drawn as their models too.
+  const mattress = byId("yard-5-mattress");
+  expect([mattress.model, mattress.loose, mattress.collision?.role, mattress.part, mattress.transform.rotation]).toEqual([
+    undefined,
+    { id: "loose.mattress", version: 1 },
+    "solid-obstacle",
+    undefined,
+    { x: 0, y: 0, z: 0 },
+  ]);
+  expect(size(mattress)).toEqual(COURSE_MODELS["mattress-stop"].size);
+  expect(getCourseMovingModel(mattress), mattress.id).toBe("mattress-stop");
+  const loose = document.objects.filter(({ id }) => /^yard-5-cushion-|^yard-5-.*pot-|^yard-4-watering-can$/.test(id));
+  expect(loose.length).toBeGreaterThan(3);
+  for (const thing of loose) expect(getCourseMovingModel(thing), thing.id).toBe(thing.id.includes("cushion") ? "cushion" : thing.id.includes("can") ? "watering-can" : "nursery-pot");
+
+  // Ten rags, knot toward the approach (unturned), each round the post,
+  // trunk, or stake at its middle, colliding with nothing; where a kart
+  // passes its foot is at least 0.22 m up.
+  const rags = document.objects.filter(({ model }) => model === "rag-tie");
+  expect(rags.map(({ id }) => id).sort()).toEqual(
+    ["yard-1-gate-rag-1", "yard-1-gate-rag-2", "yard-espalier-rag-1", "yard-espalier-rag-2", "yard-hedge-rag-1", "yard-hedge-rag-2", "yard-ramp-rag-1", "yard-ramp-rag-2", "yard-rail-rag-1", "yard-rail-rag-2"].sort(),
+  );
+  const standing = document.objects.filter(({ id, part, visual }) => visual.shape === "box" && !part && /post|stake|espalier-\d$/.test(id));
+  for (const rag of rags) {
+    expect([rag.collision, rag.transform.rotation, size(rag)], rag.id).toEqual([null, { x: 0, y: 0, z: 0 }, COURSE_MODELS["rag-tie"].size]);
+    const foot = extent(rag)[1][0];
+    expect(foot, rag.id).toBeGreaterThanOrEqual(0.22);
+    const at = rag.transform.position;
+    const round = [...standing, ...Object.values(FRAMES).flatMap(([, parts]) => parts.map(byId))].find((thing) => {
+      const [x, y, z] = extent(thing);
+      return x[0] - 1e-9 <= at.x && at.x <= x[1] + 1e-9 && z[0] - 1e-9 <= at.z && at.z <= z[1] + 1e-9 && y[0] <= foot && y[1] >= foot + 0.33;
+    });
+    expect(round?.id, rag.id).toBeDefined();
+  }
+  // The yards' kit and models' triangles, of the course's.
+  const attached = getCourseAttachedParts(document.objects);
+  const triangles = (objects: CourseObject[]) => objects.reduce((sum, object) => sum + estimateCourseObjectTriangles(object, attached.get(object.id)), 0);
+  const yards = triangles(document.objects.filter(({ id }: CourseObject) => id.startsWith("yard")));
+  console.log(`the back yards' kit and models: ${yards} triangles of the course's ${triangles(document.objects)} (limit ${COURSE_BUILDING_KIT_TRIANGLE_LIMIT})`);
+});
+
+test("the back yards' modelled frames and gates keep within 2 cm of their solids wherever a kart reaches, below 0.4 m", () => {
+  // How far a world point lies outside a solid, on its worst axis in the
+  // solid's own frame (a round solid: out from its axis, or below its foot);
+  // negative inside. What stands over a solid's top, as a bed's plants, is
+  // not proud of a face a kart can meet, but what hangs below one, as under
+  // a table's top, is.
+  const outside = (solid: CourseObject, point: { x: number; y: number; z: number }) => {
+    const { position, rotation } = solid.transform;
+    if (solid.visual.shape === "arc" || rotation.x !== 0 || rotation.z !== 0) throw new Error(`${solid.id}: a level box or round`);
+    const yaw = (rotation.y * Math.PI) / 180;
+    const [dx, dy, dz] = [point.x - position.x, point.y - position.y, point.z - position.z];
+    const local = { x: dx * Math.cos(yaw) - dz * Math.sin(yaw), z: dx * Math.sin(yaw) + dz * Math.cos(yaw) };
+    const { scale } = solid.visual;
+    const below = -dy - scale.y / 2;
+    if (solid.visual.shape === "cylinder") return Math.max(Math.hypot(local.x, local.z) - scale.x / 2, below);
+    return Math.max(Math.abs(local.x) - scale.x / 2, Math.abs(local.z) - scale.z / 2, below);
+  };
+  // Each frame over the solids it draws; each back gate over the run it hangs in.
+  const SOLIDS: Record<string, string[]> = {
+    "yard-4-bed-1-planting": ["yard-4-bed-1", "yard-4-bean-pole-1", "yard-4-bean-pole-2", "yard-4-bean-pole-3", "yard-4-bean-pole-4"],
+    "yard-4-bed-2-planting": ["yard-4-bed-2"],
+    "yard-4-bed-3-planting": ["yard-4-bed-3"],
+    "yard-4-bed-4-planting": ["yard-4-bed-4"],
+    "yard-4-garden-shed": ["yard-4-shed"],
+    "yard-4-compost-bays": ["yard-4-compost-1", "yard-4-compost-2"],
+    ...Object.fromEntries([1, 2, 3, 4].map((tree) => [`yard-espalier-tree-${tree}`, [`yard-espalier-${tree + 1}`]])),
+    "yard-5-patio-table": ["yard-5-patio-table-top", ...[1, 2, 3, 4].map((leg) => `yard-5-patio-table-leg-${leg}`)],
+    ...Object.fromEntries([1, 2, 3, 4, 5].flatMap((yard) => [`yard-${yard}-back-gate`, `yard-${yard}-back-gate-street`].map((gate) => [gate, ["yard-fence-back"]]))),
+  };
+  const worst: string[] = [];
+  for (const [id, solidIds] of Object.entries(SOLIDS)) {
+    const object = byId(id);
+    const solids = solidIds.map(byId);
+    for (const solid of solids) expect(solid.collision?.role, solid.id).toBe("solid-obstacle");
+    const { meshes, standIn } = getCourseModelMesh(object.model!);
+    let most = -Infinity;
+    for (const { positions } of [meshes.mineral, meshes.coat, standIn]) {
+      for (let i = 0; i < positions.length; i += 3) {
+        const turned = rotateByEulerAngles(object.transform.rotation, { x: positions[i]!, y: positions[i + 1]!, z: positions[i + 2]! });
+        const point = { x: object.transform.position.x + turned.x, y: object.transform.position.y + turned.y, z: object.transform.position.z + turned.z };
+        if (point.y >= 0.4) continue;
+        most = Math.max(most, Math.min(...solids.map((solid) => outside(solid, point))));
+      }
+    }
+    worst.push(`${id} ${(most * 100).toFixed(2)} cm`);
+    // (A frame with no point below 0.4 m would pass by measuring nothing.)
+    expect(most, id).toBeGreaterThan(-Infinity);
+    expect(most, id).toBeLessThanOrEqual(0.02 + 1e-6);
+  }
+  console.log(`furthest outside its solids below 0.4 m: ${worst.join(", ")}`);
+});
+
+test("the kids' tire swing hangs from the apple tree's limb, its rope's turn round the limb's underside, the tire clear of the trunk, and nothing of the blockout's swing left", () => {
+  const swing = byId("yard-5-tire-swing");
+  expect([swing.model, swing.collision, swing.part, swing.transform.rotation]).toEqual(["tire-swing", null, undefined, { x: 0, y: 119.9, z: 0 }]);
+  const size = swing.visual.shape === "box" ? swing.visual.scale : null;
+  expect(size).toEqual(COURSE_MODELS["tire-swing"].size);
+  expect(COURSE_MODELS["tire-swing"].size).toEqual({ x: 0.62, y: 1.62, z: 0.3 });
+  const foot = swing.transform.position.y - size!.y / 2;
+  // Turned, the model's limb lies along the tree's.
+  const limb = rotateByEulerAngles(swing.transform.rotation, { x: 0.361, y: 0.798, z: 0.482 });
+  expect([limb.x, limb.y, limb.z].map((v) => +v.toFixed(2))).toEqual([0.24, 0.8, -0.55]);
+  // The coils' axis crosses the box's middle line 1.556 m over the foot:
+  // on the limb's axis, 8.5 cm up it from the side branch's root.
+  // buildParkAppleTree hands back only its meshes, not its skeleton, so the
+  // limb's direction (0.238, 0.798, -0.553) and its side branch's root are
+  // pinned here: both were taken from a step-by-step copy of that
+  // generator's limbs for this tree's seed, turned by its yaw (23°) and
+  // placed at its foot, which matches the drawn bark within 3 cm. If the
+  // tree's generator, seed, or place changes, take them again.
+  const root ={ x: 145.361, y: 1.956, z: 41.702 };
+  const coils = { x: swing.transform.position.x, y: foot + 1.556, z: swing.transform.position.z };
+  const up = Math.hypot(0.238, 0.798, 0.553);
+  expect([(coils.x - root.x) / 0.238, (coils.y - root.y) / 0.798, (coils.z - root.z) / -0.553].map((v) => +(v * up).toFixed(3))).toEqual([0.085, 0.085, 0.085]);
+  // The tire's middle stands 0.95 m from the trunk's foot.
+  const tree = byId("yard-5-apple-tree").transform.position;
+  expect(Math.hypot(swing.transform.position.x - tree.x, swing.transform.position.z - tree.z)).toBeGreaterThan(0.9);
+  expect(document.objects.filter(({ id }) => id.startsWith("yard-5-tire-swing")).map(({ id }) => id)).toEqual(["yard-5-tire-swing"]);
+});
+

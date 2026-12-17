@@ -665,8 +665,8 @@ test("takes the host's signed course in the lobby, and refuses a frame over the 
   };
   const signed = await signRoomCourse(SECRET, longeron);
   const frame = JSON.stringify({ type: "choose_course", course: signed });
-  // Its 53 loose things too, within a signed course's cap.
-  expect(longeron.course.things).toHaveLength(53);
+  // Its 64 loose things too, within a signed course's cap.
+  expect(longeron.course.things).toHaveLength(64);
   expect(signed.length).toBeLessThanOrEqual(ROOM_SIGNED_COURSE_MAX_CHARS);
   // Longer than the old 4,096-character cap, but within today's.
   expect(frame.length).toBeGreaterThan(4_096);

@@ -50,6 +50,7 @@ import {
 } from "./course-posters";
 import { CourseSurfaceResolver } from "./course-surface-resolver";
 import { getCourseOrchardLane } from "./course-orchard";
+import { createCourseFenceGeometry } from "./course-fence";
 import { createCourseTimberGeometry } from "./course-timber";
 import { createKitMesh } from "./course-trees";
 import {
@@ -541,6 +542,10 @@ function createCourseObjectMesh(
   if (visual.material === "timber") {
     return solid(createCourseTimberGeometry(visual.shape, visual.scale, object.transform));
   }
+  // A close-board fence's pieces tell its finish what each is.
+  if (visual.material === "fence" && visual.shape === "box") {
+    return solid(createCourseFenceGeometry(visual.scale, object.transform.rotation));
+  }
   if (visual.bevel) {
     return solid(createCourseBevelGeometry(visual.shape, visual.scale, visual.bevel));
   }
@@ -656,7 +661,7 @@ function createCourseMesh(device: pc.GraphicsDevice, geometry: CourseMeshGeometr
   mesh.setPositions(geometry.positions);
   mesh.setNormals(geometry.normals);
   mesh.setUvs(0, geometry.uvs);
-  mesh.setUvs(1, geometry.uvs);
+  mesh.setUvs(1, geometry.uvs1 ?? geometry.uvs);
   mesh.setIndices(geometry.indices);
   mesh.update();
   return mesh;

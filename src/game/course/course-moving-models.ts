@@ -26,6 +26,10 @@ export const COURSE_MOVING_MODELS: Readonly<Record<string, CourseModel>> = {
   "loose.walking-boot": "walking-boot",
   "loose.walking-boot-right": "walking-boot",
   "loose.toy-box": "toy-box",
+  "loose.cushion": "cushion",
+  "loose.mattress": "mattress-stop",
+  "loose.nursery-pot": "nursery-pot",
+  "loose.watering-can": "watering-can",
 };
 
 /**
@@ -40,7 +44,10 @@ const COURSE_MIRRORED_LOOSE_TYPES: ReadonlySet<string> = new Set([
 ]);
 
 type Placed = Pick<CourseObject, "transform" | "visual">;
-type MovingThing = Pick<CourseObject, "door" | "indoors" | "loose" | "visual"> & { transform?: CourseObject["transform"] };
+type MovingThing = Pick<CourseObject, "door" | "indoors" | "loose" | "visual"> & {
+  collision?: CourseObject["collision"];
+  transform?: CourseObject["transform"];
+};
 
 /**
  * Where a loose thing's or a door leaf's model is drawn: the model, and the
@@ -102,7 +109,12 @@ export function getCourseMovingBounds(thing: Placed, attached: readonly Placed[]
  * or out: when the bounds of its box and of every box attached to it (a
  * chair's back and legs on its seat), in its own frame, are that model's
  * size, within a millimeter. The model stands at those bounds' middle, turned
- * with the thing. Null for any other, which is drawn as its boxes.
+ * with the thing. A round thing, an upright cylinder with nothing attached
+ * (a watering can), is matched by its bounds alone, the model standing in
+ * it: upright (turned about y alone), and colliding, if at all, as an
+ * upright cylinder too (its axis y, its offset unturned), since its model
+ * stands up its cylinder's axis. Null for any other, which is drawn as its
+ * boxes.
  */
 export function getCourseMovingModelPlacement(
   thing: MovingThing,
@@ -111,9 +123,18 @@ export function getCourseMovingModelPlacement(
   const { door, loose, visual } = thing;
   const type = (loose ?? door?.type)?.id;
   const model = type !== undefined && Object.hasOwn(COURSE_MOVING_MODELS, type) ? COURSE_MOVING_MODELS[type] : undefined;
-  if (!model || visual.shape !== "box") return null;
+  if (!model || (visual.shape !== "box" && visual.shape !== "cylinder")) return null;
   const { size } = COURSE_MODELS[model];
   const fits = (extent: Vec3) => (["x", "y", "z"] as const).every((axis) => Math.abs(extent[axis] - size[axis]) <= 1e-3);
+  if (visual.shape === "cylinder") {
+    const round = visual.scale.x === visual.scale.z;
+    const upright = thing.transform !== undefined && rotate(turnOf(thing.transform.rotation), { x: 0, y: 1, z: 0 }).y > 1 - 1e-9;
+    const { collision } = thing;
+    const collidesUpright =
+      !collision ||
+      (collision.shape === "cylinder" && collision.axis === 1 && Object.values(collision.offset.rotation).every((angle) => angle === 0));
+    return round && upright && collidesUpright && attached.length === 0 && fits(visual.scale) ? { model, center: { x: 0, y: 0, z: 0 } } : null;
+  }
   if (attached.length === 0) return fits(visual.scale) ? { model, center: { x: 0, y: 0, z: 0 } } : null;
   if (!thing.transform) return null;
   const bounds = getCourseMovingBounds(thing as Placed, attached);

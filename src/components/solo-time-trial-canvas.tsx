@@ -1394,7 +1394,8 @@ export function SoloTimeTrialCanvas({
       // then, a frame's worth at a time, and not all at once on the first
       // frame or when the kart first sees it: the course's indoor batches,
       // lit only by its own lamps and atlas (their lamps' lenses among
-      // them); the house's own finishes in daylight, its glass among them;
+      // them); the house's own finishes in daylight, its glass among them,
+      // and its back yard's fences and flagstones;
       // and the loose things, a batch a finish (those indoors in the kit's
       // indoor coat). The kit's own draws, its indoor ones too, are left to
       // the kit's first frame, which draws them all (course-trees.ts), so
@@ -1403,8 +1404,8 @@ export function SoloTimeTrialCanvas({
       // culling, which the scene's `precull` begins, so they are taken as
       // built; an unculled caster casts too.
       if (COURSE_DOCUMENT.objects.some((object) => object.indoors)) {
-        const { clayTile, glass, paint, plaster } = courseSurfaces.materials;
-        const houseFinishes = new Set<pc.Material>([clayTile, glass, paint, plaster]);
+        const { clayTile, fence, flagstone, glass, paint, plaster } = courseSurfaces.materials;
+        const houseFinishes = new Set<pc.Material>([clayTile, fence, flagstone, glass, paint, plaster]);
         const candidates = () => [
           ...getBatchMeshInstances(app, courseBatch.id).filter(
             (meshInstance) =>

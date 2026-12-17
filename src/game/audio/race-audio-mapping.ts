@@ -156,7 +156,7 @@ const GRASS_SURFACE_IDS = new Set([
   "surface.short-grass",
 ]);
 const SAND_SURFACE_ID = "surface.sand";
-const CONCRETE_LOOKS = new Set(["clayTile", "concrete", "kerb", "obstacleBlock", "timber"]);
+const CONCRETE_LOOKS = new Set(["clayTile", "concrete", "fence", "flagstone", "kerb", "obstacleBlock", "timber"]);
 const GRAVEL_LOOKS = new Set(["earth", "gravel", "mulch", "sand"]);
 
 /**
@@ -184,6 +184,9 @@ const IMPACT_MATERIALS: Readonly<Record<string, ImpactMaterial>> = {
   // A floor's quarry tiles and a wall's plaster are as hard as concrete.
   clayTile: "concrete",
   earth: "soft",
+  // A yard's board fence knocks as timber does; its flagstones are stone.
+  fence: "wood",
+  flagstone: "concrete",
   // Glass never collides; were it struck, it would ring hard and brittle.
   glass: "ceramic",
   gravel: "soft",
@@ -306,6 +309,12 @@ const MODEL_IMPACT_MATERIALS: Record<SolidCourseModel, ImpactMaterial> = {
   clog: "wood",
   "walking-boot": "soft",
   "umbrella-crock": "ceramic",
+  // The kids' crash pad and cushions are soft; a seed pot's thin clay wall
+  // knocks; the small galvanized can rings.
+  "mattress-stop": "soft",
+  cushion: "soft",
+  "nursery-pot": "ceramic",
+  "watering-can": "metal",
 };
 
 /**

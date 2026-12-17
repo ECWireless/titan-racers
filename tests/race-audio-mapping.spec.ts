@@ -154,6 +154,10 @@ test.describe("race audio mapping", () => {
     expect(getAudioSurface("surface.standard-course", "clayTile", false)).toBe(
       "concrete",
     );
+    // A yard's flagstones roll smooth and hard.
+    expect(getAudioSurface("surface.standard-course", "flagstone", false)).toBe(
+      "concrete",
+    );
     expect(getAudioSurface("surface.lawn-grass", "lawn", false)).toBe("grass");
     expect(getAudioSurface("surface.standard-course", "mulch", false)).toBe(
       "gravel",
@@ -186,6 +190,9 @@ test.describe("race audio mapping", () => {
     expect(hit("hedge-1")).toBe("soft");
     // Glass never collides; it is named all the same.
     expect(getImpactMaterial("glass")).toBe("ceramic");
+    // A yard's board fence knocks as timber; its flagstones are stone.
+    expect(getImpactMaterial("fence")).toBe("wood");
+    expect(getImpactMaterial("flagstone")).toBe("concrete");
     expect(hit("course-tree-collider-12")).toBe("wood");
     expect(hit("course-bicycle-collider-2")).toBe("metal");
     expect(hit("course-clearing-fence-4")).toBe("metal");

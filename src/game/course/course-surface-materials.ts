@@ -624,6 +624,335 @@ void getAlbedo() {
     dAlbedo = material_diffuse * tone * (1.0 + (grain - 0.57) * courseFinish.x) * (1.0 - 0.32 * covered);
 }
 `;
+// A village's close-board fence (course-fence.ts): feather-edge boards, each
+// showing about 10 cm of its face, nailed upright on a gravel board 15 cm
+// deep, between posts, under a capping rail; a gate's leaf, boarded the same
+// way, braced by three ledges. Each piece's mesh says what it is (its second
+// UVs: its kind, and whether its length runs along z). Drawn from world
+// positions on each face's own plane: along the piece and up it (on a level
+// face, across it). The wood scan's grain runs up a board or a post and
+// along the gravel board, ledges, and capping, each board taking its own
+// piece of the scan and its own tone, about one in fourteen a paler, warmer
+// replacement. A feather-edge board's face leans from its thin edge out to
+// its thick one, which casts a dark line on the next board; the line, the
+// gravel board's butt joints, and the shadow under the boards' feet and each
+// ledge are box-filtered over the pixel's footprint and, with each board's
+// tone and hue, fade to their mean once a board is a few pixels wide, as the
+// clay tiles' joints and tones do. Rain
+// streaks run down the boards, and their feet are darker where it splashes.
+// Sizes in metres.
+const FENCE_BOARDS = {
+  board: 0.1,
+  // How far each joint between boards wanders, as a share of a board.
+  wander: 0.3,
+  // The dark line under a board's thick edge, and how dark it is.
+  shadow: 0.006,
+  dark: 0.5,
+  // Each board's tone, either side of its mean; the replacements' share and tone.
+  spread: 0.09,
+  fresh: 1 / 14,
+  freshTone: 1.12,
+  // A board's lean, as its face's slope.
+  lean: 0.12,
+  gravel: 0.15,
+  gravelLength: 1.8,
+  gravelTone: 0.78,
+  ledges: [0.18, 0.74, 1.3],
+  ledge: 0.12,
+  post: 0.84,
+  capping: 0.9,
+  endGrain: 0.62,
+  // How much darker a board is at its foot, where rain splashes it.
+  splash: 0.14,
+} as const;
+// The boards' mean tone and hue, which each board's fades to far off:
+// thirteen in fourteen weathered (tone 1 on average, hue between the two
+// weathered hues), one a paler, warmer replacement.
+const FENCE_FRESH_HUE = [1.04, 1.0, 0.93] as const;
+const FENCE_WEATHERED_HUE = [0.98 / 2 + 1.02 / 2, 1.0, 1.02 / 2 + 0.97 / 2] as const;
+const FENCE_BOARD_MEAN = {
+  tone: 1 - FENCE_BOARDS.fresh + FENCE_BOARDS.fresh * FENCE_BOARDS.freshTone,
+  hue: FENCE_WEATHERED_HUE.map((weathered, channel) => weathered * (1 - FENCE_BOARDS.fresh) + FENCE_FRESH_HUE[channel]! * FENCE_BOARDS.fresh),
+} as const;
+const FENCE_ALBEDO = `
+uniform vec3 material_diffuse;
+uniform sampler2D courseGrain;
+uniform vec3 courseFinish;
+uniform sampler2D courseScanAlbedo;
+uniform sampler2D courseScanSurface;
+uniform vec4 courseScan;
+vec4 courseScanSample;
+// The scan's axes on the face, in the world (u along the grain), and a
+// board's lean.
+vec3 courseBoardU;
+vec3 courseBoardV;
+vec3 courseBoardLean;
+float courseBoardHash(vec2 id) {
+    vec3 p = fract(id.xyx * 0.1031);
+    p += dot(p, p.yzx + 33.33);
+    return fract((p.x + p.y) * p.z);
+}
+// The share of a pixel, footprint wide and edge from a line's centre, that
+// a line width wide covers.
+float courseLineCover(float edge, float footprint, float width) {
+    float reach = 0.5 * footprint;
+    return max(min(edge + reach, width * 0.5) - max(edge - reach, -width * 0.5), 0.0) / footprint;
+}
+// Where the joint after board k lies along the fence.
+float courseBoardJoint(float k) {
+    return (k + ${glsl(FENCE_BOARDS.wander)} * (courseBoardHash(vec2(k, 1.7)) - 0.5)) * ${glsl(FENCE_BOARDS.board)};
+}
+void getAlbedo() {
+    vec2 piece = {STD_DIFFUSEDETAIL_TEXTURE_UV};
+    float kind = floor(piece.x + 0.5);
+    vec3 n = dVertexNormalW;
+    vec3 facing = abs(n);
+    bool level = facing.y > max(facing.x, facing.z);
+    vec3 along = (level ? piece.y > 0.5 : facing.x > facing.z) ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+    vec3 up = level ? along.zyx : vec3(0.0, 1.0, 0.0);
+    float s = dot(vPositionW, along);
+    float t = dot(vPositionW, up);
+    vec2 footprint = max(fwidth(vec2(s, t)), vec2(0.00001));
+    // A board's or a line's detail fades as a board shrinks to a few pixels.
+    float far = smoothstep(${glsl(FENCE_BOARDS.board * 0.25)}, ${glsl(FENCE_BOARDS.board * 0.6)}, max(footprint.x, footprint.y));
+    float tone = 1.0;
+    vec3 hue = vec3(1.0);
+    float shade = 0.0;
+    bool upright = true;
+    float shift = 0.0;
+    courseBoardLean = vec3(0.0);
+    if (kind == 1.0) {
+        // A post: its grain up its sides, end grain on its top.
+        tone = level ? ${glsl(FENCE_BOARDS.post * FENCE_BOARDS.endGrain)} : ${glsl(FENCE_BOARDS.post)};
+    } else if (kind == 2.0 || level) {
+        // The capping, and a run's or a leaf's top: grain along it.
+        upright = false;
+        tone = kind == 2.0 ? ${glsl(FENCE_BOARDS.capping)} : 1.0;
+    } else if (kind == 0.0 && t < ${glsl(FENCE_BOARDS.gravel)}) {
+        // The gravel board, in lengths butted end to end, damp and darker.
+        upright = false;
+        float stretch = floor(s / ${glsl(FENCE_BOARDS.gravelLength)});
+        tone = ${glsl(FENCE_BOARDS.gravelTone)} * (1.0 + (courseBoardHash(vec2(stretch, 5.1)) - 0.5) * 0.1);
+        hue = vec3(0.97, 1.0, 0.95);
+        shift = courseBoardHash(vec2(stretch, 2.3)) * 5.0;
+        float butt = abs(s - (stretch + 0.5) * ${glsl(FENCE_BOARDS.gravelLength)});
+        shade = courseLineCover(${glsl(FENCE_BOARDS.gravelLength / 2)} - butt, footprint.x, ${glsl(FENCE_BOARDS.shadow)});
+        // The boards' feet overhang it and shade its top.
+        shade += courseLineCover(${glsl(FENCE_BOARDS.gravel)} - t, footprint.y, ${glsl(FENCE_BOARDS.shadow * 2)});
+        shade = mix(shade, ${glsl(FENCE_BOARDS.shadow / FENCE_BOARDS.gravel)}, far);
+    } else {
+        // The boards: which one this is, between its wandering joints.
+        float k = floor(s / ${glsl(FENCE_BOARDS.board)});
+        float board = s < courseBoardJoint(k) ? k - 1.0 : s >= courseBoardJoint(k + 1.0) ? k + 1.0 : k;
+        float start = courseBoardJoint(board);
+        float end = courseBoardJoint(board + 1.0);
+        float across = clamp((s - start) / (end - start), 0.0, 1.0);
+        float h = courseBoardHash(vec2(board, 9.3));
+        bool fresh = h > ${glsl(1 - FENCE_BOARDS.fresh)};
+        tone = fresh
+            ? ${glsl(FENCE_BOARDS.freshTone)}
+            : 1.0 + (h / ${glsl(1 - FENCE_BOARDS.fresh)} - 0.5) * ${glsl(2 * FENCE_BOARDS.spread)};
+        hue = fresh
+            ? vec3(${FENCE_FRESH_HUE.map(glsl).join(", ")})
+            : mix(vec3(0.98, 1.0, 1.02), vec3(1.02, 1.0, 0.97), courseBoardHash(vec2(board, 4.1)));
+        // A board's tone and hue fade to the boards' mean as it shrinks to a
+        // few pixels, as its joint does, so a fence far off or seen along its
+        // length is one even tone rather than shimmering boards.
+        tone = mix(tone, ${glsl(FENCE_BOARD_MEAN.tone)}, far);
+        hue = mix(hue, vec3(${FENCE_BOARD_MEAN.hue.map(glsl).join(", ")}), far);
+        // Paler toward its thick edge, which catches the light.
+        tone *= mix(0.95 + 0.07 * across, 0.985, far);
+        shift = courseBoardHash(vec2(board, 2.9)) * 5.0;
+        shade = mix(courseLineCover(min(s - start, end - s), footprint.x, ${glsl(FENCE_BOARDS.shadow)}),
+            ${glsl(FENCE_BOARDS.shadow / FENCE_BOARDS.board)}, far);
+        courseBoardLean = -along * ${glsl(FENCE_BOARDS.lean)} * (1.0 - far);
+        if (kind == 3.0) {
+            // A leaf's ledges, grain along them, each shading the boards under it.
+            ${FENCE_BOARDS.ledges
+              .map(
+                (foot) => `
+            if (t >= ${glsl(foot)} && t < ${glsl(foot + FENCE_BOARDS.ledge)}) {
+                upright = false;
+                tone = ${glsl(0.93 * (1 + (((foot * 7.3) % 1) - 0.5) * 0.1))};
+                shift = ${glsl((foot * 13.7) % 5)};
+                shade = 0.0;
+                courseBoardLean = vec3(0.0);
+            }
+            shade += courseLineCover(t - ${glsl(foot - FENCE_BOARDS.shadow)}, footprint.y, ${glsl(FENCE_BOARDS.shadow * 2)}) * (1.0 - far);`,
+              )
+              .join("")}
+        }
+    }
+    courseBoardU = upright ? up : along;
+    courseBoardV = upright ? along : up;
+    vec2 grainUv = (upright ? vec2(t, s + shift) : vec2(s + shift, t)) * courseScan.x;
+    // Each board's own piece of the scan jumps at its joints, so the scan is
+    // sampled with the gradients of the unshifted coordinates: a pixel on a
+    // joint takes the same mip as its neighbors, not the smallest.
+    vec2 gradX = dFdx(vec2(s, t)) * courseScan.x;
+    vec2 gradY = dFdy(vec2(s, t)) * courseScan.x;
+    if (upright) {
+        gradX = gradX.yx;
+        gradY = gradY.yx;
+    }
+    vec3 ratio = texture2DGrad(courseScanAlbedo, grainUv, gradX, gradY).rgb * 4.0;
+    courseScanSample = texture2DGrad(courseScanSurface, grainUv, gradX, gradY);
+    float brightness = dot(ratio, vec3(0.2126, 0.7152, 0.0722));
+    vec3 tint = mix(vec3(1.0), ratio / max(brightness, 0.002), courseScan.z);
+    // Rain streaks, a centimetre or two across and tens long, and broad
+    // weathering metres across.
+    float streak = texture2D(courseGrain, vec2(s / 7.7, vPositionW.y / 200.0)).r;
+    float broad = texture2D(courseGrain, mat2(0.8, -0.6, 0.6, 0.8) * vec2(s, vPositionW.y) / 6.0).g;
+    float splash = 1.0 - ${glsl(FENCE_BOARDS.splash)} * (1.0 - smoothstep(0.0, 0.5, vPositionW.y));
+    dAlbedo = material_diffuse * brightness * tint * hue * tone * splash
+        * (1.0 + (streak - 0.57) * courseFinish.x) * (1.0 + (broad - 0.5) * courseFinish.y)
+        * (1.0 - ${glsl(FENCE_BOARDS.dark)} * min(shade, 1.0));
+}
+`;
+
+// The scan's relief on the face, x along its grain and the image's up
+// (OpenGL green) toward falling v, as the other finishes lay it, and a
+// feather-edge board's lean.
+const FENCE_NORMAL = `
+void getNormal() {
+    vec2 slope = (courseScanSample.rg * 2.0 - 1.0) * courseScan.y;
+    vec3 tilt = courseBoardU * slope.x - courseBoardV * slope.y + courseBoardLean;
+    dNormalW = normalize(dVertexNormalW + tilt - dVertexNormalW * dot(tilt, dVertexNormalW));
+}
+`;
+
+// Sandstone flagstones, laid in courses: rectangles of the stone's gray-buff,
+// in courses 45, 60, and 75 cm wide (each 1.8 m band of three in its own
+// order) running along z, each course cut into flags 30 to 60 cm long, about
+// one in four left 90 cm whole, the course's joints set off from its
+// neighbors'. Every course and flag comes from a hash of where it lies, so no
+// pattern repeats. Each flag takes its own tone between gray and buff; the
+// joints, 12 mm, are dark with old soil and, here and there, moss, and the
+// arrises either side lean into them. Joints and arrises are box-filtered
+// and fade into their mean once thinner than a pixel, and the flags' tones
+// once a flag is a few pixels across. The stone's grain is the smooth
+// concrete scan, twice, at two sizes and turns, so its repeat never shows.
+// Faces turned up only. The courses are laid from the village's back wall
+// line (x 139, where Longeron Crossing's patios and paved yard meet their
+// houses), so each begins with a whole course at the house and is cut, if at
+// all, at its far edge, as a laid patio is; the bands still repeat every
+// 1.8 m from there across the world, and every hash is still by world cell.
+const FLAGSTONES = {
+  start: 139,
+  band: 0.45 + 0.6 + 0.75,
+  courses: [0.45, 0.6, 0.75],
+  cell: 0.9,
+  shortest: 0.3,
+  whole: 0.25,
+  joint: 0.012,
+  arris: 0.006,
+  slope: 0.4,
+  // Each flag's tone, either side of its mean, and its hue, gray to buff.
+  spread: 0.09,
+  gray: [0.97, 1.0, 1.03],
+  buff: [1.05, 1.0, 0.9],
+  // How dark a joint's soil is, and the moss in it (linear albedo).
+  jointDark: 0.4,
+  moss: [0.075, 0.095, 0.04],
+  mossShare: 0.7,
+  // A flag's rim, darker within a few centimetres of its joints.
+  rim: 0.04,
+  rimDark: 0.08,
+} as const;
+const FLAGSTONE_ALBEDO = `
+uniform vec3 material_diffuse;
+uniform sampler2D courseGrain;
+uniform vec3 courseFinish;
+uniform sampler2D courseScanAlbedo;
+uniform sampler2D courseScanSurface;
+uniform vec4 courseScan;
+vec4 courseScanSample;
+// The arrises' lean toward the nearest joints, along world x and z.
+vec2 courseStoneTilt;
+float courseStoneHash(vec2 id) {
+    vec3 p = fract(id.xyx * 0.1031);
+    p += dot(p, p.yzx + 33.33);
+    return fract((p.x + p.y) * p.z);
+}
+void getAlbedo() {
+    const mat2 TURN_A = mat2(0.8, -0.6, 0.6, 0.8);
+    const mat2 TURN_B = mat2(0.28, 0.96, -0.96, 0.28);
+    const vec3 LUMINANCE = vec3(0.2126, 0.7152, 0.0722);
+    vec2 world = vPositionW.xz;
+    // The course, across x, in bands from the wall line.
+    float laid = world.x - ${glsl(FLAGSTONES.start)};
+    float band = floor(laid / ${glsl(FLAGSTONES.band)});
+    // (The order's hash is seeded so that the patios, 2.6 m deep, end in a
+    // course cut to 0.35 m at the lawn, not a 5 cm sliver.)
+    float order = floor(courseStoneHash(vec2(band, 11.0)) * 6.0);
+    vec3 a = vec3(${FLAGSTONES.courses.map(glsl).join(", ")});
+    vec3 widths = order < 1.0 ? a.xyz : order < 2.0 ? a.xzy : order < 3.0 ? a.yxz : order < 4.0 ? a.yzx : order < 5.0 ? a.zxy : a.zyx;
+    float x = laid - band * ${glsl(FLAGSTONES.band)};
+    float course = x < widths.x ? 0.0 : x < widths.x + widths.y ? 1.0 : 2.0;
+    float start = course == 0.0 ? 0.0 : course == 1.0 ? widths.x : widths.x + widths.y;
+    float width = course == 0.0 ? widths.x : course == 1.0 ? widths.y : widths.z;
+    float line = band * 3.0 + course;
+    // The flag, along z: cells set off along each course, each cut once or left whole.
+    float run = world.y + courseStoneHash(vec2(line, 3.0)) * ${glsl(FLAGSTONES.cell)};
+    float cell = floor(run / ${glsl(FLAGSTONES.cell)});
+    float inCell = run - cell * ${glsl(FLAGSTONES.cell)};
+    float h = courseStoneHash(vec2(line, cell));
+    float cut = h < ${glsl(FLAGSTONES.whole)}
+        ? ${glsl(FLAGSTONES.cell)}
+        : ${glsl(FLAGSTONES.shortest)} + (h - ${glsl(FLAGSTONES.whole)}) / ${glsl(1 - FLAGSTONES.whole)} * ${glsl(FLAGSTONES.cell - 2 * FLAGSTONES.shortest)};
+    float second = step(cut, inCell);
+    float from = second * cut;
+    float to = mix(cut, ${glsl(FLAGSTONES.cell)}, second);
+    vec2 id = vec2(line, cell * 2.0 + second);
+    vec2 within = vec2((x - start) / width, (inCell - from) / (to - from));
+    // Distance to the flag's nearest joints' center lines, in meters.
+    vec2 edge = vec2(min(x - start, start + width - x), min(inCell - from, to - inCell));
+    vec2 footprint = max(fwidth(world), vec2(0.00001));
+    vec2 reach = 0.5 * footprint;
+    vec2 joint = max(min(edge + reach, vec2(${glsl(FLAGSTONES.joint / 2)}))
+        - max(edge - reach, vec2(${glsl(-FLAGSTONES.joint / 2)})), 0.0) / footprint;
+    vec2 arris = max(min(edge + reach, vec2(${glsl(FLAGSTONES.joint / 2 + FLAGSTONES.arris)}))
+        - max(edge - reach, vec2(${glsl(-FLAGSTONES.joint / 2 - FLAGSTONES.arris)})), 0.0) / footprint - joint;
+    float far = smoothstep(${glsl(FLAGSTONES.joint)}, ${glsl(3 * FLAGSTONES.joint)}, max(footprint.x, footprint.y));
+    // The joints' mean share: a course is 0.6 m wide, a flag 0.51 m long, on average.
+    joint = mix(joint, vec2(${glsl(FLAGSTONES.joint / 0.6)}, ${glsl(FLAGSTONES.joint / 0.514)}), far);
+    float covered = joint.x + joint.y - joint.x * joint.y;
+    float tiny = smoothstep(0.1, 0.25, max(footprint.x, footprint.y));
+    float tone = mix(1.0 + (courseStoneHash(id + 0.5) - 0.5) * ${glsl(2 * FLAGSTONES.spread)}, 1.0, tiny);
+    vec3 gray = vec3(${FLAGSTONES.gray.map(glsl).join(", ")});
+    vec3 buff = vec3(${FLAGSTONES.buff.map(glsl).join(", ")});
+    vec3 hue = mix(mix(gray, buff, courseStoneHash(id + 7.3)), mix(gray, buff, 0.5), tiny);
+    float rim = 1.0 - ${glsl(FLAGSTONES.rimDark)} * (1.0 - smoothstep(0.0, ${glsl(FLAGSTONES.rim)}, min(edge.x, edge.y))) * (1.0 - far);
+    vec2 uv = TURN_A * world * courseScan.x;
+    vec3 ratio = texture2D(courseScanAlbedo, uv).rgb * 4.0;
+    vec3 coarse = texture2D(courseScanAlbedo, TURN_B * world * courseScan.x * 0.37 + 0.5).rgb * 4.0;
+    courseScanSample = texture2D(courseScanSurface, uv);
+    float brightness = dot(mix(ratio, coarse, 0.4), LUMINANCE);
+    vec3 tint = mix(vec3(1.0), ratio / max(dot(ratio, LUMINANCE), 0.002), courseScan.z);
+    float broad = texture2D(courseGrain, TURN_A * world / 48.0).g;
+    vec3 stone = material_diffuse * brightness * tint * hue * tone * rim * (1.0 + (broad - 0.5) * courseFinish.y);
+    // Moss, in blotches a hand or two across, in some of the joints.
+    float blotch = texture2D(courseGrain, world / 40.0).r * 0.5 + texture2D(courseGrain, TURN_B * world / 97.0 + 0.3).r * 0.5;
+    float moss = smoothstep(0.58, 0.72, blotch) * ${glsl(FLAGSTONES.mossShare)};
+    vec3 soil = mix(material_diffuse * ${glsl(FLAGSTONES.jointDark)}, vec3(${FLAGSTONES.moss.map(glsl).join(", ")}), moss);
+    float face = smoothstep(0.8, 0.95, dVertexNormalW.y);
+    dAlbedo = mix(stone, soil, covered * face);
+    courseStoneTilt = sign(within - 0.5) * arris * (1.0 - far) * ${glsl(FLAGSTONES.slope)} * face;
+}
+`;
+
+// The scan's relief, turned back from the first sample's turn, and the
+// arrises' lean, on faces turned up.
+const FLAGSTONE_NORMAL = `
+void getNormal() {
+    vec2 scan = (courseScanSample.rg * 2.0 - 1.0) * courseScan.y;
+    vec2 slope = scan.x * vec2(0.8, 0.6) - scan.y * vec2(-0.6, 0.8) + courseStoneTilt;
+    float up = sqrt(max(0.0, 1.0 - dot(slope, slope)));
+    vec3 n = dVertexNormalW;
+    dNormalW = n.y > 0.9 ? normalize(vec3(slope.x, 0.0, slope.y) + n * up) : n;
+}
+`;
+
 const FLAGS_SURFACE_ALBEDO = `
 uniform vec3 material_diffuse;
 uniform sampler2D courseGrain;
@@ -707,6 +1036,8 @@ void getNormal() {
 // small stones lie scattered through it, each a few texels of the gravel
 // scan. Matte.
 const EARTH_COLOR = "#8a7d6e";
+const FENCE_COLOR = "#8a8479";
+const FLAGSTONE_COLOR = "#a59d8c";
 const EARTH_STONE_COLOR = "#8f8676";
 const EARTH = {
   // The share of the soil scan's variation kept where the earth lies loose
@@ -856,7 +1187,9 @@ type ScannedFinish =
   | "castConcrete"
   | "concrete"
   | "earth"
+  | "fence"
   | "flags"
+  | "flagstone"
   | "gravel"
   | "kerb"
   | "lawn"
@@ -879,9 +1212,9 @@ const SCANNED_SURFACES: Record<
   ScannedFinish,
   ScanLayer & {
     // How the scan is laid: from above, along each axis, along a timber
-    // piece's grain, as road paint, as paving flags, or as a playground's
-    // earth or sand.
-    projection: "earth" | "flags" | "grain" | "paint" | "sand" | "top" | "triplanar";
+    // piece's grain, as road paint, as paving flags, as a playground's
+    // earth or sand, as a close-board fence's boards, or as flagstones.
+    projection: "boards" | "earth" | "flags" | "flagstones" | "grain" | "paint" | "sand" | "top" | "triplanar";
     tint: number;
     // Earth's stones, or sand's dimples: a second scan, keeping this share
     // of its hue.
@@ -911,6 +1244,10 @@ const SCANNED_SURFACES: Record<
     roughness: 0.669,
     second: { image: "gravel", metres: 0.47, normal: 0.8, roughness: 0.56, tint: 0.35 },
   },
+  // A close-board fence's sawn softwood, the timber's scan up each board.
+  fence: { image: "wood", projection: "boards", metres: 0.6, normal: 0.6, tint: 0.15, roughness: 0.405 },
+  // Sandstone's fine, even grain, from the smooth concrete's pressed face.
+  flagstone: { image: "smoothConcrete", projection: "flagstones", metres: 1.1, normal: 0.5, tint: 0.12, roughness: 0.627 },
   // Precast flags' smooth pressed faces, laid along each piece's rows.
   flags: { image: "smoothConcrete", projection: "flags", metres: 1, normal: 0.5, tint: 0.12, roughness: 0.627 },
   // Rounded river pebbles a few centimetres across, on a 0.5 m scan; their
@@ -963,6 +1300,8 @@ const SCANNED_SURFACES: Record<
 };
 
 const SCANNED_CHUNKS = {
+  boards: { diffusePS: FENCE_ALBEDO, normalMapPS: FENCE_NORMAL },
+  flagstones: { diffusePS: FLAGSTONE_ALBEDO, normalMapPS: FLAGSTONE_NORMAL },
   earth: { diffusePS: EARTH_SURFACE_ALBEDO, normalMapPS: GROUND_SURFACE_NORMAL },
   flags: { diffusePS: FLAGS_SURFACE_ALBEDO, normalMapPS: FLAGS_SURFACE_NORMAL },
   grain: { diffusePS: GRAIN_SURFACE_ALBEDO, normalMapPS: GRAIN_SURFACE_NORMAL },
@@ -1072,6 +1411,16 @@ export function createCourseSurfaceMaterials(
   // UV sets (the flags' coordinates and their rows' direction).
   const flags = () => {
     const material = finish(hex("#a89f90"), 0.16, [0.3, 0.2, 0], "verge", "flags");
+    material.diffuseMap = grain;
+    material.diffuseDetailMap = grain;
+    material.diffuseDetailMapUv = 1;
+    material.update();
+    return material;
+  };
+  // A close-board fence's pieces: their second UVs say what each is
+  // (course-fence.ts), so its map is never sampled.
+  const fence = () => {
+    const material = finish(hex(FENCE_COLOR), 0.12, [0.25, 0.2, 0], undefined, "fence");
     material.diffuseMap = grain;
     material.diffuseDetailMap = grain;
     material.diffuseDetailMapUv = 1;
@@ -1220,6 +1569,11 @@ export function createCourseSurfaceMaterials(
     clayTile: clayTile(),
     // A glazed opening's pane.
     glass: glass(),
+    // A village's close-board fence, its softwood weathered to a silvered
+    // gray-brown (about 25%), its posts darker, its gravel board damp.
+    fence: fence(),
+    // Sandstone flagstones, a gray-buff (about 35%), each its own tone.
+    flagstone: finish(hex(FLAGSTONE_COLOR), 0.14, [0.3, 0.2, 0], undefined, "flagstone"),
   });
   const materials = createFinishes();
   const indoorMaterials = interior ? createFinishes() : null;
@@ -1397,8 +1751,8 @@ export function createCourseSurfaceMaterials(
     topFaces,
     /**
      * Switches the scanned finishes (asphalt, cast and brushed concrete,
-     * kerbs, paving flags, gravel, turf, lawn, soil, earth, sand, steel,
-     * timber, and road paint) to their scans. Until then (or if the scans never load)
+     * kerbs, paving flags, flagstones, gravel, turf, lawn, soil, earth,
+     * sand, steel, timber, a board fence, and road paint) to their scans. Until then (or if the scans never load)
      * they keep the code-built grain.
      */
     useScans(images: CourseSurfaceImages) {
@@ -1461,6 +1815,7 @@ export function createCourseSurfaceMaterials(
         asphalt: textures.asphalt,
         smoothConcrete: textures.smoothConcrete,
         wood: textures.wood,
+        soil: textures.soil,
       });
       kit?.useScans(kitScans);
       indoorKit?.useScans(kitScans);

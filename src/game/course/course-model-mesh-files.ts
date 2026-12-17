@@ -1,4 +1,4 @@
-// Every modelled object's mesh file (blender/ writes them), some 9.1 MB in
+// Every modelled object's mesh file (blender/ writes them), some 10.2 MB in
 // all. Imported only by course-model-meshes.ts's dynamic import, so the files
 // load in a chunk of their own, for a course that draws them.
 import type { CourseModel } from "./course-models";
@@ -115,6 +115,20 @@ import doorMatJson from "./model-meshes/door-mat.json";
 import umbrellaCrockJson from "./model-meshes/umbrella-crock.json";
 import stairThingsJson from "./model-meshes/stair-things.json";
 import kidsDrawingsJson from "./model-meshes/kids-drawings.json";
+import ragTieJson from "./model-meshes/rag-tie.json";
+import patioTableJson from "./model-meshes/patio-table.json";
+import mattressStopJson from "./model-meshes/mattress-stop.json";
+import cushionJson from "./model-meshes/cushion.json";
+import tireSwingJson from "./model-meshes/tire-swing.json";
+import nurseryPotJson from "./model-meshes/nursery-pot.json";
+import gardenShedJson from "./model-meshes/garden-shed.json";
+import compostBaysJson from "./model-meshes/compost-bays.json";
+import espalierAppleJson from "./model-meshes/espalier-apple.json";
+import vegBedLeavesJson from "./model-meshes/veg-bed-leaves.json";
+import vegBedCabbagesJson from "./model-meshes/veg-bed-cabbages.json";
+import vegBedRootsJson from "./model-meshes/veg-bed-roots.json";
+import vegBedBeansJson from "./model-meshes/veg-bed-beans.json";
+import wateringCanJson from "./model-meshes/watering-can.json";
 
 type EncodedMesh = { positions: number[]; normals: number[]; colors: number[]; uvs: number[]; uvs1: number[]; indices: number[] };
 type ModelMeshFile = {
@@ -239,4 +253,18 @@ export const COURSE_MODEL_MESH_FILES: Record<CourseModel, ModelMeshFile> = {
   "umbrella-crock": umbrellaCrockJson,
   "stair-things": stairThingsJson,
   "kids-drawings": kidsDrawingsJson,
+  "rag-tie": ragTieJson,
+  "patio-table": patioTableJson,
+  "mattress-stop": mattressStopJson,
+  cushion: cushionJson,
+  "tire-swing": tireSwingJson,
+  "nursery-pot": nurseryPotJson,
+  "garden-shed": gardenShedJson,
+  "compost-bays": compostBaysJson,
+  "espalier-apple": espalierAppleJson,
+  "veg-bed-leaves": vegBedLeavesJson,
+  "veg-bed-cabbages": vegBedCabbagesJson,
+  "veg-bed-roots": vegBedRootsJson,
+  "veg-bed-beans": vegBedBeansJson,
+  "watering-can": wateringCanJson,
 };

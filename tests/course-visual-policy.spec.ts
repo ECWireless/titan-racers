@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { createCourseFenceGeometry, FENCE_PIECE_CODE, getCourseFencePiece } from "../src/game/course/course-fence";
+
 import {
   COURSE_ASPHALT_COLOR,
   COURSE_EDITOR_CAMERA_NEAR_CLIP,
@@ -157,4 +159,44 @@ test("draws thin layers of earth and soil by their top faces only", () => {
     expect(drawsCourseTopFaceOnly(layer(material, 0.5))).toBe(false);
   }
   expect(drawsCourseTopFaceOnly(layer("timber", 0.004))).toBe(false);
+});
+
+test("a board fence's pieces are told apart by size, and each is a unit box wound outward whose second UVs say what it is and which way it runs", () => {
+  // A run, a post, a corner post, a capping rail, a gate's leaf.
+  expect(getCourseFencePiece({ x: 0.1, y: 1.6, z: 40.4 })).toBe("run");
+  expect(getCourseFencePiece({ x: 2.5, y: 1.6, z: 0.1 })).toBe("run");
+  expect(getCourseFencePiece({ x: 0.116, y: 1.68, z: 0.1 })).toBe("post");
+  expect(getCourseFencePiece({ x: 0.116, y: 1.68, z: 0.116 })).toBe("post");
+  expect(getCourseFencePiece({ x: 0.14, y: 0.04, z: 5.8 })).toBe("capping");
+  expect(getCourseFencePiece({ x: 0.1, y: 1.6, z: 1.47 })).toBe("leaf");
+  for (const [scale, rotation, code, alongZ] of [
+    [{ x: 0.1, y: 1.6, z: 40.4 }, { x: 0, y: 0, z: 0 }, FENCE_PIECE_CODE.run, 1],
+    [{ x: 14.5, y: 0.04, z: 0.14 }, { x: 0, y: 0, z: 0 }, FENCE_PIECE_CODE.capping, 0],
+    [{ x: 0.116, y: 1.68, z: 0.1 }, { x: 0, y: 0, z: 0 }, FENCE_PIECE_CODE.post, 0],
+    // A leaf turned 10 degrees off its fence still runs along z.
+    [{ x: 0.1, y: 1.6, z: 1.47 }, { x: 0, y: 10, z: 0 }, FENCE_PIECE_CODE.leaf, 1],
+    // Turned square to it, along x.
+    [{ x: 0.1, y: 1.6, z: 1.47 }, { x: 0, y: 90, z: 0 }, FENCE_PIECE_CODE.leaf, 0],
+  ] as const) {
+    const geometry = createCourseFenceGeometry(scale, rotation);
+    expect(geometry.positions.length).toBe(24 * 3);
+    expect(geometry.uvs.length).toBe(24 * 2);
+    expect(geometry.indices.length).toBe(36);
+    for (let vertex = 0; vertex < 24; vertex += 1) {
+      expect(geometry.uvs1.slice(vertex * 2, vertex * 2 + 2)).toEqual([code, alongZ]);
+      for (let axis = 0; axis < 3; axis += 1) expect(Math.abs(geometry.positions[vertex * 3 + axis]!)).toBe(0.5);
+    }
+    // Each triangle faces its normal, out of the box.
+    for (let index = 0; index < 36; index += 3) {
+      const [a, b, c] = [0, 1, 2].map((corner) => geometry.indices[index + corner]!);
+      const p = (vertex: number) => [0, 1, 2].map((axis) => geometry.positions[vertex * 3 + axis]!);
+      const [pa, pb, pc] = [p(a!), p(b!), p(c!)];
+      const u = pb.map((value, axis) => value - pa[axis]!);
+      const v = pc.map((value, axis) => value - pa[axis]!);
+      const facing = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!];
+      const normal = [0, 1, 2].map((axis) => geometry.normals[a! * 3 + axis]!);
+      expect(facing.reduce((sum, value, axis) => sum + value * normal[axis]!, 0)).toBeGreaterThan(0);
+      expect(normal.reduce((sum, value, axis) => sum + value * pa[axis]!, 0)).toBeCloseTo(0.5, 9);
+    }
+  }
 });

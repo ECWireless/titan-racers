@@ -292,6 +292,81 @@ test("rows stand in the course turned by their yaw: every row's front steps face
   }
 });
 
+test("models standing out past a block's buildings, beside a block of models alone, draw with that block: the back yards' models leave the house row's block its own box", () => {
+  const kit = growCourseKitGeometry(LONGERON_CROSSING_DOCUMENT, Infinity)!;
+  const extent = (key: string) => {
+    const block = kit.blocks.find((each) => each.key === key)!;
+    const xs = Object.values(block.meshes).flatMap(({ positions }) => positions.filter((_, i) => i % 3 === 0));
+    return [Math.min(...xs), Math.max(...xs)];
+  };
+  expect(kit.blocks.map(({ key }) => key).sort()).toEqual(["0:0", "0:1", "0:1:overhead", "1:0", "1:1", "2:0", "2:1", "2:1:indoors", "3:0", "3:1"]);
+  // The house row's block ends at the row's back wall; the block south of
+  // it at the cottages' fronts; the back yards' models from the patio east
+  // draw with the yards' blocks of models alone.
+  expect(extent("2:1")[1]).toBeLessThanOrEqual(139.35);
+  expect(extent("2:0")[1]).toBeLessThanOrEqual(120.05);
+  expect(extent("3:1")[0]).toBeGreaterThanOrEqual(139.45);
+  expect(extent("3:0")[0]).toBeGreaterThanOrEqual(143);
+});
+
+test("a model joins a block of models alone only where that costs no draw, by its tilted box's full reach, and of two as near by where they lie, not the objects' order", () => {
+  type Placed = { id: string; like: string; at: [number, number, number]; rotation?: { x: number; y: number; z: number } };
+  const objects = (placed: Placed[]) =>
+    placed.map(({ id, like, at: [x, y, z], rotation }) => {
+      const source = LONGERON_CROSSING_DOCUMENT.objects.find((object) => object.id === like)!;
+      return {
+        ...structuredClone(source),
+        id,
+        transform: { position: { x, y, z }, rotation: rotation ?? { x: 0, y: 0, z: 0 } },
+      };
+    });
+  const grown = (placed: Placed[]) => growCourseKitGeometry({ ...LONGERON_CROSSING_DOCUMENT, objects: objects(placed) }, Infinity)!;
+  const finishes = (kit: ReturnType<typeof grown>, key: string) => {
+    const block = kit.blocks.find((each) => each.key === key);
+    return block ? KIT_FINISHES.filter((finish) => block.meshes[finish].indices.length > 0) : [];
+  };
+  const triangles = (kit: ReturnType<typeof grown>, key: string) => {
+    const block = kit.blocks.find((each) => each.key === key);
+    return block ? KIT_FINISHES.reduce((sum, finish) => sum + block.meshes[finish].indices.length / 3, 0) : 0;
+  };
+  // A yard wall in the square about the origin; a sack (mineral) standing
+  // out past it, 2.6 m from a rag (coat) alone in the next square east.
+  const WALL: Placed = { id: "wall", like: "market-cross-wall", at: [10, 0.7, 0] };
+  const SACK: Placed = { id: "sack", like: "lane-sack", at: [28, 0.35, 0] };
+  const RAG: Placed = { id: "rag", like: "yard-rail-rag-1", at: [31, 0.17, 0] };
+  // The rag's block draws no mineral, so the sack stays with the wall: no new draw.
+  const apart = grown([WALL, SACK, RAG]);
+  expect(finishes(apart, "1:0")).toEqual(["coat"]);
+  expect(finishes(apart, "0:0")).toContain("mineral");
+  // With a sack of its own there, the block draws mineral, and it joins.
+  const joined = grown([WALL, SACK, RAG, { id: "sack-2", like: "lane-sack", at: [32, 0.35, 3] }]);
+  expect(finishes(joined, "1:0").sort()).toEqual(["coat", "mineral"]);
+  const sack = triangles(grown([SACK]), "0:0");
+  const rag = triangles(grown([RAG]), "1:0");
+  expect(triangles(joined, "1:0")).toBe(rag + 2 * sack);
+
+  // A tire swing laid on its side (turned 90° about z) reaches 0.81 m along
+  // x, not the 0 m its four corners at mid-height give: 11.9 m from a rag
+  // alone in the next square, it joins that rag's block.
+  const SWING: Placed = { id: "swing", like: "yard-5-tire-swing", at: [25, 0.4, 0], rotation: { x: 0, y: 0, z: 90 } };
+  const reach = 25 + 1.62 / 2 + 11.9 + 0.24 / 2;
+  const laid = grown([WALL, SWING, { ...RAG, at: [reach, 0.17, 0] }]);
+  expect(triangles(laid, "1:0")).toBe(rag + triangles(grown([SWING]), "0:0"));
+
+  // A sack overlapping a sack alone east of it and one alone north of it
+  // (both at no distance) joins the block at lesser x, either way round.
+  const corner: Placed[] = [
+    { id: "wall", like: "market-cross-wall", at: [10, 0.7, 10] },
+    { id: "between", like: "lane-sack", at: [29.7, 0.35, 29.7] },
+    { id: "east", like: "lane-sack", at: [30.1, 0.35, 29.7] },
+    { id: "north", like: "lane-sack", at: [29.7, 0.35, 30.05] },
+  ];
+  for (const order of [corner, [corner[0]!, ...corner.slice(1).reverse()]]) {
+    const kit = grown(order);
+    expect([triangles(kit, "0:1"), triangles(kit, "1:0")], order.map(({ id }) => id).join()).toEqual([2 * sack, sack]);
+  }
+});
+
 test("Market Lane's rows, stalls, and modelled objects keep to the triangle budget, in at most two blocks", () => {
   // Market Lane alone: its sprint, its weave, and the market cross with its wall.
   const document = {

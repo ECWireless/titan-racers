@@ -7,6 +7,8 @@ export type CourseMeshGeometry = {
   normals: number[];
   positions: number[];
   uvs: number[];
+  /** The second UV set, if it differs from the first. */
+  uvs1?: number[];
 };
 
 // The engine cylinder's sides.
