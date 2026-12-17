@@ -456,7 +456,7 @@ test("only things of 1.2 kg or less meet the tires", () => {
   const light = getCourseLooseBodies(document)
     .filter(({ type }) => type.mass <= LOOSE_LIGHT_MASS)
     .map(({ id }) => id);
-  expect(light).toHaveLength(48);
+  expect(light).toHaveLength(49);
   expect(light).not.toContain("house-chair-1-seat");
   expect(light).not.toContain("yard-3-pot-5");
   expect(light).toContain("hall-crockery-12");

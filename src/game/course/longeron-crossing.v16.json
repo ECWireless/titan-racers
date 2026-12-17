@@ -44643,7 +44643,7 @@
         "position": {
           "x": 127.6,
           "y": 2.56,
-          "z": 45.46
+          "z": 45.9005
         },
         "rotation": {
           "x": 0,
@@ -44656,7 +44656,220 @@
         "scale": {
           "x": 14.8,
           "y": 0.02,
-          "z": 7.68
+          "z": 6.799
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-lining-ceiling-hall-west",
+      "indoors": true,
+      "label": "Plastered wall",
+      "overhead": true,
+      "transform": {
+        "position": {
+          "x": 121.1,
+          "y": 2.56,
+          "z": 42.0605
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "plaster",
+        "scale": {
+          "x": 1.8,
+          "y": 0.02,
+          "z": 0.881
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-lining-ceiling-hall-east",
+      "indoors": true,
+      "label": "Plastered wall",
+      "overhead": true,
+      "transform": {
+        "position": {
+          "x": 129.8,
+          "y": 2.56,
+          "z": 42.0605
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "plaster",
+        "scale": {
+          "x": 10.4,
+          "y": 0.02,
+          "z": 0.881
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-well-party",
+      "indoors": true,
+      "label": "Stairwell's plastered wall",
+      "transform": {
+        "position": {
+          "x": 123.65,
+          "y": 3.8,
+          "z": 41.61
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "plaster",
+        "scale": {
+          "x": 3.3,
+          "y": 2.5,
+          "z": 0.02
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-well-west",
+      "indoors": true,
+      "label": "Stairwell's plastered wall",
+      "transform": {
+        "position": {
+          "x": 121.99,
+          "y": 3.81,
+          "z": 42.435
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "plaster",
+        "scale": {
+          "x": 0.02,
+          "y": 2.48,
+          "z": 1.63
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-well-east",
+      "indoors": true,
+      "label": "Stairwell's plastered wall",
+      "transform": {
+        "position": {
+          "x": 125.31,
+          "y": 3.81,
+          "z": 42.435
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "plaster",
+        "scale": {
+          "x": 0.02,
+          "y": 2.48,
+          "z": 1.63
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-well-far",
+      "indoors": true,
+      "label": "Stairwell's plastered wall",
+      "transform": {
+        "position": {
+          "x": 123.65,
+          "y": 3.81,
+          "z": 43.26
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "plaster",
+        "scale": {
+          "x": 3.3,
+          "y": 2.48,
+          "z": 0.02
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-well-ceiling",
+      "indoors": true,
+      "label": "Upstairs ceiling, over the stairwell",
+      "overhead": true,
+      "transform": {
+        "position": {
+          "x": 123.65,
+          "y": 5.06,
+          "z": 42.435
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "plaster",
+        "scale": {
+          "x": 3.3,
+          "y": 0.02,
+          "z": 1.63
         },
         "shape": "box"
       }
@@ -45030,8 +45243,8 @@
       },
       "editable": true,
       "id": "house-stairs-1",
-      "indoors": true,
       "label": "Stairs",
+      "part": true,
       "transform": {
         "position": {
           "x": 121.75,
@@ -45086,8 +45299,8 @@
       },
       "editable": true,
       "id": "house-stairs-2",
-      "indoors": true,
       "label": "Stairs",
+      "part": true,
       "transform": {
         "position": {
           "x": 122.05,
@@ -45142,8 +45355,8 @@
       },
       "editable": true,
       "id": "house-stairs-3",
-      "indoors": true,
       "label": "Stairs",
+      "part": true,
       "transform": {
         "position": {
           "x": 122.35,
@@ -45198,8 +45411,8 @@
       },
       "editable": true,
       "id": "house-stairs-4",
-      "indoors": true,
       "label": "Stairs",
+      "part": true,
       "transform": {
         "position": {
           "x": 122.65,
@@ -45254,8 +45467,8 @@
       },
       "editable": true,
       "id": "house-stairs-5",
-      "indoors": true,
       "label": "Stairs",
+      "part": true,
       "transform": {
         "position": {
           "x": 122.95,
@@ -45310,8 +45523,8 @@
       },
       "editable": true,
       "id": "house-stairs-6",
-      "indoors": true,
       "label": "Stairs",
+      "part": true,
       "transform": {
         "position": {
           "x": 123.25,
@@ -45366,8 +45579,8 @@
       },
       "editable": true,
       "id": "house-stairs-7",
-      "indoors": true,
       "label": "Stairs",
+      "part": true,
       "transform": {
         "position": {
           "x": 123.55,
@@ -45422,8 +45635,8 @@
       },
       "editable": true,
       "id": "house-stairs-8",
-      "indoors": true,
       "label": "Stairs",
+      "part": true,
       "transform": {
         "position": {
           "x": 123.85,
@@ -45478,8 +45691,8 @@
       },
       "editable": true,
       "id": "house-stairs-9",
-      "indoors": true,
       "label": "Stairs",
+      "part": true,
       "transform": {
         "position": {
           "x": 124.15,
@@ -45779,6 +45992,120 @@
           "x": 0.1,
           "y": 0.3,
           "z": 2.4
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.15,
+          "y": 0.475,
+          "z": 0.15
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "house-hall-umbrella-crock",
+      "indoors": true,
+      "label": "Umbrellas and a stick in a stoneware crock",
+      "model": "umbrella-crock",
+      "transform": {
+        "position": {
+          "x": 120.36,
+          "y": 0.625,
+          "z": 41.78
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.3,
+          "y": 0.95,
+          "z": 0.3
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.26,
+          "y": 0.165,
+          "z": 0.18
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "house-hall-crate",
+      "indoors": true,
+      "label": "A crate of bottles, delivered",
+      "model": "crate-bottles",
+      "transform": {
+        "position": {
+          "x": 120.785,
+          "y": 0.315,
+          "z": 41.84
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.52,
+          "y": 0.33,
+          "z": 0.36
         },
         "shape": "box"
       }
@@ -46737,6 +47064,161 @@
           "x": 0.1,
           "y": 0.35,
           "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-hall-stairs",
+      "indoors": true,
+      "label": "Stairs",
+      "model": "hall-stairs",
+      "transform": {
+        "position": {
+          "x": 123.1,
+          "y": 1.9,
+          "z": 42.07
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 3.04,
+          "y": 3.5,
+          "z": 0.9
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-stair-things",
+      "indoors": true,
+      "label": "Things left on the stairs to take up",
+      "model": "stair-things",
+      "transform": {
+        "position": {
+          "x": 122.2,
+          "y": 0.88,
+          "z": 41.85
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.6,
+          "y": 0.5,
+          "z": 0.42
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-kids-drawings",
+      "indoors": true,
+      "label": "The kids' drawings of their karts",
+      "model": "kids-drawings",
+      "transform": {
+        "position": {
+          "x": 120.785,
+          "y": 1.15,
+          "z": 41.63
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.85,
+          "y": 0.5,
+          "z": 0.02
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-front-door-inside",
+      "indoors": true,
+      "label": "Front door, shut",
+      "model": "front-door-inside",
+      "transform": {
+        "position": {
+          "x": 120.2,
+          "y": 1.2,
+          "z": 42.7
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.9,
+          "y": 2.1,
+          "z": 0.06
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-door-mat",
+      "indoors": true,
+      "label": "Door mat, letters on it",
+      "model": "door-mat",
+      "transform": {
+        "position": {
+          "x": 120.43,
+          "y": 0.158,
+          "z": 42.7
+        },
+        "rotation": {
+          "x": 0,
+          "y": 90,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.75,
+          "y": 0.016,
+          "z": 0.45
         },
         "shape": "box"
       }
@@ -51301,6 +51783,186 @@
       "category": "marker",
       "collision": null,
       "editable": true,
+      "id": "house-skirting-front-hall-north",
+      "indoors": true,
+      "label": "Skirting board",
+      "transform": {
+        "position": {
+          "x": 120.205,
+          "y": 0.2,
+          "z": 41.9
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.01,
+          "y": 0.1,
+          "z": 0.56
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-skirting-front-hall-south",
+      "indoors": true,
+      "label": "Skirting board",
+      "transform": {
+        "position": {
+          "x": 120.205,
+          "y": 0.2,
+          "z": 43.235
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.01,
+          "y": 0.1,
+          "z": 0.03
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-skirting-front-hall-wall",
+      "indoors": true,
+      "label": "Skirting board",
+      "transform": {
+        "position": {
+          "x": 122.755,
+          "y": 0.2,
+          "z": 43.245
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 5.09,
+          "y": 0.1,
+          "z": 0.01
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-skirting-front-hall-nook",
+      "indoors": true,
+      "label": "Skirting board",
+      "transform": {
+        "position": {
+          "x": 120.905,
+          "y": 0.2,
+          "z": 41.625
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 1.39,
+          "y": 0.1,
+          "z": 0.01
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-skirting-front-hall-alcove",
+      "indoors": true,
+      "label": "Skirting board",
+      "transform": {
+        "position": {
+          "x": 124.795,
+          "y": 0.2,
+          "z": 41.625
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.99,
+          "y": 0.1,
+          "z": 0.01
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "house-skirting-front-hall-partition",
+      "indoors": true,
+      "label": "Skirting board",
+      "transform": {
+        "position": {
+          "x": 125.295,
+          "y": 0.2,
+          "z": 41.88
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "paint",
+        "scale": {
+          "x": 0.01,
+          "y": 0.1,
+          "z": 0.52
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
       "id": "house-frame-opening-liner-north",
       "indoors": true,
       "label": "Door frame",
@@ -51961,36 +52623,6 @@
       "category": "marker",
       "collision": null,
       "editable": true,
-      "id": "house-front-door-inside",
-      "indoors": true,
-      "label": "Front door, shut",
-      "transform": {
-        "position": {
-          "x": 120.18,
-          "y": 1.2,
-          "z": 42.7
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "paint",
-        "scale": {
-          "x": 0.02,
-          "y": 2.1,
-          "z": 0.9
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
       "id": "house-frame-front-door-north",
       "indoors": true,
       "label": "Architrave",
@@ -52182,6 +52814,37 @@
           "x": 133.25,
           "y": 2.51,
           "z": 45.7
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "plaster",
+        "scale": {
+          "x": 0.3,
+          "y": 0.08,
+          "z": 0.3
+        },
+        "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "feature",
+      "collision": null,
+      "editable": true,
+      "id": "house-lamp-front-hall",
+      "indoors": true,
+      "label": "Ceiling light",
+      "lamp": "household",
+      "transform": {
+        "position": {
+          "x": 121.2,
+          "y": 2.51,
+          "z": 42.75
         },
         "rotation": {
           "x": 0,
@@ -53995,6 +54658,62 @@
           "z": 7.78
         },
         "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "radius": 0.11,
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "sphere",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "house-hall-ball",
+      "indoors": true,
+      "label": "Ball",
+      "loose": {
+        "id": "loose.ball",
+        "version": 1
+      },
+      "transform": {
+        "position": {
+          "x": 121.35,
+          "y": 0.26,
+          "z": 42.95
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "line",
+        "scale": {
+          "x": 0.22,
+          "y": 0.22,
+          "z": 0.22
+        },
+        "shape": "sphere"
       }
     },
     {

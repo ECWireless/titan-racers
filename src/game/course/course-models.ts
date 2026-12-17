@@ -120,6 +120,12 @@ export const COURSE_MODELS = {
   workbench: { size: { x: 2.6, y: 1.3, z: 0.6 }, standing: true, solid: false, triangles: 1_498 },
   "pot-lemon": { size: { x: 0.8, y: 1.35, z: 0.8 }, standing: true, solid: false, triangles: 1_600 },
   "pot-rosemary": { size: { x: 0.4, y: 0.62, z: 0.4 }, standing: true, solid: false, triangles: 348 },
+  "hall-stairs": { size: { x: 3.04, y: 3.5, z: 0.9 }, standing: true, solid: false, triangles: 2_196 },
+  "front-door-inside": { size: { x: 0.9, y: 2.1, z: 0.06 }, standing: true, solid: false, triangles: 340 },
+  "door-mat": { size: { x: 0.75, y: 0.016, z: 0.45 }, standing: true, solid: false, triangles: 166 },
+  "umbrella-crock": { size: { x: 0.3, y: 0.95, z: 0.3 }, standing: true, triangles: 420 },
+  "kids-drawings": { size: { x: 0.85, y: 0.5, z: 0.02 }, standing: false, solid: false, triangles: 300 },
+  "stair-things": { size: { x: 0.6, y: 0.5, z: 0.42 }, standing: false, solid: false, triangles: 520 },
 } as const;
 
 export type CourseModel = keyof typeof COURSE_MODELS;

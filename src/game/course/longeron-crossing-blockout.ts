@@ -2614,7 +2614,37 @@ export function buildLongeronCrossingBlockout() {
   lining("front-south", frontLining, above(story), [WINDOW.z[1], inner.south]);
   lining("front-under-sill", frontLining, [KIDS_HOUSE.floor, WINDOW.sill - THIN], WINDOW.z);
   lining("front-over-window", frontLining, [WINDOW.head, ceiling], WINDOW.z, true);
-  lining("ceiling", [KIDS_HOUSE.front[1], SHELL_BACK], [ceiling, ceiling + LINING], [inner.north, inner.south], true);
+  // The ceiling, open over the stairs (STAIRWELL): the rooms' indoor roof
+  // south of the stairs, the largest, and a strip either side of the well.
+  /** The opening in the hall's ceiling over the stairs, the stairwell's foot. */
+  const STAIRWELL = { x: [122, 124.6] as Span, z: [inner.north, 42.5] as Span };
+  // They meet a millimeter south of the opening's edge, where the stairs'
+  // model draws the floor's fascia, so the two faces never share a plane.
+  const ceilingSeam = STAIRWELL.z[1] + 0.001;
+  lining("ceiling", [KIDS_HOUSE.front[1], SHELL_BACK], [ceiling, ceiling + LINING], [ceilingSeam, inner.south], true);
+  lining("ceiling-hall-west", [KIDS_HOUSE.front[1], STAIRWELL.x[0]], [ceiling, ceiling + LINING], [inner.north, ceilingSeam], true);
+  lining("ceiling-hall-east", [STAIRWELL.x[1], SHELL_BACK], [ceiling, ceiling + LINING], [inner.north, ceilingSeam], true);
+  // The stairwell, drawn only: the upper story stays one solid, so no kart
+  // goes up. Seen from the hall through the opening: its plastered walls
+  // carried up from the ceiling to the upstairs ceiling, 2.3 m above the
+  // upstairs floor (0.2 m above the hall's ceiling), over the well and the
+  // landing that runs back west beside it to the far wall, between the end
+  // walls over the front door's side of the stairs' foot and over the
+  // hall's east end. The stairs' model draws the floor's edge round the
+  // well (its fascia, its tenth step, the landing's nosing) and the
+  // landing's balustrade; the landing's floor is never seen from below.
+  // The upstairs ceiling is an indoor roof, so the hall beneath the well is
+  // indoors as it was beneath the ceiling. The walls stand on the hall's
+  // ceiling where they meet it, never sharing its underside's plane.
+  const UPSTAIRS = { ceiling: ceiling + 0.2 + 2.3, x: [STAIRWELL.x[0], PARTITION.x[0]] as Span, z: [inner.north, HALL_WALL[0]] as Span };
+  const well = (name: string, x: Span, y: Span, z: Span, overhead = false) =>
+    box(`house-well-${name}`, "plaster", x, y, z, { label: overhead ? "Upstairs ceiling, over the stairwell" : "Stairwell's plastered wall", overhead, role: null });
+  const wellWalls: Span = [ceiling + LINING, UPSTAIRS.ceiling];
+  well("party", UPSTAIRS.x, [ceiling, UPSTAIRS.ceiling], [inner.north - LINING, inner.north]);
+  well("west", [UPSTAIRS.x[0] - LINING, UPSTAIRS.x[0]], wellWalls, UPSTAIRS.z);
+  well("east", [UPSTAIRS.x[1], UPSTAIRS.x[1] + LINING], wellWalls, UPSTAIRS.z);
+  well("far", UPSTAIRS.x, wellWalls, [UPSTAIRS.z[1], UPSTAIRS.z[1] + LINING]);
+  well("ceiling", UPSTAIRS.x, [UPSTAIRS.ceiling, UPSTAIRS.ceiling + LINING], UPSTAIRS.z, true);
   // The back wall, with its glazed pair of doors stood open outward: solid
   // parts, drawn as the sunroom's glazing (below).
   box("house-back-north", "obstacleBlock", KIDS_HOUSE.back, story, [KIDS_HOUSE.z[0], BACK_DOORS.z[0]], { label: "House wall", part: true });
@@ -2630,9 +2660,11 @@ export function buildLongeronCrossingBlockout() {
   // Inside: the hall and stairs along the north side, the living room in
   // front, the kitchen across the back.
   box("house-hall-wall", "plaster", [KIDS_HOUSE.front[1], PARTITION.x[0]], up(0, 2.4), HALL_WALL, { label: "Partition" });
+  // The stairs: nine solid steps, drawn by the staircase's model (below).
   for (let step = 0; step < 9; step += 1) {
     box(`house-stairs-${step + 1}`, "timber", [121.6 + step * 0.3, 121.9 + step * 0.3], up(0, ((step + 1) * 2.4) / 10), [inner.north, 42.5], {
       label: "Stairs",
+      part: true,
     });
   }
   (
@@ -2648,6 +2680,31 @@ export function buildLongeronCrossingBlockout() {
   const HALL_DOOR: Span = [42.2, HALL_WALL[0]];
   box("house-partition-lintel-hall", "plaster", PARTITION.x, up(2.1, 2.4), HALL_DOOR, { label: "Partition" });
   box("house-partition-lintel", "plaster", PARTITION.x, up(2.1, 2.4), PARTITION.opening, { label: "Partition", overhead: true });
+  /** The rooms' woodwork (below): how proud of its wall, how high or wide. */
+  const WOODWORK = { proud: 0.01, skirting: 0.1, frame: 0.07, liner: 0.01 };
+  // In the nook between the front wall and the stairs, clear of the door:
+  // the umbrella crock in its corner against the skirting, and beside it a
+  // delivery left inside the door, a crate of bottles, its long side along
+  // the party wall. Nothing between them, the walls, and the first step is
+  // wide enough for the ball (0.22 m) yet too narrow for a kart's nose to
+  // follow it: the crate stands 1.5 cm from the crock, and the floor left
+  // before the first step is 0.55 m wide. (The ball lies at the stairs'
+  // foot: below.)
+  const UMBRELLA_CROCK = COURSE_MODELS["umbrella-crock"].size;
+  const crockX = KIDS_HOUSE.front[1] + WOODWORK.proud + UMBRELLA_CROCK.x / 2;
+  placed("house-hall-umbrella-crock", "kerb", vector(crockX, KIDS_HOUSE.floor + UMBRELLA_CROCK.y / 2, inner.north + WOODWORK.proud + UMBRELLA_CROCK.z / 2), UMBRELLA_CROCK, ZERO, {
+    indoors: true,
+    label: "Umbrellas and a stick in a stoneware crock",
+    model: "umbrella-crock",
+  });
+  const HALL_CRATE = COURSE_MODELS["crate-bottles"].size;
+  /** The crate's middle in plan, beside the crock. */
+  const HALL_CRATE_AT = { x: crockX + UMBRELLA_CROCK.x / 2 + 0.015 + HALL_CRATE.x / 2, z: 41.84 };
+  placed("house-hall-crate", "kerb", vector(HALL_CRATE_AT.x, KIDS_HOUSE.floor + HALL_CRATE.y / 2, HALL_CRATE_AT.z), HALL_CRATE, ZERO, {
+    indoors: true,
+    label: "A crate of bottles, delivered",
+    model: "crate-bottles",
+  });
 
   /**
    * A piece of the house's furniture modelled in Blender (course-models.ts),
@@ -2712,6 +2769,25 @@ export function buildLongeronCrossingBlockout() {
   };
   furniture("house-coffee-table-model", "coffee-table", { x: 122.6, z: 47.3 }, 0, "Coffee table");
   table("house-coffee-table", "Coffee table", { x: 122.6, z: 47.3 }, { x: 1.2, z: 0.6 }, 0.45, { x: 0.5, z: 0.2 }, KIDS_HOUSE.floor, true);
+
+  // The front hall: the staircase drawn over its nine solid steps, rising
+  // east along the party wall, with the stairwell's fascia, its tenth step,
+  // and the landing's balustrade; the things left on its second and third
+  // steps against the wall; and the front door's inside, with its mat on the
+  // floor before it. Each faces into the hall. The door is set 3 cm back
+  // into the wall, as a leaf hangs in its frame: its leaf's face 1 cm
+  // behind the wall's, so nothing a kart can reach stands proud of the wall
+  // below its door furniture, which stands at most 3 cm into the hall.
+  furniture("house-hall-stairs", "hall-stairs", { x: 123.1, z: inner.north + COURSE_MODELS["hall-stairs"].size.z / 2 }, 0, "Stairs");
+  furniture("house-stair-things", "stair-things", { x: 122.2, z: 41.85 }, 0, "Things left on the stairs to take up", { foot: 0.48 });
+  // The kids' two drawings of their karts, framed low on the nook's party
+  // wall over the crate, where a kart turning round by the door sees them.
+  const DRAWINGS = COURSE_MODELS["kids-drawings"].size;
+  furniture("house-kids-drawings", "kids-drawings", { x: HALL_CRATE_AT.x, z: inner.north + DRAWINGS.z / 2 }, 0, "The kids' drawings of their karts", { foot: 0.75 });
+  const DOOR_LEAF = COURSE_MODELS["front-door-inside"].size;
+  furniture("house-front-door-inside", "front-door-inside", { x: KIDS_HOUSE.front[1] + DOOR_LEAF.z / 2 - 0.03, z: (FRONT_DOOR.z[0] + FRONT_DOOR.z[1]) / 2 }, 90, "Front door, shut");
+  const MAT = COURSE_MODELS["door-mat"].size;
+  furniture("house-door-mat", "door-mat", { x: KIDS_HOUSE.front[1] + 0.005 + MAT.z / 2, z: (FRONT_DOOR.z[0] + FRONT_DOOR.z[1]) / 2 }, 90, "Door mat, letters on it");
 
   // The kitchen: counters along the south wall and part of the north wall,
   // and the kitchen table square across the line, laid. A kart goes under it,
@@ -2906,11 +2982,11 @@ export function buildLongeronCrossingBlockout() {
     });
   });
 
-  // The rooms' woodwork, painted Steel: a skirting board along each
-  // plastered wall's foot where it shows, frames round the openings and the
-  // doors, and the front door's inside. None collides; each stands at most
-  // 1 cm proud of the solid it is fixed to, so no kart can reach into it.
-  const WOODWORK = { proud: 0.01, skirting: 0.1, frame: 0.07, liner: 0.01 };
+  // The rooms' woodwork (WOODWORK, above), painted Steel: a skirting board
+  // along each plastered wall's foot where it shows, and frames round the
+  // openings and the doors (the front door's inside is a model, above).
+  // None collides; each stands at most 1 cm proud of the solid it is fixed
+  // to, so no kart can reach into it.
   const painted = (id: string, x: Span, y: Span, z: Span, label: string) => box(id, "paint", x, y, z, { label, role: null });
   const skirtingY = up(0, WOODWORK.skirting);
   /** A skirting board along a wall's face at x (`facing` the room's side), from z to z. */
@@ -2941,6 +3017,16 @@ export function buildLongeronCrossingBlockout() {
   const backHallRun: Span = [BACK_HALL.x[0], BACK_HALL.x[1] - proud];
   skirtingZ("back-hall-north", BACK_HALL.z[0], 1, backHallRun);
   skirtingZ("back-hall-south", BACK_HALL.z[1], -1, backHallRun);
+  // The front hall's: its front wall either side of the front door's frame,
+  // its south wall (the hall's partition) to the kitchen doorway, the party
+  // wall in the nook before the stairs and in the alcove behind them, and
+  // the partition north of the doorway. The stairs' model brings its own.
+  skirtingX("front-hall-north", KIDS_HOUSE.front[1], 1, [inner.north, FRONT_DOOR.z[0] - frameWidth]);
+  skirtingX("front-hall-south", KIDS_HOUSE.front[1], 1, [FRONT_DOOR.z[1] + frameWidth, HALL_WALL[0]]);
+  skirtingZ("front-hall-wall", HALL_WALL[0], -1, [KIDS_HOUSE.front[1] + proud, PARTITION.x[0]]);
+  skirtingZ("front-hall-nook", inner.north, 1, [KIDS_HOUSE.front[1] + proud, 121.6]);
+  skirtingZ("front-hall-alcove", inner.north, 1, [124.3, PARTITION.x[0] - proud]);
+  skirtingX("front-hall-partition", PARTITION.x[0], -1, [inner.north, HALL_DOOR[0] - frameWidth + proud]);
   /**
    * A frame round an opening in the partition, from z to z under its head:
    * a liner on each jamb and the head, as thick as the partition, and an
@@ -2974,13 +3060,13 @@ export function buildLongeronCrossingBlockout() {
     painted(`house-frame-${id}-head`, x, [head, head + frameWidth], [z[0] - frameWidth, z[1] + frameWidth], "Architrave");
   };
   doorFrame("pantry", [BACK_HALL.x[0] - proud, BACK_HALL.x[0]], PANTRY_DOOR, up(2, 2)[0]);
-  // The front door's inside, painted, set 1 cm back in the lining, in its frame.
-  painted("house-front-door-inside", [frontLining[0] - LINING / 2, frontLining[1] - proud], [KIDS_HOUSE.floor, FRONT_DOOR.head], FRONT_DOOR.z, "Front door, shut");
+  // The front door's frame round its modelled inside (above).
   doorFrame("front-door", [KIDS_HOUSE.front[1], KIDS_HOUSE.front[1] + proud], FRONT_DOOR.z, FRONT_DOOR.head);
 
-  // The rooms' three lamps, household fittings, lit day and night: a flush
+  // The rooms' four lamps, household fittings, lit day and night: a flush
   // fitting on the living room's ceiling, an enamel pendant over the
-  // kitchen table, and a flush fitting in the back hall. None collides.
+  // kitchen table, a flush fitting in the back hall, and another in the
+  // front hall near the door. None collides.
   /** A round fitting, its axis upright, at a point in plan, between two heights. */
   const fitting = (id: string, finish: Finish, at: Point, y: Span, diameter: number, label: string, lamp?: "household") =>
     objects.push({
@@ -3007,6 +3093,8 @@ export function buildLongeronCrossingBlockout() {
     "Pendant's cord",
   );
   fitting("house-lamp-back-hall", "plaster", { x: (BACK_HALL.x[0] + BACK_HALL.x[1]) / 2, z: LINE_Z }, [ceiling - FLUSH.depth, ceiling], FLUSH.diameter, "Ceiling light", "household");
+  // Over the passage, between the front door and the foot of the stairs.
+  fitting("house-lamp-front-hall", "plaster", { x: 121.2, z: 42.75 }, [ceiling - FLUSH.depth, ceiling], FLUSH.diameter, "Ceiling light", "household");
 
   // Where the back hall meets the sunroom, the pantry's and the washroom's
   // ends are the sunroom's inner wall, in daylight: each faced with a thin
@@ -3133,11 +3221,28 @@ export function buildLongeronCrossingBlockout() {
   glazed("glass-south", "glass", [SHELL_BACK + THIN - 0.01, backBars], [sillTop - 0.01, GLAZING.head + GLAZING.rail / 2], centred(southBars, PANE), "Glass");
   glazed("glass-roof", "glass", [SHELL_BACK + ROOF_TIMBER.ridge / 2, KIDS_HOUSE.back[1]], centred(roofY[0] + ROOF_TIMBER.depth / 2, PANE), [inner.north, southBars], "Glass");
 
+  // A ball, as the play yard's, at the foot of the front hall's stairs in the
+  // passage's mouth, for a kart coming down the passage to punt at the door.
+  // Laid out after every other loose thing in the house: the physics meets
+  // its bodies in their order, and the loose things' pinned hits come out
+  // as before with it here, not among the hall's other things.
+  objects.push({
+    availability: "standard",
+    category: "obstacle",
+    collision: collider("solid-obstacle", { radius: 0.11, shape: "sphere" }),
+    editable: true,
+    id: "house-hall-ball",
+    label: "Ball",
+    loose: looseType("ball"),
+    transform: { position: vector(121.35, KIDS_HOUSE.floor + 0.11, 42.95), rotation: ZERO },
+    visual: { material: "line", scale: vector(0.22, 0.22, 0.22), shape: "sphere" },
+  });
+
   // Everything drawn wholly inside the rooms, up to the back hall's end, is
   // lit only from indoors; the sunroom, the sill, and the outside are not.
-  // The front's linings and the front door's inside are set into the front
-  // wall's inner face, their seen faces in the rooms, so count from just
-  // inside it.
+  // The front's linings are set into the front wall's inner face, their
+  // seen faces in the rooms, so count from just inside it. (Models, the
+  // front door's inside among them, are marked where they are placed.)
   const SET_IN = 0.03;
   for (const object of objects.slice(houseFrom)) {
     if (object.part || object.kit || object.model) continue;

@@ -247,11 +247,11 @@ export const BUILDING_KIT_IMPACT_MATERIALS: Record<CourseBuildingKit, ImpactMate
  * a roof bed, or a water tank's stand, a phone's, wheelbarrow's, or solar
  * panel's metal, the market cross's concrete or the trough's stone, a stair
  * head's or rooflight's walling as a workshop's, a pile of soil sacks packed
- * hard as a block, crockery's stoneware, the timber of a juice press, a
- * stack of lugs, a potting bench, or a skittle, or a flower border's edging
- * stones, a toy box's or a kitchen chair's wood, a clog's carved sole, a shoe's or a boot's
- * rubber and canvas. A model that is not solid is never hit: a frame's parts sound as
- * the boxes they are.
+ * hard as a block, crockery's or an umbrella crock's stoneware, the timber
+ * of a juice press, a stack of lugs, a potting bench, or a skittle, or a
+ * flower border's edging stones, a toy box's or a kitchen chair's wood, a
+ * clog's carved sole, a shoe's or a boot's rubber and canvas. A model that
+ * is not solid is never hit: a frame's parts sound as the boxes they are.
  */
 const MODEL_IMPACT_MATERIALS: Record<SolidCourseModel, ImpactMaterial> = {
   sack: "soft",
@@ -305,6 +305,7 @@ const MODEL_IMPACT_MATERIALS: Record<SolidCourseModel, ImpactMaterial> = {
   // A clog's carved sole knocks; a walking boot is leather and rubber.
   clog: "wood",
   "walking-boot": "soft",
+  "umbrella-crock": "ceramic",
 };
 
 /**

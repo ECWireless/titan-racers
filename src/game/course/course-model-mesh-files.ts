@@ -1,4 +1,4 @@
-// Every modelled object's mesh file (blender/ writes them), some 8.7 MB in
+// Every modelled object's mesh file (blender/ writes them), some 9.1 MB in
 // all. Imported only by course-model-meshes.ts's dynamic import, so the files
 // load in a chunk of their own, for a course that draws them.
 import type { CourseModel } from "./course-models";
@@ -109,6 +109,12 @@ import wickerChairJson from "./model-meshes/wicker-chair.json";
 import workbenchJson from "./model-meshes/workbench.json";
 import potLemonJson from "./model-meshes/pot-lemon.json";
 import potRosemaryJson from "./model-meshes/pot-rosemary.json";
+import hallStairsJson from "./model-meshes/hall-stairs.json";
+import frontDoorInsideJson from "./model-meshes/front-door-inside.json";
+import doorMatJson from "./model-meshes/door-mat.json";
+import umbrellaCrockJson from "./model-meshes/umbrella-crock.json";
+import stairThingsJson from "./model-meshes/stair-things.json";
+import kidsDrawingsJson from "./model-meshes/kids-drawings.json";
 
 type EncodedMesh = { positions: number[]; normals: number[]; colors: number[]; uvs: number[]; uvs1: number[]; indices: number[] };
 type ModelMeshFile = {
@@ -227,4 +233,10 @@ export const COURSE_MODEL_MESH_FILES: Record<CourseModel, ModelMeshFile> = {
   workbench: workbenchJson,
   "pot-lemon": potLemonJson,
   "pot-rosemary": potRosemaryJson,
+  "hall-stairs": hallStairsJson,
+  "front-door-inside": frontDoorInsideJson,
+  "door-mat": doorMatJson,
+  "umbrella-crock": umbrellaCrockJson,
+  "stair-things": stairThingsJson,
+  "kids-drawings": kidsDrawingsJson,
 };

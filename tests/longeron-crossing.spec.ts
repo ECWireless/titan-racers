@@ -15,6 +15,7 @@ import {
   rotateByEulerAngles,
   serializeCourseDocument,
 } from "../src/game/course/course-document";
+import { createCourseInteriorTest, getCourseRoomAxis } from "../src/game/course/course-interior";
 import { getCourseLooseBodies } from "../src/game/course/course-loose-objects";
 import { getCourseModelMesh, loadCourseModelMeshes } from "../src/game/course/course-model-meshes";
 import { getCourseAttachedParts, getCourseMovingModel, getCourseMovingModels, isCourseMovingModelMirrored } from "../src/game/course/course-moving-models";
@@ -110,9 +111,9 @@ test("recovers and starts on open pavement", () => {
   }
 });
 
-test("lets 62 things come loose, each one body however many parts it has", () => {
+test("lets 63 things come loose, each one body however many parts it has", () => {
   const bodies = getCourseLooseBodies(document);
-  expect(bodies).toHaveLength(62);
+  expect(bodies).toHaveLength(63);
   // The four chairs carry their backs and legs; nothing else has parts.
   expect(bodies.filter(({ members }) => members.length > 1).map(({ id }) => id)).toEqual(
     [1, 2, 3, 4].map((chair) => `house-chair-${chair}-seat`),
@@ -1391,6 +1392,9 @@ test("each of the kids' house's linings lies inside its hidden part, its seen fa
     ["front-under-sill", "house-front-under-sill", 0, 1],
     ["front-over-window", "house-front-over-window", 0, 1],
     ["ceiling", "house-upper-story", 1, 0],
+    // Either side of the stairwell.
+    ["ceiling-hall-west", "house-upper-story", 1, 0],
+    ["ceiling-hall-east", "house-upper-story", 1, 0],
   ];
   expect(document.objects.filter(({ id }: CourseObject) => id.startsWith("house-lining-")).length).toBe(linings.length);
   const wrong: string[] = [];
@@ -1411,20 +1415,21 @@ test("each of the kids' house's linings lies inside its hidden part, its seen fa
   expect(extent(byId("house-lining-ceiling"))[1]![0]!).toBeCloseTo(KIT_OPEN_COTTAGE.back, 9);
 });
 
-test("the kids' house's rooms are lit from indoors by three household lamps, the sunroom by daylight, and every drawn piece without a solid sits on one", () => {
+test("the kids' house's rooms are lit from indoors by four household lamps, the sunroom by daylight, and every drawn piece without a solid sits on one", () => {
   const extent = (object: CourseObject) => {
     const points = corners(object);
     return (["x", "y", "z"] as const).map((axis) => [Math.min(...points.map((p) => p[axis])), Math.max(...points.map((p) => p[axis]))] as [number, number]);
   };
   const ROOMS = { x: [120.2, 135], z: [41.42, 49.5] } as const;
-  // Three household lamps where the plan puts them, colliding with nothing:
-  // the living room's and the back hall's on the ceiling, the kitchen's
-  // pendant over its table's middle, its underside 1.6 m above the floor.
+  // Four household lamps where the plan puts them, colliding with nothing:
+  // the living room's, the back hall's, and the front hall's on the ceiling,
+  // the kitchen's pendant over its table's middle, its underside 1.6 m above
+  // the floor.
   const lamps = document.objects.filter(({ lamp }: CourseObject) => lamp === "household");
-  expect(lamps.map(({ id }: CourseObject) => id).sort()).toEqual(["house-lamp-back-hall", "house-lamp-kitchen", "house-lamp-living-room"]);
+  expect(lamps.map(({ id }: CourseObject) => id).sort()).toEqual(["house-lamp-back-hall", "house-lamp-front-hall", "house-lamp-kitchen", "house-lamp-living-room"]);
   const at = (id: string) => byId(id).transform.position;
   const table = at("house-kitchen-table-top");
-  for (const [id, x, z] of [["house-lamp-living-room", 122.75, 46.3], ["house-lamp-kitchen", table.x, table.z], ["house-lamp-back-hall", 133.25, 45.7]] as const) {
+  for (const [id, x, z] of [["house-lamp-living-room", 122.75, 46.3], ["house-lamp-kitchen", table.x, table.z], ["house-lamp-back-hall", 133.25, 45.7], ["house-lamp-front-hall", 121.2, 42.75]] as const) {
     const lamp = byId(id);
     expect([lamp.indoors, lamp.collision], id).toEqual([true, null]);
     expect(at(id).x, id).toBeCloseTo(x, 6);
@@ -1432,6 +1437,7 @@ test("the kids' house's rooms are lit from indoors by three household lamps, the
   }
   expect(extent(byId("house-lamp-living-room"))[1][1]).toBeCloseTo(2.55, 6);
   expect(extent(byId("house-lamp-back-hall"))[1][1]).toBeCloseTo(2.55, 6);
+  expect(extent(byId("house-lamp-front-hall"))[1][1]).toBeCloseTo(2.55, 6);
   expect(extent(byId("house-lamp-kitchen"))[1][0]).toBeCloseTo(0.15 + 1.6, 6);
   // The ceiling's lining is the indoor roof over the rooms, to the back hall's end.
   const ceiling = byId("house-lining-ceiling");
@@ -1690,7 +1696,9 @@ test("the house's furniture is modelled: each frame over its old boxes, which ar
     if (!object.model || !object.id.startsWith("house-")) continue;
     const [x, , z] = extent(object);
     if (x[1] < 120.2 || z[1] < 41.42 || z[0] > 49.5) continue; // in front of the house, or off its plot
-    expect(Boolean(object.indoors), object.id).toBe(x[0] >= 120.2 - 1e-6 && x[1] <= 135 + 1e-6);
+    // (The front door's inside alone is set 3 cm into the front wall.)
+    const front = object.id === "house-front-door-inside" ? 120.2 - 0.03 : 120.2;
+    expect(Boolean(object.indoors), object.id).toBe(x[0] >= front - 1e-6 && x[1] <= 135 + 1e-6);
   }
 
   // The props hung or laid where they belong.
@@ -1808,3 +1816,249 @@ test("the house's footwear is four pairs, each a different kind, each pair toget
   }
 });
 
+
+test("the front hall: a stairwell open over the modelled stairs, walled and ceiled, a lamp by the door, skirting round its walls, things on the stairs, the front door's inside set into its wall and its mat, a crock and a crate in the nook leaving no gap to trap the ball, and a ball at the stairs' foot", () => {
+  const extent = (object: CourseObject) => {
+    const points = corners(object);
+    return (["x", "y", "z"] as const).map((axis) => [Math.min(...points.map((p) => p[axis])), Math.max(...points.map((p) => p[axis]))] as [number, number]);
+  };
+  const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
+  const FLOOR = 0.15;
+  const CEILING = FLOOR + 2.4;
+  const HALL = { x: [120.2, 125.3], z: [41.62, 43.25] } as const;
+  const WELL = { x: [122, 124.6], z: [41.62, 42.5] } as const;
+  const UPSTAIRS = { x: [122, 125.3], y: [CEILING, CEILING + 0.2 + 2.3], z: [41.62, 43.25] } as const;
+  const DOOR = { z: [42.25, 43.15] } as const;
+
+  // The solids stay as they were: the upper story one block over the whole
+  // house, and the nine steps, so no kart goes up.
+  const story = byId("house-upper-story");
+  expect(story.part).toBe(true);
+  expect(extent(story)).toEqual([[120, 135], [CEILING, 5.7], [41.42, 49.5]].map(([lo, hi]) => [expect.closeTo(lo!, 9), expect.closeTo(hi!, 9)]));
+  for (let n = 1; n <= 9; n += 1) {
+    const step = byId(`house-stairs-${n}`);
+    const [x, y, z] = extent(step);
+    expect([x[0], x[1], y[0], y[1], z[0], z[1]].map((v) => Number(v.toFixed(9))), `step ${n}`).toEqual(
+      [121.6 + 0.3 * (n - 1), 121.6 + 0.3 * n, FLOOR, FLOOR + 0.24 * n, 41.62, 42.5].map((v) => Number(v.toFixed(9))),
+    );
+    expect(step.collision?.role, `step ${n}`).toBe("solid-obstacle");
+  }
+
+  // The ceiling's linings cover the rooms' whole plan but the opening over
+  // the stairs, each point once.
+  const ceilings = document.objects.filter(({ id }: CourseObject) => /^house-lining-ceiling/.test(id));
+  expect(ceilings.map(({ id }: CourseObject) => id).sort()).toEqual(["house-lining-ceiling", "house-lining-ceiling-hall-east", "house-lining-ceiling-hall-west"]);
+  const ceilingBoxes = ceilings.map(extent);
+  for (const [, y] of ceilingBoxes) expect(near(y[0], CEILING)).toBe(true);
+  const openings: string[] = [];
+  for (let x = 120.25; x < 135; x += 0.1) {
+    for (let z = 41.65; z < 49.3; z += 0.1) {
+      const covering = ceilingBoxes.filter(([bx, , bz]: [number, number][]) => x >= bx[0] && x <= bx[1] && z >= bz[0] && z <= bz[1]).length;
+      const inWell = x > WELL.x[0] && x < WELL.x[1] && z > WELL.z[0] && z < WELL.z[1];
+      if (covering !== (inWell ? 0 : 1)) openings.push(`${x.toFixed(2)}, ${z.toFixed(2)}: ${covering}`);
+    }
+  }
+  expect(openings.slice(0, 10)).toEqual([]);
+  // Nothing drawn across the opening at the ceiling's height.
+  const across = document.objects.filter((object: CourseObject) => {
+    if (object.part || object.model || object.kit) return false;
+    const [x, y, z] = extent(object);
+    return y[0] < CEILING + 0.2 && y[1] > CEILING - 0.01 && x[0] < WELL.x[1] - 1e-6 && x[1] > WELL.x[0] + 1e-6 && z[0] < WELL.z[1] - 1e-6 && z[1] > WELL.z[0] + 1e-6;
+  });
+  expect(across.map(({ id }: CourseObject) => id)).toEqual([]);
+
+  // The well: plastered walls and an upstairs ceiling, drawn only, inside the
+  // upper story's solid, closing every face of the space above the hall's
+  // ceiling but the opening, so no camera sees past it.
+  const well = document.objects.filter(({ id }: CourseObject) => id.startsWith("house-well-"));
+  expect(well.map(({ id }: CourseObject) => id).sort()).toEqual(["house-well-ceiling", "house-well-east", "house-well-far", "house-well-party", "house-well-west"]);
+  const storyBox = extent(story);
+  for (const piece of well) {
+    expect([piece.collision, piece.part, piece.indoors, piece.visual.material], piece.id).toEqual([null, undefined, true, "plaster"]);
+    extent(piece).forEach(([lo, hi], k) => {
+      expect(lo, `${piece.id} ${"xyz"[k]}`).toBeGreaterThanOrEqual(storyBox[k]![0] - 1e-6);
+      expect(hi, `${piece.id} ${"xyz"[k]}`).toBeLessThanOrEqual(storyBox[k]![1] + 1e-6);
+    });
+  }
+  const closing = [...well, ...ceilings].map(extent);
+  const covered = (point: number[]) => closing.some((box: [number, number][]) => box.every(([lo, hi], k) => point[k]! >= lo - 0.021 && point[k]! <= hi + 0.021));
+  const gaps: string[] = [];
+  const steps = Array.from({ length: 21 }, (_, k) => k / 20);
+  const span = (range: readonly [number, number], t: number) => range[0] + (range[1] - range[0]) * t;
+  for (const a of steps) {
+    for (const b of steps) {
+      const faces = [
+        [UPSTAIRS.x[0], span(UPSTAIRS.y, a), span(UPSTAIRS.z, b)],
+        [UPSTAIRS.x[1], span(UPSTAIRS.y, a), span(UPSTAIRS.z, b)],
+        [span(UPSTAIRS.x, a), span(UPSTAIRS.y, b), UPSTAIRS.z[0]],
+        [span(UPSTAIRS.x, a), span(UPSTAIRS.y, b), UPSTAIRS.z[1]],
+        [span(UPSTAIRS.x, a), UPSTAIRS.y[1], span(UPSTAIRS.z, b)],
+        [span(UPSTAIRS.x, a), UPSTAIRS.y[0], span(UPSTAIRS.z, b)],
+      ];
+      faces.forEach((point, face) => {
+        const [x, , z] = point;
+        const opening = face === 5 && x! > WELL.x[0] + 1e-6 && x! < WELL.x[1] - 1e-6 && z! > WELL.z[0] + 1e-6 && z! < WELL.z[1] - 1e-6;
+        if (!opening && !covered(point)) gaps.push(`face ${face} at ${point.map((v) => v!.toFixed(2)).join(", ")}`);
+      });
+    }
+  }
+  expect(gaps.slice(0, 10)).toEqual([]);
+  // The upstairs ceiling is an indoor roof, so the hall beneath the well is
+  // indoors, as beneath the ceiling; the rooms' light still runs along the
+  // house, from its largest roof, the ceiling south of the stairs.
+  const upstairsCeiling = byId("house-well-ceiling");
+  expect([upstairsCeiling.overhead, upstairsCeiling.indoors]).toEqual([true, true]);
+  expect(extent(upstairsCeiling)[1][0]).toBeCloseTo(UPSTAIRS.y[1], 6);
+  const indoors = createCourseInteriorTest(document)!;
+  for (let x = HALL.x[0] + 0.05; x < HALL.x[1]; x += 0.1) for (let z = HALL.z[0] + 0.05; z < HALL.z[1]; z += 0.1) for (const y of [0.2, 0.6, 2.4]) {
+    expect(indoors({ x, y, z }), `${x.toFixed(2)}, ${y}, ${z.toFixed(2)}`).toBe(true);
+  }
+  expect(getCourseRoomAxis(document)).toEqual({ x: 1, z: 0 });
+  const roofs = document.objects.filter(({ overhead, indoors }: CourseObject) => overhead && indoors);
+  const area = (object: CourseObject) => (object.visual.shape === "arc" ? 0 : object.visual.scale.x * object.visual.scale.z);
+  expect(roofs.toSorted((a: CourseObject, b: CourseObject) => area(b) - area(a))[0]!.id).toBe("house-lining-ceiling");
+
+  // Its lamp on the ceiling over the passage near the door, wholly under the
+  // ceiling (a flush fitting, not a pendant), nearer the door than the stairs.
+  const [lampX, lampY, lampZ] = extent(byId("house-lamp-front-hall"));
+  expect(lampY[1]).toBeCloseTo(CEILING, 6);
+  expect(lampZ[0]).toBeGreaterThanOrEqual(WELL.z[1]);
+  expect(lampZ[1]).toBeLessThanOrEqual(HALL.z[1]);
+  expect(lampX[1]).toBeLessThan(121.6);
+
+  // Skirting along every bare wall of the hall: the front wall either side of
+  // the door's frame, the south wall, the party wall in the nook and the
+  // alcove, and the partition north of the doorway; 10 cm high, 1 cm proud.
+  const skirting = document.objects.filter(({ id }: CourseObject) => id.startsWith("house-skirting-front-hall-"));
+  expect(skirting.map(({ id }: CourseObject) => id).sort()).toEqual(
+    ["alcove", "nook", "north", "partition", "south", "wall"].map((name) => `house-skirting-front-hall-${name}`),
+  );
+  for (const board of skirting) {
+    const [x, y, z] = extent(board);
+    expect([y[0], y[1]].map((v) => Number(v.toFixed(9))), board.id).toEqual([FLOOR, FLOOR + 0.1]);
+    expect(Math.min(x[1] - x[0], z[1] - z[0]), board.id).toBeCloseTo(0.01, 9);
+    expect([x[0] >= HALL.x[0] - 1e-6, x[1] <= HALL.x[1] + 1e-6, z[0] >= HALL.z[0] - 1e-6, z[1] <= HALL.z[1] + 1e-6], board.id).toEqual([true, true, true, true]);
+    expect([board.collision, board.visual.material], board.id).toEqual([null, "paint"]);
+  }
+  const frame = ["north", "south"].map((side) => extent(byId(`house-frame-front-door-${side}`)));
+  for (const id of ["house-skirting-front-hall-north", "house-skirting-front-hall-south"]) {
+    const [, , z] = extent(byId(id));
+    // Up to the door's frame, never across it.
+    expect(z[1] <= frame[0]![2]![0] + 1e-6 || z[0] >= frame[1]![2]![1] - 1e-6, id).toBe(true);
+  }
+  // The nook's and the alcove's either side of the stairs, never under them.
+  expect(extent(byId("house-skirting-front-hall-nook"))[0][1]).toBeLessThanOrEqual(121.6 + 1e-6);
+  expect(extent(byId("house-skirting-front-hall-alcove"))[0][0]).toBeGreaterThanOrEqual(124.3 - 1e-6);
+
+  // The umbrella crock in the nook's corner against the skirting, and
+  // beside it a crate of bottles, its long side along the party wall: each
+  // solid as its box, indoors, clear of the door.
+  const crock = byId("house-hall-umbrella-crock");
+  expect([crock.model, crock.indoors, crock.collision?.role, crock.transform.rotation.y]).toEqual(["umbrella-crock", true, "solid-obstacle", 0]);
+  const [crockX, crockY, crockZ] = extent(crock);
+  expect(crockY[0]).toBeCloseTo(FLOOR, 9);
+  expect(crockX[0] - HALL.x[0]).toBeCloseTo(0.01, 9);
+  expect(crockZ[0] - HALL.z[0]).toBeCloseTo(0.01, 9);
+  expect(crockZ[1]).toBeLessThan(DOOR.z[0]);
+  const crate = byId("house-hall-crate");
+  expect([crate.model, crate.indoors, crate.collision?.role, crate.transform.rotation.y]).toEqual(["crate-bottles", true, "solid-obstacle", 0]);
+  const [crateX, crateY, crateZ] = extent(crate);
+  expect(crateY[0]).toBeCloseTo(FLOOR, 9);
+  expect(crateZ[0] - HALL.z[0]).toBeGreaterThanOrEqual(0.02);
+  expect(crateZ[0] - HALL.z[0]).toBeLessThanOrEqual(0.06);
+  expect(crateX[0] - crockX[1]).toBeGreaterThan(0);
+  expect(crateX[0] - crockX[1]).toBeLessThanOrEqual(0.02);
+  expect(crateZ[1]).toBeLessThan(DOOR.z[0]);
+  // No gap in the nook a ball (0.22 m) can roll into that a kart's nose
+  // (0.5 m) cannot follow it into: along the party wall, between the front
+  // wall's solid, the crock, the crate, and the first step; and behind the
+  // crock and the crate, against the party wall's.
+  const BALL = 0.22;
+  const frontWall = extent(byId("house-front-north"))[0][1];
+  const firstStep = extent(byId("house-stairs-1"))[0][0];
+  const partyWall = extent(byId("house-wall-north"))[2][1];
+  const nookGaps = [crockX[0] - frontWall, crateX[0] - crockX[1], firstStep - crateX[1], crockZ[0] - partyWall, crateZ[0] - partyWall];
+  for (const gap of nookGaps) expect(gap < BALL || gap >= 0.5, `a gap of ${gap.toFixed(3)} m`).toBe(true);
+  expect(firstStep - crateX[1]).toBeGreaterThanOrEqual(0.5);
+
+  // The staircase's model over the nine steps, now its solid parts, its box
+  // from the first riser's foot to the landing, against the party wall.
+  const stairs = byId("house-hall-stairs");
+  expect([stairs.model, stairs.collision, stairs.indoors, stairs.transform.rotation.y]).toEqual(["hall-stairs", null, true, 0]);
+  const [stairsX, stairsY, stairsZ] = extent(stairs);
+  expect([stairsX[0], stairsX[1], stairsY[0], stairsY[1], stairsZ[0], stairsZ[1]].map((v) => Number(v.toFixed(9)))).toEqual([121.58, 124.62, FLOOR, FLOOR + 3.5, 41.62, 42.52]);
+  for (let n = 1; n <= 9; n += 1) expect(byId(`house-stairs-${n}`).part, `step ${n}`).toBe(true);
+  // The kids' drawings on the nook's party wall, their back on it, their
+  // foot 0.75 m above the floor, over the crate.
+  const drawings = byId("house-kids-drawings");
+  expect([drawings.model, drawings.collision, drawings.indoors, drawings.transform.rotation.y]).toEqual(["kids-drawings", null, true, 0]);
+  const [drawingsX, drawingsY, drawingsZ] = extent(drawings);
+  expect(drawingsZ[0]).toBeCloseTo(HALL.z[0], 9);
+  expect(drawingsY[0]).toBeCloseTo(FLOOR + 0.75, 9);
+  expect((drawingsX[0] + drawingsX[1]) / 2).toBeCloseTo((crateX[0] + crateX[1]) / 2, 9);
+  expect(drawingsX[0]).toBeGreaterThan(HALL.x[0]);
+  expect(drawingsX[1]).toBeLessThan(firstStep);
+  // The things on the second and third steps, against the wall, their foot
+  // on the second step's tread, their middle over the riser between them.
+  const things = byId("house-stair-things");
+  expect([things.model, things.collision, things.indoors]).toEqual(["stair-things", null, true]);
+  const [thingsX, thingsY, thingsZ] = extent(things);
+  expect(thingsY[0]).toBeCloseTo(extent(byId("house-stairs-2"))[1][1], 9);
+  expect((thingsX[0] + thingsX[1]) / 2).toBeCloseTo(extent(byId("house-stairs-2"))[0][1], 9);
+  expect(thingsZ[0]).toBeGreaterThanOrEqual(HALL.z[0]);
+  expect(thingsZ[1]).toBeLessThanOrEqual(WELL.z[1]);
+  // The front door's inside, facing the hall, in its frame, set 3 cm back
+  // into the wall: nothing of its mesh below 0.4 m (where a kart reaches)
+  // stands more than 1 cm proud of the wall's solid, and its door furniture
+  // above no more than 3 cm.
+  const door = byId("house-front-door-inside");
+  expect([door.model, door.collision, door.indoors, door.transform.rotation.y]).toEqual(["front-door-inside", null, true, 90]);
+  const [doorX, doorY, doorZ] = extent(door);
+  expect([doorX[0], doorX[1], doorY[0], doorY[1], doorZ[0], doorZ[1]].map((v) => Number(v.toFixed(9)))).toEqual([HALL.x[0] - 0.03, HALL.x[0] + 0.03, FLOOR, FLOOR + 2.1, DOOR.z[0], DOOR.z[1]]);
+  const wallFace = extent(byId("house-front-north"))[0][1];
+  const doorMesh = getCourseModelMesh("front-door-inside");
+  let proudLow = -Infinity;
+  let proudHigh = -Infinity;
+  for (const { positions } of [doorMesh.meshes.mineral, doorMesh.meshes.coat, doorMesh.standIn]) {
+    for (let i = 0; i < positions.length; i += 3) {
+      const turned = rotateByEulerAngles(door.transform.rotation, { x: positions[i]!, y: positions[i + 1]!, z: positions[i + 2]! });
+      const x = door.transform.position.x + turned.x;
+      const y = door.transform.position.y + turned.y;
+      if (y < FLOOR + 0.4) proudLow = Math.max(proudLow, x - wallFace);
+      else proudHigh = Math.max(proudHigh, x - wallFace);
+    }
+  }
+  expect(proudLow).toBeLessThanOrEqual(0.01 + 1e-6);
+  expect(proudHigh).toBeLessThanOrEqual(0.03 + 1e-6);
+  const mat = byId("house-door-mat");
+  expect([mat.model, mat.collision, mat.indoors, mat.transform.rotation.y]).toEqual(["door-mat", null, true, 90]);
+  const [matX, matY, matZ] = extent(mat);
+  expect(matY[0]).toBeCloseTo(FLOOR, 9);
+  expect(matZ[1] - matZ[0]).toBeCloseTo(0.75, 9);
+  expect((matZ[0] + matZ[1]) / 2).toBeCloseTo((DOOR.z[0] + DOOR.z[1]) / 2, 9);
+  // Just clear of the wall's face, where the door's leaf stands behind it.
+  expect(matX[0] - wallFace).toBeGreaterThan(0);
+  expect(matX[0] - wallFace).toBeLessThanOrEqual(0.01);
+  expect(matX[1]).toBeLessThan(byId("house-hall-ball").transform.position.x - 0.11);
+
+  // A ball as the play yard's, at rest on the floor at the stairs' foot in
+  // the passage's mouth, before the door: a kart down the passage punts it at
+  // the door. It touches no solid.
+  const ball = byId("house-hall-ball");
+  const yardBall = byId("yard-2-ball");
+  expect([ball.loose, ball.collision, ball.visual.shape === "sphere" && ball.visual.material]).toEqual([yardBall.loose, yardBall.collision, "line"]);
+  const at = ball.transform.position;
+  expect(at.y).toBeCloseTo(FLOOR + 0.11, 9);
+  expect(at.x + 0.11).toBeLessThan(121.6);
+  expect(at.z - 0.11).toBeGreaterThan(WELL.z[1]);
+  expect(at.z + 0.11).toBeLessThan(HALL.z[1]);
+  expect(at.z).toBeGreaterThan(DOOR.z[0]);
+  expect(at.z).toBeLessThan(DOOR.z[1]);
+  const touching = document.objects.filter((object: CourseObject) => {
+    if (!object.collision || object.id === ball.id || object.collision.role === "drivable-surface") return false;
+    const [x, y, z] = extent(object);
+    const nearest = [Math.max(x[0], Math.min(at.x, x[1])), Math.max(y[0], Math.min(at.y, y[1])), Math.max(z[0], Math.min(at.z, z[1]))];
+    return Math.hypot(nearest[0]! - at.x, nearest[1]! - at.y, nearest[2]! - at.z) < 0.11 + 0.02;
+  });
+  expect(touching.map(({ id }: CourseObject) => id)).toEqual([]);
+});
