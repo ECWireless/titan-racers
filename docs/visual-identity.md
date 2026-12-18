@@ -100,7 +100,13 @@ Orange and hazard are signals. Use them sparingly so they stay readable.
   floor is about as bright as the floodlit track outside.
   One exposure serves the race, set for the outdoor course, so a dusk tunnel
   sits a little below the floodlit track, but by day a tunnel's start is
-  near-black: courses with a tunnel race at dusk or later.
+  near-black: courses with a tunnel race at dusk or later. A house's rooms
+  are drawn as an eye adjusted to them sees them: no sun, cool daylight from
+  their window and doors, warm bounce off plaster, and household lamps of
+  about 1,000 lm at a bulb's warm white (about 3000 K), on by day, all
+  brightened together while the exposure stays the race's. A sunroom stays
+  on daylight, behind true glass that reflects in full over a faint body.
+  A course's interiors are rooms or tunnels, never both.
 - **Races load in space.** The loading screen shows Island Three from
   outside, lit by the same sun and tone mapping as the race, without its
   added colour, against black space and Saturn
@@ -236,9 +242,13 @@ Materials), and so do course surfaces (see Course Surfaces).
   their faces lean in about 15 cm toward a narrower top, their shoulders
   are round, and their faces and top wander a few centimetres along their
   length. Their leaves are small boughs set through the outer 20 cm, some
-  standing out as shoots grown since the last cut, over a dark core, and
-  they stop a ragged few centimetres above the lawn. Trunks and stakes
-  collide; leaves do not, and the chase camera looks past trees.
+  standing out as shoots grown since the last cut, over a dark core, their
+  sides lit as if tipped skyward, as privet's leaves are, and the lowest
+  hanging to the ground. Boxes of one hedge whose ends meet grow as one
+  hedge, and a slot cut through one shows a leafy cut with its stems. A
+  hedge under 1.5 m is seen close, so it is drawn fuller: smaller boughs,
+  deeper, to the ground, over a core drawn in their own leaves. Trunks and
+  stakes collide; leaves do not, and the chase camera looks past trees.
 - **The lawns are a public park's.** Hardwood-slatted benches (1.8 m, a
   0.45 m seat a kart drives under) and litter bins stand by the lanes.
   Open-grown European beeches, 10.5 m, and multi-stemmed snowy mespilus,
@@ -273,6 +283,11 @@ OpenGL normal's x and y with roughness.
 | Play sand | Asphalt030 (the asphalt) for its grain, Ground048 for its dimples | 0.7 m, its dimples 10 m |
 | Old Valley stucco | Plaster001 (halved to 512²) | 1.5 m, laid along each wall |
 | Old Valley tar roof tiles | Asphalt030 (the asphalt) | 0.55 m |
+| Room plaster | Plaster001 (the stucco's) | 1.2 m, on whichever axis plane a face lies nearest, under a trowel's drawn undulation |
+| Garden soil (modelled beds) | Ground048 (the bed soil) | 0.5 m, laid by world position |
+| Close-board fence | Wood061 (the timber) | 0.6 m up each board; boards, posts, capping, and gate ledges drawn by the shader |
+| Flagstones | Concrete016 (the kerb faces' scan) | 1.1 m; the stones, joints, and tones drawn by the shader |
+| Clay pavers | Concrete016 (the kerb faces' scan) | 0.7 m; the herringbone, joints, tones, and a path's worn line drawn by the shader |
 
 ### Tree Billboards
 
@@ -301,7 +316,8 @@ quarters (7–10 cm leaves), a mespilus's and a dogwood's at about half. They
 are tinted per species and shaded by how deep they sit in the crown and in
 their own branch's lobe of it. A hedge carries the same boughs at a quarter
 to a third (privet's 3–6 cm leaves), one for every two sprays its faces
-count, shaded by how deep they sit behind its clipped face.
+count (on a hedge under 1.5 m, one a spray at 0.7 of the size), shaded by
+how deep they sit behind its clipped face.
 
 ## The Old Valley: Block, Tar, Timber
 
@@ -309,16 +325,17 @@ The Old Valley builds from what arrived, in the order it arrived: pale
 mineral walls from the hull builders' kit, black roofs and lanes from
 Titan's tar, and timber from the trees the first families planted. Pale
 below, dark on top, and wood only where everyone shares it. Structure
-never burns, so nothing structural is timber or plastic.
+never burns, so no house, workshop, or hall wall is timber or plastic;
+timber frames only what is added on, such as a lean-to.
 
 | Element | Rule |
 | --- | --- |
 | Walls | Concrete block under smooth stucco, on the 1.2 m formwork grid. Each house keeps its own neutral wash: cream, buff, off-white, or pale warm grey (about 60% reflectance), never its neighbour's. The bottom 0.6 m is a tar-painted band. No stone, brick, or colour on walls. |
-| Homes | Joined in rows, each house 3.6, 4.8, or 6 m wide and 7.2 m deep, under one 36° gable roof: eaves 5.4 m, ridge 8 m. |
+| Homes | Joined in rows, each house 3.6, 4.8, or 6 m wide and 7.2 m deep, under one 36° gable roof: eaves 5.4 m, ridge 8 m. A long cottage is one house to a box, 7.2–9 m wide and 12–20 m deep, with its own eaves, roof pitch (32–42°), door, windows, and lamp. Inside, rooms are plastered in cream, their woodwork painted, their floors quarry tile or timber. |
 | Roofs | Lapped tar tiles, 0.6 m wide with 0.3 m showing, gritted and matte. One block vent stack with a louvred cap on each shared wall; open fire is banned, so stacks draw out warm air, not smoke. Work buildings and the hall carry flat tar felt in 1.2 m laps, flush, with a 15 cm tar capping on the wall's face. |
 | Doors | One timber door a house, 0.9 × 2.1 m, painted Steel or Sage, with an aluminium kick plate, above one 15 cm step set into the doorway, flush with the wall. |
 | Windows | 0.9 × 1.35 m, nine panes in Steel-painted bars, sill 0.9 m up, set back in a reveal over a plain concrete sill. Most have a blind or curtains behind the glass, and a room shows behind that. |
-| Ground | Asphalt lanes, the park's 15 cm kerb, and footways and squares in 0.6 m precast flags, each its own tone and about one in twelve a paler replacement. A playground is earth beaten bare where feet go, with grass where they don't, and a sandpit edged with sleepers level with the ground. |
+| Ground | Asphalt lanes, the park's 15 cm kerb, and footways and squares in 0.6 m precast flags, each its own tone and about one in twelve a paler replacement. A playground is earth beaten bare where feet go, with grass where they don't, and a sandpit edged with sleepers level with the ground. Back yards are lawn behind close-board fences, with sandstone flagstones on patios and clay pavers in herringbone on a garden path, worn paler down its middle. Behind the buildings the orchard's grass comes up to their backs: paving is only what people paved. |
 | Timber | Only where it is shared: the hall and its turret, doors, furniture, crates, and what the youth borrow. Hardwood silvers with age. |
 | Stalls | A timber frame over a counter, under a cloth awning that overhangs the lane. Colour lives on the cloth: Rust and Ice stripes, faded blue-grey, ochre, faded teal, or plain canvas, never a neighbour's. At noon the counters are covered. |
 | Fittings | Plain and few: wall-bracket lamps 3 m up, grey downpipes, a louvred air vent low in the tar band. No ornamental iron, hanging signs, or cobbles. |
@@ -335,21 +352,27 @@ never burns, so nothing structural is timber or plastic.
 - **No two houses alike, and none hand-built.** A building is one box in the
   course, drawn as a kit piece. A row takes each house's width, wash, door,
   windows, fittings, and repair from its ID and the house's place in the
-  row. The kit is eight pieces: the house row, the workshop, the hall's roof
+  row. The kit is ten pieces: the house row, the workshop, the hall's roof
   (its posts are modelled), the turret, the lean-to, the market stall, the
-  yard wall, and the arch house, a short row with the lane through its
-  middle.
+  yard wall, the arch house, a short row with the lane through its
+  middle, and the long cottage, whole or open on its ground floor. A
+  workshop's back has a window in every other bay and unlit lamps, a lamp
+  only where the ground under it leaves headroom. A tiled roof's slope is
+  one face whose finish draws the tile rows and fades them to an even tone
+  with distance, so a big roof does not ripple from far off.
 - **What people put there is modelled.** What is too round or too fine to
   build from boxes is a mesh modelled in Blender at its real size, in the
   kit's own timber, cloth, concrete, and paint, with the soft shadow where
   its parts meet baked in: the village's own things (the market cross, the
   climbing frame, the hall's tables, the pump, bicycles, pots of
   geraniums), its market's crates and sacks, and what the youth borrow.
-  Most are a few hundred triangles and the largest about 3,500, each
-  counts toward the kit's 150,000, and all are merged into the kit's draws.
-  Crockery and the hall's wicket gates are modelled too, but move, so they
-  draw apart; they count all the same. Buildings, the orchard, and kart
-  parts stay built in code and CAD.
+  Most are a few hundred triangles and the largest about 4,500 (the crate
+  shop's store), each counts toward the kit's 280,000, and all are merged
+  into the kit's draws, those indoors in the kit's indoor finishes. Things
+  that move are modelled too (the crockery, skittles, chairs, shoes and
+  boots, the mattress, pots, the play ball, and the hall's wicket gates)
+  and draw together with the loose things; they count all the same.
+  Buildings, the orchard, and kart parts stay built in code and CAD.
 - **The turret is the village's clock.** A board-and-batten shaft of oiled
   larch, a clock stage, and a louvred belfry under a tiled cap. Its dials
   are painted as a signwriter paints one: a pale day half and a dark night
@@ -367,7 +390,12 @@ never burns, so nothing structural is timber or plastic.
   from its place, and never matches its neighbour in the row. The cards
   cast no shadows; the grass carries each crown's shade from one small
   image. Beyond the fence the land paints the rows, and they fade to
-  their average tone once a tree is a few pixels wide.
+  their average tone once a tree is a few pixels wide. Near the village
+  the trees keep 3 m, at the bark, from anything built or paved. Inside
+  the village its own apple trees are park pieces built in code: a short trunk
+  forking into four or five limbs, a rounded crown of boughs, and about
+  thirty apples, each tree grown its own way. A pergola's climbing rose is
+  grown over its modelled frame the same way.
 - **Light.** Pale walls carry the shade, and the ground a village's light
   bounces off is its own paving, not a lawn. Roofed but open places stay on
   daylight under pale undersides. Rooms have their own lamps, lit by day.
@@ -706,7 +734,7 @@ hitches (none) unchanged. CPU work read 3 ms, p95 4 ms, against 2 ms and
 3 ms: one step of the readout, and what PR 8.5.4's `main` read. The first
 frame took 387 ms against 306 ms (255 against 195 ms building, 132 against
 111 ms rendering), inside the 436 ms budget. The kit's estimate for the
-course is 25,936 triangles of the 150,000 allowed.
+course is 25,936 triangles of the 150,000 then allowed.
 
 The race was ready after 1,196 ms against 630 ms: 566 ms later, where the
 PR had allowed itself 100 ms. Nothing of it shows, because the loading
@@ -763,7 +791,7 @@ Draws are a 98 median and 129 at most (76 forward and 52 in shadow) against
 91 and 106 (50 and 53), inside the village's allowance of 30 more than its
 boxes drew (117 and 134); the most, five short of its limit, is the tightest
 of the village's allowances. The kit's estimate for the course, modelled
-objects included, is 134,018 triangles of the 150,000 allowed, the square
+objects included, is 134,018 triangles of the 150,000 then allowed, the square
 27,819 of them. On a desktop the way in to the square draws 81 calls and
 422,431 triangles, against 81 and 396,120 for its blockout.
 
@@ -773,3 +801,57 @@ much the same gap, 566 ms, with a fifth of the kit's triangles, and there
 too `main` raced its bundled course and the branch a published one. So the
 gap may come from loading a published course and not from the village's
 size; neither sitting tells them apart.
+
+PR 8.8.4 was measured on the iPhone with one warm two-lap race on Longeron
+Crossing with the Balanced kart on a production build of `main`, then on
+the branch. Both raced a course published locally, each loaded the same way
+from an empty board, so neither raced a ghost. The village's last four beats
+(the roofs, the way down, the furnished house, and the back yards) and its
+edges leave frame time (17 ms median, p95 18 ms against 19 ms) and hitches
+(none) unchanged. CPU work read a 4 ms median with p95 5 ms against 3 ms and
+4 ms, inside the 5 ms median budget. The first frame took 411 ms against
+377 ms (253 against 239 ms building, 157 against 138 ms rendering), inside
+the 436 ms budget. Draws are a 78 median and 114 at most (85 forward and 23
+in shadow) against 98 and 126 (75 and 51), inside the village's allowance of
+117 and 134: the shadow pass fell by more than the dressing added. The
+kit's estimate for the course, modelled objects included, is 275,808
+triangles of the 280,000 allowed; the limit was raised from 150,000 for
+this PR on the lead's approval, to be judged at this sitting, and with frame
+time unchanged it stands. Outside the estimate stand the park pieces
+(99 apple trees of at most 720 triangles each, about 70,000 in all, and
+the pergola's rose, 5,317), the hedges' leaves (about 35,000), the
+clearing's grass inside the footprint (4,880), and the orchard's cards (6
+a tree). On a desktop, before the beats were dressed, three changes took a
+lap from a 96 median and 120 at most to 68 and 85 across 32 poses: the
+still course casts the sun's shadow from one mesh, the kart casts into the
+near cascade alone, and the wicket gates draw with the loose things.
+
+The race was ready after 739 ms against 1,309 ms, inside the 1,500 ms
+allowed, and both were revealed at 2,500–2,504 ms. It took three readings
+of the branch. The first, of the dressed village alone, was ready after
+2,035 ms (first frame 435 ms). `main`'s 1,309 ms, against the 666 ms its
+bundled course read in PR 8.8.3's sitting, showed the gap that PR 8.7 and
+PR 8.8.3 saw to be the published course's loading: the course and its
+ghost were fetched after the kart was tapped. Home now fetches them when
+the course is chosen, and the second reading was ready after 1,524 ms
+(first frame 376 ms, one hitch). The rest was the home screen's
+preparation, which a phone barely began: Safari cannot report idle time,
+so it ran one 8 ms step every 100 ms and needed well over 10 s on the kart
+screen (a desktop given that pacing was ready after about 2,760 ms from a
+4 s pause, against 1,734 ms with idle time). The preparation now runs in
+8 ms slices with an equal rest between, still never within half a second
+of a touch, and includes the orchard's trees, cards, and shade; the third
+reading is the one above. The two steps that still run whole, the
+habitat's light atlas and a house's room atlas, take 60–90 ms each on a
+desktop, so a tap landing in one waits that long. The village's ground
+collision was left as it is.
+
+One race on Falls View Park, on the branch after the second change and not
+warmed by a race of its own, read a first frame of 459 ms (291 ms building,
+168 ms rendering), ready after 946 ms, 17 ms frames (p95 19 ms), CPU work
+3 ms (p95 4 ms), no hitches, and a 57 median and 88 at most in draws. It
+was not compared with `main` in the sitting. On a desktop the park's first
+frame is the same on both: 1,079–1,095 ms on `main` against 1,069–1,128 ms
+on the branch (714–728 against 709–747 ms building), ready after about
+1,610 ms against 1,510–1,620 ms. So its first frame, 23 ms over the budget
+on a load not warmed, is not laid to this PR.

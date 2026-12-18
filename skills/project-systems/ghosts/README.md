@@ -30,8 +30,9 @@ A logged-in racer's best is stored and checked by the
   account best, or a named racer's best
   (`GET /api/leaderboards/[courseId]/ghost`).
 - `src/components/play-home.tsx`: reading a ghost link's racer and course,
-  the Ghost setting in home's menu, and loading the board's ghost before a
-  solo race mounts.
+  the Ghost setting in home's menu, and loading the board's ghost when the
+  course is chosen, before a solo race mounts
+  ([course data](../course-data/README.md)).
 - A ghost link's preview belongs to
   [`leaderboard`](../leaderboard/README.md).
 - `src/lib/share-link.ts`: ghost link URLs and copying them, for the

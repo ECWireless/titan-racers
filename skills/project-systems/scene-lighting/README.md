@@ -52,7 +52,17 @@ phone budget. Art direction and the budget itself live in
   the nursery beds' soil; as road paint, over the asphalt's scan on
   faces turned up; as a village's precast paving flags, whose joints and
   tones the shader draws (`drawsCourseFlags` says which boxes); and as a
-  playground's beaten earth and a sandpit's sand, each from two scans. Flags
+  playground's beaten earth and a sandpit's sand, each from two scans. A
+  village's back yards add finishes the shader draws on each face's plane
+  from world position, each fading its joints and tones to their mean as
+  they near a pixel: `fence` (close-board fencing, its posts, capping, and
+  gate leaves told apart by their meshes, `course-fence.ts`), `flagstone`,
+  and `brick` (herringbone pavers, with the worn line
+  `getCourseBrickWear` finds). A house's rooms add `plaster` (the kit's
+  plaster scan, trowelled), `paint`, and `clayTile` (quarry tiles), and
+  `glass`: one batch of panes with no depth write and no shadow, a faint
+  body and a full reflection. A low hedge's core is drawn in its boughs'
+  leaves (`hedgeLeafy`). Flags
   follow their mesh's UVs, laid along each piece's rows
   (`getCourseFlagsGeometry`). Timber follows its own, metres with u along
   the grain, anchored to the world along and across it: `course-timber.ts`
@@ -72,11 +82,16 @@ phone budget. Art direction and the budget itself live in
   a one-channel letter atlas, one material per finish used; the lettering
   casts no shadow and batches with signs of its finish.
 - `src/game/course/course-prewarm.ts` builds a race's CPU-side parts
-  while the home screen idles (in Safari, which cannot report idle time,
-  half a second after the player's last touch), one step at a time,
-  stopped when a race starts: the finishes' grain and ripple pixels, the
-  habitat's light and environment atlas, the trees' and hedges' geometry,
-  and its signs' letter atlas, each cached per page. The home screen also
+  while the home screen idles, stopped when a race starts. Where the
+  browser reports idle time it runs steps while that lasts; in Safari,
+  which cannot, it runs 8 ms slices with an equal rest between, never
+  within half a second of the player's last touch. What a race builds
+  before its first frame comes first: the finishes' grain and ripple
+  pixels, the habitat's light and environment atlas, a course of rooms'
+  interior atlas, and a village's clearing ground; then the trees' and
+  hedges' geometry, a village's orchard, and the kit's buildings once the
+  mesh files are in; then its signs' letter atlas. Each is cached per
+  page. The home screen also
   starts loading physics, so a warm race waits for neither.
 - Behind a loading screen, a race grows its course's hedge boughs, then
   its park, then its kit buildings (`growCourseKitGeometry` in
@@ -102,13 +117,17 @@ phone budget. Art direction and the budget itself live in
   colour. Each tree variant's bark and leaves, and the stakes, are one
   hardware-instanced draw each; all hedges' boughs are one mesh in the
   park's bough material, over the dark core each hedge's box draws in the
-  `hedge` finish, which casts its shadow. The leaf images load with the
+  `hedge` finish, which casts its shadow (a low hedge's core in
+  `hedgeLeafy`), and the stems at its cut ends one mesh more. Hedge leaves,
+  cut stems, and the park's finishes are drawn whole for their first frame
+  (`warmOnce`), so their shaders compile behind the loading screen. The leaf images load with the
   surface scans; without them trees stand bare and hedges show their
   cores. It also draws the parked bicycles: all
   bikes' coated and rubber parts as one merged mesh, which casts shadows,
   and their bare metal as another, which does not.
 - `course-trees.ts` also draws the park's furniture and planting
-  (`course-park.ts`) as one mesh per finish, seven draws: the course's
+  (`course-park.ts`), the climbing rose over a `rose-pergola` among it, as
+  one mesh per finish, seven draws: the course's
   timber, kerb, and mulch finishes, the trees' bark and leaf sprays, a
   two-sided copy of the bicycles' coating (for flower rays), and the
   boughs' material, made like the sprays' from their own 512 px atlas with
@@ -132,7 +151,9 @@ phone budget. Art direction and the budget itself live in
   piece (a workshop's or hall's box, a turret's shaft and cap, a
   lean-to's roof and back wall, a stall's awning), is added to the
   world layer with `addShadowCasters` only, so it casts but never
-  draws. The first frame
+  draws. A modelled object standing indoors draws in a block of its own in
+  the kit's indoor mineral and coat (`indoorKit`), lit only by indoor
+  light. The first frame
   the rows are added draws them unculled, so every block compiles and
   uploads before ready.
 - `src/game/course/course-lamps.ts` puts a floodlight's arm, luminaire,
@@ -145,7 +166,12 @@ phone budget. Art direction and the budget itself live in
   and outdoor objects, so its light spills from a portal; tunnel lamps do not
   count toward the exposure. A `lamp: "work"` object, the youth's battery
   work light, adds a lens and a dimmer spot light (1,500 cd, 6 m reach) the
-  same way. Outdoor `lamp: "street"` objects carry a short bracket and flat
+  same way. A `lamp: "household"` object, a house's ceiling fitting or
+  pendant, adds an opal lens and a warm, unshadowed spot of about 1,000 lm
+  (`HOUSEHOLD_CANDELA`; a pendant over a table burns brighter with a shorter
+  reach, `PENDANT_CANDELA` and `PENDANT_REACH`, so its light stops at the
+  table's top) that lights indoor meshes only, at its bulb's warm white,
+  about 3000 K. Outdoor `lamp: "street"` objects carry a short bracket and flat
   lantern on their column: a 1,000 cd warm-white downward spot (40–80°,
   24 m reach), on the habitat's lamp schedule, with no shadows and no
   contribution to exposure. The race batches the lamp parts with the
@@ -174,10 +200,16 @@ phone budget. Art direction and the budget itself live in
   and take no shadows, and carry each tree's tint and its crown's
   foot-to-top shade in vertex colours (at most 1, as the engine clamps). Beyond the clearing the land paints the lane in the race's
   asphalt, easing to the valley roads' tone over 300 m.
-- `src/game/course/course-interior.ts` lights a course's indoors: an
-  interior environment atlas built by elevation from the light a lamp-lit
+- `src/game/course/course-interior.ts` lights a course's indoors, as
+  tunnels or as rooms (`getCourseInteriorKind`): a tunnel's interior
+  environment atlas is built by elevation from the light a lamp-lit
   service tunnel's floor, walls, and ceiling give back
-  (`COURSE_INTERIOR_EXITANCE`), the test for whether a point lies beneath an
+  (`COURSE_INTERIOR_EXITANCE`); a room's (`COURSE_ROOM_LIGHT`) by direction
+  along its roof's axis, cool daylight from the window and doors at its
+  ends and warm bounce off its walls, ceiling, and floor. A room is drawn as
+  an eye adjusted to it sees it: its atlas and household lamps are
+  brightened by `ROOM_EYE_ADAPTATION` (220), and the exposure never moves.
+  It also owns the test for whether a point lies beneath an
   overhead indoor object (a roof), and the race kart's switch between outdoor
   and indoor light. `createCourseSurfaceMaterials` builds a second set of
   finishes lit by that atlas when given it, and `buildRoughCourse` gives them
@@ -188,7 +220,12 @@ phone budget. Art direction and the budget itself live in
   PlayCanvas applies intensities below 1 before linearising the colour. It
   sets its shadows: two 1024² cascades in one 2048² map out to 60 m, blended over
   the near cascade's last fifth, a bias small enough for kart-scale shadows,
-  and PCF5 filtering. `scene-look.ts` fades cascaded shadows over their
+  and PCF5 filtering. In a race the still course casts as one shadow-only
+  mesh made at load (`course-static-shadow.ts`), once per cascade, in place
+  of a draw per batch per cascade; a see-through or cut-out finish still
+  casts for itself, and a two-sided one casts from both its faces. The kart casts into the near cascade alone
+  until it nears that cascade's reach, less 4 m (`KART_SHADOW_REACH_METRES`
+  in `solo-time-trial-canvas.tsx`). `scene-look.ts` fades cascaded shadows over their
   last fifth by patching the `shadowCascadesPS` and `lightFunctionLightPS`
   chunks, which leaves single-map lights (the kart editor and thumbnails) as
   they were.
@@ -291,7 +328,10 @@ course editor scenes in `src/game/editor/`, and
   copy masks when built, so the switch changes the originals and the current
   batches (`BatchManager.getBatches`, typed private in 2.20.6). While the
   loading screen covers it, its first frames light it both ways once, so a
-  portal compiles nothing mid-race. Re-verify these against the engine on upgrade.
+  portal compiles nothing mid-race. On a course with indoor objects, the
+  race also draws one batch a frame behind the loading screen, wherever it
+  stands, so the indoor batches, the house's finishes, the low hedges'
+  cores, and the loose things compile a frame's worth at a time. Re-verify these against the engine on upgrade.
 - Indoor and outdoor surfaces meet edge to edge at a portal, never
   overlapping: coplanar layers lit differently would flicker.
 - Each instanced tree draw culls as one, by bounds holding every instance
@@ -369,7 +409,8 @@ course editor scenes in `src/game/editor/`, and
 - GPU time is not measured; shadow and fill cost show only through frame time.
 - One exposure serves the whole race, set for the outdoor course: by day an
   interior lit like a dusk tunnel is several stops darker than the sunlit
-  course. Unlit effects (tire marks, drift smoke) keep the outdoor light level
+  course. A house's rooms are brightened as an adjusted eye sees them
+  instead. Unlit effects (tire marks, drift smoke) keep the outdoor light level
   indoors.
 - Indoor surfaces never take sunlight, so a low sun cannot reach the first
   metres inside a portal.

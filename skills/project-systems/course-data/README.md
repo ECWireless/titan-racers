@@ -38,6 +38,12 @@ own editor commands or persistence UI.
   only published ones in production, and in development builds also
   unpublished ones, from their seeds. `course-publication.ts`
   validates protected publication and privacy-minimized public runtime shapes.
+  `src/components/play-home.tsx` fetches the chosen course's published
+  revision, and its board ghost alongside, once the karts are on offer. The
+  kart's tap reuses both for three minutes, asks again for a load that
+  failed, and asks for the ghost again if the Ghost setting or the linked
+  racer changed. Home's preparation starts on the bundled seed and moves to
+  the published document only if its content differs.
 - `src/game/course/rough-course.v16.json` is the canonical portable rough-course
   sandbox seed. It contains the start/finish gate, three ordered checkpoints
   whose gates reach from the infield into the grass, with directed gate and
@@ -66,10 +72,10 @@ own editor commands or persistence UI.
   `src/components/home-steps.tsx`.
   `BUNDLED_COURSE_DOCUMENTS` maps each official course to its seed.
 - `src/game/course/longeron-crossing.v16.json` seeds the village course,
-  `longeron-crossing`, at the agreed layout's sizes. Its first four beats
-  (Market Lane, the back lane and playground, the market hall, the square)
-  are drawn by the building kit and modelled objects over the layout's
-  solids; the rest is still a blockout of boxes. Players are offered it
+  `longeron-crossing`, at the agreed layout's sizes. All eight beats are
+  drawn by the building kit, park pieces, and modelled objects over the
+  layout's solids, and the house's ground floor is furnished rooms. Players
+  are offered it
   once it is published; until then only development builds offer it, from
   this seed.
   It is never edited by hand: `src/game/course/longeron-crossing-blockout.ts`
@@ -79,7 +85,8 @@ own editor commands or persistence UI.
   writes it in canonical form and validates it. Its frame is +x sunward,
   toward the falls, and +z toward the valley's centre line; Market Lane's
   centre line is z 0 and its chalk line is at x 88. Each group of objects
-  carries a comment saying who put it there and why.
+  carries a comment saying who put it there and why. The kids' chalk arrows
+  come from one helper (`chalkArrow`).
 - `src/game/enclosure/course-sites.ts` keeps each valley course's
   enclosure, so the others in its valley show it in their distant view;
   `tests/course-sites.spec.ts` fails until a site is updated with its seed.
@@ -95,8 +102,15 @@ own editor commands or persistence UI.
   floor's own curve over an 8 m verge, inside the 9 m the orchard's trunks
   keep clear. The verge's pieces are cut finely (0.8 m across the grade, 5 m
   along the twisting east and west verges) and each slab takes its quad's
-  best plane, so no step over 5 mm opens between slabs. A park's ground is
-  its floor, unchanged. It also
+  best plane, so no step over 5 mm opens between slabs. Inside a village's
+  footprint it lays grass 5 mm below the paving (`COURSE_VILLAGE_GRASS_SINK`)
+  in cells of about 5 m, leaving out each cell the course's own level ground
+  covers and cutting it clear of ground sunk below it; it drives and sounds
+  as short grass. `getCourseClearingGround` caches the ground by content
+  (enclosure and the ground the objects lay), so a race finds what the home
+  screen warmed. A sunk box turned off the axes costs hundreds of grass
+  pieces about its edge: keep sunk ground square to the village. A park's
+  ground is its floor, unchanged. It also
   builds the park fence ringing the clearing 215 m out, inside the belt of
   trees: weld-mesh panels 1.2 m high between 60 mm posts every 2.5 m, plumb
   to the floor, with a 0.1 m collider (the thinnest solid obstacle) for each
@@ -112,9 +126,13 @@ own editor commands or persistence UI.
 - `src/game/course/course-orchard.ts` lays out a village's orchard (ORCHARD in
   `habitat-land.ts`): apple trees in rows 8 m apart along its lane, 5.5 m
   apart in a row, the lane midway between two rows; trunks 9 m clear of the
-  footprint, an 8 m headland inside the fence, out to 262 m. It builds the
+  footprint, an 8 m headland inside the fence, out to 262 m; each trunk keeps
+  3 m at the bark from anything built or paved and 4 m from park trees
+  (`COURSE_ORCHARD`), and stands on the graded ground. It builds the
   trees' cards (one mesh; drawn as `scene-lighting` describes), the lane's
   asphalt strip over the floor, and the grass's shade image.
+  `getCourseOrchard` keeps the trees, cards, and shade per page by the
+  course's content, so home's preparation fills them and a race uploads them.
   `course-orchard-scene.ts` draws them: the cards, shade, and trunk colliders
   (one static body for the trunks inside the fence, all one shared cylinder;
   without the images, none of the three, so no kart hits an unseen trunk) grow after the first frame with the park;
@@ -144,7 +162,11 @@ own editor commands or persistence UI.
   tolerance; the builder turns them into a render mesh and static box bodies.
 - `src/game/course/course-visual-policy.ts` owns the depth-bias tiers that
   order coplanar surface layers, maps material keys to them, and decides which
-  thin layers draw only their top face.
+  thin layers draw only their top face. It also finds a course's worn line
+  of brick (`getCourseBrickWear`): down its longest drivable brick path,
+  square to the axes; no other course has one. `course-fence.ts` tells a
+  close-board fence's run, post, capping, and gate leaf apart by size and
+  builds each one's mesh for the `fence` finish.
 - `src/game/course/course-surface-materials.ts` creates the course finishes
   shared by the race and editor (see
   [scene lighting](../scene-lighting/README.md)) and the top-face meshes.
@@ -152,14 +174,23 @@ own editor commands or persistence UI.
   (where each stands, its three variants' bark, leaf sprays, and stake, and
   its one collider box round stem and stake) from a validated document,
   deterministically, and `course-hedge-geometry.ts` each hedge's clipped
-  form: its boughs and the dark core its box draws; `course-trees.ts` draws
+  form: its boughs and the dark core its box draws. Unturned hedge boxes of
+  one thickness and height whose ends meet grow as one hedge
+  (`getCourseHedgeJoins`); a box raised over a slot through a hedge's foot
+  takes the hedge's form and shows a cut underside and ends
+  (`createCourseHedgeCutGeometry`). A hedge under 1.5 m
+  (`COURSE_LOW_HEDGE_HEIGHT`) is drawn closer and fuller: smaller boughs,
+  deeper, to the ground, over a core drawn in their leaves. `course-trees.ts` draws
   them (see [scene lighting](../scene-lighting/README.md)) and adds the static
   colliders, which carry no `obstacle` tag, so the chase camera looks past
   trees.
-- `src/game/course/course-park-geometry.ts` builds the six park pieces
-  (bench, litter bin, shade tree, ornamental tree, shrub, flower bed) in
-  metres, each with its collision boxes; trees, shrubs, and beds vary by a
-  seed. `course-park.ts` gives each piece its object's ID as that seed and
+- `src/game/course/course-park-geometry.ts` builds the seven park pieces
+  (bench, litter bin, shade tree, ornamental tree, apple tree, shrub, flower
+  bed) in metres, each with its collision boxes; trees, shrubs, and beds
+  vary by a seed. An apple tree is at most 720 triangles and collides as its
+  trunk. It also grows the climbing rose over the `rose-pergola` model's
+  frame (`buildParkRoseClimber`), which `course-park.ts` builds with the
+  park. `course-park.ts` gives each piece its object's ID as that seed and
   merges a course's pieces by finish, with their boxes in place;
   `course-prewarm.ts` prepares that, and `course-trees.ts` draws and
   collides it, behind a race's loading screen once its first frame is
@@ -173,7 +204,9 @@ own editor commands or persistence UI.
   shadow stand-in. `course-building-kit-pieces.ts` builds the other pieces.
   The kit has no colliders of its own: a piece collides as its box, or an
   arch house as its parts, placed round the passage
-  `course-building-kit-passage.ts` gives. `course-building-kit.ts` grows a
+  `course-building-kit-passage.ts` gives. `course-building-kit-cottage.ts`
+  builds the long cottage, whole or open on its ground floor (`planCottage`,
+  `estimateCottageTriangles`). `course-building-kit.ts` grows a
   document's rows house by house, merged by finish in 60 m blocks (offset
   half a block, so a street on a course axis keeps both sides in one);
   `course-prewarm.ts` prepares it and `course-trees.ts` draws it after the
@@ -189,7 +222,7 @@ own editor commands or persistence UI.
   mesh import, so the document module reads it. `course-model-meshes.ts`
   decodes each committed mesh file (`model-meshes/<name>.json`, written by
   the Blender scripts in [`blender/`](../../../blender/README.md)) once. The
-  files are large (about 610 KB compressed), so only its dynamic import
+  files are large (150 of them; their chunk is about 11.5 MB, 2.0 MB gzipped), so only its dynamic import
   reaches `course-model-mesh-files.ts`, which lists them: whatever builds
   kit geometry or a moving model's mesh first awaits
   `loadCourseModelMeshes()` when `needsCourseModelMeshes(document)`. The
@@ -199,11 +232,16 @@ own editor commands or persistence UI.
   `course-building-kit.ts` merges each placed object into the kit's blocks,
   turned as its box is (`tests/course-models.spec.ts`).
 - `src/game/course/course-moving-models.ts` names the loose and door types
-  drawn as a model (`COURSE_MOVING_MODELS`: the crockery and the wicket
-  gate). The document keeps each as a plain loose box or door; where that
-  box is outdoors and its model's size, the race draws the model on the
-  thing's own entity, in the kit's coat. A door hung on its left is drawn
-  as its model's mirror image. The editor draws the box.
+  drawn as a model (`COURSE_MOVING_MODELS`: the wicket gate, crockery,
+  skittles, chairs, footwear, cushions, the mattress, pots, watering can,
+  toy box and wagon, and ball). The document keeps each as a plain loose
+  box or door; where that box is its model's size, the race draws the model
+  on the thing's own entity, in the kit's coat (indoors, its indoor coat),
+  in the `course-loose` batch. A type may list several models, one per size
+  (the clay pots); a loose thing with parts attached is matched with them,
+  so a chair's seat draws its back and legs (`getCourseAttachedParts`). A
+  right foot, and a door hung on its left, are drawn as the model's mirror
+  image. The editor draws the box.
 - `src/game/course/course-water.ts` finds a document's water boxes and their
   flow, and tells the race when a kart's centre of mass is under water, so
   it is drowned and recovered.
@@ -287,7 +325,8 @@ along its local -Z. A course has at most twelve floodlights
 (`COURSE_LAMP_LIMIT`). An object marked `lamp: "tunnel"` is a tunnel
 luminaire's housing, with its lens and downward light beneath it, and
 version eight's `lamp: "work"` is the youth's battery work light, hung
-the same way. Tunnel and work lamps are indoor lamps: a course has at most
+the same way. Tunnel and work lamps, and version sixteen's household lamps,
+are indoor lamps: a course has at most
 twenty-four (`COURSE_INDOOR_LAMP_LIMIT`; sixteen before version eight, and
 twenty before version twelve), counted
 apart from the floodlights. Version six also adds `indoors: true`, for objects lit only by
@@ -429,11 +468,12 @@ while it collides as that solid box, its collider matching it; an arch house
 does not collide, its solid walls being parts (below). Sizes keep to each
 piece's limits, one table for every piece (`COURSE_BUILDING_KIT_LIMITS`, a
 turret's x = z) that validation and the specs both read; a course's pieces
-together stay under `COURSE_BUILDING_KIT_TRIANGLE_LIMIT` (150,000), each
+together stay under `COURSE_BUILDING_KIT_TRIANGLE_LIMIT` (280,000), each
 counted by `estimateCourseBuildingKitTriangles`: a house row and a market
 stall from the plan their ID seeds, the others from their size alone, as the
 costliest plan of that size. The kit spec holds every estimate above what is
-built. A piece is nothing else: not indoors, overhead (but a hall's roof), a
+built. Park pieces (the engine-drawn rose among them), hedge leaves, the
+clearing's grass, and the orchard's cards are not counted. A piece is nothing else: not indoors, overhead (but a hall's roof), a
 lamp, planting, a park piece, door, loose thing, part, or sign, nor a hedge,
 water, line, hazard, or timber. The race hides the box and draws the
 building (`course-building-kit.ts`, which also keeps neighbouring stalls'
@@ -442,7 +482,7 @@ resize, its collider following exactly and a turret staying square.
 Version-fourteen documents upgrade unchanged.
 
 Version sixteen adds modelled objects: `model`, a name from `COURSE_MODELS`,
-marks a standard outdoor box of exactly its model's size as that object. A
+marks a standard box of exactly its model's size as that object. A
 **solid** model (a sack, a crate, the market cross) collides as that solid
 box, its collider matching it. One marked `solid: false` does not collide: a
 **frame** (the climbing frame, the Long Table's deck) is drawn over parts a
@@ -472,6 +512,32 @@ mesh covers it, so a course's own spec does.
 Version sixteen also adds two level ground finishes: `earth`, beaten bare,
 which drives as paving, and `sand`, which goes with `surface.sand@1`.
 Version-fifteen documents upgrade unchanged.
+
+Version sixteen's furnished house adds more, all optional, so earlier
+version-sixteen documents load unchanged:
+
+- **Rooms.** `lamp: "household"`, a house's ceiling fitting or pendant,
+  is an indoor lamp, sharing their limit. A course's interiors are of one
+  kind (`getCourseInteriorKind`): rooms, when it has a household lamp, or
+  tunnels; never both, so household lamps never stand with tunnel or work
+  lamps. A course of rooms has a level indoor roof, whose longer side gives
+  the rooms' axis (`getCourseRoomAxis`), and rooms sound as rooms
+  (`getAmbienceMix` in `src/game/audio/ambience-mapping.ts`). The editor
+  refuses tunnel and work lamps on a course of rooms. Modelled objects, frames, props,
+  and loose things drawn as models may stand indoors.
+- **Finishes:** `plaster`, `paint`, and `clayTile` (a quarry-tiled floor)
+  for rooms; `glass`, a pane in a glazed opening, a standard outdoor box
+  with no collision that is nothing else; `fence`, a close-board fence's
+  boxes; `flagstone`; and `brick`, herringbone pavers that drive and sound
+  as paving.
+- **Kit and park:** the kit's `cottage` and `open-cottage` (a cottage open
+  on its ground floor, not colliding, its walls parts), 7.2–9 m along the
+  front, 5.1–6.2 m to the eaves, and 12–20 m deep; a workshop up to 13 m
+  deep; and the park's `apple-tree`.
+- **Hedge sprays.** A hedge box under 1.5 m counts 3.6 times its sprays
+  toward `COURSE_HEDGE_SPRAY_LIMIT`, for the boughs it draws, when a
+  revision is saved (`assertCourseHedgesWithinLimit`); a stored revision is
+  read with every hedge counted once, as it was saved.
 
 Coordinates and dimensions are finite and bounded to the accepted authoring
 envelope. Unknown fields and unsupported enum values fail rather than being

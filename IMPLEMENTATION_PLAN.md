@@ -20,7 +20,7 @@ accepted; the app, README, and durable docs take over from there.
   the Phase 6 closeout, the Phase 6 addendum #71–#76, and #77–#80 with
   Phase 7's integration review).
 - **Now:** Phase 8's second official course, Longeron Crossing; next,
-  PR 8.8.4, the village's beats 5 to 8.
+  PR 8.9, the back road.
 - **Next:** Phase 9, starting with PR 9.1, Steam Deck.
 
 ## Guiding Decisions
@@ -437,7 +437,7 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
        off a kicker of propped doors over the 2 m ginnel onto the second
        roof. The roofs have no kerbs or rails: every edge is an open drop.
     6. **The way down, the drop.** Off the second roof's end, blind, onto
-       the timber store's lean-to roof and the boards leaned from its low
+       the crate store's lean-to roof and the boards leaned from its low
        edge, and along the paved path across a small green.
     7. **The house, the straight shot.** Up a makeshift ramp (an old door
        and odd planks) and in at the open front window of a cottage 19 m
@@ -696,19 +696,21 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
   - **Phone allowances for the whole village:** the first frame inside
     its budget, the race ready inside 1,500 ms, at most 30 more draw
     calls than the boxes drew (an 87 median, 104 at most) and 150,000
-    triangles, and frame time and CPU work unchanged. The loading screen
+    triangles (280,000 from PR 8.8.4), and frame time and CPU work
+    unchanged. The loading screen
     holds for 2,500 ms, so that race-ready limit leaves a second to
     spare. It replaces a first limit of 100 ms over `main`: Market Lane's
     rows, its stalls, and the orchard measured 566 ms over, with nothing
     for the player to see, and inside every other allowance
     (`docs/visual-identity.md`).
-- [ ] PR 8.8: Dressing, debriefed 2026-12-13 as four PRs, so both
+- [x] PR 8.8: Dressing, debriefed 2026-12-13 as four PRs, so both
       courses' races look unsanctioned and the village stops being a
       blockout. Nothing a kart can touch moves to suit the kit: where a box
-      does not fit, the kit widens a limit or gains a variant. PR 8.8.3
-      lists the exceptions the feature lead approved. The village
+      does not fit, the kit widens a limit or gains a variant. PRs 8.8.3
+      and 8.8.4 list the exceptions the feature lead approved. The village
       holds PR 8.7's phone allowances, and modelled objects share the
-      kit's 150,000 triangles; if the race ready nears 1,500 ms, prepare
+      kit's triangles (150,000, raised to 280,000 in PR 8.8.4); if the
+      race ready nears 1,500 ms, prepare
       the orchard while the home screen idles, then cut the village's
       ground collision into fewer bodies.
 - [x] PR 8.8.1: The park's portal and the distant views.
@@ -740,7 +742,8 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
   - **A modelled object** is one box of its real size, which stays its
     collision, with a field naming it (course format 16). The race draws
     its committed mesh in the box's place, merged into the kit's street
-    blocks, and its triangles count toward the kit's 150,000. A sack and
+    blocks, and its triangles count toward the kit's limit (150,000, now
+    280,000). A sack and
     a basket only stand upright, because their feet are shaded by what
     they stand on; the ladder turns any way.
   - **What the trial measured,** modelled against boxes: the sack is 479
@@ -833,33 +836,83 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
     ([database operations](docs/database-operations.md#local-postgres)).
   - **Left as it is:** the Speed and Handling karts are sometimes swung
     round by a wicket gate they push, which then stands open.
-- [ ] PR 8.8.4: The village, beats 5 to 8 (the roofs, the way down, the
-      house, the back yards).
-  - The house's rooms become true interiors, drawn as an eye adjusted to
-    them sees them: no sun, daylight from their openings, and three
-    household lamps (the living room, over the kitchen table, the back
-    hall), on by day. The sunroom stays on daylight.
-  - The youth's rags, all in the back yards, are orange.
-  - **The triangle limit, first.** The course counts 134,018 of 150,000
-    with four beats to dress. Open the PR by deciding whether to raise the
-    limit, on PR 8.8.3's phone reading: frame time, CPU work, and the
-    first frame did not move.
-  - **Draw calls are the tighter budget** on the phone: 98 median and 129
-    at most, of 117 and 134. Find where PR 8.8.3's extra draws come from
-    before choosing what to merge. The kit draws its street blocks in up to
-    17, each of the new ground finishes adds its own, and each wicket gate
-    is drawn alone. The loose things are already batched, the crockery all
-    in one.
-  - **The race-ready gap.** PR 8.8.3 read 666 ms on `main`'s bundled
-    course and 1,181 ms on the branch's published one. PR 8.7's sitting
-    compared the same two and showed much the same gap with a fifth of the
-    kit. Find out whether the gap is the published course's loading and
-    not the village's size, before spending effort on PR 8.8's two levers.
-  - **One chalk arrow.** The generator writes the kids' arrow out five
-    times (the playground, the hall, the square, the green, the third
-    yard). Make it one helper when this PR adds its own.
-  - **The play yard's sandbox** (the second back yard) is drawn in white
-    paint and still sounds and drives as lawn. Give it PR 8.8.3's sand.
+- [x] PR 8.8.4: The village, beats 5 to 8 (the roofs, the way down, the
+      house, the back yards), and the village's edges. Each beat was
+      built, rendered, approved by the feature lead, and driven before the
+      next.
+  - **The roofs.** The three workshops are kit workshops on the boxes the
+    karts already drove against, up to 13 m deep. The scaffold ramp and the
+    door kicker are modelled frames over the same solids, and the roofs are
+    dressed from twelve models. A chalk-arrow helper (`chalkArrow`) replaces
+    the generator's five copies.
+  - **The way down.** The second workshop is the crate shop, its lean-to a
+    modelled frame over the same roof, posts, and stacks, with the kids'
+    boards a modelled ramp. The green its cottages share is dressed as
+    they keep it, with nine skittles and their ball loose. The village's
+    orchard trees are apple trees, a park piece (`apple-tree`).
+  - **The house.** The cottage row is the kit's long cottage, the kids'
+    house open on its ground floor. Its rooms are true interiors drawn as
+    an eye adjusted to them sees them: no sun, daylight from their
+    openings, warm bounce, and four household lamps (about 3000 K) on by
+    day, with room sound. Plaster, paint, quarry tile, and true glass;
+    furnished from 31 models, a staircase among them; four chairs and four
+    pairs of shoes loose.
+  - **The back yards.** Five yards of a kids' yard, a vegetable garden, a
+    paved yard, a play yard, and an end yard with a rose pergola over a
+    brick path, from 37 models and new fence, flagstone, soil, and brick
+    finishes; sand in the sandbox; the mattress loose. Hedges whose boxes
+    meet draw as one, and a hedge under 1.5 m draws fuller.
+  - **The edges.** The orchard's grass comes up to the buildings' backs
+    over the whole footprint, 5 mm below the paving, and the paving is
+    only what people paved. Workshop backs get windows and unlit lamps.
+  - **The opening questions, settled.** Draw calls: three changes took a
+    desktop lap from a 96 median and 120 at most to 68 and 85: the still
+    course casts the sun's shadow from one mesh, the kart casts into the
+    near cascade alone, and the wicket gates draw with the loose things.
+    The race-ready gap is the published course's loading before the race
+    mounts, not the village's size; this PR's sitting, both races loading
+    a published course the same way, read 2,035 ms against 1,309 ms. Two
+    changes brought it to 739 ms: home fetches the published course and
+    its ghost when the course is chosen, not at the kart's tap; and home's
+    preparation, which now includes the orchard, runs in 8 ms slices with
+    an equal rest where the browser cannot report idle time (Safari), so
+    a phone finishes it in seconds. The village's ground collision stays
+    as it is. The triangle limit: raised to 280,000, approved by the
+    feature lead to be judged at the phone sitting, where frame time held,
+    so it stands. The course counts 275,808; park pieces, hedge leaves,
+    the pergola's rose, the clearing's grass, and the orchard's cards sit
+    outside it ([phone budget](docs/visual-identity.md#phone-performance-budget)).
+  - **What a kart can touch that changed,** approved by the feature lead
+    with each beat; every new solid is off the route:
+    - On the roofs: the kicker's apple crates and baulk, and twenty roof
+      fittings (beds, rooflights, solar panels, water tanks, a wheelbarrow,
+      the stair head) are solid.
+    - On the green: its dressing has solids shaped to what a kart touches,
+      and nine skittles and a ball come loose (63 loose things).
+    - In the house: the upper story ends at the back hall, under a solid
+      roof that keeps the sunroom's ceiling where it was; a step at every
+      door along the row; nine shoes become four pairs; an umbrella crock
+      and a crate in the hall.
+    - In the yards: the mattress comes loose (64); one flower border, the
+      sandbox's pail and three sand-castle towers; the sandbox floor
+      became sand, and the end yard's back border was split for lawn
+      before its gate.
+    - At the edges: a low yard wall south of the square with three apple
+      trees behind it, four apple trees north of the home straight, and
+      stacks and crates on the workshops' south apron; the orchard's
+      trunks keep 3 m from anything built or paved; and the home straight's
+      north run-off is grass. A wide exit there costs 0.07 to 0.17 s and
+      passes no closer than 3.15 m to a trunk.
+  - **On a phone,** the Balanced kart on `main` and then on the branch,
+    both on a published course: frame time a 17 ms median on both, CPU
+    work 4 ms against 3 ms, no hitches; the first frame 411 ms against
+    377 ms (436 ms allowed); draws a 78 median and 114 at most against 98
+    and 126 (117 and 134 allowed); the race ready after 739 ms against
+    1,309 ms (1,500 ms allowed). Falls View Park, read once on the branch
+    and not against `main`, had a first frame of 459 ms
+    ([phone budget](docs/visual-identity.md#phone-performance-budget)).
+  - **Rollout:** deploy only. The course format stays 16 and stored
+    courses load as they were. PR 8.10 publishes Longeron Crossing.
 - [ ] PR 8.9: The back road. An easter egg, built before the course is
       published: knock the orchard's gate open and drive the lane and a
       back road from Longeron Crossing to Falls View Park. The courses
@@ -875,7 +928,13 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
       two-player iPhone room race on Longeron Crossing with `?perf=1`
       holds the phone budget: the reading owed since PR 8.6.1. In it, each
       player also listens for the loose things (PR 8.8.3): their own
-      wherever they land, the other's only when their own kart touches one.
+      wherever they land, the other's only when their own kart touches one,
+      and looks at how an opponent inside the house is lit (PR 8.8.4).
+  - **Left from PR 8.8.4:** the home straight's north run-off is grass,
+    revisited only if it proves annoying to drive. The models' chunk, which
+    a page fetches once when a course with models is chosen, grew from
+    610 KB to about 2.0 MB compressed (150 meshes). Decide before
+    publishing whether to pack the meshes smaller.
 - [ ] PR 8.11: Automated course QA. On request ("run QA on a course for
       an hour"), drive a course without a person, give a short report, and
       fix what the feature lead picks from it. It covers three things:
