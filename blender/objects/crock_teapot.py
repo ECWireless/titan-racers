@@ -1,4 +1,4 @@
-"""Brown earthenware teapot with a lift-off lid and a turned finial."""
+"""Red clay teapot with a lift-off lid and a turned finial."""
 
 from mathutils import Vector
 
@@ -6,8 +6,8 @@ from . import _kit, _shapes
 from ._crockery import CLAY, loop, turn, ware
 
 SIZE = (0.18, 0.16, 0.18)
-TEA = _kit.linear("#89482d")
-UMBER = _kit.linear("#593628")
+TEA = _kit.linear("#ba9893")
+UMBER = _kit.linear("#8b7776")
 
 
 def build():
@@ -20,5 +20,5 @@ def build():
     faces = _shapes.tube(bm, spout, [0.026, 0.018, 0.010, 0.013], 6,
                          cap_end=True, hint=Vector((0, 1, 0)))
     _kit.paint(bm, TEA, faces)
-    _kit.paint(bm, _kit.linear("#301e17"), [faces[-1]])
+    _kit.paint(bm, _kit.linear("#41373a"), [faces[-1]])
     return ware("crock-teapot", SIZE, 220, bm, 73, 139, diagonal=True)

@@ -150,6 +150,18 @@ test.describe("race audio mapping", () => {
     expect(getAudioSurface("surface.standard-course", "timber", false)).toBe(
       "concrete",
     );
+    // A house's quarry tiles roll as its floorboards did: smooth and hard.
+    expect(getAudioSurface("surface.standard-course", "clayTile", false)).toBe(
+      "concrete",
+    );
+    // A yard's flagstones roll smooth and hard.
+    expect(getAudioSurface("surface.standard-course", "flagstone", false)).toBe(
+      "concrete",
+    );
+    // So do an end yard's clay pavers, as the paving they replaced.
+    expect(getAudioSurface("surface.standard-course", "brick", false)).toBe(
+      "concrete",
+    );
     expect(getAudioSurface("surface.lawn-grass", "lawn", false)).toBe("grass");
     expect(getAudioSurface("surface.standard-course", "mulch", false)).toBe(
       "gravel",
@@ -180,6 +192,12 @@ test.describe("race audio mapping", () => {
     expect(hit("fence-arc-collision-3")).toBe("wood");
     expect(hit("kerb-2")).toBe("concrete");
     expect(hit("hedge-1")).toBe("soft");
+    // Glass never collides; it is named all the same.
+    expect(getImpactMaterial("glass")).toBe("ceramic");
+    // A yard's board fence knocks as timber; its flagstones are stone.
+    expect(getImpactMaterial("fence")).toBe("wood");
+    expect(getImpactMaterial("flagstone")).toBe("concrete");
+    expect(getImpactMaterial("brick")).toBe("concrete");
     expect(hit("course-tree-collider-12")).toBe("wood");
     expect(hit("course-bicycle-collider-2")).toBe("metal");
     expect(hit("course-clearing-fence-4")).toBe("metal");
@@ -218,8 +236,11 @@ test.describe("race audio mapping", () => {
     for (const model of ["market-cross", "stone-trough"] as const) {
       expect(getObjectImpactMaterial({ model, visual: { material: "kerb" } })).toBe("concrete");
     }
-    for (const model of ["games-shed", "sorting-crates"] as const) {
+    for (const model of ["games-shed", "sorting-crates", "juice-press", "lug-stack", "potting-bench"] as const) {
       expect(getObjectImpactMaterial({ model, visual: { material: "kerb" } })).toBe("wood");
+    }
+    for (const model of ["flower-border-a", "flower-border-b"] as const) {
+      expect(getObjectImpactMaterial({ model, visual: { material: "kerb" } })).toBe("concrete");
     }
   });
 

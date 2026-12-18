@@ -61,32 +61,41 @@ export function createEnvironmentAtlasPixels(
 
 /**
  * Atlas pixels for light that varies with direction, given the radiance
- * arriving from each world direction.
+ * arriving from each world direction. `reflected`, when given, is the
+ * radiance glossy surfaces mirror instead (every reflection level), while
+ * `radiance` alone lights the diffuse ambient.
  */
 export function createDirectionalEnvironmentAtlasPixels(
   radiance: (direction: Vector3) => LinearColor,
+  reflected?: (direction: Vector3) => LinearColor,
 ) {
   const size = ENVIRONMENT_ATLAS_SIZE;
   const pixels = new Uint8Array(size * size * 4);
   const words = new Uint32Array(pixels.buffer);
-  const sharp = sampleRadianceMap(radiance, SHARP_MAP_WIDTH);
-  const medium = halveMap(sharp);
-  const broad = halveMap(medium);
-  const convolved = new Map<number, RadianceMap>();
+  const maps = (source: (direction: Vector3) => LinearColor) => {
+    const sharp = sampleRadianceMap(source, SHARP_MAP_WIDTH);
+    const medium = halveMap(sharp);
+    return { broad: halveMap(medium), medium, sharp };
+  };
+  const lit = maps(radiance);
+  const mirrored = reflected ? maps(reflected) : lit;
+  const convolved = new Map<string, RadianceMap>();
   const lobeMap = (lobe: Lobe) => {
     if (
       lobe.kind === "sharp" ||
       (lobe.kind === "specular" && lobe.power >= SHARP_POWER)
     ) {
-      return sharp;
+      return mirrored.sharp;
     }
     // The diffuse ambient is the same cosine lobe as the roughest level.
+    const source = lobe.kind === "ambient" ? lit : mirrored;
     const power = lobe.kind === "ambient" ? 1 : lobe.power;
+    const key = `${source === lit ? "lit" : "mirrored"}:${power}`;
     // Broad lobes integrate a coarser map; a 32-power lobe needs the finer.
-    let map = convolved.get(power);
+    let map = convolved.get(key);
     if (!map) {
-      map = convolveMap(power > 8 ? medium : broad, power);
-      convolved.set(power, map);
+      map = convolveMap(power > 8 ? source.medium : source.broad, power);
+      convolved.set(key, map);
     }
     return map;
   };

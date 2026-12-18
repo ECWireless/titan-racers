@@ -4,25 +4,21 @@ import { getHabitatLight } from "../enclosure/habitat-light";
 import { PHYSICS_GROUP, PHYSICS_MASK } from "../physics/collision-groups";
 import { decodeImage } from "../render/decode-image";
 import { projectCourseLighting } from "./build-course-lighting";
-import { getClearingFloor, getCourseClearingLane } from "./course-clearing";
+import { getClearingFloor, getClearingGround, getCourseClearingLane } from "./course-clearing";
 import type { CourseDocument } from "./course-document";
 import { courseLampLux } from "./course-lamps";
 import {
   COURSE_ORCHARD_SHADE_SIZE,
-  getCourseOrchardCards,
-  getCourseOrchardShade,
-  getCourseOrchardTrees,
+  COURSE_ORCHARD_TRUNK,
+  getCourseOrchard,
   getCourseOrchardTrunks,
 } from "./course-orchard";
 import { createLeafTexture } from "./course-trees";
 import appleColour from "./tree-textures/apple-tree-colour.jpg";
 import appleShape from "./tree-textures/apple-tree-shape.png";
 
-/**
- * The trunk every orchard tree inside the fence collides as: a cylinder from
- * the grass up past its fork, as thick as a grown trunk at its foot.
- */
-export const COURSE_ORCHARD_TRUNK = { height: 1.2, radius: 0.14 } as const;
+/** The orchard's trunk solids (course-orchard.ts, whose spacing allows for them). */
+export { COURSE_ORCHARD_TRUNK };
 
 /** The few Ammo calls the trunks make. */
 type AmmoVector3 = object;
@@ -148,7 +144,10 @@ export function addCourseOrchard(
   const materials: pc.Material[] = [];
   const ammo = (globalThis as typeof globalThis & { Ammo?: AmmoApi }).Ammo;
   let trunk: object | null = null;
-  let trees: ReturnType<typeof getCourseOrchardTrees> | null = null;
+  // Its trees, shade, and cards, ready if home worked them out ahead;
+  // found in its first step, so a race behind a loading screen looks after
+  // its first frame.
+  let orchard: ReturnType<typeof getCourseOrchard>;
   // The grass takes its shade image from the start, blank until it grows,
   // so its material compiles once.
   const size = COURSE_ORCHARD_SHADE_SIZE;
@@ -183,12 +182,13 @@ export function addCourseOrchard(
   };
   const steps = [
     () => {
-      trees = getCourseOrchardTrees(document.enclosure);
+      orchard = getCourseOrchard(document.enclosure, document.objects);
+      orchard.trees();
       app.root.addChild(root);
     },
     () => {
       if (!shade) return;
-      (shade.lock() as Uint8Array).set(getCourseOrchardShade(document.enclosure, trees!));
+      (shade.lock() as Uint8Array).set(orchard.shade());
       shade.unlock();
     },
     () => {
@@ -230,7 +230,7 @@ export function addCourseOrchard(
       material.update();
       materials.push(material);
 
-      const cards = getCourseOrchardCards(document.enclosure, trees!);
+      const cards = orchard.cards();
       const mesh = new pc.Mesh(device);
       mesh.setPositions(cards.positions);
       mesh.setNormals(cards.normals);
@@ -253,7 +253,9 @@ export function addCourseOrchard(
       // one cylinder, upright on the floor. Named as the course's trees are,
       // so a hit sounds as wood, and untagged, so the camera looks past.
       if (!images || !ammo || !app.systems.rigidbody) return;
-      const { floor, up } = getClearingFloor(document.enclosure);
+      // Upright on the floor's up, standing on the ground (the cards' own).
+      const { up } = getClearingFloor(document.enclosure);
+      const { ground: floor } = getClearingGround(document.enclosure);
       const { height, radius } = COURSE_ORCHARD_TRUNK;
       const entity = new pc.Entity("course-tree-collider-orchard");
       entity.addComponent("collision", { type: "compound" });
@@ -274,7 +276,7 @@ export function addCourseOrchard(
       const transform = new ammo.btTransform();
       const origin = new ammo.btVector3(0, 0, 0);
       const rotation = new ammo.btQuaternion(0, 0, 0, 1);
-      for (const tree of getCourseOrchardTrunks(trees!)) {
+      for (const tree of getCourseOrchardTrunks(orchard.trees())) {
         const base = floor(tree.a, tree.s);
         const u = up(tree.a, tree.s);
         transform.setIdentity();

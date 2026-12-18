@@ -19,22 +19,31 @@
  * north through the neighbors' back yards, and home west along Market Lane.
  */
 import { ORCHARD_LANE_WIDTH } from "../enclosure/habitat-land";
+import { getCottageLayout, KIT_OPEN_COTTAGE, type CottageKind } from "./course-building-kit-cottage";
 import { KIT_PASSAGE } from "./course-building-kit-passage";
+import { COURSE_PARK_SIZES } from "./course-document";
 import { hashString, random } from "./course-math";
-import { COURSE_MODELS, type CourseModel } from "./course-models";
+import { COURSE_MODELS, type CourseModel, type SolidCourseModel } from "./course-models";
 
 type Vector = { x: number; y: number; z: number };
 
 type Finish =
   | "asphalt"
+  | "brick"
+  | "clayTile"
   | "concrete"
   | "earth"
+  | "fence"
+  | "flagstone"
+  | "glass"
   | "hedge"
   | "kerb"
   | "lawn"
   | "line"
   | "mulch"
   | "obstacleBlock"
+  | "paint"
+  | "plaster"
   | "sand"
   | "steel"
   | "timber"
@@ -42,7 +51,17 @@ type Finish =
 
 type Role = "drivable-surface" | "solid-obstacle";
 
-type BuildingKit = "arch-house" | "hall" | "house-row" | "lean-to" | "market-stall" | "turret" | "yard-wall";
+type BuildingKit =
+  | "arch-house"
+  | "cottage"
+  | "hall"
+  | "house-row"
+  | "lean-to"
+  | "market-stall"
+  | "open-cottage"
+  | "turret"
+  | "workshop"
+  | "yard-wall";
 
 /** A leaf's hinge edge and opening face, as seen from its front, and its type (course-door-types.ts). */
 type Door = { hinge: "left" | "right"; opens: "front" | "back"; stop: number; type: { id: string; version: number } };
@@ -55,12 +74,14 @@ type BlockoutObject = {
   door?: Door;
   editable: boolean;
   id: string;
+  indoors?: true;
   kit?: BuildingKit;
   label?: string;
+  lamp?: "household";
   loose?: { id: string; version: number };
   model?: CourseModel;
   overhead?: true;
-  park?: "ornamental-tree" | "shade-tree";
+  park?: "apple-tree" | "ornamental-tree" | "shade-tree";
   part?: true;
   transform: { position: Vector; rotation: Vector };
   visual: { material: Finish; scale: Vector; shape: "box" | "cylinder" | "sphere" };
@@ -93,9 +114,13 @@ type BoxOptions = {
   door?: Door;
   /** How hard the solid drags on a kart that rubs along it (0.7 unless given). */
   friction?: number;
+  /** Lit only by indoor light: a house's rooms, under their ceiling. */
+  indoors?: boolean;
   /** The building of the Old Valley's kit drawn in the box's place. */
   kit?: BuildingKit;
   label?: string;
+  /** A household lamp: the race hangs its opal lens and light beneath it. */
+  lamp?: "household";
   /** Its loose type (course-loose-types.ts): a kart knocks it about. */
   loose?: string;
   /** The modelled object drawn in the box's place (course-models.ts). */
@@ -134,7 +159,7 @@ export function buildLongeronCrossingBlockout() {
     centre: Vector,
     size: Vector,
     rotation: Vector,
-    { attachedTo, category, door, friction, kit, label, loose, model, overhead, part, role = "solid-obstacle", surface }: BoxOptions,
+    { attachedTo, category, door, friction, indoors, kit, label, lamp, loose, model, overhead, part, role = "solid-obstacle", surface }: BoxOptions,
   ) {
     // A door's leaf is drawn thinner than a solid may be: the rest of its
     // collider lies behind it.
@@ -164,8 +189,10 @@ export function buildLongeronCrossingBlockout() {
       ...(door ? { door } : {}),
       editable: true,
       id,
+      ...(indoors ? { indoors: true as const } : {}),
       ...(kit ? { kit } : {}),
       ...(label ? { label } : {}),
+      ...(lamp ? { lamp } : {}),
       ...(loose ? { loose: looseType(loose) } : {}),
       ...(model ? { model } : {}),
       ...(overhead ? { overhead: true as const } : {}),
@@ -222,7 +249,7 @@ export function buildLongeronCrossingBlockout() {
         [at.x - halfWidth, at.x + halfWidth],
         [0, height],
         [at.z - halfWidth, at.z + halfWidth],
-        { label, loose },
+        { label, loose, part },
       );
       return;
     }
@@ -305,10 +332,7 @@ export function buildLongeronCrossingBlockout() {
     at: { x: number; z: number },
     yaw = 0,
   ) {
-    const size = {
-      "ornamental-tree": { x: 3.8, y: 4.8, z: 3.8 },
-      "shade-tree": { x: 7.8, y: 10.5, z: 7.8 },
-    }[kind];
+    const size = COURSE_PARK_SIZES[kind];
     objects.push({
       availability: "standard",
       category: "feature",
@@ -355,6 +379,54 @@ export function buildLongeronCrossingBlockout() {
     [from, from + BENCH.length - BENCH.leg].forEach((start, leg) => {
       part(`leg-${leg + 1}`, [start, start + BENCH.leg], [0, BENCH.seat[0]], { label: "Bench leg" });
     });
+  }
+
+  /**
+   * A chalk arrow the kids drew on the ground where the way is not plain,
+   * pointing `heading` degrees about y (0 is +x, 90 is −z): a 1 m shaft
+   * centred on `at`, and a head of two 0.4 m strokes running back from its
+   * tip, 40° off the shaft, each named with its side of the arrow (−1 its
+   * left, 1 its right). All are thin `line` boxes that collide with nothing,
+   * lying on the ground or on a flagged coat `at.y` up. A stroke looks the
+   * same turned end for end, so each box's turn is kept within a half turn.
+   * With a `tilt`, it lies on a slope rising that many degrees toward +x,
+   * `at.y` its face's height at `at`: each box is laid up the slope and
+   * tipped with it.
+   */
+  function chalkArrow(
+    id: string,
+    at: { x: number; y?: number; z: number },
+    heading: number,
+    strokes: readonly (readonly [name: string, side: -1 | 1])[],
+    label = "Chalk arrow",
+    tilt?: number,
+  ) {
+    const halfTurn = (angle: number) => 90 - ((((90 - angle) % 180) + 180) % 180);
+    const ahead = { x: Math.cos(radians(heading)), z: -Math.sin(radians(heading)) };
+    const right = { x: -ahead.z, z: ahead.x };
+    const y = (at.y ?? 0) + 0.002;
+    // A box's middle, `dx` and `dz` off `at` in plan; on a slope, `dx` runs up it and the box stands off its face.
+    const lay = (dx: number, dz: number): Vector => {
+      if (tilt === undefined) return { x: at.x + dx, y, z: at.z + dz };
+      const [cos, sin] = [Math.cos(radians(tilt)), Math.sin(radians(tilt))];
+      return { x: at.x + dx * cos - 0.002 * sin, y: (at.y ?? 0) + dx * sin + 0.002 * cos, z: at.z + dz };
+    };
+    const turn = (yaw: number) => ({ x: 0, y: halfTurn(yaw), z: tilt ?? 0 });
+    placed(id, "line", lay(0, 0), { x: 1, y: 0.004, z: 0.06 }, turn(heading), { label, role: null });
+    for (const [name, side] of strokes) {
+      const back = {
+        x: -ahead.x * Math.cos(radians(40)) + side * right.x * Math.sin(radians(40)),
+        z: -ahead.z * Math.cos(radians(40)) + side * right.z * Math.sin(radians(40)),
+      };
+      placed(
+        `${id}-${name}`,
+        "line",
+        lay(0.5 * ahead.x + 0.2 * back.x, 0.5 * ahead.z + 0.2 * back.z),
+        { x: 0.4, y: 0.004, z: 0.06 },
+        turn(heading + 180 + 40 * side),
+        { label, role: null },
+      );
+    }
   }
 
   // ------------------------------------------------------------- ground
@@ -457,7 +529,56 @@ export function buildLongeronCrossingBlockout() {
     x: [ENCLOSURE.clearing.lane.x - ORCHARD_LANE_WIDTH / 2, ENCLOSURE.clearing.lane.x + ORCHARD_LANE_WIDTH / 2],
     z: [BACK_STREET.z[1], GROUND.z[1]],
   };
-  const LAID: readonly Patch[] = [PLAYGROUND, ...ORCHARD, ...GREEN, FORECOURTS, YARDS, VERGE, LANE_ON, BACK_STREET, LANE_OUT];
+  // The orchard's southern piece: beyond the green's hedge out to the
+  // ground's south edge and the lane, south of the row and its yards, and
+  // the corner between the back street's end and the lane.
+  const ORCHARD_SOUTH: readonly Patch[] = [
+    { x: [72, LANE_OUT.x[0]], z: [GREEN[0].z[1], GROUND.z[1]] },
+    { x: [ROW.front, ROW.yards], z: [ROW.south, GREEN[0].z[1]] },
+    { x: [ROW.yards, LANE_OUT.x[0]], z: [BACK_STREET.z[1], GREEN[0].z[1]] },
+  ];
+  // Open ground: where the village has built nothing and paved nothing,
+  // the orchard's grass (the clearing's own, course-clearing.ts) comes in
+  // to its walls and its paving's edges. Paving is kept as people would
+  // have laid it: the lanes and the square, round the hall and along its
+  // north side, the ramp's foot down to the yard wall south of the square,
+  // the workshops' south apron, 3 m before the yards' fronts, the back
+  // street, and the orchard's lane. Along a slanting back wall the grass
+  // comes in in 2 m steps, its corners under the wall.
+  const weaveNorthBack = (x: number) => 3.13 - 0.5774 * (x - 39.8);
+  const weaveSouthBack = (x: number) => 22.87 - 0.5774 * (x - 51.2);
+  const steps = (from: number, to: number, patch: (x0: number, x1: number) => Patch) =>
+    Array.from({ length: Math.ceil((to - from) / 2 - 1e-9) }, (_, k) => patch(from + 2 * k, Math.min(to, from + 2 * k + 2)));
+  const OPEN_GROUND: readonly Patch[] = [
+    // North-west: north of the yards row's front street and the back lane,
+    // west of the gable path, and round the weave's end house.
+    { x: [WEST_STRIP[0], 39.8], z: [GROUND.z[0], 9.5] },
+    { x: [WEST_STRIP[0], 13], z: [9.5, 24] },
+    { x: [30.8, 39.8], z: [9.5, 10.54] },
+    { x: [39.8, 42], z: [3.13, 8.21] },
+    // North of Market Lane's north rows: behind the weave's north row, and
+    // the walled garden behind the market cross.
+    { x: [39.8, 96], z: [GROUND.z[0], -11.4] },
+    ...steps(39.8, 59.7, (x0, x1) => ({ x: [x0, x1], z: [-11.4, weaveNorthBack(x0)] })),
+    { x: [59.7, 70], z: [-11.4, -7.8] },
+    // North of the home straight, and east of the back street.
+    { x: [96, GROUND.x[1]], z: [GROUND.z[0], -4.2] },
+    { x: [STREET.west, GROUND.x[1]], z: [-4.2, -STREET.half] },
+    { x: [STREET.east, GROUND.x[1]], z: [-STREET.half, BACK_STREET.z[1]] },
+    { x: [LANE_OUT.x[1], GROUND.x[1]], z: [BACK_STREET.z[1], GROUND.z[1]] },
+    // Behind the weave's south row and Market Lane's south row, out to the
+    // green's garden wall and the orchard.
+    ...steps(51.2, 69.59, (x0, x1) => ({ x: [x0, x1], z: [weaveSouthBack(x1), 43.2] })),
+    { x: [69.59, 72], z: [11.4, 43.2] },
+    { x: [66, 96], z: [11.4, 12] },
+    { x: [STREET.west, 97], z: [STREET.half, 4.2] },
+    { x: [96, 97], z: [4.2, 12] },
+    // South of the square's yard wall, and south of the workshops' apron.
+    { x: [WEST_STRIP[0], -24.3], z: [50, 52.3] },
+    { x: [WEST_STRIP[0], -6], z: [52.3, GROUND.z[1]] },
+    { x: [-6, 72], z: [60, GROUND.z[1]] },
+  ];
+  const LAID: readonly Patch[] = [PLAYGROUND, ...ORCHARD, ...ORCHARD_SOUTH, ...GREEN, FORECOURTS, YARDS, VERGE, LANE_ON, BACK_STREET, LANE_OUT, ...OPEN_GROUND];
   const CELL = { x: 13, z: 15 };
   for (let column = 0; column * CELL.x < GROUND.x[1] - GROUND.x[0]; column += 1) {
     for (let row = 0; row * CELL.z < GROUND.z[1] - GROUND.z[0]; row += 1) {
@@ -476,9 +597,13 @@ export function buildLongeronCrossingBlockout() {
   }
   // The strip west of the cells, in pieces on their rows.
   for (let row = 0; row * CELL.z < GROUND.z[1] - GROUND.z[0]; row += 1) {
-    box(`ground-0-${row + 1}`, "concrete", WEST_STRIP, [-0.5, 0], [GROUND.z[0] + row * CELL.z, GROUND.z[0] + (row + 1) * CELL.z], {
-      category: "surface",
-      role: "drivable-surface",
+    const pieces = cut({ x: WEST_STRIP, z: [GROUND.z[0] + row * CELL.z, GROUND.z[0] + (row + 1) * CELL.z] }, OPEN_GROUND);
+    pieces.forEach((piece, index) => {
+      const part = pieces.length > 1 ? `-${index + 1}` : "";
+      box(`ground-0-${row + 1}${part}`, "concrete", piece.x, [-0.5, 0], piece.z, {
+        category: "surface",
+        role: "drivable-surface",
+      });
     });
   }
 
@@ -666,13 +791,9 @@ export function buildLongeronCrossingBlockout() {
     model: "market-cross",
   });
   // Behind the wall, out of the karts' reach, a walled garden: two apple
-  // trees, each turned its own way, on mown grass laid over the ground.
-  box("market-garden-grass", "lawn", [KINK_X - 9, KINK_X + 2], [0, 0.004], [GROUND.z[0], -FRONT - 3.6], {
-    label: "Garden grass",
-    role: null,
-  });
-  park("market-garden-tree-1", "ornamental-tree", { x: 62.5, z: -11.2 }, 137);
-  park("market-garden-tree-2", "ornamental-tree", { x: 66.8, z: -10.6 }, 248);
+  // trees, each turned its own way, in the orchard's grass.
+  park("market-garden-tree-1", "apple-tree", { x: 62.5, z: -11.2 }, 137);
+  park("market-garden-tree-2", "apple-tree", { x: 66.8, z: -10.6 }, 248);
 
   // Flush flagged footways in front of the houses: paint on the asphalt,
   // 4 mm thick, each flagged along its own length. The paved wedge round
@@ -1265,19 +1386,10 @@ export function buildLongeronCrossingBlockout() {
       [{ x: sweepFrom.x, z: sweepFrom.z }, 45],
       [{ x: FRAME.x + 1.6, z: sweepAt(FRAME.x + 1.6) }, 22],
     ] as const
-  ).forEach(([at, south], arrow) => {
+  ).forEach(([at, south], arrow) =>
     // `south`: how far the arrow points south of west, in degrees.
-    const point = (reach: number, off: number) => ({
-      x: at.x - reach * Math.cos(radians(south)) + off * Math.sin(radians(south)),
-      y: 0.002,
-      z: at.z + reach * Math.sin(radians(south)) + off * Math.cos(radians(south)),
-    });
-    placed(`playground-arrow-${arrow + 1}`, "line", point(0, 0), { x: 1, y: 0.004, z: 0.06 }, { x: 0, y: south, z: 0 }, { label: "Arrow of powdered chalk", role: null });
-    for (const [stroke, lean] of [["north", -1], ["south", 1]] as const) {
-      const head = point(0.5 - 0.2 * Math.cos(radians(40)), lean * 0.2 * Math.sin(radians(40)));
-      placed(`playground-arrow-${arrow + 1}-${stroke}`, "line", head, { x: 0.4, y: 0.004, z: 0.06 }, { x: 0, y: south - lean * 40, z: 0 }, { label: "Arrow of powdered chalk", role: null });
-    }
-  });
+    chalkArrow(`playground-arrow-${arrow + 1}`, at, 180 + south, [["north", 1], ["south", -1]], "Arrow of powdered chalk"),
+  );
 
   // ------------------------------------------------------------- 3 The Long Table
   // The market hall: open sides, a flat roof on posts, and its supper
@@ -1470,19 +1582,7 @@ export function buildLongeronCrossingBlockout() {
     model: "folded-trestles",
   });
   // The kids' chalk arrow at the ramp's foot.
-  const tip = RAMP_FOOT + 0.5;
-  box("hall-arrow", "line", [tip, tip + 1], [0, 0.004], [EXIT.z - 0.03, EXIT.z + 0.03], { label: "Chalk arrow", role: null });
-  for (const [stroke, lean] of [["north", -1], ["south", 1]] as const) {
-    const reach = { x: 0.2 * Math.cos(radians(40)), z: lean * 0.2 * Math.sin(radians(40)) };
-    placed(
-      `hall-arrow-${stroke}`,
-      "line",
-      { x: tip + reach.x, y: 0.002, z: EXIT.z + reach.z },
-      { x: 0.4, y: 0.004, z: 0.06 },
-      { x: 0, y: -lean * 40, z: 0 },
-      { label: "Chalk arrow", role: null },
-    );
-  }
+  chalkArrow("hall-arrow", { x: RAMP_FOOT + 1, z: EXIT.z }, 180, [["north", 1], ["south", -1]]);
   // What was left on the tables: crockery a kart knocks off, pushed to the
   // tables' outer edges. A lane 2 m wide runs clear down the middle.
   type Crock = readonly [kind: "bowl" | "cup" | "jug" | "plates" | "pot", along: number, across: number];
@@ -1681,36 +1781,12 @@ export function buildLongeronCrossingBlockout() {
   );
   // The kids chalked arrows on the paving round the lime, where the way
   // on is not plain: three on the racing line 4.6 m out, at 25°, 90°, and
-  // 155°, each a 1 m shaft along the way round with a two-stroke head at
-  // its leading end, drawn as the hall's arrow is.
+  // 155°, each a 1 m shaft along the way round with its head at the
+  // leading end; the lime is on each arrow's left.
   const RACING_LINE = 4.6;
-  [25, 90, 155].forEach((angle, arrow) => {
-    const at = about(RACING_LINE, angle);
-    // The way round there, and out from the lime.
-    const ahead = { x: -Math.cos(radians(angle)), z: Math.sin(radians(angle)) };
-    const out = { x: -Math.sin(radians(angle)), z: -Math.cos(radians(angle)) };
-    /** A chalk stroke centered `reach` ahead of the line's point and `off` out from it, its length along `along`. */
-    const stroke = (id: string, reach: number, off: number, length: number, along: Point) =>
-      placed(
-        id,
-        "line",
-        { x: at.x + reach * ahead.x + off * out.x, y: 0.002, z: at.z + reach * ahead.z + off * out.z },
-        { x: length, y: 0.004, z: 0.06 },
-        { x: 0, y: degrees(Math.atan2(-along.z, along.x)), z: 0 },
-        { label: "Chalk arrow", role: null },
-      );
-    stroke(`square-arrow-${arrow + 1}`, 0, 0, 1, ahead);
-    // Each stroke of the head runs 0.4 m back from the tip, 40° off the shaft.
-    for (const [side, lean] of [["inside", -1], ["outside", 1]] as const) {
-      const back = {
-        x: -ahead.x * Math.cos(radians(40)) + lean * out.x * Math.sin(radians(40)),
-        z: -ahead.z * Math.cos(radians(40)) + lean * out.z * Math.sin(radians(40)),
-      };
-      const reach = 0.5 + 0.2 * (back.x * ahead.x + back.z * ahead.z);
-      const off = 0.2 * (back.x * out.x + back.z * out.z);
-      stroke(`square-arrow-${arrow + 1}-${side}`, reach, off, 0.4, back);
-    }
-  });
+  [25, 90, 155].forEach((angle, arrow) =>
+    chalkArrow(`square-arrow-${arrow + 1}`, about(RACING_LINE, angle), 180 + angle, [["inside", -1], ["outside", 1]]),
+  );
   // The terrace along the square's west side, a kit house row, its front
   // doors onto the square: its front where the house fronts have always
   // stood, 1 m in from the cells' edge, its back on the strip of ground
@@ -1781,13 +1857,13 @@ export function buildLongeronCrossingBlockout() {
     "pot-geraniums": [{ finish: "kerb", height: 0.3, name: "pot", radius: 0.17 }],
     "tub-lavender": [{ finish: "timber", height: 0.4, name: "tub", radius: 0.275 }],
   };
-  for (const [id, model, z, yaw, out] of TERRACE) {
+  /** A thing kept against a house's front, over its solid parts (TERRACE_SOLIDS), turned `yaw` about its middle. */
+  function wallThing(id: string, model: keyof typeof TERRACE_PROPS, { x, z }: Point, yaw: number) {
     const size = COURSE_MODELS[model].size;
-    const x = westRowFront + out;
     const label = TERRACE_PROPS[model];
-    placed(`square-terrace-${id}`, "kerb", { x, y: size.y / 2, z }, size, { x: 0, y: yaw, z: 0 }, { label, model, role: null });
+    placed(id, "kerb", { x, y: size.y / 2, z }, size, { x: 0, y: yaw, z: 0 }, { label, model, role: null });
     for (const solid of TERRACE_SOLIDS[model]) {
-      const partId = `square-terrace-${id}-${solid.name}`;
+      const partId = `${id}-${solid.name}`;
       if ("radius" in solid) {
         post(partId, solid.finish, { x, z }, solid.radius, solid.height, { label, part: true, round: true });
         continue;
@@ -1805,6 +1881,7 @@ export function buildLongeronCrossingBlockout() {
       );
     }
   }
+  for (const [id, model, z, yaw, out] of TERRACE) wallThing(`square-terrace-${id}`, model, { x: westRowFront + out, z }, yaw);
   // The village pump in the square's south-west corner, its back to the
   // terrace on the blank wall between the downpipe at z 44.8 and the
   // window at 46.3, its spout east over the trough, which lies along the
@@ -1843,9 +1920,15 @@ export function buildLongeronCrossingBlockout() {
   const GINNEL: Span = [40, 42];
   const WORKSHOP_B: Span = [GINNEL[1], 72];
   const roofTop: Span = [ROOF.height - THIN, ROOF.height];
-  /** A workshop block: solid walls to just under its roof, and the roof laid in slabs no longer than 13 m. */
+  /**
+   * A workshop block: the kit's workshop, solid to just under its roof, its
+   * doors facing south onto the yard and its felt roof and capping hidden
+   * under the driven roof, laid in slabs no longer than 13 m. The kit plans
+   * it from its ID: `workshop-a-west-block`'s hopper pipe stands at its
+   * back wall's east end, under the top of the scaffold ramp.
+   */
   function workshop(id: string, x: Span, z: Span) {
-    box(`${id}-walls`, "kerb", x, [0, roofTop[0]], z, { label: "Workshop" });
+    box(`${id}-block`, "kerb", x, [0, roofTop[0]], z, { kit: "workshop", label: "Workshop" });
     const columns = Math.ceil((x[1] - x[0]) / 13);
     for (let column = 0; column < columns; column += 1) {
       const from = x[0] + ((x[1] - x[0]) * column) / columns;
@@ -1861,20 +1944,70 @@ export function buildLongeronCrossingBlockout() {
   workshop("workshop-a-west", [CLIMB.x[0], CLIMB.x[1]], [CLIMB.z[1], ROOF.z[1]]);
   workshop("workshop-a-east", [CLIMB.x[1], GINNEL[0]], ROOF.z);
   workshop("workshop-b", WORKSHOP_B, ROOF.z);
+  // On the workshops' paved apron, south of their doors and clear of them,
+  // what they work with: timber against the first's blank wall, a stack of
+  // new lugs against the second part's, and empty crates by the crate
+  // shop's last doors, two side by side and one on top.
+  const TIMBER_STACK = COURSE_MODELS["timber-stack"].size;
+  placed("workshops-apron-timber-stack", "kerb", vector(13.3, TIMBER_STACK.y / 2, ROOF.z[1] + 0.05 + TIMBER_STACK.z / 2), TIMBER_STACK, ZERO, {
+    label: "Stack of timber by the workshop",
+    model: "timber-stack",
+  });
+  const APRON_LUGS = COURSE_MODELS["lug-stack"].size;
+  placed("workshops-apron-lug-stack", "kerb", vector(31.2, APRON_LUGS.y / 2, ROOF.z[1] + 0.05 + APRON_LUGS.z / 2), APRON_LUGS, ZERO, {
+    label: "Stack of new lugs by the workshop",
+    model: "lug-stack",
+  });
+  const EMPTY_CRATE = COURSE_MODELS["crate-empty"].size;
+  const apronCrates: Array<[x: number, y: number, yaw: number]> = [
+    [67.5, EMPTY_CRATE.y / 2, 0],
+    [68.07, EMPTY_CRATE.y / 2, 180],
+    [67.8, EMPTY_CRATE.y * 1.5, 7],
+  ];
+  apronCrates.forEach(([x, y, yaw], k) => {
+    placed(`workshops-apron-crate-${k + 1}`, "kerb", vector(x, y, ROOF.z[1] + 0.05 + EMPTY_CRATE.z / 2), EMPTY_CRATE, vector(0, yaw, 0), {
+      label: "Empty crate by the crate shop's doors",
+      model: "crate-empty",
+    });
+  });
+  // South of the square, a low yard wall from the west terrace's corner to
+  // the first workshop's west wall, keeping the paving at the ramp's foot
+  // from the orchard's grass, with a gap at its east end for the path down
+  // to the workshops' apron. Three apple trees stand just behind it.
+  const YARD_WALL = { height: 1, thick: 0.3 } as const;
+  const yardWall = (id: string, x: Span, z: Span) =>
+    box(id, "kerb", x, [0, YARD_WALL.height], z, { kit: "yard-wall", label: "Yard wall" });
+  yardWall("square-south-wall-return", [-24 - YARD_WALL.thick, -24], [50, 52 + YARD_WALL.thick]);
+  yardWall("square-south-wall", [-24 - YARD_WALL.thick, -6], [52, 52 + YARD_WALL.thick]);
+  yardWall("square-south-wall-end", [-4, CLIMB.x[0]], [52, 52 + YARD_WALL.thick]);
+  (
+    [
+      [-20.5, 54.4, 211],
+      [-15, 54.2, 74],
+      [-9.5, 54.4, 302],
+    ] as const
+  ).forEach(([x, z, yaw], index) => park(`square-south-tree-${index + 1}`, "apple-tree", { x, z }, yaw));
   // The ramp is builders' scaffolding, not part of the building: the
   // village is fitting out the roofs, and soil, timber and panels go up by
   // wheelbarrow. Planks on steel tube, stood against the workshop's north
   // wall in bays, with a doubled toe board and two rails down its open
   // side. Its foot is packed up on stacked boards; further up it is open
-  // underneath.
+  // underneath. The modelled ramp draws all of it, its foot at the ramp's
+  // foot and its back against the wall; the planks, the toe board, the
+  // outer uprights, and the packing are its solid parts.
   const climbAt = (x: number) => ((x - CLIMB.x[0]) / (CLIMB.x[1] - CLIMB.x[0])) * ROOF.height;
   const climbMiddle = (CLIMB.x[0] + CLIMB.x[1]) / 2;
-  const SCAFFOLD = { bay: 2.3, rails: [0.55, 1.05], toe: 0.3, tube: 0.06 };
+  const SCAFFOLD_RAMP = COURSE_MODELS["scaffold-ramp"].size;
+  placed("roofs-scaffold", "kerb", vector(climbMiddle, SCAFFOLD_RAMP.y / 2, CLIMB.z[1] - SCAFFOLD_RAMP.z / 2), SCAFFOLD_RAMP, ZERO, {
+    label: "Scaffold ramp",
+    model: "scaffold-ramp",
+    role: null,
+  });
+  // The model's rails run this far above the planks; each outer upright rises 0.1 m past the top one.
+  const SCAFFOLD = { bay: 2.3, rails: [0.55, 1.05], toe: 0.3 };
   const climbPitch = Math.atan2(ROOF.height, CLIMB.x[1] - CLIMB.x[0]);
-  // The open side: the toe board stands on the planks' edge. The upright
-  // tubes and the rails are just outside it.
+  // The open side: the toe board stands on the planks' edge, the uprights just outside it.
   const toeZ: Span = [CLIMB.z[0], CLIMB.z[0] + THIN];
-  const tubeZ: Span = [toeZ[0] - SCAFFOLD.tube, toeZ[0]];
   /** A straight length running up beside the ramp, `above` the planks. */
   const alongRamp = (id: string, finish: Finish, x: Span, above: Span, z: Span, options: BoxOptions) => {
     const middle = (above[0] + above[1]) / 2;
@@ -1895,69 +2028,91 @@ export function buildLongeronCrossingBlockout() {
   ).forEach((x, length) => {
     slope(`roofs-ramp-${length + 1}`, "timber", "x", { at: x[0], y: climbAt(x[0]) }, { at: x[1], y: climbAt(x[1]) }, CLIMB.z, {
       label: "Scaffold ramp, planked",
+      part: true,
     });
-    alongRamp(`roofs-ramp-toe-board-${length + 1}`, "timber", x, [0, SCAFFOLD.toe], toeZ, { label: "Toe board, two planks high" });
-    SCAFFOLD.rails.forEach((height, rail) => {
-      alongRamp(`roofs-ramp-rail-${length + 1}-${rail + 1}`, "steel", x, [height - SCAFFOLD.tube / 2, height + SCAFFOLD.tube / 2], tubeZ, {
-        label: "Scaffold rail",
-        role: null,
-      });
-    });
+    alongRamp(`roofs-ramp-toe-board-${length + 1}`, "timber", x, [0, SCAFFOLD.toe], toeZ, { label: "Toe board, two planks high", part: true });
   });
   const bays = Math.round((CLIMB.x[1] - CLIMB.x[0]) / SCAFFOLD.bay);
   for (let bay = 0; bay <= bays; bay += 1) {
     const x = CLIMB.x[0] + bay * SCAFFOLD.bay;
-    const tubeX: Span = [x - SCAFFOLD.tube / 2, x + SCAFFOLD.tube / 2];
-    const under = climbAt(x) - THIN;
     // The outer uprights are solid, so they are as thick as kart physics needs.
     box(`roofs-scaffold-upright-${bay + 1}`, "steel", [x - THIN / 2, x + THIN / 2], [0, climbAt(x) + SCAFFOLD.rails[1] + 0.1], [toeZ[0] - THIN, toeZ[0]], {
       label: "Scaffold upright",
+      part: true,
     });
-    if (under > 0.3) {
-      // Against the workshop wall, and across under the planks.
-      box(`roofs-scaffold-upright-${bay + 1}-wall`, "steel", tubeX, [0, under], [CLIMB.z[1] - SCAFFOLD.tube, CLIMB.z[1]], { label: "Scaffold upright", role: null });
-      box(`roofs-scaffold-bearer-${bay + 1}`, "steel", tubeX, [under - SCAFFOLD.tube, under], [tubeZ[0], CLIMB.z[1]], { label: "Scaffold bearer", role: null });
-    }
     if (bay === bays) continue;
     // Packed up solid where a kart could wedge itself under the planks.
-    const packed = under - 0.02;
+    const packed = climbAt(x) - THIN - 0.02;
     if (packed > 0.08 && packed < 0.5) {
-      box(`roofs-ramp-packing-${bay + 1}`, "timber", [x, x + SCAFFOLD.bay], [0, packed], CLIMB.z, { label: "Stacked boards packing up the ramp's foot" });
-    } else if (packed >= 0.5) {
-      // A brace across the bay's open face.
-      const rise = climbAt(x + SCAFFOLD.bay) - THIN;
-      placed(
-        `roofs-scaffold-brace-${bay + 1}`,
-        "steel",
-        { x: x + SCAFFOLD.bay / 2, y: rise / 2, z: (tubeZ[0] + tubeZ[1]) / 2 },
-        { x: Math.hypot(SCAFFOLD.bay, rise), y: SCAFFOLD.tube, z: SCAFFOLD.tube },
-        { x: 0, y: 0, z: degrees(Math.atan2(rise, SCAFFOLD.bay)) },
-        { label: "Scaffold brace", role: null },
-      );
+      box(`roofs-ramp-packing-${bay + 1}`, "timber", [x, x + SCAFFOLD.bay], [0, packed], CLIMB.z, { label: "Stacked boards packing up the ramp's foot", part: true });
     }
   }
   // What is going up: timber for the beds at the ramp's foot, soil on the roof.
-  box("roofs-timber-stack", "timber", [CLIMB.x[0] + 0.4, CLIMB.x[0] + 2.8], [0, 0.45], [CLIMB.z[0] - 1.5, CLIMB.z[0] - 0.6], { label: "Stack of timber for the roof beds" });
-  box("roofs-soil-bags", "obstacleBlock", [CLIMB.x[1] + 3.5, CLIMB.x[1] + 4.7], [ROOF.height, ROOF.height + 0.5], [48.6, 49.5], { label: "Bags of soil for the roof beds" });
-  // The kids' kicker: two doors side by side, propped on crates at the
-  // ginnel's edge, and an old carpet on the far roof where karts land.
+  box("roofs-timber-stack", "kerb", [CLIMB.x[0] + 0.4, CLIMB.x[0] + 2.8], [0, 0.45], [CLIMB.z[0] - 1.5, CLIMB.z[0] - 0.6], { label: "Stack of timber for the roof beds", model: "timber-stack" });
+  // The kids' chalk arrow before the ramp's foot, for karts coming from the
+  // square: pointing up the ramp, 24° south of east.
+  chalkArrow("roofs-arrow", { x: -4.9, z: 43.5 }, -24, [["north", -1], ["south", 1]]);
+  box("roofs-soil-bags", "obstacleBlock", [CLIMB.x[1] + 3.5, CLIMB.x[1] + 4.7], [ROOF.height, ROOF.height + 0.5], [48.6, 49.5], { label: "Bags of soil for the roof beds", model: "sack-pile" });
+  // The kids' kicker: two doors side by side, propped on apple crates at
+  // the ginnel's edge and on a baulk under their middle, and an old carpet
+  // on the far roof where karts land. The modelled kicker draws the doors,
+  // the crates, and the baulk, its solid parts.
   const KICKER = { length: 2, rise: 0.5, z: [44, 45.5] as Span };
   const kickerFoot = GINNEL[0] - 0.1 - KICKER.length;
-  slope("roofs-kicker", "timber", "x", { at: kickerFoot, y: ROOF.height }, { at: kickerFoot + KICKER.length, y: ROOF.height + KICKER.rise }, KICKER.z, {
+  placed("roofs-door-kicker", "kerb", vector(kickerFoot + KICKER.length / 2, ROOF.height + KICKER.rise / 2, (KICKER.z[0] + KICKER.z[1]) / 2), COURSE_MODELS["door-kicker"].size, ZERO, {
     label: "Two doors propped as a kicker",
-  });
-  box("roofs-kicker-crates", "timber", [kickerFoot + 1.1, GINNEL[0] - 0.2], [ROOF.height, ROOF.height + 0.16], KICKER.z, {
-    label: "Apple crates propping the doors",
-  });
-  box("roofs-carpet", "line", [WORKSHOP_B[0] + 0.6, WORKSHOP_B[0] + 6.2], [ROOF.height, ROOF.height + 0.004], [43.8, 45.7], {
-    label: "Old carpet, where karts land",
+    model: "door-kicker",
     role: null,
   });
+  slope("roofs-kicker", "timber", "x", { at: kickerFoot, y: ROOF.height }, { at: kickerFoot + KICKER.length, y: ROOF.height + KICKER.rise }, KICKER.z, {
+    label: "Two doors propped as a kicker",
+    part: true,
+  });
+  box("roofs-kicker-apple-crates", "timber", [kickerFoot + 1.62, kickerFoot + 1.92], [ROOF.height, ROOF.height + 0.36], KICKER.z, {
+    label: "Apple crates propping the doors",
+    part: true,
+  });
+  box("roofs-kicker-baulk", "timber", [kickerFoot + 1.05, kickerFoot + 1.25], [ROOF.height, ROOF.height + 0.22], KICKER.z, {
+    label: "A baulk propping the doors' middle",
+    part: true,
+  });
+  const CARPET = COURSE_MODELS.carpet.size;
+  placed("roofs-carpet", "kerb", vector(WORKSHOP_B[0] + 3.4, ROOF.height + CARPET.y / 2, 44.75), CARPET, ZERO, {
+    label: "Old carpet, where karts land",
+    model: "carpet",
+    role: null,
+  });
+  // The roofs' fittings, south of the lane along their north edge (z 43.5
+  // to 47.9) and at least 1 m from it: garden beds on the first roof's
+  // west part, the third not yet filled, and a wheelbarrow left by them; a
+  // rooflight over each workshop's bays; a row of solar panels 0.25 m apart
+  // on each roof, too close for a kart between, their low edges to the
+  // north; a water tank on each roof for the beds; and the head of the
+  // first workshop's stair, its door to the north.
+  type RoofFitting = [id: string, model: SolidCourseModel, x: number, z: number, yaw: number, label: string];
+  const ROOF_FITTINGS: RoofFitting[] = [
+    ["roofs-bed-empty", "roof-bed-empty", 0.6, 53.9, 0, "Roof bed, not yet filled"],
+    ["roofs-bed-1", "roof-bed", 7, 53.9, 0, "Roof bed"],
+    ["roofs-bed-2", "roof-bed", 13.4, 53.9, 180, "Roof bed"],
+    ["roofs-wheelbarrow", "wheelbarrow", 17.6, 52.2, 200, "Wheelbarrow"],
+    ...[3.2, 10.7, 28.7, 56.7].map((x, k): RoofFitting => [`roofs-rooflight-${k + 1}`, "rooflight", x, 49.8, 0, "Rooflight"]),
+    ...[22.675, 24.825, 26.975, 29.125, 50.25, 52.4, 54.55, 56.7, 58.85].map(
+      (x, k): RoofFitting => [`roofs-solar-panel-${k + 1}`, "solar-panel", x, 53.5, 180, "Solar panel"],
+    ),
+    ["roofs-water-tank-1", "water-tank", 33.6, 52.6, 0, "Water tank"],
+    ["roofs-water-tank-2", "water-tank", 64.5, 52.6, 90, "Water tank"],
+    ["roofs-stair-head", "stair-head", 37.9, 54.3, 180, "Stair head"],
+  ];
+  for (const [id, model, x, z, yaw, label] of ROOF_FITTINGS) {
+    const size = COURSE_MODELS[model].size;
+    placed(id, "kerb", vector(x, ROOF.height + size.y / 2, z), size, vector(0, yaw, 0), { label, model });
+  }
 
   // ------------------------------------------------------------- 6 The drop
-  // The second workshop's timber store, at its east end, looking onto the
-  // green. Timber is kept dry in a lean-to against the workshop's end wall,
-  // its tar roof running straight on down from the workshop's flat roof.
+  // The second workshop is the village's crate shop. Its store, at its east
+  // end, looking onto the green, is a lean-to against the workshop's end
+  // wall, its tar roof running straight on down from the workshop's flat
+  // roof.
   // The kids have leaned scaffold boards from the store roof's low edge to
   // the ground: off the roof's end blind, down the tar and the boards, and
   // onto the green's paved path, which runs straight at the cottages.
@@ -1975,15 +2130,24 @@ export function buildLongeronCrossingBlockout() {
       role: "drivable-surface",
       ...(ground.surface ? { surface: ground.surface } : {}),
     });
-  const GRASS: Ground = { finish: "lawn", label: "Orchard grass", surface: "short-grass" };
   const MOWN: Ground = { finish: "lawn", label: "Mown grass", surface: "short-grass" };
   const PAVING: Ground = { finish: "obstacleBlock", label: "Paving" };
 
-  // The timber store: a lean-to on four posts against the workshop's end
-  // wall, its tar roof one long fall from the workshop roof to a low edge
-  // 1 m up, and racks of sawn timber beneath, stepping down with it.
+  // The crate shop's store: a lean-to on four posts against the workshop's
+  // end wall, its tar roof one long fall from the workshop roof to a low
+  // edge 1 m up, and the shop's stock in stacks beneath, stepping down with
+  // it. The roof is drawn as the driven tar it is; the model draws the rest
+  // (the roof's edge boards and rafters, the posts, and the stock), over
+  // its posts and stacks, which are its solid parts.
+  const CRATE_STORE = COURSE_MODELS["crate-store"].size;
+  const storeZ = (STORE.z[0] + STORE.z[1]) / 2;
+  placed("store-frame", "kerb", vector(STORE.x[0] + CRATE_STORE.x / 2, CRATE_STORE.y / 2, storeZ), CRATE_STORE, ZERO, {
+    label: "The crate shop's store",
+    model: "crate-store",
+    role: null,
+  });
   slope("store-roof", "asphalt", "x", { at: STORE.x[0], y: ROOF.height }, { at: STORE.x[1], y: STORE.low }, STORE.z, {
-    label: "Timber store's tar roof",
+    label: "The store's tar roof",
   });
   const storeRun = STORE.x[1] - STORE.x[0];
   const storeTop = (x: number) => ROOF.height - ((ROOF.height - STORE.low) * (x - STORE.x[0])) / storeRun;
@@ -1993,90 +2157,367 @@ export function buildLongeronCrossingBlockout() {
     [43.5, 48.1].forEach((z, side) => {
       post(`store-post-${bay * 2 + side + 1}`, "timber", { x, z }, STORE.post, storeUnder(x + STORE.post) - 0.01, {
         label: "Store post",
+        part: true,
       });
     });
   });
+  // From west to east: new lugs stacked five high, juice barrels on end,
+  // crate boards in stick, and bundles of slats and made-up crate ends.
   (
     [
-      [[72.4, 73.4], 1.5],
-      [[73.9, 74.9], 1.1],
-      [[75.5, 76.5], 0.9],
-      [[76.8, 77.8], 0.55],
+      ["lugs", [72.4, 73.4], 1.5, "New lugs in the store"],
+      ["barrels", [73.9, 74.9], 1.1, "Juice barrels in the store"],
+      ["crate-boards", [75.5, 76.5], 0.9, "Crate boards in stick in the store"],
+      ["crate-parts", [76.8, 77.8], 0.55, "Crate parts in the store"],
     ] as const
-  ).forEach(([x, top], rack) => {
-    box(`store-timber-${rack + 1}`, "timber", x, [0, top], [44, 47.6], { label: "Sawn timber in the store" });
+  ).forEach(([name, x, top, label]) => {
+    box(`store-stack-${name}`, "timber", x, [0, top], [44, 47.6], { label, part: true });
   });
 
   // The kids' part: scaffold boards borrowed from the builders, leaned from
-  // the store roof's low edge to the ground on a trestle.
+  // the store roof's low edge to the ground on the builders' trestles. The
+  // model draws them over the boards and the trestles, its solid parts; its
+  // box runs 0.15 m past the boards' foot.
+  const BOARD_RAMP = COURSE_MODELS["board-ramp"].size;
+  placed("store-ramp", "kerb", vector(BOARDS.foot + 0.15 - BOARD_RAMP.x / 2, BOARD_RAMP.y / 2, storeZ), BOARD_RAMP, ZERO, {
+    label: "Scaffold boards on trestles (the kids' ramp)",
+    model: "board-ramp",
+    role: null,
+  });
   slope("store-boards", "timber", "x", { at: STORE.x[1], y: STORE.low }, { at: BOARDS.foot, y: 0 }, BOARDS.z, {
     label: "Scaffold boards leaned from the store roof to the ground (the kids' ramp)",
+    part: true,
   });
   const boardsRun = BOARDS.foot - STORE.x[1];
   const boardsUnder = (x: number) =>
     (STORE.low * (BOARDS.foot - x)) / boardsRun - THIN / Math.cos(Math.atan2(STORE.low, boardsRun));
   box("store-boards-trestle", "timber", BOARDS.trestle, [0, boardsUnder(BOARDS.trestle[1]) - 0.01], BOARDS.z, {
-    label: "Builders' trestle under the boards",
+    label: "Builders' trestles under the boards",
+    part: true,
   });
 
   // ------------------------------------------------------------- the green
   // A small mown green between the workshops and the row of cottages, with
-  // a paved path straight across it from the timber store to the cottages'
-  // forecourts. The path starts under the store, so the boards' foot and
-  // the ground a kart lands on are one slab. A hedge closes the green's
-  // south side, a garden wall and the orchard's hedge its west and north;
-  // the cottages are its east side.
+  // a paved path straight across it from the crate shop's store to the
+  // cottages' forecourts. The path starts under the store, so the boards'
+  // foot and the ground a kart lands on are one slab. A hedge closes the
+  // green's south side, a garden wall and the orchard's hedge its west and
+  // north; the cottages are its east side.
   const PATH: Patch = { x: [WORKSHOP_B[1], 116], z: [LINE_Z - 1.2, LINE_Z + 1.2] };
   GREEN.flatMap((patch) => cut(patch, [PATH]))
     .flatMap(split)
     .forEach((patch, index) => lay(`green-grass-${index + 1}`, { ...MOWN, label: "Mown grass of the green" }, patch));
   split(PATH).forEach((patch, index) => lay(`green-path-${index + 1}`, { ...PAVING, label: "Paved path across the green" }, patch));
   split(FORECOURTS).forEach((patch, index) => lay(`row-forecourt-${index + 1}`, { ...PAVING, label: "Forecourts of the cottages" }, patch));
+  // Flagged as Market Lane's footways are, the path along its length and
+  // the forecourts along theirs, meeting edge to edge at the path's end.
+  box("green-path-flags", "concrete", PATH.x, flush, PATH.z, { label: "Flagged path across the green", role: null });
+  box("row-forecourt-flags", "concrete", FORECOURTS.x, flush, FORECOURTS.z, { label: "Flagged forecourts of the cottages", role: null });
   const ORCHARD_EDGE = ORCHARD[0].z[1];
   const ROW_HEDGE = ROW.front - HEDGE.thick;
   box("green-garden-wall", "kerb", [WORKSHOP_B[1] - WALL.thick, WORKSHOP_B[1]], wallTop, [ORCHARD_EDGE, ROOF.z[0]], {
+    kit: "yard-wall",
     label: "Garden wall",
   });
-  box("green-orchard-hedge", "verge", [WORKSHOP_B[1] - WALL.thick, ORCHARD[0].x[1]], [0, HEDGE.height], [ORCHARD_EDGE - HEDGE.thick, ORCHARD_EDGE], {
+  // Clipped privet, as the market hall's: each hedge is the solid it was.
+  box("green-orchard-hedge", "hedge", [WORKSHOP_B[1] - WALL.thick, ORCHARD[0].x[1]], [0, HEDGE.height], [ORCHARD_EDGE - HEDGE.thick, ORCHARD_EDGE], {
     label: "The orchard's hedge",
   });
-  box("green-hedge-south", "verge", [WORKSHOP_B[1], ROW.front], [0, HEDGE.height], [56, 56 + HEDGE.thick], { label: "Hedge" });
-  box("green-hedge-east", "verge", [ROW_HEDGE, ROW.front], [0, HEDGE.height], [ROW.south, 56], { label: "Hedge" });
+  box("green-hedge-south", "hedge", [WORKSHOP_B[1], ROW.front], [0, HEDGE.height], [56, 56 + HEDGE.thick], { label: "Hedge" });
+  box("green-hedge-east", "hedge", [ROW_HEDGE, ROW.front], [0, HEDGE.height], [ROW.south, 56], { label: "Hedge" });
   bench("green-bench", 48.5, 96.2, "x");
+  // Fruit trees, as the orchard's, and two beeches 5.1 m apart on one line
+  // south of the path, all 2.6 m or more clear of it.
+  const GREEN_TREES = [
+    { x: 86, z: 55.6 },
+    { x: 109.5, z: 40.6 },
+    { x: 111, z: 55.7 },
+    { x: 84.5, z: 40 },
+    { x: 96, z: 39.6 },
+    { x: 108.6, z: 53.6 },
+  ] as const;
+  GREEN_TREES.forEach((at, index) => park(`green-tree-${index + 1}`, "apple-tree", at, (index * 97 + 41) % 360));
+  park("green-beech-1", "shade-tree", { x: 93.5, z: 52.3 }, 160);
+  park("green-beech-2", "shade-tree", { x: 93.5 + 5.1, z: 52.3 }, 285);
+  // The orchard's picking kit at the fourth tree: its ladder leaned into the
+  // crown from the grass east of the stems, at 75° to the ground, and two
+  // sacks at its foot, one of picked apples and one tied shut. Each is one
+  // box of its real size, drawn as its model. The ladder's foot's back edge
+  // is on the ground 0.9 m east of the tree; its local +y leans 15° toward
+  // the tree (-x), its front (+z) faces east, and its rungs run along z.
+  const PICKING = GREEN_TREES[3];
+  placed(
+    "green-picking-ladder",
+    "kerb",
+    vector(
+      PICKING.x + 0.9 - (LADDER.y / 2) * Math.sin(LEAN) + (LADDER.z / 2) * Math.cos(LEAN),
+      (LADDER.y / 2) * Math.cos(LEAN) + (LADDER.z / 2) * Math.sin(LEAN),
+      PICKING.z,
+    ),
+    LADDER,
+    vector(0, 90, 15),
+    { label: "Picking ladder", model: "ladder" },
+  );
+  // The sacks, and the gardeners' wheelbarrow by the garden wall.
   (
     [
-      [86, 55.6],
-      [109.5, 40.6],
-      [111, 55.7],
+      ["green-picking-sack-apples", "sack-apples", 85.9, 40.8, 20, "Sack of apples"],
+      ["green-picking-sack-tied", "sack-tied", 86.3, 40.3, -35, "Sack, tied"],
+      ["green-wheelbarrow", "wheelbarrow", 74.2, 40.9, 40, "Wheelbarrow"],
     ] as const
-  ).forEach(([x, z], index) => park(`green-tree-${index + 1}`, "ornamental-tree", { x, z }, (index * 97 + 41) % 360));
-  // The kids' kit: chalk arrows on the path, pointing at the house, and a
-  // row of apple crates set end to end across the forecourts from the
-  // orchard's hedge to the cottages, so the only way on is up their ramp.
-  [90, 100, 108].forEach((tip, arrow) => {
-    box(`green-arrow-${arrow + 1}`, "line", [tip - 1, tip], [0, 0.004], [LINE_Z - 0.03, LINE_Z + 0.03], { label: "Chalk arrow", role: null });
-    for (const [stroke, lean] of [["north", -1], ["south", 1]] as const) {
+  ).forEach(([id, model, x, z, yaw, label]) => {
+    const { size } = COURSE_MODELS[model];
+    placed(id, "kerb", vector(x, size.y / 2, z), size, vector(0, yaw, 0), { label, model });
+  });
+  // The kids' kit: chalk arrows on the path's flags, pointing at the house,
+  // and a row of lugs of apples set end to end across the forecourts from
+  // the orchard's hedge to the cottages, so the only way on is up their
+  // ramp.
+  [90, 100, 108].forEach((tip, arrow) =>
+    chalkArrow(`green-arrow-${arrow + 1}`, { x: tip - 0.5, y: flush[1], z: LINE_Z }, 0, [["north", -1], ["south", 1]]),
+  );
+  crates("green-crates", { x: ORCHARD[0].x[1], z: ORCHARD_EDGE }, { x: ROW.front, z: ORCHARD_EDGE }, { x: 0, z: -1 }, lugs("green-crates", 10));
+  // Two apple crates on the grass at the south end of the workshop's end wall.
+  (
+    [
+      ["green-apple-crates-1", 72.45, 55.2, 8],
+      ["green-apple-crates-2", 73.2, 55.3, -6],
+    ] as const
+  ).forEach(([id, x, z, yaw]) => {
+    placed(id, "kerb", vector(x, APPLE_CRATE.y / 2, z), APPLE_CRATE, vector(0, yaw, 0), { label: "Apple crate", model: "apple-crate" });
+  });
+
+  /**
+   * A modelled frame standing on the ground, turned `yaw` about its middle,
+   * over its solids, each given in the model's own frame: a box by its
+   * spans, or an upright round post at the model's middle.
+   */
+  type FramePart = { finish: Finish; label: string; name: string; overhead?: true } & (
+    | { height: number; radius: number }
+    | { x: Span; y: Span; z: Span }
+  );
+  function frame(id: string, model: CourseModel, at: Point, yaw: number, label: string, parts: readonly FramePart[]) {
+    const { size } = COURSE_MODELS[model];
+    placed(id, "kerb", vector(at.x, size.y / 2, at.z), size, vector(0, yaw, 0), { label, model, role: null });
+    const [cos, sin] = [Math.cos(radians(yaw)), Math.sin(radians(yaw))];
+    for (const part of parts) {
+      if ("radius" in part) {
+        post(`${id}-${part.name}`, part.finish, at, part.radius, part.height, { label: part.label, part: true, round: true });
+        continue;
+      }
+      const [u, v] = [(part.x[0] + part.x[1]) / 2, (part.z[0] + part.z[1]) / 2];
       placed(
-        `green-arrow-${arrow + 1}-${stroke}`,
-        "line",
-        { x: tip - 0.2 * Math.cos(radians(40)), y: 0.002, z: LINE_Z + lean * 0.2 * Math.sin(radians(40)) },
-        { x: 0.4, y: 0.004, z: 0.06 },
-        { x: 0, y: lean * 40, z: 0 },
-        { label: "Chalk arrow", role: null },
+        `${id}-${part.name}`,
+        part.finish,
+        vector(at.x + u * cos + v * sin, (part.y[0] + part.y[1]) / 2, at.z - u * sin + v * cos),
+        vector(part.x[1] - part.x[0], part.y[1] - part.y[0], part.z[1] - part.z[0]),
+        vector(0, yaw, 0),
+        { label: part.label, overhead: part.overhead, part: true },
       );
     }
+  }
+  /** A span `width` wide about its middle: a modelled leg or wheel thinner than a solid may be, made as thick as one. */
+  const across = (middle: number, width = THIN): Span => [middle - width / 2, middle + width / 2];
+
+  // The crate shop's yard, south of its store. Against the end wall, short
+  // of its window (z 52.35 to 53.25), stacks of new lugs: three in a row,
+  // their long sides to the wall 5 cm off it and 5 cm apart, from 0.8 m
+  // south of the store, turned end for end alternately, and a fourth
+  // standing in front of the first, a little askew. The kids took their
+  // row of lugs across the forecourts (green-crates) from these.
+  const LUG_STACK = COURSE_MODELS["lug-stack"].size;
+  const lugStacks: Array<[x: number, z: number, yaw: number]> = [0, 1, 2].map((k) => [
+    WORKSHOP_B[1] + 0.05 + LUG_STACK.z / 2,
+    STORE.z[1] + 0.8 + LUG_STACK.x / 2 + k * (LUG_STACK.x + 0.05),
+    k % 2 ? -90 : 90,
+  ]);
+  lugStacks.push([72.77, lugStacks[0]![1], 98]);
+  lugStacks.forEach(([x, z, yaw], k) => {
+    placed(`green-lug-stack-${k + 1}`, "kerb", vector(x, LUG_STACK.y / 2, z), LUG_STACK, vector(0, yaw, 0), {
+      label: "Stack of new lugs",
+      model: "lug-stack",
+    });
   });
-  crates("green-crates", { x: ORCHARD[0].x[1], z: ORCHARD_EDGE }, { x: ROW.front, z: ORCHARD_EDGE }, { x: 0, z: -1 });
+  // The cart that brings the lugs in from the orchard, standing loaded on
+  // its wheels and prop legs, its shafts (its +x) left pointing
+  // south-south-east. A kart drives under it between the wheels.
+  frame("green-fruit-cart", "fruit-cart", { x: 75.8, z: 53.6 }, -70, "Fruit cart", [
+    ...[-1, 1].map((side, k): FramePart => ({
+      finish: "timber",
+      label: "Fruit cart: wheel",
+      name: `wheel-${k + 1}`,
+      x: [-1.15, -0.25],
+      y: [0, 0.9],
+      z: across(side * 0.54),
+    })),
+    ...[-1, 1].map((side, k): FramePart => ({
+      finish: "timber",
+      label: "Fruit cart: prop leg",
+      name: `leg-${k + 1}`,
+      x: across(0.05),
+      y: [0, 0.45],
+      z: across(side * 0.36),
+    })),
+    { finish: "timber", label: "Fruit cart: its bed", name: "bed", overhead: true, x: [-1.45, 0.15], y: [0.45, 0.8], z: [-0.48, 0.48] },
+  ]);
+  // The village's apple press, wheeled out onto the grass by the shop, its
+  // spout (its front) to the east-south-east, and three juice barrels by it,
+  // each over its staves' post.
+  const JUICE_PRESS = COURSE_MODELS["juice-press"].size;
+  placed("green-juice-press", "kerb", vector(77.6, JUICE_PRESS.y / 2, 50.6), JUICE_PRESS, vector(0, 67.5, 0), {
+    label: "Apple press",
+    model: "juice-press",
+  });
+  (
+    [
+      [79.2, 50.5, 15],
+      [79.5, 51.5, 140],
+      [78.6, 52.3, 255],
+    ] as const
+  ).forEach(([x, z, yaw], k) => {
+    frame(`green-barrel-${k + 1}`, "barrel", { x, z }, yaw, "Juice barrel", [
+      { finish: "timber", height: 0.9, label: "Juice barrel", name: "staves", radius: 0.28 },
+    ]);
+  });
+
+  // The gardeners' corner by the garden wall: their potting bench, its back
+  // 2 cm off the wall, and two pots of geraniums on the grass, each solid
+  // by its rim as the square's are.
+  const POTTING_BENCH = COURSE_MODELS["potting-bench"].size;
+  placed("green-potting-bench", "kerb", vector(WORKSHOP_B[1] + 0.02 + POTTING_BENCH.z / 2, POTTING_BENCH.y / 2, 39.4), POTTING_BENCH, vector(0, 90, 0), {
+    label: "Potting bench",
+    model: "potting-bench",
+  });
+  (
+    [
+      [72.6, 40.9, 40],
+      [73.2, 38.2, 200],
+    ] as const
+  ).forEach(([x, z, yaw], k) => {
+    frame(`green-geraniums-${k + 1}`, "pot-geraniums", { x, z }, yaw, "Geraniums in a pot", [
+      { finish: "kerb", height: 0.3, label: "Geraniums in a pot", name: "pot", radius: 0.17 },
+    ]);
+  });
+
+  // The middle of the south lawn: a hammock slung between the beeches, its
+  // straps 1.5 m up round their trunks; the cottages' long table for eating
+  // outside, with two benches either side, and what was left on its cloth;
+  // and a stone birdbath.
+  frame("green-hammock", "hammock", { x: 93.5 + 5.1 / 2, z: 52.3 }, 0, "Hammock", []);
+  const LONG_TABLE = { x: 105, z: 51.45 };
+  frame("green-long-table", "long-table", LONG_TABLE, 0, "Long table", [
+    { finish: "timber", label: "Long table: its top, high enough to drive under", name: "top", overhead: true, x: [-2.4, 2.4], y: [0.7, 0.76], z: [-0.45, 0.45] },
+    ...[-2.2, 0, 2.2].flatMap((x, column) =>
+      [-1, 1].map((side, row): FramePart => ({
+        finish: "timber",
+        label: "Long table: leg",
+        name: `leg-${column * 2 + row + 1}`,
+        x: across(x),
+        y: [0, 0.7],
+        z: across(side * 0.37),
+      })),
+    ),
+  ]);
+  [-1, 1].forEach((side, row) => {
+    [LONG_TABLE.x - 0.3 - BENCH.length, LONG_TABLE.x + 0.3].forEach((from, end) => {
+      bench(`green-table-bench-${row * 2 + end + 1}`, LONG_TABLE.z + side * 0.9, from, "x");
+    });
+  });
+  (
+    [
+      ["crock-jug", 104.3, 51.3, 30, "Jug"],
+      ["crock-cup", 104.62, 51.66, 80, "Cup"],
+      ["crock-bowl", 104.98, 51.52, 0, "Bowl"],
+      ["crock-cup", 105.36, 51.2, 200, "Cup"],
+      ["crock-plates-3", 105.78, 51.27, 12, "Three plates"],
+      ["crock-cup", 105.93, 51.69, 310, "Cup"],
+    ] as const
+  ).forEach(([model, x, z, yaw, label], k) => {
+    const { size } = COURSE_MODELS[model];
+    placed(`green-table-crockery-${k + 1}`, "kerb", vector(x, 0.76 + size.y / 2, z), size, vector(0, yaw, 0), {
+      label: `Left on the table: ${label.toLowerCase()}`,
+      model,
+    });
+  });
+  frame("green-birdbath", "birdbath", { x: 87.5, z: 52 }, 0, "Birdbath", [
+    { finish: "kerb", height: 0.68, label: "Birdbath", name: "stem", radius: 0.16 },
+  ]);
+
+  // Skittles on the north lawn: nine pins set as a diamond, its point to
+  // the west, 0.3 m between neighbors, and their ball rolled off a little
+  // way west of it. Each pin is its loose type's model's size, so it is
+  // drawn as that model (course-moving-models.ts), and collides as that box:
+  // standing on a round foot this narrow, a pin never came to rest.
+  const SKITTLE = COURSE_MODELS.skittle.size;
+  const SKITTLES = { spacing: 0.3, x: 106.5, z: 40.2 };
+  const diagonal = SKITTLES.spacing * Math.SQRT1_2;
+  [-1, 0, 1].forEach((i) => {
+    [-1, 0, 1].forEach((j) => {
+      const at = vector(SKITTLES.x + (i + j) * diagonal, SKITTLE.y / 2, SKITTLES.z + (i - j) * diagonal);
+      placed(`green-skittle-${(i + 1) * 3 + j + 2}`, "timber", at, SKITTLE, ZERO, { label: "Skittle", loose: "skittle" });
+    });
+  });
+  // A hardwood ball, 12 cm across, 3.5 m west of the diamond's point.
+  objects.push({
+    availability: "standard",
+    category: "obstacle",
+    collision: collider("solid-obstacle", { radius: 0.06, shape: "sphere" }),
+    editable: true,
+    id: "green-skittle-ball",
+    label: "Skittle ball",
+    loose: looseType("skittle-ball"),
+    transform: { position: vector(SKITTLES.x - 2 * diagonal - 3.5, 0.06, SKITTLES.z + 0.25), rotation: ZERO },
+    visual: { material: "mulch", scale: vector(0.12, 0.12, 0.12), shape: "sphere" },
+  });
+
+  // Flower borders at the foot of two hedges, each model's back (its -z)
+  // 2 cm off the hedge's face: on the south lawn against the south hedge,
+  // and on the north lawn against the orchard's.
+  const BORDER = COURSE_MODELS["flower-border-a"].size;
+  (
+    [
+      ["flower-border-a", 100.5, 56 - 0.02 - BORDER.z / 2, 180],
+      ["flower-border-b", 104, 56 - 0.02 - BORDER.z / 2, 180],
+      ["flower-border-b", 86.5, ORCHARD_EDGE + 0.02 + BORDER.z / 2, 0],
+      ["flower-border-a", 90, ORCHARD_EDGE + 0.02 + BORDER.z / 2, 0],
+    ] as const
+  ).forEach(([model, west, z, yaw], k) => {
+    placed(`green-border-${k + 1}`, "kerb", vector(west + BORDER.x / 2, BORDER.y / 2, z), BORDER, vector(0, yaw, 0), {
+      label: "Flower border",
+      model,
+    });
+  });
+  // Daisies and buttercups in the mown grass, each drift turned its own way.
+  (
+    [
+      [80, 40.5],
+      [88.5, 42.6],
+      [93, 40.4],
+      [101, 42.4],
+      [112.5, 42.8],
+      [81, 54],
+      [84, 50.6],
+      [90, 54.6],
+      [101.5, 49.2],
+      [110.5, 50.6],
+      [113.5, 53.5],
+      [110, 48.7],
+    ] as const
+  ).forEach(([x, z], k) => {
+    const { size } = COURSE_MODELS["daisy-drift"];
+    placed(`green-daisies-${k + 1}`, "kerb", vector(x, size.y / 2, z), size, vector(0, (k * 67 + 13) % 360, 0), {
+      label: "Daisies in the grass",
+      model: "daisy-drift",
+      role: null,
+    });
+  });
 
   // ------------------------------------------------------------- the orchard
-  // Grass between rows of fruit trees, north of the green, and its northern
-  // piece by Market Lane, which the lane cuts through on its way east. Each
-  // tree is turned its own way, so no two look the same, and brings its own
-  // trunk to run into.
-  ORCHARD.flatMap((patch) => cut(patch, [LANE_ON]))
-    .flatMap(split)
-    .forEach((patch, index) => lay(`orchard-grass-${index + 1}`, GRASS, patch));
-  const tree = (id: string, at: Point, yaw: number) => park(id, "ornamental-tree", at, yaw);
+  // Rows of fruit trees in the orchard's own grass, north of the green, and
+  // its northern piece by Market Lane, which the lane cuts through on its
+  // way east, and its southern piece. Each tree is turned its own way, so no
+  // two look the same, and brings its own trunk to run into.
+  const tree = (id: string, at: Point, yaw: number) => park(id, "apple-tree", at, yaw);
   for (let column = 0; column < 10; column += 1) {
     for (let row = 0; row < 6; row += 1) {
       const at = { x: 74 + column * 4, z: 14.5 + row * 4 };
@@ -2092,42 +2533,64 @@ export function buildLongeronCrossingBlockout() {
   ).forEach(([x, z], index) => {
     tree(`orchard-tree-lane-${index + 1}`, { x, z }, (index * 131 + 29) % 360);
   });
+  // North of the home straight, a row of four trees 4 m off its edge, set
+  // between the orchard's own rows beyond; it stops short of beat 8's exit,
+  // where a kart run wide carries out over the grass (to z -5.7 near x 136).
+  for (let k = 0; k < 4; k += 1) {
+    tree(`orchard-lane-north-tree-${k + 1}`, { x: 99.9 + 8 * k, z: -6.5 }, (k * 97 + 41) % 360);
+  }
+  // The southern piece: two staggered rows of trees 9 m apart, from x 76 to
+  // the lane, 2.5 m or more clear of the hedge, the lane, and the ground's
+  // edge; and three behind the row, as clear of its wall and the yards'
+  // fence.
+  const southTrees: Point[] = [
+    ...Array.from({ length: 17 }, (_, k) => ({ x: 76 + k * 4.5, z: k % 2 ? 65.5 : 60.5 })),
+    ...[127, 136, 145].map((x) => ({ x, z: 53.2 })),
+  ];
+  southTrees.forEach((at, index) => tree(`orchard-south-tree-${index + 1}`, at, (index * 47 + (index % 2) * 73) % 360));
+  // Three hives on a timber stand in the orchard, north of its hedge, their
+  // entrances to the south. A kart drives under the stand.
+  frame("orchard-beehives", "beehives", { x: 99.9, z: 35.5 }, 0, "Beehives", [
+    ...[-1.1, 0, 1.1].flatMap((x, column) =>
+      [-1, 1].map((side, row): FramePart => ({
+        finish: "timber",
+        label: "Beehives' stand: leg",
+        name: `leg-${column * 2 + row + 1}`,
+        x: across(x),
+        y: [0, 0.4],
+        z: across(side * 0.26),
+      })),
+    ),
+    { finish: "timber", label: "Beehives' stand: its deck", name: "deck", overhead: true, x: [-1.2, 1.2], y: [0.4, 0.45], z: [-0.3, 0.3] },
+    { finish: "timber", label: "Beehives", name: "hives", overhead: true, x: [-1.15, 1.15], y: [0.45, 1.45], z: [-0.3, 0.3] },
+  ]);
 
   // ------------------------------------------------------------- 7 The house
   // A row of five long cottages, fronts to the green. The four northern
-  // ones are solid blocks here; the southernmost is the kids' own, with
-  // nobody home. They have propped a ramp of an old door and odd planks up
+  // ones are kit cottages, each colliding as its solid box; the
+  // southernmost is the kids' own, an open cottage over the solid parts of
+  // its walls and upper story, with nobody home. They have propped a ramp of an old door and odd planks up
   // to its front room's open window and opened its back doors: in at the
   // window, across the living room, under the kitchen table, down the back
   // hall, through the sunroom and out of the back doors, all in one straight
   // line. Once a kart leaves the sill there is no steering.
-  /** A pitched roof over a cottage, its ridge along the row. */
-  const roof = (id: string, x: Span, z: Span, eaves: number, pitch: number) => {
-    const ridge = (x[0] + x[1]) / 2;
-    const rise = ((ridge - x[0]) * Math.tan(radians(pitch)));
-    slope(`${id}-roof-front`, "asphalt", "x", { at: x[0] - 0.3, y: eaves - 0.3 * Math.tan(radians(pitch)) }, { at: ridge, y: eaves + rise }, z, {
-      label: "Roof",
-      overhead: true,
-      role: null,
-    });
-    slope(`${id}-roof-back`, "asphalt", "x", { at: ridge, y: eaves + rise }, { at: x[1] + 0.3, y: eaves - 0.3 * Math.tan(radians(pitch)) }, z, {
-      label: "Roof",
-      overhead: true,
-      role: null,
-    });
-  };
+  // Each is the kit's cottage, one house to a box, turned so its front
+  // (local +Z) faces the green and its front's length (local X) runs south
+  // along the row; the kit draws its roof at the cottage's own pitch.
   // Not one builder's terrace: each neighbor's eaves and roof are its own.
-  (
-    [
-      [5.6, 38],
-      [6.1, 32],
-      [5.4, 42],
-      [5.9, 35],
-    ] as const
-  ).forEach(([eaves, pitch], house) => {
+  const COTTAGE_YAW = -90;
+  /** A point in a cottage's own frame (X along its front, its front toward +Z), in the course's. */
+  const cottagePoint = (middle: Point, local: { x: number; z: number }): Point => ({ x: middle.x - local.z, z: middle.z + local.x });
+  [5.6, 6.1, 5.4, 5.9].forEach((eaves, house) => {
     const z: Span = [ROW.north + house * PLOT, ROW.north + (house + 1) * PLOT];
-    box(`row-cottage-${house + 1}`, "obstacleBlock", [ROW.front, ROW.back], [0, eaves], z, { label: "Cottage" });
-    roof(`row-cottage-${house + 1}`, [ROW.front, ROW.back], z, eaves, pitch);
+    placed(
+      `row-cottage-${house + 1}`,
+      "obstacleBlock",
+      { x: (ROW.front + ROW.back) / 2, y: eaves / 2, z: (z[0] + z[1]) / 2 },
+      { x: z[1] - z[0], y: eaves, z: ROW.back - ROW.front },
+      { x: 0, y: COTTAGE_YAW, z: 0 },
+      { kit: "cottage", label: "Cottage" },
+    );
   });
 
   // The kids' house: hollow on the ground floor, its upper story a solid
@@ -2152,52 +2615,130 @@ export function buildLongeronCrossingBlockout() {
   const PARTITION = { opening: [LINE_Z - 1.2, LINE_Z + 1.2] as Span, x: [125.3, 125.4] as Span };
   /** The hall's partition, along the north side of the living room. */
   const HALL_WALL: Span = [43.25, 43.35];
-  box("house-floor", "timber", [KIDS_HOUSE.front[1], KIDS_HOUSE.back[1]], [0, KIDS_HOUSE.floor], [inner.north, inner.south], {
-    label: "Floorboards",
+  // The house's objects start here: those wholly inside its rooms are
+  // marked indoors at the section's end.
+  const houseFrom = objects.length;
+  // The house is floored in quarry tiles throughout. The floor runs on
+  // under the sunroom and out to the back doors, indoors, lit by the rooms'
+  // light; in the daylit sunroom and the back doorway it is covered by the
+  // same tiles, lit by daylight, a centimeter above it (below).
+  box("house-floor", "clayTile", [KIDS_HOUSE.front[1], KIDS_HOUSE.back[1]], [0, KIDS_HOUSE.floor], [inner.north, inner.south], {
+    indoors: true,
+    label: "Quarry-tiled floor",
     role: "drivable-surface",
   });
-  box("house-upper-story", "obstacleBlock", [KIDS_HOUSE.front[0], KIDS_HOUSE.back[1]], [ceiling, KIDS_HOUSE.eaves], KIDS_HOUSE.z, {
+  // The kit's open cottage draws the house's outside: its front with the
+  // window pushed wide open and its leaves swung back flat, its front door,
+  // its gables, its upper story's back over the sunroom, and its roof. It
+  // does not collide: the walls and the upper story, solid, are parts it
+  // draws, laid out on its open window and door (KIT_OPEN_COTTAGE): the
+  // window's middle 0.24 m south of the box's, the door's 2.76 m north.
+  /** The house's back wall upstairs, at the back hall's end: the sunroom, of one story, stands behind it. */
+  const SHELL_BACK = 135;
+  placed(
+    "house-shell",
+    "obstacleBlock",
+    { x: (KIDS_HOUSE.front[0] + SHELL_BACK) / 2, y: KIDS_HOUSE.eaves / 2, z: (KIDS_HOUSE.z[0] + KIDS_HOUSE.z[1]) / 2 },
+    { x: KIDS_HOUSE.z[1] - KIDS_HOUSE.z[0], y: KIDS_HOUSE.eaves, z: SHELL_BACK - KIDS_HOUSE.front[0] },
+    { x: 0, y: COTTAGE_YAW, z: 0 },
+    { category: "feature", kit: "open-cottage", label: "The kids' house, its front window pushed wide open", role: null },
+  );
+  box("house-upper-story", "obstacleBlock", [KIDS_HOUSE.front[0], SHELL_BACK], [ceiling, KIDS_HOUSE.eaves], KIDS_HOUSE.z, {
     label: "Upper story; its underside is the ceiling",
     overhead: true,
+    part: true,
   });
-  roof("house", [KIDS_HOUSE.front[0], KIDS_HOUSE.back[1]], KIDS_HOUSE.z, KIDS_HOUSE.eaves, 36);
-  box("house-wall-north", "obstacleBlock", [KIDS_HOUSE.front[0], KIDS_HOUSE.back[1]], story, [KIDS_HOUSE.z[0], inner.north], { label: "House wall" });
-  box("house-wall-south", "obstacleBlock", [KIDS_HOUSE.front[0], KIDS_HOUSE.back[1]], story, [inner.south, KIDS_HOUSE.z[1]], { label: "House wall" });
-  // The front wall, with the front room's window pushed wide open.
-  box("house-front-north", "obstacleBlock", KIDS_HOUSE.front, story, [inner.north, WINDOW.z[0]], { label: "House wall" });
-  box("house-front-south", "obstacleBlock", KIDS_HOUSE.front, story, [WINDOW.z[1], inner.south], { label: "House wall" });
-  box("house-front-under-sill", "obstacleBlock", KIDS_HOUSE.front, [0, WINDOW.sill - THIN], WINDOW.z, { label: "House wall" });
+  // Over the sunroom, its glazed roof at the ceiling's height: drawn as its
+  // rafters alone (below), the glass between them as nothing.
+  box("house-sunroom-roof", "steel", [SHELL_BACK, KIDS_HOUSE.back[1]], [ceiling, ceiling + THIN], KIDS_HOUSE.z, {
+    label: "Sunroom roof, glazed",
+    overhead: true,
+    part: true,
+  });
+  box("house-wall-north", "obstacleBlock", [KIDS_HOUSE.front[0], KIDS_HOUSE.back[1]], story, [KIDS_HOUSE.z[0], inner.north], { label: "House wall", part: true });
+  box("house-wall-south", "obstacleBlock", [KIDS_HOUSE.front[0], KIDS_HOUSE.back[1]], story, [inner.south, KIDS_HOUSE.z[1]], { label: "House wall", part: true });
+  // The front wall, round the front room's open window.
+  box("house-front-north", "obstacleBlock", KIDS_HOUSE.front, story, [inner.north, WINDOW.z[0]], { label: "House wall", part: true });
+  box("house-front-south", "obstacleBlock", KIDS_HOUSE.front, story, [WINDOW.z[1], inner.south], { label: "House wall", part: true });
+  box("house-front-under-sill", "obstacleBlock", KIDS_HOUSE.front, [0, WINDOW.sill - THIN], WINDOW.z, { label: "House wall", part: true });
   box("house-window-sill", "timber", KIDS_HOUSE.front, [WINDOW.sill - THIN, WINDOW.sill], WINDOW.z, {
     label: "Window sill",
     role: "drivable-surface",
   });
-  box("house-front-over-window", "obstacleBlock", KIDS_HOUSE.front, [WINDOW.head, ceiling], WINDOW.z, { label: "House wall", overhead: true });
-  // Its two glazed leaves, stood flat back against the outside of the wall.
-  for (const [side, z] of [["north", [WINDOW.z[0] - 0.75, WINDOW.z[0]]], ["south", [WINDOW.z[1], WINDOW.z[1] + 0.75]]] as const) {
-    box(`house-window-leaf-${side}`, "steel", [KIDS_HOUSE.front[0] - 0.04, KIDS_HOUSE.front[0]], [WINDOW.sill, WINDOW.head], z, {
-      label: "Window leaf, open",
-      role: null,
-    });
-  }
-  box("house-front-door", "timber", [KIDS_HOUSE.front[0] - 0.04, KIDS_HOUSE.front[0]], [0, 2.1], [42.55, 43.15], {
-    label: "Front door, shut",
-    role: null,
-  });
-  // The back wall, with its glazed pair of doors stood open outward.
-  box("house-back-north", "obstacleBlock", KIDS_HOUSE.back, story, [KIDS_HOUSE.z[0], BACK_DOORS.z[0]], { label: "House wall" });
-  box("house-back-south", "obstacleBlock", KIDS_HOUSE.back, story, [BACK_DOORS.z[1], KIDS_HOUSE.z[1]], { label: "House wall" });
-  box("house-back-over-doors", "obstacleBlock", KIDS_HOUSE.back, up(BACK_DOORS.head, 2.4), BACK_DOORS.z, { label: "House wall", overhead: true });
+  box("house-front-over-window", "obstacleBlock", KIDS_HOUSE.front, [WINDOW.head, ceiling], WINDOW.z, { label: "House wall", overhead: true, part: true });
+  // The rooms' walls and ceiling where the parts' faces are seen: thin
+  // drawn plaster linings, colliding with nothing, each inside its part
+  // with its seen face on the part's. The kit's open window's reveals stop
+  // at the front's lining.
+  const LINING = KIT_OPEN_COTTAGE.window.lining;
+  const lining = (name: string, x: Span, y: Span, z: Span, overhead = false) =>
+    box(`house-lining-${name}`, "plaster", x, y, z, { label: "Plastered wall", overhead, role: null });
+  const above = (span: Span): Span => [KIDS_HOUSE.floor, span[1]];
+  /** The front door's middle (the kit's, KIT_OPEN_COTTAGE.door) and its leaf's span inside, 0.9 × 2.1 m. */
+  const FRONT_DOOR = { head: KIDS_HOUSE.floor + 2.1, z: [KIDS_HOUSE.z[0] + PLOT / 2 + KIT_OPEN_COTTAGE.door - 0.45, KIDS_HOUSE.z[0] + PLOT / 2 + KIT_OPEN_COTTAGE.door + 0.45] as Span };
+  lining("north", [KIDS_HOUSE.front[1], SHELL_BACK], above(story), [inner.north - LINING, inner.north]);
+  // The neighbor's wall along the sunroom, in daylight.
+  lining("north-sunroom", [SHELL_BACK, KIDS_HOUSE.back[0]], above(story), [inner.north - LINING, inner.north]);
+  lining("south", [KIDS_HOUSE.front[1], SHELL_BACK], above(story), [inner.south, inner.south + LINING]);
+  const frontLining: Span = [KIDS_HOUSE.front[1] - LINING, KIDS_HOUSE.front[1]];
+  // In the front hall, round the front door, whose inside is painted.
+  lining("front-hall", frontLining, above(story), [inner.north, FRONT_DOOR.z[0]]);
+  lining("front-over-door", frontLining, [FRONT_DOOR.head, ceiling], FRONT_DOOR.z);
+  lining("front-north", frontLining, above(story), [FRONT_DOOR.z[1], WINDOW.z[0]]);
+  lining("front-south", frontLining, above(story), [WINDOW.z[1], inner.south]);
+  lining("front-under-sill", frontLining, [KIDS_HOUSE.floor, WINDOW.sill - THIN], WINDOW.z);
+  lining("front-over-window", frontLining, [WINDOW.head, ceiling], WINDOW.z, true);
+  // The ceiling, open over the stairs (STAIRWELL): the rooms' indoor roof
+  // south of the stairs, the largest, and a strip either side of the well.
+  /** The opening in the hall's ceiling over the stairs, the stairwell's foot. */
+  const STAIRWELL = { x: [122, 124.6] as Span, z: [inner.north, 42.5] as Span };
+  // They meet a millimeter south of the opening's edge, where the stairs'
+  // model draws the floor's fascia, so the two faces never share a plane.
+  const ceilingSeam = STAIRWELL.z[1] + 0.001;
+  lining("ceiling", [KIDS_HOUSE.front[1], SHELL_BACK], [ceiling, ceiling + LINING], [ceilingSeam, inner.south], true);
+  lining("ceiling-hall-west", [KIDS_HOUSE.front[1], STAIRWELL.x[0]], [ceiling, ceiling + LINING], [inner.north, ceilingSeam], true);
+  lining("ceiling-hall-east", [STAIRWELL.x[1], SHELL_BACK], [ceiling, ceiling + LINING], [inner.north, ceilingSeam], true);
+  // The stairwell, drawn only: the upper story stays one solid, so no kart
+  // goes up. Seen from the hall through the opening: its plastered walls
+  // carried up from the ceiling to the upstairs ceiling, 2.3 m above the
+  // upstairs floor (0.2 m above the hall's ceiling), over the well and the
+  // landing that runs back west beside it to the far wall, between the end
+  // walls over the front door's side of the stairs' foot and over the
+  // hall's east end. The stairs' model draws the floor's edge round the
+  // well (its fascia, its tenth step, the landing's nosing) and the
+  // landing's balustrade; the landing's floor is never seen from below.
+  // The upstairs ceiling is an indoor roof, so the hall beneath the well is
+  // indoors as it was beneath the ceiling. The walls stand on the hall's
+  // ceiling where they meet it, never sharing its underside's plane.
+  const UPSTAIRS = { ceiling: ceiling + 0.2 + 2.3, x: [STAIRWELL.x[0], PARTITION.x[0]] as Span, z: [inner.north, HALL_WALL[0]] as Span };
+  const well = (name: string, x: Span, y: Span, z: Span, overhead = false) =>
+    box(`house-well-${name}`, "plaster", x, y, z, { label: overhead ? "Upstairs ceiling, over the stairwell" : "Stairwell's plastered wall", overhead, role: null });
+  const wellWalls: Span = [ceiling + LINING, UPSTAIRS.ceiling];
+  well("party", UPSTAIRS.x, [ceiling, UPSTAIRS.ceiling], [inner.north - LINING, inner.north]);
+  well("west", [UPSTAIRS.x[0] - LINING, UPSTAIRS.x[0]], wellWalls, UPSTAIRS.z);
+  well("east", [UPSTAIRS.x[1], UPSTAIRS.x[1] + LINING], wellWalls, UPSTAIRS.z);
+  well("far", UPSTAIRS.x, wellWalls, [UPSTAIRS.z[1], UPSTAIRS.z[1] + LINING]);
+  well("ceiling", UPSTAIRS.x, [UPSTAIRS.ceiling, UPSTAIRS.ceiling + LINING], UPSTAIRS.z, true);
+  // The back wall, with its glazed pair of doors stood open outward: solid
+  // parts, drawn as the sunroom's glazing (below).
+  box("house-back-north", "obstacleBlock", KIDS_HOUSE.back, story, [KIDS_HOUSE.z[0], BACK_DOORS.z[0]], { label: "House wall", part: true });
+  box("house-back-south", "obstacleBlock", KIDS_HOUSE.back, story, [BACK_DOORS.z[1], KIDS_HOUSE.z[1]], { label: "House wall", part: true });
+  box("house-back-over-doors", "obstacleBlock", KIDS_HOUSE.back, up(BACK_DOORS.head, 2.4), BACK_DOORS.z, { label: "House wall", overhead: true, part: true });
   for (const [side, z] of [["north", [BACK_DOORS.z[0] - THIN, BACK_DOORS.z[0]]], ["south", [BACK_DOORS.z[1], BACK_DOORS.z[1] + THIN]]] as const) {
-    box(`house-back-door-${side}`, "steel", [KIDS_HOUSE.back[1], KIDS_HOUSE.back[1] + 0.9], up(0, BACK_DOORS.head), z, {
+    // In paint, so a hit sounds as the painted door it is.
+    box(`house-back-door-${side}`, "paint", [KIDS_HOUSE.back[1], KIDS_HOUSE.back[1] + 0.9], up(0, BACK_DOORS.head), z, {
       label: "Glazed back door, stood open",
+      part: true,
     });
   }
   // Inside: the hall and stairs along the north side, the living room in
   // front, the kitchen across the back.
-  box("house-hall-wall", "obstacleBlock", [KIDS_HOUSE.front[1], PARTITION.x[0]], up(0, 2.4), HALL_WALL, { label: "Partition" });
+  box("house-hall-wall", "plaster", [KIDS_HOUSE.front[1], PARTITION.x[0]], up(0, 2.4), HALL_WALL, { label: "Partition" });
+  // The stairs: nine solid steps, drawn by the staircase's model (below).
   for (let step = 0; step < 9; step += 1) {
     box(`house-stairs-${step + 1}`, "timber", [121.6 + step * 0.3, 121.9 + step * 0.3], up(0, ((step + 1) * 2.4) / 10), [inner.north, 42.5], {
       label: "Stairs",
+      part: true,
     });
   }
   (
@@ -2207,51 +2748,137 @@ export function buildLongeronCrossingBlockout() {
       ["south", [PARTITION.opening[1], inner.south]],
     ] as const
   ).forEach(([part, z]) => {
-    box(`house-partition-${part}`, "obstacleBlock", PARTITION.x, up(0, 2.4), z, { label: "Partition" });
+    box(`house-partition-${part}`, "plaster", PARTITION.x, up(0, 2.4), z, { label: "Partition" });
   });
-  box("house-partition-lintel-hall", "obstacleBlock", PARTITION.x, up(2.1, 2.4), [42.2, HALL_WALL[0]], { label: "Partition" });
-  box("house-partition-lintel", "obstacleBlock", PARTITION.x, up(2.1, 2.4), PARTITION.opening, { label: "Partition", overhead: true });
+  /** The hall's doorway in the partition, from the front hall into the kitchen. */
+  const HALL_DOOR: Span = [42.2, HALL_WALL[0]];
+  box("house-partition-lintel-hall", "plaster", PARTITION.x, up(2.1, 2.4), HALL_DOOR, { label: "Partition" });
+  box("house-partition-lintel", "plaster", PARTITION.x, up(2.1, 2.4), PARTITION.opening, { label: "Partition", overhead: true });
+  /** The rooms' woodwork (below): how proud of its wall, how high or wide. */
+  const WOODWORK = { proud: 0.01, skirting: 0.1, frame: 0.07, liner: 0.01 };
+  // In the nook between the front wall and the stairs, clear of the door:
+  // the umbrella crock in its corner against the skirting, and beside it a
+  // delivery left inside the door, a crate of bottles, its long side along
+  // the party wall. Nothing between them, the walls, and the first step is
+  // wide enough for the ball (0.22 m) yet too narrow for a kart's nose to
+  // follow it: the crate stands 1.5 cm from the crock, and the floor left
+  // before the first step is 0.55 m wide. (The ball lies at the stairs'
+  // foot: below.)
+  const UMBRELLA_CROCK = COURSE_MODELS["umbrella-crock"].size;
+  const crockX = KIDS_HOUSE.front[1] + WOODWORK.proud + UMBRELLA_CROCK.x / 2;
+  placed("house-hall-umbrella-crock", "kerb", vector(crockX, KIDS_HOUSE.floor + UMBRELLA_CROCK.y / 2, inner.north + WOODWORK.proud + UMBRELLA_CROCK.z / 2), UMBRELLA_CROCK, ZERO, {
+    indoors: true,
+    label: "Umbrellas and a stick in a stoneware crock",
+    model: "umbrella-crock",
+  });
+  const HALL_CRATE = COURSE_MODELS["crate-bottles"].size;
+  /** The crate's middle in plan, beside the crock. */
+  const HALL_CRATE_AT = { x: crockX + UMBRELLA_CROCK.x / 2 + 0.015 + HALL_CRATE.x / 2, z: 41.84 };
+  placed("house-hall-crate", "kerb", vector(HALL_CRATE_AT.x, KIDS_HOUSE.floor + HALL_CRATE.y / 2, HALL_CRATE_AT.z), HALL_CRATE, ZERO, {
+    indoors: true,
+    label: "A crate of bottles, delivered",
+    model: "crate-bottles",
+  });
 
-  // The living room's furniture, all clear of the line. The toy box and
-  // the shoes are loose; the rest stands fixed.
-  box("house-rug", "verge", [121.2, 124.6], up(0, 0.01), [44.3, 47.3], { label: "Rug", role: null });
-  box("house-sofa", "steel", [121.4, 123.8], up(0, 0.45), [48.15, inner.south], { label: "Sofa" });
-  box("house-sofa-back", "steel", [121.4, 123.8], up(0.45, 0.85), [48.8, inner.south], { label: "Sofa" });
-  box("house-armchair", "verge", [120.5, 121.4], up(0, 0.45), [43.6, 44.5], { label: "Armchair" });
-  box("house-armchair-back", "verge", [120.5, 120.8], up(0.45, 0.85), [43.6, 44.5], { label: "Armchair" });
-  box("house-bookcase", "timber", [124.85, 125.15], up(0, 1.8), [47.2, 49], { label: "Bookcase" });
-  box("house-wall-screen", "steel", [123.4, 124.9], up(1, 1.85), [HALL_WALL[1], HALL_WALL[1] + 0.05], { label: "Wall screen", role: null });
+  /**
+   * A piece of the house's furniture modelled in Blender (course-models.ts),
+   * its box standing on the floor at `at`, turned `yaw` about its middle,
+   * or hung `foot` above the floor. Its solids, if any, are the boxes and
+   * posts laid out beside it, marked `part`, which it is drawn over; inside
+   * the rooms it is lit by their light, in the sunroom by the sun.
+   */
+  const furniture = (id: string, model: CourseModel, at: Point, yaw: number, label: string, { foot = 0, indoors = true } = {}) => {
+    const { size } = COURSE_MODELS[model];
+    placed(id, "kerb", vector(at.x, KIDS_HOUSE.floor + foot + size.y / 2, at.z), size, vector(0, yaw, 0), {
+      indoors,
+      label,
+      model,
+      role: null,
+    });
+  };
+
+  // The living room's furniture, all clear of the line, each modelled over
+  // the solids it had as boxes. The toy box and the shoes are loose, each
+  // drawn as its model. The sofa stands against the south wall facing
+  // north, the armchair in the north-west corner facing east, the bookcase
+  // against the partition facing west, its back run 0.15 m behind its solid
+  // to the partition's face.
+  furniture("house-rug", "rug-living", { x: 122.9, z: 45.8 }, 0, "Rug");
+  furniture("house-sofa-model", "sofa", { x: 122.6, z: 48.725 }, 180, "Sofa");
+  box("house-sofa", "steel", [121.4, 123.8], up(0, 0.45), [48.15, inner.south], { label: "Sofa", part: true });
+  box("house-sofa-back", "steel", [121.4, 123.8], up(0.45, 0.85), [48.8, inner.south], { label: "Sofa", part: true });
+  furniture("house-armchair-model", "armchair", { x: 120.95, z: 44.05 }, 90, "Armchair");
+  box("house-armchair", "verge", [120.5, 121.4], up(0, 0.45), [43.6, 44.5], { label: "Armchair", part: true });
+  box("house-armchair-back", "verge", [120.5, 120.8], up(0.45, 0.85), [43.6, 44.5], { label: "Armchair", part: true });
+  furniture("house-bookcase-model", "bookcase", { x: 125.075, z: 48.1 }, -90, "Bookcase");
+  box("house-bookcase", "timber", [124.85, 125.15], up(0, 1.8), [47.2, 49], { label: "Bookcase", part: true });
+  furniture("house-wall-screen", "wall-screen", { x: 124.15, z: HALL_WALL[1] + 0.025 }, 0, "Wall screen", { foot: 1 });
+  // A shelf on the front wall north of the window, over the armchair.
+  furniture("house-wall-shelf", "wall-shelf", { x: KIDS_HOUSE.front[1] + COURSE_MODELS["wall-shelf"].size.z / 2, z: 44.05 }, 90, "Wall shelf", { foot: 1 });
   box("house-toy-box", "line", [120.5, 121.1], up(0, 0.4), [47.9, 48.5], { label: "Toy box", loose: "toy-box" });
-  box("house-shoe-1", "kerb", [124.05, 124.33], up(0, THIN), [48.55, 48.65], { label: "Shoe", loose: "shoe" });
-  box("house-shoe-2", "kerb", [124.1, 124.38], up(0, THIN), [48.72, 48.82], { label: "Shoe", loose: "shoe" });
+  // A pair of sneakers kicked off by the bookcase, lying east and west, toes
+  // to the west: the right foot to the north of the left.
+  const SHOE = COURSE_MODELS.shoe.size;
+  placed("house-sneaker-right", "kerb", vector(124.19, KIDS_HOUSE.floor + SHOE.y / 2, 48.6), SHOE, vector(0, 90, 0), {
+    label: "Sneaker, right",
+    loose: "shoe-right",
+  });
+  placed("house-sneaker-left", "kerb", vector(124.24, KIDS_HOUSE.floor + SHOE.y / 2, 48.77), SHOE, vector(0, 90, 0), { label: "Sneaker, left", loose: "shoe" });
   /** A table: its top on four legs, open beneath, standing on the floorboards unless told otherwise. */
-  const table = (id: string, label: string, at: Point, top: Point, height: number, legs: Point, floor = KIDS_HOUSE.floor) => {
+  const table = (id: string, label: string, at: Point, top: Point, height: number, legs: Point, floor = KIDS_HOUSE.floor, part = false) => {
     box(`${id}-top`, "timber", [at.x - top.x / 2, at.x + top.x / 2], [floor + height - THIN, floor + height], [at.z - top.z / 2, at.z + top.z / 2], {
       label,
       overhead: true,
+      part,
     });
     [-1, 1].forEach((sx, column) => {
       [-1, 1].forEach((sz, row) => {
         const leg = { x: at.x + sx * legs.x, z: at.z + sz * legs.z };
         box(`${id}-leg-${column * 2 + row + 1}`, "timber", [leg.x - THIN / 2, leg.x + THIN / 2], [floor, floor + height - THIN], [leg.z - THIN / 2, leg.z + THIN / 2], {
           label: `${label}: leg`,
+          part,
         });
       });
     });
   };
-  table("house-coffee-table", "Coffee table", { x: 122.6, z: 47.3 }, { x: 1.2, z: 0.6 }, 0.45, { x: 0.5, z: 0.2 });
+  furniture("house-coffee-table-model", "coffee-table", { x: 122.6, z: 47.3 }, 0, "Coffee table");
+  table("house-coffee-table", "Coffee table", { x: 122.6, z: 47.3 }, { x: 1.2, z: 0.6 }, 0.45, { x: 0.5, z: 0.2 }, KIDS_HOUSE.floor, true);
+
+  // The front hall: the staircase drawn over its nine solid steps, rising
+  // east along the party wall, with the stairwell's fascia, its tenth step,
+  // and the landing's balustrade; the things left on its second and third
+  // steps against the wall; and the front door's inside, with its mat on the
+  // floor before it. Each faces into the hall. The door is set 3 cm back
+  // into the wall, as a leaf hangs in its frame: its leaf's face 1 cm
+  // behind the wall's, so nothing a kart can reach stands proud of the wall
+  // below its door furniture, which stands at most 3 cm into the hall.
+  furniture("house-hall-stairs", "hall-stairs", { x: 123.1, z: inner.north + COURSE_MODELS["hall-stairs"].size.z / 2 }, 0, "Stairs");
+  furniture("house-stair-things", "stair-things", { x: 122.2, z: 41.85 }, 0, "Things left on the stairs to take up", { foot: 0.48 });
+  // The kids' two drawings of their karts, framed low on the nook's party
+  // wall over the crate, where a kart turning round by the door sees them.
+  const DRAWINGS = COURSE_MODELS["kids-drawings"].size;
+  furniture("house-kids-drawings", "kids-drawings", { x: HALL_CRATE_AT.x, z: inner.north + DRAWINGS.z / 2 }, 0, "The kids' drawings of their karts", { foot: 0.75 });
+  const DOOR_LEAF = COURSE_MODELS["front-door-inside"].size;
+  furniture("house-front-door-inside", "front-door-inside", { x: KIDS_HOUSE.front[1] + DOOR_LEAF.z / 2 - 0.03, z: (FRONT_DOOR.z[0] + FRONT_DOOR.z[1]) / 2 }, 90, "Front door, shut");
+  const MAT = COURSE_MODELS["door-mat"].size;
+  furniture("house-door-mat", "door-mat", { x: KIDS_HOUSE.front[1] + 0.005 + MAT.z / 2, z: (FRONT_DOOR.z[0] + FRONT_DOOR.z[1]) / 2 }, 90, "Door mat, letters on it");
 
   // The kitchen: counters along the south wall and part of the north wall,
-  // and the kitchen table square across the line. A kart goes under it,
+  // and the kitchen table square across the line, laid. A kart goes under it,
   // between its legs. A chair stands at each end of it and two more are
   // pulled aside, all clear of the line.
   /** The back hall, from the kitchen to the sunroom: as wide as the back doors. */
-  const BACK_HALL = { x: [131.5, 135] as Span, z: BACK_DOORS.z };
+  const BACK_HALL = { x: [131.5, SHELL_BACK] as Span, z: BACK_DOORS.z };
   const KITCHEN_TABLE = { x: 128.4, z: LINE_Z };
-  box("house-counter-south", "kerb", [PARTITION.x[1], BACK_HALL.x[0]], up(0, 0.9), [48.5, inner.south], { label: "Kitchen counter" });
-  box("house-counter-north", "kerb", [126.4, 130.4], up(0, 0.9), [inner.north, 42.3], { label: "Kitchen counter" });
+  // The counter along the south wall faces north; the dresser on the north
+  // wall faces south. Each is modelled over its base, its solid.
+  furniture("house-counter-south-model", "kitchen-counter", { x: (PARTITION.x[1] + BACK_HALL.x[0]) / 2, z: (48.5 + inner.south) / 2 }, 180, "Kitchen counter");
+  box("house-counter-south", "kerb", [PARTITION.x[1], BACK_HALL.x[0]], up(0, 0.9), [48.5, inner.south], { label: "Kitchen counter", part: true });
+  furniture("house-counter-north-model", "kitchen-dresser", { x: 128.4, z: (inner.north + 42.3) / 2 }, 0, "Dresser");
+  box("house-counter-north", "kerb", [126.4, 130.4], up(0, 0.9), [inner.north, 42.3], { label: "Dresser", part: true });
   // A long table: its legs stand wider apart than the doorways either side.
-  table("house-kitchen-table", "Kitchen table", KITCHEN_TABLE, { x: 0.9, z: 2.6 }, 0.75, { x: 0.37, z: 1.25 });
+  furniture("house-kitchen-table-model", "kitchen-table", KITCHEN_TABLE, 0, "Kitchen table");
+  table("house-kitchen-table", "Kitchen table", KITCHEN_TABLE, { x: 0.9, z: 2.6 }, 0.75, { x: 0.37, z: 1.25 }, KIDS_HOUSE.floor, true);
   /**
    * A loose chair: its seat on four legs, its back on the side away from
    * where it faces. The seat is the thing; its back and legs move with it.
@@ -2286,68 +2913,97 @@ export function buildLongeronCrossingBlockout() {
   chair("house-chair-2", { x: KITCHEN_TABLE.x, z: KITCHEN_TABLE.z + 1.65 }, 0);
   chair("house-chair-3", { x: 126.5, z: 43.6 }, 150);
   chair("house-chair-4", { x: 126.9, z: 47.7 }, 25);
+  // The table as a family left it: the teapot, three cups, the jug, and a
+  // stack of three plates, each modelled crockery standing indoors, solid
+  // as such a model is (no kart reaches the top), round a bowl of fruit in
+  // its middle.
+  (
+    [
+      ["crock-teapot", 128.2, 46.25, 35, "Teapot"],
+      ["crock-cup", 128.62, 46.05, 110, "Cup"],
+      ["crock-cup", 128.18, 45.3, 250, "Cup"],
+      ["crock-cup", 128.5, 46.7, 15, "Cup"],
+      ["crock-jug", 128.62, 45.18, 300, "Jug"],
+      ["crock-plates-3", 128.35, 44.85, 8, "Three plates"],
+    ] as const
+  ).forEach(([model, x, z, yaw, label], k) => {
+    const { size } = COURSE_MODELS[model];
+    placed(`house-kitchen-table-crockery-${k + 1}`, "kerb", vector(x, KIDS_HOUSE.floor + 0.75 + size.y / 2, z), size, vector(0, yaw, 0), {
+      indoors: true,
+      label: `On the kitchen table: ${label.toLowerCase()}`,
+      model,
+    });
+  });
+  const FRUIT_BOWL = COURSE_MODELS["fruit-bowl"].size;
+  placed("house-kitchen-table-fruit-bowl", "kerb", vector(KITCHEN_TABLE.x, KIDS_HOUSE.floor + 0.75 + FRUIT_BOWL.y / 2, KITCHEN_TABLE.z), FRUIT_BOWL, vector(0, 20, 0), {
+    indoors: true,
+    label: "On the kitchen table: a bowl of fruit",
+    model: "fruit-bowl",
+    role: null,
+  });
 
   // The back hall, from the kitchen to the sunroom, between the pantry and
   // the washroom (shut rooms, built here as solid blocks). Its mouth opens
   // off the kitchen on the line. Shoes and boots stand along its south wall
   // and coats hang on pegs along its north wall, and a runner lies down the
   // middle.
-  box("house-pantry", "obstacleBlock", BACK_HALL.x, story, [inner.north, BACK_HALL.z[0]], { label: "Pantry, shut" });
-  box("house-washroom", "obstacleBlock", BACK_HALL.x, story, [BACK_HALL.z[1], inner.south], { label: "Washroom, shut" });
-  box("house-pantry-door", "timber", [BACK_HALL.x[0] - 0.04, BACK_HALL.x[0]], up(0, 2), [42.4, 43.3], { label: "Pantry door, shut", role: null });
-  box("house-washroom-door", "timber", [BACK_HALL.x[1], BACK_HALL.x[1] + 0.04], up(0, 2), [47.5, 48.4], { label: "Washroom door, shut", role: null });
-  box("house-runner", "verge", [131.9, 134.6], up(0, 0.01), [LINE_Z - 0.4, LINE_Z + 0.4], { label: "Runner", role: null });
-  (
-    [
-      [0, 8, "Shoe"],
-      [0.34, -12, "Boot"],
-      [0.75, 5, "Shoe"],
-      [1.15, 20, "Boot"],
-      [1.5, -6, "Shoe"],
-      [1.95, 10, "Boot"],
-      [2.3, -15, "Shoe"],
-    ] as const
-  ).forEach(([along, turn, kind], index) => {
-    // Each stands toes out from the wall, no more than 0.3 m into the hall.
-    const height = kind === "Boot" ? 0.3 : THIN;
-    placed(
-      `house-hall-${kind.toLowerCase()}-${index + 1}`,
-      "kerb",
-      { x: 132.2 + along, y: KIDS_HOUSE.floor + height / 2, z: BACK_HALL.z[1] - 0.15 },
-      { x: 0.11, y: height, z: 0.28 },
-      { x: 0, y: turn, z: 0 },
-      { label: kind, loose: kind.toLowerCase() },
-    );
+  box("house-pantry", "plaster", BACK_HALL.x, story, [inner.north, BACK_HALL.z[0]], { label: "Pantry, shut" });
+  box("house-washroom", "plaster", BACK_HALL.x, story, [BACK_HALL.z[1], inner.south], { label: "Washroom, shut" });
+  const PANTRY_DOOR: Span = [42.4, 43.3];
+  const WASHROOM_DOOR: Span = [47.5, 48.4];
+  // Each door flat on its wall: the pantry's facing the kitchen (west), the
+  // washroom's facing the sunroom (east).
+  const DOOR_DEPTH = COURSE_MODELS["panel-door"].size.z;
+  furniture("house-pantry-door", "panel-door", { x: BACK_HALL.x[0] - DOOR_DEPTH / 2, z: (PANTRY_DOOR[0] + PANTRY_DOOR[1]) / 2 }, -90, "Pantry door, shut");
+  // The washroom opens off the sunroom, in daylight.
+  furniture("house-washroom-door", "panel-door", { x: BACK_HALL.x[1] + DOOR_DEPTH / 2, z: (WASHROOM_DOOR[0] + WASHROOM_DOOR[1]) / 2 }, 90, "Washroom door, shut", {
+    indoors: false,
   });
-  box("house-hall-pegs", "timber", [132, 134.6], up(1.6, 1.66), [BACK_HALL.z[0], BACK_HALL.z[0] + 0.06], { label: "Coat pegs", role: null });
-  [132.3, 132.9, 133.6, 134.2].forEach((x, coat) => {
-    box(`house-hall-coat-${coat + 1}`, coat % 2 ? "steel" : "verge", [x - 0.18, x + 0.18], up(1, 1.62), [BACK_HALL.z[0], BACK_HALL.z[0] + 0.18], {
-      label: "Coat on a peg",
-      role: null,
+  furniture("house-runner", "hall-runner", { x: 133.25, z: LINE_Z }, 0, "Runner");
+  // Three pairs of footwear along its south wall, from the kitchen end:
+  // rubber garden boots, clogs, and walking boots. Each stands toes out (its
+  // model's toe toward -z, north), no more than 0.3 m into the hall; a
+  // pair's two side by side, the left foot on the west, 3 cm apart at their
+  // middles and turned the same way by 4 degrees more or less, so 2 to 4 cm
+  // apart along their length; the pairs about 0.6 m apart. Each kind's
+  // model is its left foot; the right is drawn as its mirror image.
+  const FOOTWEAR = [
+    { kind: "boot", label: "Rubber boot", size: COURSE_MODELS.boot.size, x: 132.35, turns: [8, 4] },
+    { kind: "clog", label: "Clog", size: COURSE_MODELS.clog.size, x: 133.2, turns: [-3, -7] },
+    { kind: "walking-boot", label: "Walking boot", size: COURSE_MODELS["walking-boot"].size, x: 134.05, turns: [5, 1] },
+  ] as const;
+  for (const { kind, label, size, x, turns } of FOOTWEAR) {
+    (["left", "right"] as const).forEach((foot, index) => {
+      const side = index === 0 ? -1 : 1;
+      placed(
+        `house-hall-${kind}-${foot}`,
+        "kerb",
+        { x: x + side * (size.x / 2 + 0.015), y: KIDS_HOUSE.floor + size.y / 2, z: BACK_HALL.z[1] - 0.15 },
+        size,
+        { x: 0, y: turns[index]!, z: 0 },
+        { label: `${label}, ${foot}`, loose: foot === "left" ? kind : `${kind}-right` },
+      );
     });
-  });
+  }
+  // The coats on their pegs, on the pantry's south face.
+  furniture("house-hall-coat-rail", "coat-rail", { x: 133.3, z: BACK_HALL.z[0] + COURSE_MODELS["coat-rail"].size.z / 2 }, 0, "Coats on their pegs", { foot: 0.95 });
 
   // The sunroom across the back of the house, glazed toward the yard: plant
   // shelves along the north side, a wicker chair, and the kid's workbench on
   // the south wall with a kart in pieces on it. Pots stand either side of
   // the back doors, clear of them.
   const SUNROOM: Span = [BACK_HALL.x[1], KIDS_HOUSE.back[0]];
-  box("house-sunroom-tiles", "concrete", SUNROOM, up(0, 0.01), [inner.north, inner.south], { label: "Tiled floor", role: null });
-  for (const [side, z] of [["north", [inner.north + 0.3, BACK_DOORS.z[0] - 0.4]], ["south", [BACK_DOORS.z[1] + 0.4, inner.south - 0.3]]] as const) {
-    for (const [face, x] of [["in", [KIDS_HOUSE.back[0] - 0.03, KIDS_HOUSE.back[0]]], ["out", [KIDS_HOUSE.back[1], KIDS_HOUSE.back[1] + 0.03]]] as const) {
-      box(`house-sunroom-glazing-${side}-${face}`, "steel", x, up(0.6, 2.1), z, { label: "Sunroom glazing", role: null });
-    }
-  }
-  table("house-plant-shelves", "Plant shelves", { x: 137.05, z: inner.north + 0.35 }, { x: 3.3, z: 0.6 }, 0.8, { x: 1.55, z: 0.22 });
-  for (let pot = 0; pot < 7; pot += 1) {
-    const x = 135.75 + pot * 0.45;
-    box(`house-plant-${pot + 1}`, "verge", [x - 0.13, x + 0.13], up(0.8, 1.1 + (pot % 3) * 0.08), [inner.north + 0.22, inner.north + 0.48], {
-      label: "Potted plant",
-      role: null,
-    });
-  }
+  box("house-sunroom-tiles", "clayTile", SUNROOM, up(0, 0.01), [inner.north, inner.south], { label: "Quarry-tiled floor", role: null });
+  // Each modelled over its solids, in the sun: the staging facing south
+  // with its potted herbs, the wicker chair turned to the doors, the
+  // workbench facing north, and the pots by the doors.
+  const PLANT_STAGING = { x: 137.05, z: inner.north + 0.35 };
+  furniture("house-plant-shelves-model", "plant-staging", PLANT_STAGING, 0, "Plant staging", { indoors: false });
+  table("house-plant-shelves", "Plant shelves", PLANT_STAGING, { x: 3.3, z: 0.6 }, 0.8, { x: 1.55, z: 0.22 }, KIDS_HOUSE.floor, true);
+  furniture("house-wicker-chair-model", "wicker-chair", { x: 136, z: 43.4 }, 30, "Wicker chair", { indoors: false });
   placed("house-wicker-chair", "timber", { x: 136, y: KIDS_HOUSE.floor + 0.225, z: 43.4 }, { x: 0.7, y: 0.45, z: 0.7 }, { x: 0, y: 30, z: 0 }, {
     label: "Wicker chair",
+    part: true,
   });
   placed(
     "house-wicker-chair-back",
@@ -2355,10 +3011,24 @@ export function buildLongeronCrossingBlockout() {
     { x: 136 - 0.3 * Math.sin(radians(30)), y: KIDS_HOUSE.floor + 0.65, z: 43.4 - 0.3 * Math.cos(radians(30)) },
     { x: 0.7, y: 0.4, z: THIN },
     { x: 0, y: 30, z: 0 },
-    { label: "Wicker chair" },
+    { label: "Wicker chair", part: true },
   );
-  table("house-workbench", "The kid's workbench", { x: 137.2, z: inner.south - 0.35 }, { x: 2.6, z: 0.6 }, 0.9, { x: 1.2, z: 0.22 });
-  box("house-workbench-kart", "steel", [136.9, 137.4], up(0.9, 1.08), [inner.south - 0.58, inner.south - 0.12], { label: "A kart in pieces on the workbench" });
+  const WORKBENCH = { x: 137.2, z: inner.south - 0.35 };
+  furniture("house-workbench-model", "workbench", WORKBENCH, 180, "The kid's workbench", { indoors: false });
+  table("house-workbench", "The kid's workbench", WORKBENCH, { x: 2.6, z: 0.6 }, 0.9, { x: 1.2, z: 0.22 }, KIDS_HOUSE.floor, true);
+  box("house-workbench-kart", "steel", [136.9, 137.4], up(0.9, 1.08), [inner.south - 0.58, inner.south - 0.12], {
+    label: "A kart in pieces on the workbench",
+    part: true,
+  });
+  // The kid's phone, stood on the workbench toward its west end, near its
+  // front edge, in the clear between the vise and the jar of screwdrivers
+  // and the rag (the workbench model's things, 0.75 m and 0.095 m from its
+  // middle in its own frame).
+  const PHONE_ON_BENCH = COURSE_MODELS.phone.size;
+  placed("house-workbench-phone", "kerb", vector(WORKBENCH.x - 0.75, KIDS_HOUSE.floor + 0.9 + PHONE_ON_BENCH.y / 2, WORKBENCH.z - 0.095), PHONE_ON_BENCH, vector(0, 0, 0), {
+    label: "The kid's phone on the workbench",
+    model: "phone",
+  });
   (
     [
       [138.4, BACK_DOORS.z[0] - 0.5 - 0.22, 0.22],
@@ -2374,38 +3044,499 @@ export function buildLongeronCrossingBlockout() {
       editable: true,
       id: `house-sunroom-pot-${pot + 1}`,
       label: "Potted plant",
+      part: true,
       transform: { position: vector(x, KIDS_HOUSE.floor + radius * 1.1, z), rotation: ZERO },
       visual: { material: "kerb", scale: vector(radius * 2, radius * 2.2, radius * 2), shape: "cylinder" },
     });
+    // A lemon tree in the bigger pots, rosemary in the smaller, each
+    // turned its own way, drawn over its pot's post.
+    const lemon = pot % 2 === 0;
+    furniture(`house-sunroom-pot-${pot + 1}-model`, lemon ? "pot-lemon" : "pot-rosemary", { x, z }, [20, 135, 250, 65][pot]!, lemon ? "Lemon tree in a pot" : "Rosemary in a pot", {
+      indoors: false,
+    });
   });
 
+  // The rooms' woodwork (WOODWORK, above), painted Steel: a skirting board
+  // along each plastered wall's foot where it shows, and frames round the
+  // openings and the doors (the front door's inside is a model, above).
+  // None collides; each stands at most 1 cm proud of the solid it is fixed
+  // to, so no kart can reach into it.
+  const painted = (id: string, x: Span, y: Span, z: Span, label: string) => box(id, "paint", x, y, z, { label, role: null });
+  const skirtingY = up(0, WOODWORK.skirting);
+  /** A skirting board along a wall's face at x (`facing` the room's side), from z to z. */
+  const skirtingX = (id: string, at: number, facing: 1 | -1, z: Span) =>
+    painted(`house-skirting-${id}`, facing > 0 ? [at, at + WOODWORK.proud] : [at - WOODWORK.proud, at], skirtingY, z, "Skirting board");
+  /** A skirting board along a wall's face at z, from x to x. */
+  const skirtingZ = (id: string, at: number, facing: 1 | -1, x: Span) =>
+    painted(`house-skirting-${id}`, x, skirtingY, facing > 0 ? [at, at + WOODWORK.proud] : [at - WOODWORK.proud, at], "Skirting board");
+  const { proud } = WOODWORK;
+  const frameWidth = WOODWORK.frame;
+  // Clear of the counters, the sofa, and the stairs, where no camera sees the wall's foot.
+  skirtingX("living-front", KIDS_HOUSE.front[1], 1, [HALL_WALL[1], inner.south]);
+  skirtingZ("living-hall-wall", HALL_WALL[1], 1, [KIDS_HOUSE.front[1] + proud, PARTITION.x[0] - proud]);
+  skirtingZ("living-south-1", inner.south, -1, [KIDS_HOUSE.front[1] + proud, 121.4]);
+  skirtingZ("living-south-2", inner.south, -1, [123.8, PARTITION.x[0] - proud]);
+  skirtingX("living-partition-1", PARTITION.x[0], -1, [HALL_WALL[1], PARTITION.opening[0] - frameWidth + proud]);
+  skirtingX("living-partition-2", PARTITION.x[0], -1, [PARTITION.opening[1] + frameWidth - proud, inner.south - proud]);
+  skirtingX("kitchen-partition-1", PARTITION.x[1], 1, [inner.north, HALL_DOOR[0] - frameWidth + proud]);
+  skirtingX("kitchen-partition-2", PARTITION.x[1], 1, [HALL_DOOR[1] + frameWidth - proud, PARTITION.opening[0] - frameWidth + proud]);
+  skirtingX("kitchen-partition-3", PARTITION.x[1], 1, [PARTITION.opening[1] + frameWidth - proud, 48.5]);
+  skirtingZ("kitchen-north-1", inner.north, 1, [PARTITION.x[1] + proud, 126.4]);
+  skirtingZ("kitchen-north-2", inner.north, 1, [130.4, BACK_HALL.x[0] - proud]);
+  skirtingX("kitchen-pantry-1", BACK_HALL.x[0], -1, [inner.north, PANTRY_DOOR[0] - frameWidth]);
+  skirtingX("kitchen-pantry-2", BACK_HALL.x[0], -1, [PANTRY_DOOR[1] + frameWidth, BACK_HALL.z[0] - frameWidth]);
+  skirtingX("kitchen-washroom", BACK_HALL.x[0], -1, [BACK_HALL.z[1] + frameWidth, 48.5]);
+  // The back hall's stop 1 cm short of its end, so their indoor-lit ends
+  // never show into the daylit sunroom.
+  const backHallRun: Span = [BACK_HALL.x[0], BACK_HALL.x[1] - proud];
+  skirtingZ("back-hall-north", BACK_HALL.z[0], 1, backHallRun);
+  skirtingZ("back-hall-south", BACK_HALL.z[1], -1, backHallRun);
+  // The front hall's: its front wall either side of the front door's frame,
+  // its south wall (the hall's partition) to the kitchen doorway, the party
+  // wall in the nook before the stairs and in the alcove behind them, and
+  // the partition north of the doorway. The stairs' model brings its own.
+  skirtingX("front-hall-north", KIDS_HOUSE.front[1], 1, [inner.north, FRONT_DOOR.z[0] - frameWidth]);
+  skirtingX("front-hall-south", KIDS_HOUSE.front[1], 1, [FRONT_DOOR.z[1] + frameWidth, HALL_WALL[0]]);
+  skirtingZ("front-hall-wall", HALL_WALL[0], -1, [KIDS_HOUSE.front[1] + proud, PARTITION.x[0]]);
+  skirtingZ("front-hall-nook", inner.north, 1, [KIDS_HOUSE.front[1] + proud, 121.6]);
+  skirtingZ("front-hall-alcove", inner.north, 1, [124.3, PARTITION.x[0] - proud]);
+  skirtingX("front-hall-partition", PARTITION.x[0], -1, [inner.north, HALL_DOOR[0] - frameWidth + proud]);
+  /**
+   * A frame round an opening in the partition, from z to z under its head:
+   * a liner on each jamb and the head, as thick as the partition, and an
+   * architrave on each face given, its jambs, and its head across them.
+   * `faces` names the faces framed and their jambs (the hall's doorway's
+   * south jamb on its west face is the hall wall's corner).
+   */
+  const partitionFrame = (id: string, z: Span, faces: readonly (readonly [side: "west" | "east", jambs: readonly ("north" | "south")[]])[]) => {
+    const head = up(2.1, 2.1)[0];
+    painted(`house-frame-${id}-liner-north`, PARTITION.x, [KIDS_HOUSE.floor, head - WOODWORK.liner], [z[0], z[0] + WOODWORK.liner], "Door frame");
+    painted(`house-frame-${id}-liner-south`, PARTITION.x, [KIDS_HOUSE.floor, head - WOODWORK.liner], [z[1] - WOODWORK.liner, z[1]], "Door frame");
+    painted(`house-frame-${id}-liner-head`, PARTITION.x, [head - WOODWORK.liner, head], [z[0] + WOODWORK.liner, z[1] - WOODWORK.liner], "Door frame");
+    for (const [side, jambs] of faces) {
+      const x: Span = side === "west" ? [PARTITION.x[0] - proud, PARTITION.x[0]] : [PARTITION.x[1], PARTITION.x[1] + proud];
+      const outer: Span = [jambs.includes("north") ? z[0] - frameWidth + WOODWORK.liner : z[0], jambs.includes("south") ? z[1] + frameWidth - WOODWORK.liner : z[1]];
+      if (jambs.includes("north")) painted(`house-frame-${id}-${side}-north`, x, [KIDS_HOUSE.floor, head - WOODWORK.liner], [outer[0], z[0] + WOODWORK.liner], "Architrave");
+      if (jambs.includes("south")) painted(`house-frame-${id}-${side}-south`, x, [KIDS_HOUSE.floor, head - WOODWORK.liner], [z[1] - WOODWORK.liner, outer[1]], "Architrave");
+      painted(`house-frame-${id}-${side}-head`, x, [head - WOODWORK.liner, head - WOODWORK.liner + frameWidth], outer, "Architrave");
+    }
+  };
+  partitionFrame("opening", PARTITION.opening, [["west", ["north", "south"]], ["east", ["north", "south"]]]);
+  partitionFrame("hall-door", HALL_DOOR, [["west", ["north"]], ["east", ["north", "south"]]]);
+  // The back hall's mouth off the kitchen, open to the ceiling: an
+  // architrave up each side.
+  painted("house-frame-back-hall-north", [BACK_HALL.x[0] - proud, BACK_HALL.x[0]], above(story), [BACK_HALL.z[0] - frameWidth, BACK_HALL.z[0]], "Architrave");
+  painted("house-frame-back-hall-south", [BACK_HALL.x[0] - proud, BACK_HALL.x[0]], above(story), [BACK_HALL.z[1], BACK_HALL.z[1] + frameWidth], "Architrave");
+  /** An architrave round a shut door on a wall's face at x: its jambs, and its head across them. */
+  const doorFrame = (id: string, x: Span, z: Span, head: number) => {
+    painted(`house-frame-${id}-north`, x, [KIDS_HOUSE.floor, head], [z[0] - frameWidth, z[0]], "Architrave");
+    painted(`house-frame-${id}-south`, x, [KIDS_HOUSE.floor, head], [z[1], z[1] + frameWidth], "Architrave");
+    painted(`house-frame-${id}-head`, x, [head, head + frameWidth], [z[0] - frameWidth, z[1] + frameWidth], "Architrave");
+  };
+  doorFrame("pantry", [BACK_HALL.x[0] - proud, BACK_HALL.x[0]], PANTRY_DOOR, up(2, 2)[0]);
+  // The front door's frame round its modelled inside (above).
+  doorFrame("front-door", [KIDS_HOUSE.front[1], KIDS_HOUSE.front[1] + proud], FRONT_DOOR.z, FRONT_DOOR.head);
+
+  // The rooms' four lamps, household fittings, lit day and night: a flush
+  // fitting on the living room's ceiling, an enamel pendant over the
+  // kitchen table, a flush fitting in the back hall, and another in the
+  // front hall near the door. None collides.
+  /** A round fitting, its axis upright, at a point in plan, between two heights. */
+  const fitting = (id: string, finish: Finish, at: Point, y: Span, diameter: number, label: string, lamp?: "household") =>
+    objects.push({
+      availability: "standard",
+      category: "feature",
+      collision: null,
+      editable: true,
+      id,
+      indoors: true,
+      label,
+      ...(lamp ? { lamp } : {}),
+      transform: { position: vector(at.x, (y[0] + y[1]) / 2, at.z), rotation: ZERO },
+      visual: { material: finish, scale: vector(diameter, y[1] - y[0], diameter), shape: "cylinder" },
+    });
+  const FLUSH = { diameter: 0.3, depth: 0.08 };
+  fitting("house-lamp-living-room", "plaster", { x: 122.75, z: 46.3 }, [ceiling - FLUSH.depth, ceiling], FLUSH.diameter, "Ceiling light", "household");
+  const PENDANT = { cord: 0.012, depth: 0.16, diameter: 0.38, underside: KIDS_HOUSE.floor + 1.6 };
+  fitting("house-lamp-kitchen", "paint", KITCHEN_TABLE, [PENDANT.underside, PENDANT.underside + PENDANT.depth], PENDANT.diameter, "Enamel pendant over the kitchen table", "household");
+  painted(
+    "house-lamp-kitchen-cord",
+    [KITCHEN_TABLE.x - PENDANT.cord / 2, KITCHEN_TABLE.x + PENDANT.cord / 2],
+    [PENDANT.underside + PENDANT.depth, ceiling],
+    [KITCHEN_TABLE.z - PENDANT.cord / 2, KITCHEN_TABLE.z + PENDANT.cord / 2],
+    "Pendant's cord",
+  );
+  fitting("house-lamp-back-hall", "plaster", { x: (BACK_HALL.x[0] + BACK_HALL.x[1]) / 2, z: LINE_Z }, [ceiling - FLUSH.depth, ceiling], FLUSH.diameter, "Ceiling light", "household");
+  // Over the passage, between the front door and the foot of the stairs.
+  fitting("house-lamp-front-hall", "plaster", { x: 121.2, z: 42.75 }, [ceiling - FLUSH.depth, ceiling], FLUSH.diameter, "Ceiling light", "household");
+
+  // Where the back hall meets the sunroom, the pantry's and the washroom's
+  // ends are the sunroom's inner wall, in daylight: each faced with a thin
+  // plaster lining, and the washroom's door with its frame.
+  const DAYLIT = 0.005;
+  box("house-sunroom-wall-pantry", "plaster", [SHELL_BACK, SHELL_BACK + DAYLIT], above(story), [inner.north, BACK_HALL.z[0]], { label: "Plastered wall", role: null });
+  box("house-sunroom-wall-washroom", "plaster", [SHELL_BACK, SHELL_BACK + DAYLIT], above(story), [BACK_HALL.z[1], inner.south], { label: "Plastered wall", role: null });
+  doorFrame("washroom", [SHELL_BACK + DAYLIT, SHELL_BACK + proud], WASHROOM_DOOR, up(2, 2)[0]);
+
+  // The sunroom, a glazed lean-to on daylight. Its back wall and its south
+  // side are a low plastered wall to 0.6 m above the floor under a slim
+  // sill board, and glazing above to the roof: Steel posts about 6 cm
+  // square, a head rail under the roof, and a transom at the doors' head,
+  // their glass drawn as nothing. Its roof is glass on painted rafters. Each
+  // is drawn inside the solid part it belongs to, colliding with nothing.
+  const GLAZING = {
+    /** The low wall's top: 0.6 m above the floor. */
+    low: KIDS_HOUSE.floor + 0.6,
+    sill: 0.03,
+    post: 0.06,
+    /** A rail is a little shallower than a post, so where they cross no two faces meet in one plane. */
+    rail: 0.05,
+    head: ceiling - 0.06,
+    transom: up(BACK_DOORS.head, BACK_DOORS.head)[0],
+  };
+  const sillTop = GLAZING.low + GLAZING.sill;
+  /** The middle of each wall's glazing, across its thickness. */
+  const backBars = (KIDS_HOUSE.back[0] + KIDS_HOUSE.back[1]) / 2;
+  const southBars = (inner.south + KIDS_HOUSE.z[1]) / 2;
+  const centred = (middle: number, width: number): Span => [middle - width / 2, middle + width / 2];
+  const glazed = (id: string, finish: Finish, x: Span, y: Span, z: Span, label: string) => box(`house-sunroom-${id}`, finish, x, y, z, { label, role: null });
+  // The back wall, either side of the doors: its low wall, and the end of
+  // the neighbor's party wall, plastered, where the glazing meets it.
+  // The low wall stands 2 mm out past the floorboards' end, which lies in
+  // the back wall's outer face, so the two faces never share a plane.
+  const lowWall: Span = [KIDS_HOUSE.back[0], KIDS_HOUSE.back[1] + 0.002];
+  glazed("low-wall-north", "plaster", lowWall, [0, GLAZING.low], [KIDS_HOUSE.z[0], BACK_DOORS.z[0]], "Low wall");
+  glazed("low-wall-back-south", "plaster", lowWall, [0, GLAZING.low], [BACK_DOORS.z[1], KIDS_HOUSE.z[1]], "Low wall");
+  glazed("party-wall-end", "plaster", KIDS_HOUSE.back, [GLAZING.low, ceiling], [KIDS_HOUSE.z[0], inner.north], "Party wall's end");
+  glazed("sill-north", "paint", [KIDS_HOUSE.back[0] - proud, KIDS_HOUSE.back[1] + proud], [GLAZING.low, sillTop], [inner.north, BACK_DOORS.z[0]], "Sill board");
+  glazed("sill-back-south", "paint", [KIDS_HOUSE.back[0] - proud, KIDS_HOUSE.back[1] + proud], [GLAZING.low, sillTop], [BACK_DOORS.z[1], KIDS_HOUSE.z[1] + proud], "Sill board");
+  // The south side, from the house's wall to the corner: its low wall, and
+  // the house's wall's end, plastered, where the glazing meets it.
+  glazed("low-wall-south", "plaster", [SHELL_BACK, KIDS_HOUSE.back[0]], [0, GLAZING.low], [inner.south, KIDS_HOUSE.z[1]], "Low wall");
+  glazed("house-wall-end", "plaster", [SHELL_BACK, SHELL_BACK + THIN], [GLAZING.low, ceiling], [inner.south, KIDS_HOUSE.z[1]], "House wall's end");
+  glazed("sill-south", "paint", [SHELL_BACK + THIN, KIDS_HOUSE.back[0] - proud], [GLAZING.low, sillTop], [inner.south - proud, KIDS_HOUSE.z[1] + proud], "Sill board");
+  // Posts, evenly between those at each run's ends.
+  const postY: Span = [sillTop, GLAZING.head];
+  const posts = (id: string, from: number, to: number, count: number, place: (span: Span) => [Span, Span]) => {
+    const gap = (to - from - count * GLAZING.post) / (count + 1);
+    for (let post = 0; post < count; post += 1) {
+      const start = from + gap * (post + 1) + GLAZING.post * post;
+      const [x, z] = place([start, start + GLAZING.post]);
+      glazed(`post-${id}-${post + 1}`, "paint", x, postY, z, "Glazing bar");
+    }
+  };
+  const backPost = (z: Span): [Span, Span] => [centred(backBars, GLAZING.post), z];
+  const southPost = (x: Span): [Span, Span] => [x, centred(southBars, GLAZING.post)];
+  const doorPosts = { north: [BACK_DOORS.z[0] - GLAZING.post, BACK_DOORS.z[0]] as Span, south: [BACK_DOORS.z[1], BACK_DOORS.z[1] + GLAZING.post] as Span };
+  const corner = centred(southBars, GLAZING.post);
+  glazed("post-door-north", "paint", centred(backBars, GLAZING.post), postY, doorPosts.north, "Glazing bar, beside the back doors");
+  glazed("post-door-south", "paint", centred(backBars, GLAZING.post), postY, doorPosts.south, "Glazing bar, beside the back doors");
+  glazed("post-corner", "paint", centred(backBars, GLAZING.post), postY, corner, "Glazing bar, at the corner");
+  posts("back-north", inner.north, doorPosts.north[0], 3, backPost);
+  posts("back-south", doorPosts.south[1], corner[0], 2, backPost);
+  posts("south", SHELL_BACK + THIN, centred(backBars, GLAZING.post)[0], 4, southPost);
+  // The head rail and the transom, round both glazed walls; each runs into
+  // the corner post, inside it.
+  const backRail = centred(backBars, GLAZING.rail);
+  const southRail = centred(southBars, GLAZING.rail);
+  glazed("head-back", "paint", backRail, [GLAZING.head, ceiling], [inner.north, corner[1]], "Head rail");
+  glazed("head-south", "paint", [SHELL_BACK + THIN, backRail[0]], [GLAZING.head, ceiling], southRail, "Head rail");
+  glazed("transom-back", "paint", backRail, [GLAZING.transom, GLAZING.transom + GLAZING.post], [inner.north, southBars], "Transom");
+  glazed("transom-south", "paint", [SHELL_BACK + THIN, backRail[0]], [GLAZING.transom, GLAZING.transom + GLAZING.post], southRail, "Transom");
+  // The roof: a ridge board against the house, and rafters from it to the
+  // back wall's head, every 0.86 m, the outer two on the walls.
+  const ROOF_TIMBER = { depth: THIN, ridge: GLAZING.post, width: GLAZING.post, rafters: 10 };
+  const roofY: Span = [ceiling, ceiling + ROOF_TIMBER.depth];
+  glazed("ridge", "paint", [SHELL_BACK, SHELL_BACK + ROOF_TIMBER.ridge], roofY, [inner.north, corner[1]], "Ridge board");
+  for (let rafter = 0; rafter < ROOF_TIMBER.rafters; rafter += 1) {
+    const middle = inner.north + ROOF_TIMBER.width / 2 + ((southBars - inner.north - ROOF_TIMBER.width / 2) * rafter) / (ROOF_TIMBER.rafters - 1);
+    glazed(`rafter-${rafter + 1}`, "paint", [SHELL_BACK + ROOF_TIMBER.ridge, KIDS_HOUSE.back[1]], roofY, centred(middle, ROOF_TIMBER.width), "Rafter");
+  }
+  // The floorboards' strip in the back doorway, under a threshold of the
+  // sunroom's tiles, 1 cm proud of the wall.
+  glazed("threshold", "clayTile", [KIDS_HOUSE.back[0], KIDS_HOUSE.back[1] + proud], [0, up(0.01, 0.01)[0]], BACK_DOORS.z, "Tiled threshold");
+  // Each open back door, inside its solid: a painted frame and a solid
+  // lower panel to 0.6 m, both the solid's full depth, so a kart meets the
+  // door it sees; and glazing bars above the panel, slimmer, as glass is,
+  // two panes wide and three high, the cross bars shallower than the
+  // upright.
+  const LEAF = { bar: 0.02, frame: 0.05, depth: THIN, upright: 0.035, cross: 0.03, panes: 3 };
+  /** A pane of glass's thickness: about 6 mm. */
+  const PANE = 0.006;
+  for (const [side, z] of [["north", [BACK_DOORS.z[0] - THIN, BACK_DOORS.z[0]]], ["south", [BACK_DOORS.z[1], BACK_DOORS.z[1] + THIN]]] as const) {
+    const middle = (z[0] + z[1]) / 2;
+    const x: Span = [KIDS_HOUSE.back[1], KIDS_HOUSE.back[1] + 0.9];
+    const top = up(BACK_DOORS.head, BACK_DOORS.head)[0];
+    const inside: Span = [x[0] + LEAF.frame, x[1] - LEAF.frame];
+    const leaf = (name: string, lx: Span, y: Span, depth: number, label: string, finish: Finish = "paint") =>
+      box(`house-back-door-${side}-${name}`, finish, lx, y, centred(middle, depth), { label, role: null });
+    leaf("hinge-stile", [x[0], inside[0]], [KIDS_HOUSE.floor, top], LEAF.depth, "Back door's frame");
+    leaf("lock-stile", [inside[1], x[1]], [KIDS_HOUSE.floor, top], LEAF.depth, "Back door's frame");
+    leaf("top-rail", inside, [top - LEAF.frame, top], LEAF.depth, "Back door's frame");
+    leaf("panel", inside, [KIDS_HOUSE.floor, GLAZING.low], LEAF.depth, "Back door's panel");
+    const glass: Span = [GLAZING.low, top - LEAF.frame];
+    leaf("bar-upright", centred((x[0] + x[1]) / 2, LEAF.bar), glass, LEAF.upright, "Back door's glazing bar");
+    for (let bar = 1; bar < LEAF.panes; bar += 1) {
+      const y = glass[0] + ((glass[1] - glass[0]) * bar) / LEAF.panes;
+      leaf(`bar-${bar}`, inside, centred(y, LEAF.bar), LEAF.cross, "Back door's glazing bar");
+    }
+    // Its glass: one pane at the middle of the leaf's depth, its edges in
+    // the stiles, rail, and panel, the bars standing proud of it both sides.
+    leaf("glass", [inside[0] - 0.01, inside[1] + 0.01], [glass[0] - 0.01, glass[1] + 0.01], PANE, "Back door's glass", "glass");
+  }
+  // The sunroom's glass: a pane in each glazed opening, at the middle of
+  // its bars' depth, so they stand proud of it on both faces, each pane's
+  // edges in the bars, sill, rail, or wall end that frame it, and no two
+  // overlapping. Its back wall either side of the doors and over them, its
+  // south side, and its roof, one pane a plane. Glass never collides.
+  glazed("glass-back-north", "glass", centred(backBars, PANE), [sillTop - 0.01, GLAZING.head + GLAZING.rail / 2], [inner.north - 0.01, doorPosts.north[0] + GLAZING.post / 2], "Glass");
+  glazed("glass-over-doors", "glass", centred(backBars, PANE), [GLAZING.transom + GLAZING.post / 2, GLAZING.head + GLAZING.rail / 2], [doorPosts.north[0] + GLAZING.post / 2, doorPosts.south[1] - GLAZING.post / 2], "Glass");
+  glazed("glass-back-south", "glass", centred(backBars, PANE), [sillTop - 0.01, GLAZING.head + GLAZING.rail / 2], [doorPosts.south[1] - GLAZING.post / 2, southBars], "Glass");
+  glazed("glass-south", "glass", [SHELL_BACK + THIN - 0.01, backBars], [sillTop - 0.01, GLAZING.head + GLAZING.rail / 2], centred(southBars, PANE), "Glass");
+  glazed("glass-roof", "glass", [SHELL_BACK + ROOF_TIMBER.ridge / 2, KIDS_HOUSE.back[1]], centred(roofY[0] + ROOF_TIMBER.depth / 2, PANE), [inner.north, southBars], "Glass");
+
+  // A ball, as the play yard's, at the foot of the front hall's stairs in the
+  // passage's mouth, for a kart coming down the passage to punt at the door.
+  // Laid out after every other loose thing in the house: the physics meets
+  // its bodies in their order, and the loose things' pinned hits come out
+  // as before with it here, not among the hall's other things.
+  objects.push({
+    availability: "standard",
+    category: "obstacle",
+    collision: collider("solid-obstacle", { radius: 0.11, shape: "sphere" }),
+    editable: true,
+    id: "house-hall-ball",
+    label: "Ball",
+    loose: looseType("ball"),
+    transform: { position: vector(121.35, KIDS_HOUSE.floor + 0.11, 42.95), rotation: ZERO },
+    visual: { material: "line", scale: vector(0.22, 0.22, 0.22), shape: "sphere" },
+  });
+
+  // Everything drawn wholly inside the rooms, up to the back hall's end, is
+  // lit only from indoors; the sunroom, the sill, and the outside are not.
+  // The front's linings are set into the front wall's inner face, their
+  // seen faces in the rooms, so count from just inside it. (Models, the
+  // front door's inside among them, are marked where they are placed.)
+  const SET_IN = 0.03;
+  for (const object of objects.slice(houseFrom)) {
+    if (object.part || object.kit || object.model) continue;
+    const { position: p, rotation } = object.transform;
+    if (rotation.x !== 0 || rotation.z !== 0) continue;
+    const { x, z } = object.visual.scale;
+    const [cos, sin] = [Math.abs(Math.cos(radians(rotation.y))), Math.abs(Math.sin(radians(rotation.y)))];
+    const [hx, hz] = [(x * cos + z * sin) / 2, (x * sin + z * cos) / 2];
+    if (
+      p.x - hx >= KIDS_HOUSE.front[1] - SET_IN - 1e-6 &&
+      p.x + hx <= SHELL_BACK + 1e-6 &&
+      p.z - hz >= KIDS_HOUSE.z[0] - 1e-6 &&
+      p.z + hz <= KIDS_HOUSE.z[1] + 1e-6
+    ) {
+      object.indoors = true;
+    }
+  }
+
   // The kids' ramp up to the window: an old door laid flat, then odd planks
-  // side by side up to the sill, one straight incline, propped on a crate,
-  // a stack of bricks, a sawhorse and two stacked crates, none standing
-  // proud of it. The planks' top ends rest on the sill, level with it.
+  // side by side up to the sill, one straight incline, propped on two
+  // shallow picking trays, four concrete blocks, a braced sawhorse, and two
+  // stacks of two apple crates, none standing proud of it. The planks' top
+  // ends rest on the sill, level with it. The model draws it all over the
+  // door, the planks, and the props, its solid parts; its box runs from the
+  // door's foot to the sill.
   const RAMP = { door: 2.05, foot: 113 };
   const rampRun = KIDS_HOUSE.front[0] - RAMP.foot;
   const rampPitch = Math.atan2(WINDOW.sill, rampRun);
   const rampAt = (x: number) => (WINDOW.sill * (x - RAMP.foot)) / rampRun;
   const doorEnd = RAMP.foot + RAMP.door * Math.cos(rampPitch);
+  const WINDOW_RAMP = COURSE_MODELS["window-ramp"].size;
+  placed("ramp-model", "kerb", vector(RAMP.foot + WINDOW_RAMP.x / 2, WINDOW_RAMP.y / 2, LINE_Z), WINDOW_RAMP, ZERO, {
+    label: "An old door and odd planks propped up to the window (the kids' ramp)",
+    model: "window-ramp",
+    role: null,
+  });
   slope("ramp-door", "steel", "x", { at: RAMP.foot, y: 0 }, { at: doorEnd, y: rampAt(doorEnd) }, [LINE_Z - 0.75, LINE_Z + 0.75], {
     label: "An old door laid flat (the kids' ramp)",
+    part: true,
   });
   slope("ramp-planks", "timber", "x", { at: doorEnd, y: rampAt(doorEnd) }, { at: KIDS_HOUSE.front[0], y: WINDOW.sill }, [LINE_Z - 0.65, LINE_Z + 0.65], {
     label: "Odd planks side by side up to the sill (the kids' ramp)",
+    part: true,
   });
   const rampUnder = (x: number) => rampAt(x) - THIN / Math.cos(rampPitch) - 0.01;
   (
     [
-      ["crate", 0.27, 0.4, 0.6, "Apple crate propping the ramp"],
-      ["bricks", 0.5, 0.45, 0.25, "Stack of bricks propping the ramp"],
-      ["sawhorse", 0.71, 0.25, 1.3, "Sawhorse propping the ramp"],
-      ["crates", 0.92, 0.45, 0.6, "Two apple crates, stacked, propping the ramp"],
+      ["crate", 0.27, 0.4, 0.6, "Two shallow picking trays propping the ramp"],
+      ["bricks", 0.5, 0.45, 0.25, "Four concrete blocks propping the ramp"],
+      ["sawhorse", 0.71, 0.25, 1.3, "Braced sawhorse propping the ramp"],
+      ["crates", 0.92, 0.45, 0.6, "Two stacks of two apple crates propping the ramp"],
     ] as const
   ).forEach(([name, along, length, half, label]) => {
     const from = RAMP.foot + along * rampRun;
-    box(`ramp-${name}`, "timber", [from, from + length], [0, rampUnder(from)], [LINE_Z - half, LINE_Z + half], { label });
+    box(`ramp-${name}`, "timber", [from, from + length], [0, rampUnder(from)], [LINE_Z - half, LINE_Z + half], { label, part: true });
   });
+  // The kids chalked an arrow on the old door, pointing up the ramp.
+  const doorMiddle = (RAMP.foot + doorEnd) / 2;
+  chalkArrow("ramp-arrow", { x: doorMiddle, y: rampAt(doorMiddle), z: LINE_Z }, 0, [["north", -1], ["south", 1]], "Chalk arrow", degrees(rampPitch));
+
+  // The row's fronts, where the kit lays out each cottage's front door, its
+  // step, its windows, and its downpipe (getCottageLayout), in the course's
+  // frame: along z, north to south.
+  type Front = { id: string; z: Span; door: Span; step: Span; windows: Span[]; pipe: number };
+  const fronts = ["row-cottage-1", "row-cottage-2", "row-cottage-3", "row-cottage-4", "house-shell"].map((id): Front => {
+    const object = objects.find((each) => each.id === id)!;
+    const { position, rotation } = object.transform;
+    if (rotation.y !== COTTAGE_YAW) throw new Error(`${id} is not turned to the green`);
+    const { front } = getCottageLayout(object.kit as CottageKind, object.visual.scale, id);
+    const middle = { x: position.x, z: position.z };
+    const along = ([a, b]: Span): Span => [middle.z + a, middle.z + b];
+    // Each front step's hidden solid, the size of the step the kit draws.
+    const [outer, inner] = [cottagePoint(middle, { x: 0, z: front.step.z[1] }), cottagePoint(middle, { x: 0, z: front.step.z[0] })];
+    box(`${id}-step`, "concrete", [outer.x, inner.x], front.step.y, along(front.step.x), { label: "Front step", part: true });
+    const half = object.visual.scale.x / 2;
+    return { id, z: [middle.z - half, middle.z + half], door: along(front.door), step: along(front.step.x), windows: front.windows.map(along), pipe: middle.z + front.pipe };
+  });
+  // What the people who live there keep against their fronts, each within
+  // 0.9 m of the wall, its front to the green, clear of every door and step
+  // and of the downpipes, and solid where a kart touches it, as the
+  // square's terrace's things are. Each stands where the kit's plan leaves
+  // room, so another plan moves it with the door and windows.
+  const WALL_X = ROW.front;
+  /** Clear wall either side of a door's step, a downpipe, and anything standing against the front already. */
+  const STEP_CLEAR = 0.1;
+  const PIPE_CLEAR = 0.1;
+  const standing = (front: Front): Span[] =>
+    objects.flatMap((object) => {
+      if (object.visual.shape === "sphere" || object.id.startsWith(`${front.id}-`)) return [];
+      const { position: p, rotation } = object.transform;
+      const { x, y, z } = object.visual.scale;
+      const turned = Math.abs(Math.sin(radians(rotation.y)));
+      const [hx, hz] = [(x * (1 - turned) + z * turned) / 2, (z * (1 - turned) + x * turned) / 2];
+      if (p.y + y / 2 <= 0.01 || p.x - hx >= WALL_X || p.x + hx <= WALL_X - 0.9) return [];
+      return p.z + hz > front.z[0] && p.z - hz < front.z[1] ? [[p.z - hz, p.z + hz] as Span] : [];
+    });
+  /**
+   * A window's sill stands 5 cm proud of the wall from 0.84 m up: what
+   * leans on the wall higher than that keeps this far clear of the
+   * window's ends.
+   */
+  const SILL_CLEAR = 0.05;
+  const sills = (front: Front) => front.windows.map(([a, b]): Span => [a - SILL_CLEAR, b + SILL_CLEAR]);
+  /** Throws if something tall at the wall stands across a window's sill. */
+  const clearOfSills = (front: Front, [a, b]: Span, id: string) => {
+    if (sills(front).some(([c, d]) => a < d && b > c)) throw new Error(`${id} stands against a window's sill`);
+  };
+  /**
+   * The stretches of a front's wall free of its step, its downpipe, what
+   * stands there, and, for something tall at the wall, its windows' sills,
+   * longest first.
+   */
+  const free = (front: Front, taken: Span[] = [], tall = false) => {
+    const blocked = [
+      [front.step[0] - STEP_CLEAR, front.step[1] + STEP_CLEAR] as Span,
+      [front.pipe - PIPE_CLEAR, front.pipe + PIPE_CLEAR] as Span,
+      ...standing(front).map(([a, b]): Span => [a - STEP_CLEAR, b + STEP_CLEAR]),
+      ...taken,
+      ...(tall ? sills(front) : []),
+    ].sort((a, b) => a[0] - b[0]);
+    const spans: Span[] = [];
+    let at = front.z[0];
+    for (const [a, b] of blocked) {
+      if (a > at) spans.push([at, Math.min(a, front.z[1])]);
+      at = Math.max(at, b);
+    }
+    if (at < front.z[1]) spans.push([at, front.z[1]]);
+    return spans.filter(([a, b]) => b > a).sort((a, b) => b[1] - b[0] - (a[1] - a[0]));
+  };
+  /** A span `length` long in the middle of a free stretch, which must hold it. */
+  const within = ([a, b]: Span, length: number, id: string): Span => {
+    if (b - a < length - 1e-9) throw new Error(`${id} has no room against its front`);
+    return [(a + b - length) / 2, (a + b + length) / 2];
+  };
+  const middleOf = ([a, b]: Span) => (a + b) / 2;
+  /** Things kept against a front: a pot or tub by its rim, a bicycle, a rose, from the square's terrace's solids. */
+  const kept = (id: string, model: keyof typeof TERRACE_PROPS, z: number, out: number) =>
+    wallThing(id, model, { x: WALL_X - out, z }, COTTAGE_YAW);
+  const pot = (id: string, z: number) => kept(id, "pot-geraniums", z, 0.25);
+  const POT = COURSE_MODELS["pot-geraniums"].size.x;
+  /** Beside a step, `length` long, on the side away from the downpipe, or toward it given `toward`. */
+  const besideStep = (front: Front, length: number, toward = false): Span =>
+    (front.pipe > middleOf(front.step)) === toward
+      ? [front.step[1] + STEP_CLEAR, front.step[1] + STEP_CLEAR + length]
+      : [front.step[0] - STEP_CLEAR - length, front.step[0] - STEP_CLEAR];
+  const [north, second, third, fourth, kids] = fronts as [Front, Front, Front, Front, Front];
+  // By the street: a bench under the widest window, a pot of geraniums
+  // beside the step away from the downpipe, a bicycle leaning on the
+  // longest stretch of plain wall left, clear of the window's sill, and a
+  // second pot on the step's other side, or, if the downpipe leaves no
+  // room there, in the longest stretch of wall left.
+  {
+    const under = north.windows.reduce((wide, span) => (span[1] - span[0] > wide[1] - wide[0] ? span : wide));
+    const benchAt = middleOf(under) - BENCH.length / 2;
+    bench("row-cottage-1-bench", WALL_X - 0.02 - BENCH.depth / 2, benchAt);
+    const clear = ([a, b]: Span): Span => [a - STEP_CLEAR, b + STEP_CLEAR];
+    const first = besideStep(north, POT);
+    pot("row-cottage-1-geraniums-1", middleOf(first));
+    // The step's other side, if the downpipe leaves room for a pot there.
+    const other = besideStep(north, POT, true);
+    const roomy = other[0] >= north.z[0] && other[1] <= north.z[1] && (other[1] < north.pipe - PIPE_CLEAR || other[0] > north.pipe + PIPE_CLEAR);
+    const BICYCLE = COURSE_MODELS["bicycle-a"].size.x;
+    const bicycle = within(free(north, roomy ? [clear(first), clear(other)] : [clear(first)], true)[0]!, BICYCLE, "row-cottage-1-bicycle");
+    kept("row-cottage-1-bicycle", "bicycle-a", middleOf(bicycle), 0.25);
+    const second = roomy
+      ? other
+      : within(free(north, [clear(first), clear(bicycle), clear([benchAt, benchAt + BENCH.length])])[0]!, POT, "row-cottage-1-geraniums-2");
+    pot("row-cottage-1-geraniums-2", middleOf(second));
+  }
+  // A climbing rose on the pier between the door and its windows, and a
+  // flower border along the longest stretch of wall left.
+  {
+    const toward = second.windows.filter(([a, b]) => b <= second.step[0] || a >= second.step[1]);
+    const nearest = toward.reduce((near, span) =>
+      Math.abs(middleOf(span) - middleOf(second.step)) < Math.abs(middleOf(near) - middleOf(second.step)) ? span : near,
+    );
+    const pier: Span = nearest[1] <= second.step[0] ? [nearest[1], second.step[0]] : [second.step[1], nearest[0]];
+    const ROSE = COURSE_MODELS["climbing-rose"].size.x;
+    const rose = within(pier, ROSE + 0.1, "row-cottage-2-rose");
+    clearOfSills(second, rose, "row-cottage-2-rose");
+    kept("row-cottage-2-rose", "climbing-rose", middleOf(rose), 0.15);
+    const border = within(free(second, [rose])[0]!, BORDER.x, "row-cottage-2-border");
+    placed("row-cottage-2-border", "kerb", { x: WALL_X - 0.02 - BORDER.z / 2, y: BORDER.y / 2, z: middleOf(border) }, BORDER, { x: 0, y: COTTAGE_YAW, z: 0 }, {
+      label: "Flower border",
+      model: "flower-border-a",
+    });
+  }
+  // A pot of geraniums beside the door, a tub of lavender on the step's
+  // other side, and a stack of lugs at the downpipe's end of the front,
+  // waiting for collection.
+  {
+    const TUB = COURSE_MODELS["tub-lavender"].size.x;
+    pot("row-cottage-3-geraniums", middleOf(besideStep(third, POT)));
+    const tub = besideStep(third, TUB, true);
+    clearOfSills(third, tub, "row-cottage-3-lavender");
+    kept("row-cottage-3-lavender", "tub-lavender", middleOf(tub), 0.35);
+    const stack: Span = third.pipe < middleOf(third.step)
+      ? [third.pipe + PIPE_CLEAR, third.pipe + PIPE_CLEAR + LUG_STACK.x]
+      : [third.pipe - PIPE_CLEAR - LUG_STACK.x, third.pipe - PIPE_CLEAR];
+    clearOfSills(third, stack, "row-cottage-3-lug-stack");
+    placed("row-cottage-3-lug-stack", "kerb", { x: WALL_X - 0.05 - LUG_STACK.z / 2, y: LUG_STACK.y / 2, z: middleOf(stack) }, LUG_STACK, { x: 0, y: COTTAGE_YAW, z: 0 }, {
+      label: "Stack of lugs, waiting for collection",
+      model: "lug-stack",
+    });
+  }
+  // A flower border along the longest stretch of wall clear of the step and
+  // the kids' row of lugs, and a pot of geraniums by the step.
+  {
+    const border = within(free(fourth)[0]!, BORDER.x, "row-cottage-4-border");
+    placed("row-cottage-4-border", "kerb", { x: WALL_X - 0.02 - BORDER.z / 2, y: BORDER.y / 2, z: middleOf(border) }, BORDER, { x: 0, y: COTTAGE_YAW, z: 0 }, {
+      label: "Flower border",
+      model: "flower-border-b",
+    });
+    pot("row-cottage-4-geraniums", middleOf(besideStep(fourth, POT)));
+  }
+  // The kids' house: a pot of geraniums either side of the ramp's top, at
+  // the wall under the open leaves, clear of the ramp and its props.
+  pot("house-geraniums-north", WINDOW.z[0] - STEP_CLEAR - POT / 2);
+  pot("house-geraniums-south", WINDOW.z[1] + STEP_CLEAR + POT / 2);
+  if (kids.step[1] > WINDOW.z[0] - STEP_CLEAR - POT) throw new Error("The kids' front step reaches the pots by the ramp");
 
   // ------------------------------------------------------------- 8 The back yards
   // Behind each cottage a paved patio, then a yard down to the back fence,
@@ -2427,57 +3558,116 @@ export function buildLongeronCrossingBlockout() {
   const BOUNDARY = Array.from({ length: ROW.houses + 1 }, (_, index) => ROW.north + index * PLOT);
   const yardZ = (yard: number): Span => [BOUNDARY[yard]!, BOUNDARY[yard + 1]!];
   const FLOWERS: Ground = { finish: "verge", label: "Flower border", surface: "lawn-grass" };
+  /** Clay pavers in herringbone, driven on as the paving they replaced. */
+  const BRICKS: Ground = { ...PAVING, finish: "brick" };
   // Yards 1 (the end yard, north) to 5 (the kid's own, south): what each
   // has laid on its ground besides its patio and lawn.
   const YARD_GROUND: ReadonlyArray<ReadonlyArray<readonly [Ground, Patch]>> = [
     [
-      [{ ...PAVING, label: "Brick path" }, { x: [141.6, 151.1], z: [10.5, 11.5] }],
-      [{ ...PAVING, label: "Brick apron inside the gate" }, { x: [147.9, 151.1], z: [ROW.north, 10.5] }],
+      [{ ...BRICKS, label: "Brick path" }, { x: [141.6, 151.1], z: [10.5, 11.5] }],
+      [{ ...BRICKS, label: "Brick apron inside the gate" }, { x: [147.9, 151.1], z: [ROW.north, 10.5] }],
       [FLOWERS, { x: [142, 147.6], z: [9.3, 10.1] }],
-      [FLOWERS, { x: [151.3, 153.3], z: [9.3, 16.2] }],
+      // Along the back fence, as far as its back gate: in front of the gate,
+      // where people walk to it, the bed stops and the lawn runs on (driven
+      // on as the border was).
+      [FLOWERS, { x: [151.3, 153.3], z: [9.3, 14.5] }],
+      [{ finish: "lawn", label: "Lawn before the back gate", surface: "lawn-grass" }, { x: [151.3, 153.3], z: [14.5, 16.2] }],
     ],
-    [[{ finish: "line", label: "Sandbox", surface: "lawn-grass" }, { x: [143, 145], z: [22.3, 24.3] }]],
-    [[{ ...PAVING, label: "Flagstones" }, { x: [145, ROW.yards], z: yardZ(2) }]],
+    // The sandbox's floor is play sand, as the playground's sandpit is.
+    [[{ finish: "sand", label: "Sandbox", surface: "sand" }, { x: [143, 145], z: [22.3, 24.3] }]],
+    [[{ finish: "flagstone", label: "Flagstones" }, { x: [145, ROW.yards], z: yardZ(2) }]],
     [
-      [{ finish: "kerb", label: "Trodden earth path" }, { x: [148.1, 150.9], z: yardZ(3) }],
-      [{ finish: "kerb", label: "Trodden earth by the compost" }, { x: [150.9, ROW.yards - FENCE.thick], z: [38.3, BOUNDARY[4]!] }],
+      // Drawn as trodden earth; driven on as before (standard-course).
+      [{ finish: "earth", label: "Trodden earth path" }, { x: [148.1, 150.9], z: yardZ(3) }],
+      [{ finish: "earth", label: "Trodden earth by the compost" }, { x: [150.9, ROW.yards - FENCE.thick], z: [38.3, BOUNDARY[4]!] }],
     ],
     [[FLOWERS, { x: [152, ROW.yards - FENCE.thick], z: [BOUNDARY[4]! + 0.2, 46.6] }]],
   ];
   for (let yard = 0; yard < ROW.houses; yard += 1) {
     const z = yardZ(yard);
     const patio: Patch = { x: [ROW.back, ROW.back + 2.6], z: [z[0] + 1.2, z[1] - 1.2] };
-    lay(`yard-${yard + 1}-patio`, { ...PAVING, label: "Patio" }, patio);
+    // Every patio is of sandstone flagstones.
+    lay(`yard-${yard + 1}-patio`, { ...PAVING, finish: "flagstone", label: "Patio" }, patio);
     YARD_GROUND[yard]!.forEach(([ground, patch], index) => lay(`yard-${yard + 1}-ground-${index + 1}`, ground, patch));
     cut({ x: [ROW.back, ROW.yards], z }, [patio, ...YARD_GROUND[yard]!.map(([, patch]) => patch)]).forEach((patch, piece) => {
       lay(`yard-${yard + 1}-lawn-${piece + 1}`, { ...MOWN, label: "Lawn" }, patch);
     });
   }
-  box("yard-fence-back", "timber", [ROW.yards - FENCE.thick, ROW.yards], [0, FENCE.height], [ROW.north, ROW.south], { label: "Board fence" });
-  box("yard-fence-south", "timber", [ROW.back, ROW.yards], [0, FENCE.height], [ROW.south - FENCE.thick / 2, ROW.south + FENCE.thick / 2], {
+  // Close-board fences (course-fence.ts draws them; their posts and capping
+  // follow the end yard's gate, below).
+  box("yard-fence-back", "fence", [ROW.yards - FENCE.thick, ROW.yards], [0, FENCE.height], [ROW.north, ROW.south], { label: "Board fence" });
+  box("yard-fence-south", "fence", [ROW.back, ROW.yards], [0, FENCE.height], [ROW.south - FENCE.thick / 2, ROW.south + FENCE.thick / 2], {
     label: "Board fence",
   });
-  BOUNDARY.slice(0, ROW.houses).forEach((z, yard) => {
-    box(`yard-${yard + 1}-back-gate`, "steel", [ROW.yards - FENCE.thick - 0.04, ROW.yards + 0.04], [0, FENCE.height + 0.05], [z + 5.6, z + 6.6], {
+  // Each yard's back gate, shut, hung between two posts in the back fence
+  // and set as the back lane's gates are set in their walls: its middle on
+  // the fence's yard face, so its face stands 2 cm proud of it, facing into
+  // the yard; and its other face, the same way, on the street face, since
+  // the back street, which a kart can drive down from Market Lane, sees
+  // every one of them.
+  const backGateAt = (yard: number) => BOUNDARY[yard]! + 6.1;
+  BOUNDARY.slice(0, ROW.houses).forEach((_, yard) => {
+    placed(`yard-${yard + 1}-back-gate`, "kerb", vector(ROW.yards - FENCE.thick, BACK_GATE.y / 2, backGateAt(yard)), BACK_GATE, vector(0, -90, 0), {
       label: "Back gate, shut",
+      model: "back-gate",
+      role: null,
+    });
+    placed(`yard-${yard + 1}-back-gate-street`, "kerb", vector(ROW.yards, BACK_GATE.y / 2, backGateAt(yard)), BACK_GATE, vector(0, 90, 0), {
+      label: "Back gate, shut: its street side",
+      model: "back-gate",
       role: null,
     });
   });
-  /** A strip of rag the kids tied on, each side of every way through. */
-  const rag = (id: string, at: Point, half: number, y: Span) =>
-    box(id, "line", [at.x - half, at.x + half], y, [at.z - half, at.z + half], { label: "Strip of rag tied on by the kids", role: null });
+  /**
+   * A strip of orange rag the kids tied on, each side of every way through:
+   * round a post, a trunk, or a stake at `at`, its foot `foot` above the
+   * ground, its knot and tails toward the karts' approach from the south.
+   * Where a kart passes within reach, its foot is at least 0.22 m up.
+   */
+  const RAG = COURSE_MODELS["rag-tie"].size;
+  const rag = (id: string, at: Point, foot: number) =>
+    placed(id, "kerb", vector(at.x, foot + RAG.y / 2, at.z), RAG, ZERO, {
+      label: "Strip of rag tied on by the kids",
+      model: "rag-tie",
+      role: null,
+    });
+  /** A modelled thing standing on the ground at `at`, turned `yaw`, drawing the solids laid out for it. */
+  const dressed = (id: string, model: CourseModel, at: Point, yaw: number, label: string) => {
+    const { size } = COURSE_MODELS[model];
+    placed(id, "kerb", vector(at.x, size.y / 2, at.z), size, vector(0, yaw, 0), { label, model, role: null });
+  };
 
   // 5, the kid's own yard: lawn, an apple tree with a tire swing, a patio
   // table, a flower border along the back fence. The kids' crash pad is an
   // old mattress stood on edge, a sofa cushion each side of it, and they
   // have set upturned flowerpots round the outside of the bend.
-  park("yard-5-apple-tree", "ornamental-tree", { x: 145, z: 42.6 }, 23);
-  box("yard-5-tire-swing-rope", "kerb", [145.98, 146.02], [0.75, 2.6], [43.48, 43.52], { label: "Tire swing's rope", role: null });
-  box("yard-5-tire-swing", "asphalt", [145.7, 146.3], [0.45, 0.75], [43.42, 43.58], { label: "Tire swing", role: null });
-  table("yard-5-patio-table", "Patio table", { x: 140.2, z: 47.95 }, { x: 1.4, z: 0.9 }, 0.72, { x: 0.6, z: 0.35 }, 0);
-  box("yard-5-mattress", "line", [151.55, 151.85], [0, 0.9], [LINE_Z - 0.95, LINE_Z + 0.95], {
-    label: "An old mattress stood on edge (the kids' crash pad)",
+  park("yard-5-apple-tree", "apple-tree", { x: 145, z: 42.6 }, 23);
+  // Its tire swing hangs from limb 2, where its upper side branch leaves
+  // it (at (145.361, 1.956, 41.702) on the limb's axis, the tree as the
+  // park grows it from its ID and turns it 23°): the rope's round turn sits
+  // on the limb 8.5 cm above the branch's root, clear of it by 5 mm, so a
+  // rope sliding down the rising limb toward the trunk wedges in the
+  // crotch. The coils' axis lies on the limb's; the tire's foot is 0.47 m
+  // above the lawn, its middle 0.95 m from the trunk and 3.7 m inside the
+  // bend from the racing line. Turned 119.9° so the model's limb, rising
+  // along (0.361, 0.798, 0.482) in its own frame, lies along the real
+  // limb's (0.238, 0.798, -0.553); the tire's hole then faces
+  // (0.87, 0, -0.50): toward the back doors one way and the garden path
+  // the other.
+  const SWING = COURSE_MODELS["tire-swing"].size;
+  placed("yard-5-tire-swing", "kerb", vector(145.3812, 0.4678 + SWING.y / 2, 41.655), SWING, vector(0, 119.9, 0), {
+    label: "Tire swing",
+    model: "tire-swing",
+    role: null,
   });
+  // The patio table, a slatted oak garden table, over its top and legs.
+  const PATIO_TABLE = { x: 140.2, z: 47.95 };
+  placed("yard-5-patio-table", "kerb", vector(PATIO_TABLE.x, COURSE_MODELS["patio-table"].size.y / 2, PATIO_TABLE.z), COURSE_MODELS["patio-table"].size, ZERO, {
+    label: "Patio table",
+    model: "patio-table",
+    role: null,
+  });
+  table("yard-5-patio-table", "Patio table", PATIO_TABLE, { x: 1.4, z: 0.9 }, 0.72, { x: 0.6, z: 0.35 }, 0, true);
   // Each a sofa's back cushion, 50 × 50 × 15 cm, stood on edge like the mattress.
   [-1.3, 1.25].forEach((dz, cushion) => {
     box(`yard-5-cushion-${cushion + 1}`, "steel", [151.55, 151.7], [0, 0.5], [LINE_Z + dz - 0.25, LINE_Z + dz + 0.25], {
@@ -2488,7 +3678,7 @@ export function buildLongeronCrossingBlockout() {
   for (let pot = 0; pot < 9; pot += 1) {
     const angle = 1.45 - pot * 0.15;
     const at = { x: THROUGH - 5 + 6.6 * Math.cos(angle), z: LINE_Z - 5 + 6.6 * Math.sin(angle) };
-    // Light plastic nursery pots: a kart that brakes late sends them
+    // Light thin-walled clay seed pots: a kart that brakes late sends them
     // flying on its way to the mattress put there to catch it.
     box(`yard-5-flowerpot-${pot + 1}`, "kerb", [at.x - 0.13, at.x + 0.13], [0, 0.18], [at.z - 0.13, at.z + 0.13], {
       label: "Upturned flowerpot",
@@ -2510,23 +3700,45 @@ export function buildLongeronCrossingBlockout() {
       overhead: true,
     });
   });
-  [148.3, 153.3].forEach((x, side) => rag(`yard-rail-rag-${side + 1}`, { x, z: RAILS.z }, 0.08, [0.8, 1.05]));
+  // Its rags are tied round the posts either side of the kids' bay, between
+  // the rails.
+  [148.3, 153.3].forEach((x, side) => rag(`yard-rail-rag-${side + 1}`, { x, z: RAILS.z }, 0.57));
 
   // 4, the vegetable garden: the gardener's cross path of trodden earth,
   // raised beds west of it, one with beans on poles; a tool shed and two
   // compost bays east of it, with bare earth left south of them for turning
   // the wheelbarrow, which stands by the beds.
+  // Each bed is drawn by its model, its planted east end toward the path:
+  // beans on poles, roots, cabbages, and the salads a kart meets first.
+  const BEDS = ["beans", "roots", "cabbages", "leaves"] as const;
   [34.1, 35.9, 37.7, 39.5].forEach((z, bed) => {
-    box(`yard-4-bed-${bed + 1}`, "timber", [142.8, 148.1], [0, 0.3], [z, z + 1.2], { label: "Raised bed" });
-    box(`yard-4-bed-${bed + 1}-greens`, "verge", [142.9, 148], [0.3, 0.45], [z + 0.15, z + 1.05], { label: "Vegetables", role: null });
+    box(`yard-4-bed-${bed + 1}`, "timber", [142.8, 148.1], [0, 0.3], [z, z + 1.2], { label: "Raised bed", part: true });
+    const model = `veg-bed-${BEDS[bed]!}` as const;
+    const size = COURSE_MODELS[model].size;
+    placed(`yard-4-bed-${bed + 1}-planting`, "kerb", vector(145.45, size.y / 2, z + 0.6), size, ZERO, {
+      label: "Raised bed, planted",
+      model,
+      role: null,
+    });
   });
-  box("yard-4-shed", "timber", [151.2, 153.3], [0, 1.9], [33.6, 35.8], { label: "Tool shed" });
-  roof("yard-4-shed", [151.2, 153.3], [33.6, 35.8], 1.9, 25);
-  [143.6, 144.8, 146, 147.2].forEach((x, pole) => post(`yard-4-bean-pole-${pole + 1}`, "timber", { x, z: 34.7 }, 0.05, 1.9, { label: "Bean poles" }));
+  // The tool shed and the compost bays, drawn over their solids, open to
+  // the path.
+  box("yard-4-shed", "timber", [151.2, 153.3], [0, 1.9], [33.6, 35.8], { label: "Tool shed", part: true });
+  const GARDEN_SHED = COURSE_MODELS["garden-shed"].size;
+  placed("yard-4-garden-shed", "kerb", vector(152.25, GARDEN_SHED.y / 2, 34.7), GARDEN_SHED, ZERO, { label: "Tool shed", model: "garden-shed", role: null });
+  [143.6, 144.8, 146, 147.2].forEach((x, pole) =>
+    post(`yard-4-bean-pole-${pole + 1}`, "timber", { x, z: 34.7 }, 0.05, 1.9, { label: "Bean poles", part: true }),
+  );
   [36, 37.1].forEach((z, bay) => {
-    box(`yard-4-compost-${bay + 1}`, "timber", [151.4, 153.3], [0, 1], [z, z + 1], { label: "Compost bay" });
+    box(`yard-4-compost-${bay + 1}`, "timber", [151.4, 153.3], [0, 1], [z, z + 1], { label: "Compost bay", part: true });
   });
-  placed("yard-4-wheelbarrow", "steel", { x: 142.2, y: 0.275, z: 38 }, { x: 0.6, y: 0.55, z: 1.3 }, { x: 0, y: 5, z: 0 }, { label: "Wheelbarrow" });
+  const BAYS = COURSE_MODELS["compost-bays"].size;
+  placed("yard-4-compost-bays", "kerb", vector(152.35, BAYS.y / 2, 37.05), BAYS, ZERO, { label: "Compost bays", model: "compost-bays", role: null });
+  // The wheelbarrow's model is its old box's size, so it is solid as before.
+  placed("yard-4-wheelbarrow", "steel", { x: 142.2, y: 0.275, z: 38 }, COURSE_MODELS.wheelbarrow.size, { x: 0, y: 5, z: 0 }, {
+    label: "Wheelbarrow",
+    model: "wheelbarrow",
+  });
   post("yard-4-watering-can", "steel", { x: 148.35, z: 37.4 }, 0.16, 0.3, { label: "Watering can", loose: "watering-can", round: true });
 
   // 4 | 3: apple trees trained flat along three wires, as orchard people
@@ -2538,6 +3750,7 @@ export function buildLongeronCrossingBlockout() {
     const end = index === 0 || index === WIRES.posts.length - 1;
     post(`yard-espalier-${index + 1}`, "timber", { x, z: WIRES.z }, 0.07, 1.65, {
       label: end ? "Wire post" : "Apple tree trained along the wires",
+      part: !end,
       round: !end,
     });
   });
@@ -2545,17 +3758,57 @@ export function buildLongeronCrossingBlockout() {
     box(`yard-espalier-tier-${tier + 1}`, "timber", [WIRES.posts[0]!, WIRES.posts.at(-1)!], [under, under + THIN], [WIRES.z - 0.06, WIRES.z + 0.06], {
       label: "Apple branches trained along a wire, high enough to drive under",
       overhead: true,
+      part: true,
     });
-    box(`yard-espalier-leaves-${tier + 1}`, "verge", [WIRES.posts[0]!, WIRES.posts.at(-1)!], [under, under + 0.24], [WIRES.z - 0.3, WIRES.z + 0.3], {
-      label: "Leaves",
+  });
+  // Each tree is the espalier's model over its trunk and its stretch of
+  // the three rails, turned 0 and 180 degrees by turns. Its wires run 4.7 to
+  // 5.3 cm above each rail, on the row's center line (the model's own, so
+  // they meet without a step where two trees turned apart meet). In the end
+  // spans the wires run on alone from the outer trees to the end posts, on
+  // the same line, and are made off round each in a band.
+  const ESPALIER = COURSE_MODELS["espalier-apple"].size;
+  const WIRE = { above: [0.047, 0.053] as Span, thick: 0.003 };
+  WIRES.posts.slice(1, -1).forEach((x, tree) => {
+    placed(`yard-espalier-tree-${tree + 1}`, "kerb", vector(x, ESPALIER.y / 2, WIRES.z), ESPALIER, vector(0, tree % 2 ? 180 : 0, 0), {
+      label: "Apple tree trained along the wires",
+      model: "espalier-apple",
       role: null,
     });
   });
-  [148, 151].forEach((x, side) => rag(`yard-espalier-rag-${side + 1}`, { x, z: WIRES.z }, 0.09, [0.2, 0.45]));
+  const spans: Array<{ name: string; post: number; from: number; to: number }> = [
+    { name: "west", post: WIRES.posts[0]!, from: WIRES.posts[0]! + 0.07, to: WIRES.posts[1]! - ESPALIER.x / 2 },
+    { name: "east", post: WIRES.posts.at(-1)!, from: WIRES.posts.at(-2)! + ESPALIER.x / 2, to: WIRES.posts.at(-1)! - 0.07 },
+  ];
+  for (const { name, post: at, from, to } of spans) {
+    WIRES.tiers.forEach((under, tier) => {
+      // The model's tiers lie at its rails' middles.
+      const y: Span = [under + THIN / 2 + WIRE.above[0], under + THIN / 2 + WIRE.above[1]];
+      box(`yard-espalier-wire-${name}-${tier + 1}`, "steel", [from, to], y, [WIRES.z - WIRE.thick / 2, WIRES.z + WIRE.thick / 2], { label: "Training wire", role: null });
+      box(`yard-espalier-wire-${name}-${tier + 1}-made-off`, "steel", [at - 0.076, at + 0.076], [y[0] - 0.003, y[1] + 0.003], [WIRES.z - 0.076, WIRES.z + 0.076], {
+        label: "Training wire, made off round its post",
+        role: null,
+      });
+    });
+  }
+  // Its rags are tied round the two trunks either side of the kids' way,
+  // between the lowest tier and the next.
+  [148, 151].forEach((x, side) => rag(`yard-espalier-rag-${side + 1}`, { x, z: WIRES.z }, 0.585));
 
   // 3, the paved yard: flagstones from the lawn to the back fence, clay
   // pots in clusters either side of a clear way, two tubs, a birdbath, a
   // bench by the back fence. The kids chalked an arrow north on the flags.
+  // The planted pots, each drawn as its plant in its pot over its post
+  // (numbered as below), turned its own way.
+  const PLANTED: Partial<Record<number, readonly [CourseModel, number, string]>> = {
+    1: ["pot-lavender", 30, "Lavender in a pot"],
+    4: ["pot-daisies", 200, "Marguerite daisies in a pot"],
+    6: ["pot-sweet-peas", 110, "Sweet peas up canes in a pot"],
+    8: ["pot-pansies", 300, "Pansies in a pot"],
+    11: ["pot-lavender", 165, "Lavender in a pot"],
+    14: ["pot-fig", 20, "A young fig tree in a pot"],
+    15: ["pot-fig", 235, "A young fig tree in a pot"],
+  };
   (
     [
       [148.2, 26.4, 0.22],
@@ -2578,53 +3831,66 @@ export function buildLongeronCrossingBlockout() {
     // The small pots stand empty, waiting for spring, and a kart shoves them
     // about; the larger ones are planted, far too heavy for a kart to move.
     const loose = radius > 0.18 ? undefined : radius < 0.155 ? "clay-pot-small" : radius < 0.175 ? "clay-pot-medium" : "clay-pot-wide";
+    const planted = PLANTED[pot + 1];
     post(`yard-3-pot-${pot + 1}`, "kerb", { x, z }, radius, radius * 2.2, {
       label: loose ? "Clay pot, empty" : "Clay pot, planted",
       loose,
+      part: planted ? true : undefined,
       round: true,
     });
+    if (planted) dressed(`yard-3-pot-${pot + 1}-planting`, planted[0], { x, z }, planted[1], planted[2]);
   });
   (
     [
       [152.6, 26.2],
       [152.6, 32.5],
     ] as const
-  ).forEach(([x, z], tub) => post(`yard-3-tub-${tub + 1}`, "timber", { x, z }, 0.4, 0.6, { label: "Planted tub", round: true }));
-  post("yard-3-birdbath", "obstacleBlock", { x: 147, z: 29.3 }, 0.1, 0.7, { label: "Birdbath", round: true });
-  box("yard-3-birdbath-bowl", "obstacleBlock", [146.62, 147.38], [0.7, 0.82], [28.92, 29.68], { label: "Birdbath" });
+  ).forEach(([x, z], tub) => {
+    // Each half an old cask of strawberries, drawn over its post.
+    post(`yard-3-tub-${tub + 1}`, "timber", { x, z }, 0.4, 0.6, { label: "Planted tub", part: true, round: true });
+    dressed(`yard-3-tub-${tub + 1}-strawberries`, "half-barrel-strawberries", { x, z }, tub ? 140 : 25, "Strawberries in half a cask");
+  });
+  // The birdbath, drawn over its stem and bowl, its lichen on its north (-z) side.
+  post("yard-3-birdbath", "obstacleBlock", { x: 147, z: 29.3 }, 0.1, 0.7, { label: "Birdbath", part: true, round: true });
+  box("yard-3-birdbath-bowl", "obstacleBlock", [146.62, 147.38], [0.7, 0.82], [28.92, 29.68], { label: "Birdbath", part: true });
+  dressed("yard-3-birdbath-stone", "birdbath-stone", { x: 147, z: 29.3 }, 0, "Stone birdbath");
   bench("yard-3-bench", 153, 28.4);
-  {
-    const tip = 30.5;
-    box("yard-3-arrow", "line", [THROUGH - 0.03, THROUGH + 0.03], [0, 0.004], [tip, tip + 1], { label: "Chalk arrow", role: null });
-    for (const [stroke, lean] of [["west", -1], ["east", 1]] as const) {
-      placed(
-        `yard-3-arrow-${stroke}`,
-        "line",
-        { x: THROUGH + lean * 0.2 * Math.sin(radians(40)), y: 0.002, z: tip + 0.2 * Math.cos(radians(40)) },
-        { x: 0.4, y: 0.004, z: 0.06 },
-        { x: 0, y: -lean * 50, z: 0 },
-        { label: "Chalk arrow", role: null },
-      );
-    }
-  }
+  chalkArrow("yard-3-arrow", { x: THROUGH, z: 31 }, 90, [["west", -1], ["east", 1]]);
 
   // 3 | 2: a clipped hedge, with a slot the kids cut through its foot on
-  // their line, 0.45 m high; the hedge over it still stands.
+  // their line, 0.45 m high; the hedge over it still stands. Its three boxes
+  // grow as one hedge, the slot's sides and roof cut flat.
   // On the play yard's side, their goal of poles.
   const SLOT = { top: 0.45, x: [148.6, 150.4] as Span, z: [BOUNDARY[2]!, BOUNDARY[2]! + HEDGE.thick] as Span };
-  box("yard-hedge-west", "verge", [ROW.back, SLOT.x[0]], [0, HEDGE.height], SLOT.z, { label: "Hedge" });
-  box("yard-hedge-east", "verge", [SLOT.x[1], ROW.yards - FENCE.thick], [0, HEDGE.height], SLOT.z, { label: "Hedge" });
-  box("yard-hedge-over-slot", "verge", SLOT.x, [SLOT.top, HEDGE.height], SLOT.z, {
-    label: "Hedge over the kids' slot, high enough to drive under",
-    overhead: true,
+  // Each box's solid an undrawn part, drawn as clipped privet over it.
+  const yardHedge = (id: string, x: Span, y: Span, label: string, extra: { overhead?: true } = {}) => {
+    box(id, "verge", x, y, SLOT.z, { label, part: true, ...extra });
+    box(`${id}-privet`, "hedge", x, y, SLOT.z, { label: "Clipped privet", role: null });
+  };
+  yardHedge("yard-hedge-west", [ROW.back, SLOT.x[0]], [0, HEDGE.height], "Hedge");
+  yardHedge("yard-hedge-east", [SLOT.x[1], ROW.yards - FENCE.thick], [0, HEDGE.height], "Hedge");
+  yardHedge("yard-hedge-over-slot", SLOT.x, [SLOT.top, HEDGE.height], "Hedge over the kids' slot, high enough to drive under", { overhead: true });
+  // Its rags are tied round a stake pushed into each end of the slot, just
+  // above it, in the hedge's face toward the kids' approach.
+  SLOT.x.forEach((x, side) => {
+    const stake = { x: x + (side ? 0.05 : -0.05), z: SLOT.z[1] - 0.05 };
+    box(`yard-hedge-stake-${side + 1}`, "timber", [stake.x - 0.015, stake.x + 0.015], [0, HEDGE.height], [stake.z - 0.015, stake.z + 0.015], {
+      label: "A stake pushed into the hedge",
+      role: null,
+    });
+    rag(`yard-hedge-rag-${side + 1}`, stake, 0.5);
   });
-  SLOT.x.forEach((x, side) => rag(`yard-hedge-rag-${side + 1}`, { x, z: SLOT.z[1] }, 0.05, [0.5, 0.95]));
   const GOAL = { bar: 1.2, x: [148.3, 150.7] as Span, z: BOUNDARY[2]! - 0.2 };
-  GOAL.x.forEach((x, side) => post(`yard-2-goal-post-${side + 1}`, "line", { x, z: GOAL.z }, THIN / 2, GOAL.bar + THIN, { label: "The kids' goal: a pole" }));
-  box("yard-2-goal-bar", "line", [GOAL.x[0] - THIN / 2, GOAL.x[1] + THIN / 2], [GOAL.bar, GOAL.bar + THIN], [GOAL.z - THIN / 2, GOAL.z + THIN / 2], {
+  // Three peeled poles lashed together, drawn over their solids.
+  GOAL.x.forEach((x, side) =>
+    post(`yard-2-goal-post-${side + 1}`, "timber", { x, z: GOAL.z }, THIN / 2, GOAL.bar + THIN, { label: "The kids' goal: a pole", part: true }),
+  );
+  box("yard-2-goal-bar", "timber", [GOAL.x[0] - THIN / 2, GOAL.x[1] + THIN / 2], [GOAL.bar, GOAL.bar + THIN], [GOAL.z - THIN / 2, GOAL.z + THIN / 2], {
     label: "The kids' goal: its crossbar",
     overhead: true,
+    part: true,
   });
+  dressed("yard-2-goal", "pole-goal", { x: (GOAL.x[0] + GOAL.x[1]) / 2, z: GOAL.z }, 0, "The kids' goal of poles");
 
   // 2, the play yard: lawn, a sandbox, a playhouse, stump stools, a toy
   // wagon and a ball.
@@ -2635,18 +3901,41 @@ export function buildLongeronCrossingBlockout() {
       ["west", [142.9, 143], [22.3, 24.3]],
       ["east", [145, 145.1], [22.3, 24.3]],
     ] as const
-  ).forEach(([side, x, z]) => box(`yard-2-sandbox-${side}`, "timber", x, [0, 0.2], z, { label: "Sandbox" }));
-  box("yard-2-playhouse", "timber", [151.6, 153.3], [0, 1.5], [17.8, 19.8], { label: "Playhouse" });
-  roof("yard-2-playhouse", [151.6, 153.3], [17.8, 19.8], 1.5, 35);
+  ).forEach(([side, x, z]) => box(`yard-2-sandbox-${side}`, "timber", x, [0, 0.2], z, { label: "Sandbox", part: true }));
+  // The sandbox, the playhouse (its door to the lawn, west), and the
+  // stump stools, each drawn over its solids.
+  dressed("yard-2-sandbox", "sandbox", { x: 144, z: 23.3 }, 0, "Sandbox");
+  // The toys on its sand, solid as a kart meets them: the castle's three
+  // towers, each a round post as wide as its foot, and the zinc pail lying
+  // on its side, a box about it, turned as it lies. The spade lies flat on
+  // the sand, 3 cm high, and a kart rolls over it.
+  (
+    [
+      [143.888, 23.253, 0.143, 0.233],
+      [144.041, 23.073, 0.117, 0.173],
+      [144.115, 23.308, 0.112, 0.151],
+    ] as const
+  ).forEach(([x, z, radius, height], tower) =>
+    post(`yard-2-sand-castle-${tower + 1}`, "sand", { x, z }, radius, height, { label: "Sand castle", part: true, round: true }),
+  );
+  placed("yard-2-sand-pail", "steel", { x: 144.036, y: 0.11, z: 23.699 }, { x: 0.24, y: 0.22, z: 0.22 }, { x: 0, y: -17.7, z: 0 }, {
+    label: "Zinc pail",
+    part: true,
+  });
+  box("yard-2-playhouse", "timber", [151.6, 153.3], [0, 1.5], [17.8, 19.8], { label: "Playhouse", part: true });
+  dressed("yard-2-playhouse-model", "playhouse", { x: 152.45, z: 18.8 }, 0, "Playhouse");
   (
     [
       [151.6, 22.9],
       [152.2, 23.6],
       [151.5, 24.2],
     ] as const
-  ).forEach(([x, z], stool) => post(`yard-2-stool-${stool + 1}`, "timber", { x, z }, 0.2, 0.35, { label: "Stump stool", round: true }));
+  ).forEach(([x, z], stool) => {
+    post(`yard-2-stool-${stool + 1}`, "timber", { x, z }, 0.2, 0.35, { label: "Stump stool", part: true, round: true });
+    dressed(`yard-2-stool-${stool + 1}-stump`, "stump-seat", { x, z }, [0, 130, 250][stool]!, "Stump stool");
+  });
   placed("yard-2-toy-wagon", "steel", { x: 146.6, y: 0.15, z: 19.6 }, { x: 0.7, y: 0.3, z: 0.4 }, { x: 0, y: -25, z: 0 }, {
-    label: "Toy wagon, its wheels off",
+    label: "Toy wagon",
     loose: "toy-wagon",
   });
   // A soccer ball, 22 cm across, resting on the lawn.
@@ -2661,33 +3950,46 @@ export function buildLongeronCrossingBlockout() {
     transform: { position: vector(147.2, 0.11, 21), rotation: ZERO },
     visual: { material: "line", scale: vector(0.22, 0.22, 0.22), shape: "sphere" },
   });
+  // Yard 5's mattress, stood on its long edge across the bend with a
+  // cushion each side, hit on its tufted west face: loose, so a kart that
+  // comes in hard knocks it over. It is its own model's box, upright where
+  // it always stood. It is laid out here, after every other loose thing in
+  // the yards, rather than with its yard: a room's pages name loose things
+  // by their order, so each earlier thing keeps its place.
+  box("yard-5-mattress", "kerb", [151.55, 151.85], [0, 0.9], [LINE_Z - 0.95, LINE_Z + 0.95], {
+    label: "An old mattress stood on edge (the kids' crash pad)",
+    loose: "mattress",
+  });
 
   // 2 | 1: a white picket fence, whole. The kids' ramp goes over it: planks
   // on a ladder up from the play yard, propped on stumps and crates, a
   // little higher than the fence, and two old doors laid end to end down
   // into the end yard. Slow karts roll down the doors; fast ones fly them.
   const PICKET = 0.9;
-  box("yard-picket-fence", "line", [ROW.back, ROW.yards - FENCE.thick], [0, PICKET], [BOUNDARY[1]! - 0.05, BOUNDARY[1]! + 0.05], {
+  box("yard-picket-fence", "timber", [ROW.back, ROW.yards - FENCE.thick], [0, PICKET], [BOUNDARY[1]! - 0.05, BOUNDARY[1]! + 0.05], {
     label: "White picket fence",
+    part: true,
   });
+  // Drawn as six runs of pickets end to end, each with its post at its west
+  // end, the pickets' faces toward the play yard.
+  const PICKET_RUN = COURSE_MODELS["picket-run"].size;
+  for (let run = 0; run < 6; run += 1) {
+    dressed(`yard-picket-run-${run + 1}`, "picket-run", { x: ROW.back + (run + 0.5) * PICKET_RUN.x, z: BOUNDARY[1]! }, 0, "White picket fence");
+  }
   const KIDS_RAMP = { flare: 1, foot: 23.2, lip: BOUNDARY[1]! + 0.12, top: 1 };
   const kidsRampRun = KIDS_RAMP.foot - KIDS_RAMP.lip;
   const kidsRampPitch = Math.atan2(KIDS_RAMP.top, kidsRampRun);
   const kidsRampAt = (z: number) => (KIDS_RAMP.top * (KIDS_RAMP.foot - z)) / kidsRampRun;
   const kidsRampUnder = (z: number) => kidsRampAt(z) - THIN / Math.cos(kidsRampPitch) - 0.01;
   const flareEnd = KIDS_RAMP.foot - KIDS_RAMP.flare;
+  // The ramp and its props are drawn by its model (below), over its solids.
   slope("yard-ramp-foot", "timber", "z", { at: KIDS_RAMP.foot, y: 0 }, { at: flareEnd, y: kidsRampAt(flareEnd) }, [THROUGH - 1.1, THROUGH + 1.1], {
     label: "Planks splayed at the foot of the kids' ramp",
+    part: true,
   });
   slope("yard-ramp-planks", "timber", "z", { at: flareEnd, y: kidsRampAt(flareEnd) }, { at: KIDS_RAMP.lip, y: KIDS_RAMP.top }, [THROUGH - 0.8, THROUGH + 0.8], {
     label: "Planks laid on a ladder (the kids' ramp over the fence)",
-  });
-  [-0.6, 0.6].forEach((dx, side) => {
-    const drop = THIN / Math.cos(kidsRampPitch) + 0.005;
-    slope(`yard-ramp-ladder-${side + 1}`, "timber", "z", { at: flareEnd, y: kidsRampAt(flareEnd) - drop }, { at: KIDS_RAMP.lip, y: KIDS_RAMP.top - drop }, [THROUGH + dx - 0.05, THROUGH + dx + 0.05], {
-      label: "The ladder under the planks",
-      role: null,
-    });
+    part: true,
   });
   (
     [
@@ -2697,48 +3999,72 @@ export function buildLongeronCrossingBlockout() {
     ] as const
   ).forEach(([name, along, length, half, label]) => {
     const south = KIDS_RAMP.foot - along * kidsRampRun;
-    box(`yard-ramp-${name}`, "timber", [THROUGH - half, THROUGH + half], [0, kidsRampUnder(south)], [south - length, south], { label });
+    box(`yard-ramp-${name}`, "timber", [THROUGH - half, THROUGH + half], [0, kidsRampUnder(south)], [south - length, south], { label, part: true });
   });
-  [-1.1, 1.1].forEach((dx, side) => rag(`yard-ramp-rag-${side + 1}`, { x: THROUGH + dx, z: KIDS_RAMP.foot }, 0.04, [0, 0.45]));
+  // Its rags are tied round the picket fence's posts either side of the
+  // crest. The fence is six copies of its 2.4 m run from the houses' back
+  // line, each with a post 0.10 m square at its west end: the posts either
+  // side of the crest are the fifth and sixth copies'.
+  [4, 5].forEach((copy, side) => rag(`yard-ramp-rag-${side + 1}`, { x: ROW.back + copy * 2.4 + 0.05, z: BOUNDARY[1]! }, 0.3));
   const DOORS_DOWN = { foot: 13.6, from: BOUNDARY[1]! - 0.13, top: KIDS_RAMP.top };
   box("yard-ramp-crest", "timber", [THROUGH - 0.8, THROUGH + 0.8], [KIDS_RAMP.top - THIN, KIDS_RAMP.top], [DOORS_DOWN.from, KIDS_RAMP.lip], {
     label: "The last plank, laid level across the top of the fence",
+    part: true,
     role: "drivable-surface",
   });
+  dressed("yard-kids-ramp", "kids-ramp", { x: THROUGH, z: (DOORS_DOWN.from + KIDS_RAMP.foot) / 2 }, 0, "The kids' ramp over the picket fence");
   const doorsAt = (z: number) => (DOORS_DOWN.top * (z - DOORS_DOWN.foot)) / (DOORS_DOWN.from - DOORS_DOWN.foot);
   const doorsUnder = (z: number) =>
     doorsAt(z) - THIN / Math.cos(Math.atan2(DOORS_DOWN.top, DOORS_DOWN.from - DOORS_DOWN.foot)) - 0.01;
   const doorsMid = (DOORS_DOWN.from + DOORS_DOWN.foot) / 2;
   slope("yard-doors-down-1", "steel", "z", { at: DOORS_DOWN.from, y: DOORS_DOWN.top }, { at: doorsMid, y: doorsAt(doorsMid) }, [THROUGH - 0.8, THROUGH + 0.8], {
     label: "An old door, the top half of the way down",
+    part: true,
   });
   slope("yard-doors-down-2", "steel", "z", { at: doorsMid, y: doorsAt(doorsMid) }, { at: DOORS_DOWN.foot, y: 0 }, [THROUGH - 0.8, THROUGH + 0.8], {
     label: "An old door, the bottom half of the way down",
+    part: true,
   });
   box("yard-doors-crates", "timber", [THROUGH - 0.6, THROUGH + 0.6], [0, doorsUnder(DOORS_DOWN.from - 0.45)], [DOORS_DOWN.from - 0.45, DOORS_DOWN.from - 0.05], {
     label: "Apple crates propping the doors",
+    part: true,
   });
+  // Four old house doors on two rails, drawn over their solids.
+  dressed("yard-doors-down", "doors-down", { x: THROUGH, z: (DOORS_DOWN.from + DOORS_DOWN.foot) / 2 }, 0, "Old doors laid down into the end yard");
 
   // 1, the end yard: open lawn where the karts land; west of their line a
   // brick path from the patio under a rose pergola to a brick apron inside
   // the yard's double gate, a bench, a water butt, flower borders.
+  // The pergola and its climbing roses are drawn by its model over its
+  // posts; the water butt by its own over its post.
   [143, 145, 147].forEach((x, bay) => {
-    [10.3, 11.7].forEach((z, side) => post(`yard-1-pergola-post-${bay * 2 + side + 1}`, "timber", { x, z }, 0.07, 2.2, { label: "Pergola post" }));
-    box(`yard-1-pergola-beam-${bay + 1}`, "timber", [x - 0.05, x + 0.05], [2.2, 2.3], [10.1, 11.9], { label: "Pergola beam", role: null });
+    [10.3, 11.7].forEach((z, side) => post(`yard-1-pergola-post-${bay * 2 + side + 1}`, "timber", { x, z }, 0.07, 2.2, { label: "Pergola post", part: true }));
   });
-  [10.3, 11.7].forEach((z, side) => {
-    box(`yard-1-pergola-rail-${side + 1}`, "timber", [142.7, 147.3], [2.3, 2.4], [z - 0.05, z + 0.05], { label: "Pergola beam", role: null });
-  });
-  box("yard-1-roses", "verge", [142.8, 147.2], [2.4, 2.6], [10.2, 11.8], { label: "Climbing roses", role: null });
+  dressed("yard-1-pergola", "rose-pergola", { x: 145, z: 11 }, 0, "Rose pergola");
   bench("yard-1-bench", 15.575, 143.1, "x");
-  post("yard-1-water-butt", "steel", { x: 139.6, z: 9.8 }, 0.35, 0.9, { label: "Water butt", round: true });
+  post("yard-1-water-butt", "steel", { x: 139.6, z: 9.8 }, 0.35, 0.9, { label: "Water butt", part: true, round: true });
+  dressed("yard-1-water-butt-model", "water-butt", { x: 139.6, z: 9.8 }, 0, "Water butt");
+  // A flower border along the north fence, its back (the model's -z) 2 cm
+  // off the fence's face, solid as the green's are.
+  const END_BORDER = COURSE_MODELS["flower-border-a"].size;
+  placed("yard-1-border", "kerb", vector(144.8, END_BORDER.y / 2, ROW.north + FENCE.thick / 2 + 0.02 + END_BORDER.z / 2), END_BORDER, ZERO, {
+    label: "Flower border",
+    model: "flower-border-a",
+  });
+  // The bed along the back fence, to the back gate, sown with daisies.
+  const END_DAISIES = COURSE_MODELS["daisy-drift"].size;
+  placed("yard-1-daisies", "kerb", vector(152.3, END_DAISIES.y / 2, 12.1), END_DAISIES, ZERO, {
+    label: "Daisies in the border",
+    model: "daisy-drift",
+    role: null,
+  });
   // The end yard's own double gate onto the street, both leaves stood open
   // outward, clear of the turn.
   const GATE: Span = [148, 151];
-  box("yard-fence-north-west", "timber", [ROW.back, GATE[0]], [0, FENCE.height], [ROW.north - FENCE.thick / 2, ROW.north + FENCE.thick / 2], {
+  box("yard-fence-north-west", "fence", [ROW.back, GATE[0]], [0, FENCE.height], [ROW.north - FENCE.thick / 2, ROW.north + FENCE.thick / 2], {
     label: "Board fence",
   });
-  box("yard-fence-north-east", "timber", [GATE[1], ROW.yards], [0, FENCE.height], [ROW.north - FENCE.thick / 2, ROW.north + FENCE.thick / 2], {
+  box("yard-fence-north-east", "fence", [GATE[1], ROW.yards], [0, FENCE.height], [ROW.north - FENCE.thick / 2, ROW.north + FENCE.thick / 2], {
     label: "Board fence",
   });
   const swing = Math.atan2(0.25, 1.45);
@@ -2746,14 +4072,101 @@ export function buildLongeronCrossingBlockout() {
     const side = leaf === 0 ? -1 : 1;
     placed(
       `yard-1-gate-leaf-${leaf + 1}`,
-      "timber",
+      "fence",
       { x: hinge + side * 0.125, y: FENCE.height / 2, z: ROW.north - 0.725 },
       { x: THIN, y: FENCE.height, z: Math.hypot(0.25, 1.45) },
       { x: 0, y: -side * degrees(swing), z: 0 },
       { label: "The end yard's gate, stood open" },
     );
-    rag(`yard-1-gate-rag-${leaf + 1}`, { x: hinge - side * 0.05, z: ROW.north }, 0.07, [1.2, 1.5]);
+    // A rag round each gatepost, below the capping.
+    rag(`yard-1-gate-rag-${leaf + 1}`, { x: hinge + side * 0.05, z: ROW.north }, 1.16);
   });
+
+  // The board fences' posts and capping rail. A post at each end and
+  // corner, where each yard's own fence meets the back fence, and either
+  // side of each gate, and between them a post every 2.5 m or less; along
+  // the top, between gates, a capping rail the posts stand 4 cm proud of.
+  // The posts run through the fence's thickness, under a centimeter proud
+  // of its faces, and the capping overhangs the boards only above 1.6 m, so
+  // a kart meets the boards as it met the fence's box. They draw in the
+  // fence's finish, with nothing solid of their own.
+  const FENCE_POST = { proud: 0.008, width: 0.1 };
+  const CAPPING = { depth: 0.04, overhang: 0.02 };
+  const FENCE_POST_TOP = FENCE.height + CAPPING.depth + 0.04;
+  const FENCE_BAY = 2.5;
+  /** A back gate's posts: their middles, its leaf hung 1 cm clear of each. */
+  const gatePosts = (middle: number): Span => {
+    const reach = BACK_GATE.x / 2 + 0.01 + FENCE_POST.width / 2;
+    return [middle - reach, middle + reach];
+  };
+  const endPost = FENCE_POST.width / 2;
+  const fenceCorner = ROW.yards - FENCE.thick / 2;
+  type FenceLine = {
+    name: string;
+    along: "x" | "z";
+    /** The fence's middle, across it. */
+    across: number;
+    /** Each capping rail's ends. */
+    capping: Span[];
+    /** The posts that stand where they must; the rest share each bay between them. */
+    fixed: number[];
+    /** Each gate's posts, with no post or capping between them. */
+    gates: Span[];
+  };
+  const backGates = BOUNDARY.slice(0, ROW.houses).map((_, yard) => gatePosts(backGateAt(yard)));
+  const gateInner = (gate: Span): Span => [gate[0] + endPost, gate[1] - endPost];
+  const capOverhang = FENCE.thick / 2 + CAPPING.overhang;
+  const FENCE_LINES: FenceLine[] = [
+    {
+      name: "back",
+      along: "z",
+      across: fenceCorner,
+      // Between the gates, stopping short of the end fences' own capping.
+      capping: [ROW.north + capOverhang, ...backGates.flatMap(gateInner), ROW.south - capOverhang].reduce<Span[]>(
+        (runs, end, index, ends) => (index % 2 === 0 ? [...runs, [end, ends[index + 1]!]] : runs),
+        [],
+      ),
+      fixed: [ROW.north, ...BOUNDARY.slice(1, ROW.houses), ...backGates.flat(), ROW.south],
+      gates: backGates,
+    },
+    { name: "south", along: "x", across: ROW.south, capping: [[ROW.back, ROW.yards]], fixed: [ROW.back + endPost, fenceCorner], gates: [] },
+    { name: "north-west", along: "x", across: ROW.north, capping: [[ROW.back, GATE[0]]], fixed: [ROW.back + endPost, GATE[0] - endPost], gates: [] },
+    { name: "north-east", along: "x", across: ROW.north, capping: [[GATE[1], ROW.yards]], fixed: [GATE[1] + endPost, fenceCorner], gates: [] },
+  ];
+  const fencePosts = new Set<string>();
+  for (const { name, along, across, capping, fixed, gates } of FENCE_LINES) {
+    const sorted = [...fixed].sort((a, b) => a - b);
+    const posts = sorted.flatMap((from, index) => {
+      const to = sorted[index + 1];
+      if (to === undefined || gates.some(([a, b]) => a === from && b === to)) return [from];
+      const bays = Math.ceil((to - from) / FENCE_BAY - 1e-9);
+      return Array.from({ length: bays }, (_, bay) => from + ((to - from) * bay) / bays);
+    });
+    const thick: Span = [across - FENCE.thick / 2 - FENCE_POST.proud, across + FENCE.thick / 2 + FENCE_POST.proud];
+    let count = 0;
+    for (const at of posts) {
+      const point = along === "z" ? { x: across, z: at } : { x: at, z: across };
+      const key = `${round(point.x)},${round(point.z)}`;
+      // A corner's post is the back fence's, as thick both ways.
+      if (fencePosts.has(key)) continue;
+      fencePosts.add(key);
+      const isCorner = round(point.x) === round(fenceCorner) && (round(point.z) === ROW.north || round(point.z) === ROW.south);
+      const half = isCorner ? FENCE.thick / 2 + FENCE_POST.proud : FENCE_POST.width / 2;
+      const run: Span = [at - half, at + half];
+      count += 1;
+      box(`yard-fence-${name}-post-${count}`, "fence", along === "z" ? thick : run, [0, FENCE_POST_TOP], along === "z" ? run : thick, {
+        label: "Fence post",
+        role: null,
+      });
+    }
+    capping.forEach((ends, index) => {
+      const width: Span = [across - capOverhang, across + capOverhang];
+      box(`yard-fence-${name}-capping-${index + 1}`, "fence", along === "z" ? width : ends, [FENCE.height, FENCE.height + CAPPING.depth], along === "z" ? ends : width, {
+        label: "Fence's capping rail",
+        role: null,
+      });
+    });
+  }
 
   // ------------------------------------------------------------- the streets
   // Market Lane carries on east to the back street behind the yards, with

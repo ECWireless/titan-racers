@@ -1,9 +1,14 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { expect, test } from "@playwright/test";
 
 import {
   COURSE_CLEARING_FENCE,
   COURSE_CLEARING_GROUND,
   COURSE_CLEARING_VERGE,
+  COURSE_VILLAGE_GRASS_SINK,
   getClearingFloor,
   getClearingFootprint,
   getClearingGround,
@@ -13,13 +18,14 @@ import {
 import {
   FALLS_VIEW_PARK_DOCUMENT,
   LONGERON_CROSSING_DOCUMENT,
+  parseCourseDocument,
   ROUGH_COURSE_DOCUMENT,
 } from "../src/game/course/course-document";
 import { CLEARING_RADIUS } from "../src/game/enclosure/habitat-land";
 import { getEnclosureFrame, type Vector3 } from "../src/game/enclosure/island-three";
 
 const enclosure = FALLS_VIEW_PARK_DOCUMENT.enclosure;
-const ground = getCourseClearingGround(enclosure)!;
+const ground = getCourseClearingGround(enclosure, FALLS_VIEW_PARK_DOCUMENT.objects)!;
 const frame = getEnclosureFrame(enclosure);
 const { radius } = frame.definition;
 const { axial, azimuth } = enclosure.placement;
@@ -51,7 +57,7 @@ const SAGITTA = COURSE_CLEARING_GROUND.stripWidth ** 2 / (8 * radius);
 const tops = ground.pieces.map((piece) => along(piece.center, piece.up, piece.halfExtents.y));
 
 test("leaves courses without a clearing as they were", () => {
-  expect(getCourseClearingGround(ROUGH_COURSE_DOCUMENT.enclosure)).toBeNull();
+  expect(getCourseClearingGround(ROUGH_COURSE_DOCUMENT.enclosure, ROUGH_COURSE_DOCUMENT.objects)).toBeNull();
   expect(getCourseClearingFence(ROUGH_COURSE_DOCUMENT.enclosure)).toBeNull();
 });
 
@@ -159,7 +165,203 @@ test("closes the clearing with a fence standing on the floor", () => {
   }
 });
 
-test("grades a village's verge from the course's level to the floor", () => {
+test("leaves Falls View Park's clearing exactly as it was", () => {
+  // Pinned from before a village's grass came in over its footprint.
+  const sha = (data: ArrayBufferView) =>
+    createHash("sha256").update(Buffer.from(data.buffer, data.byteOffset, data.byteLength)).digest("hex").slice(0, 16);
+  const pieces = ground.pieces.flatMap((piece) =>
+    [piece.center, piece.forward, piece.halfExtents, piece.right, piece.up].flatMap(({ x, y, z }) => [x, y, z]),
+  );
+  expect(ground.pieces).toHaveLength(678);
+  expect(ground.pieces.some((piece) => piece.inFootprint)).toBe(false);
+  expect(sha(new Float64Array(ground.positions))).toBe("918e09c5f499f0d5");
+  expect(sha(new Uint32Array(ground.indices))).toBe("b7892812d3948ac4");
+  expect(sha(new Float64Array(ground.normals))).toBe("957fd863af782cf9");
+  expect(sha(new Float64Array(ground.uvs))).toBe("3d9f21c010e199b7");
+  expect(sha(new Float64Array(pieces))).toBe("57ca2bacfab50b7f");
+});
+
+type CourseObject = (typeof LONGERON_CROSSING_DOCUMENT.objects)[number];
+
+/**
+ * The tops of a course's drivable colliders over (x, z): what a kart stands
+ * on there (boxes turned only about up, by their colliders, not visuals).
+ */
+function drivableAt(objects: readonly CourseObject[], x: number, z: number) {
+  const tops: number[] = [];
+  for (const object of objects) {
+    const collision = object.collision;
+    if (collision?.role !== "drivable-surface" || collision.shape !== "box") continue;
+    const { position, rotation } = object.transform;
+    if (rotation.x !== 0 || rotation.z !== 0) continue;
+    if (Object.values(collision.offset.rotation).some((angle) => angle !== 0)) continue;
+    const turn = (rotation.y * Math.PI) / 180;
+    const { x: ox, y: oy, z: oz } = collision.offset.position;
+    const dx = x - (position.x + ox * Math.cos(turn) + oz * Math.sin(turn));
+    const dz = z - (position.z - ox * Math.sin(turn) + oz * Math.cos(turn));
+    const lx = dx * Math.cos(turn) - dz * Math.sin(turn);
+    const lz = dx * Math.sin(turn) + dz * Math.cos(turn);
+    if (Math.abs(lx) <= collision.halfExtents.x + 1e-6 && Math.abs(lz) <= collision.halfExtents.z + 1e-6) {
+      tops.push(position.y + oy + collision.halfExtents.y);
+    }
+  }
+  return tops;
+}
+
+/** A village's grass slabs inside its footprint, as plan rectangles (course coordinates). */
+function villageGrass(ground: NonNullable<ReturnType<typeof getCourseClearingGround>>) {
+  return ground.pieces
+    .filter((piece) => piece.inFootprint)
+    .map((piece) => ({
+      x: [piece.center.x - piece.halfExtents.x, piece.center.x + piece.halfExtents.x] as const,
+      z: [piece.center.z - piece.halfExtents.z, piece.center.z + piece.halfExtents.z] as const,
+    }));
+}
+const onAny = (rects: ReturnType<typeof villageGrass>, x: number, z: number, margin = 0) =>
+  rects.some((rect) => x >= rect.x[0] - margin && x <= rect.x[1] + margin && z >= rect.z[0] - margin && z <= rect.z[1] + margin);
+
+/** Longeron Crossing turned to another heading square to the axis, its course as it is. */
+const turned = (heading: number) => ({
+  ...LONGERON_CROSSING_DOCUMENT,
+  enclosure: { ...LONGERON_CROSSING_DOCUMENT.enclosure, placement: { ...LONGERON_CROSSING_DOCUMENT.enclosure.placement, heading } },
+});
+
+for (const heading of [-90, 0, 90, 180]) {
+  test(`lays a village's grass over its footprint just below its paving, wherever the course leaves the ground open (heading ${heading})`, () => {
+    const village = turned(heading);
+    const graded = getCourseClearingGround(village.enclosure, village.objects)!;
+    const { max, min } = village.enclosure.clearing!.footprint;
+    const tolerance = 1e-6;
+    const inside = graded.pieces.filter((piece) => piece.inFootprint);
+    expect(inside.length).toBeGreaterThan(0);
+    for (const piece of inside) {
+      // Level and square to the axes, its top just below the paving.
+      expect(piece.up).toEqual({ x: 0, y: 1, z: 0 });
+      expect(piece.right).toEqual({ x: 1, y: 0, z: 0 });
+      expect(piece.center.y + piece.halfExtents.y).toBeCloseTo(-COURSE_VILLAGE_GRASS_SINK, 9);
+      expect(2 * Math.max(piece.halfExtents.x, piece.halfExtents.z)).toBeLessThanOrEqual(COURSE_CLEARING_GROUND.pieceLength + tolerance);
+    }
+    const rects = villageGrass(graded);
+    // Inside the footprint, and never over ground sunk below it (the
+    // playground's sandpit).
+    for (const rect of rects) {
+      expect(rect.x[0]).toBeGreaterThanOrEqual(min.x - 1e-3);
+      expect(rect.x[1]).toBeLessThanOrEqual(max.x + 1e-3);
+      expect(rect.z[0]).toBeGreaterThanOrEqual(min.z - 1e-3);
+      expect(rect.z[1]).toBeLessThanOrEqual(max.z + 1e-3);
+      for (const x of [rect.x[0] + 0.01, (rect.x[0] + rect.x[1]) / 2, rect.x[1] - 0.01]) {
+        for (const z of [rect.z[0] + 0.01, (rect.z[0] + rect.z[1]) / 2, rect.z[1] - 0.01]) {
+          const below = drivableAt(village.objects, x, z).filter((top) => top < -COURSE_VILLAGE_GRASS_SINK - 1e-4 && top > -0.5);
+          expect(below, `under the grass at ${x}, ${z}`).toEqual([]);
+        }
+      }
+    }
+    // Every metre of the footprint is carried, by the course's own ground or
+    // by the grass: no hole to see through or fall into.
+    let grass = 0;
+    for (let x = min.x + 0.5; x < max.x; x += 1) {
+      for (let z = min.z + 0.5; z < max.z; z += 1) {
+        const onGrass = onAny(rects, x, z);
+        const onGround = drivableAt(village.objects, x, z).some((top) => top > -0.5 && top <= 0.01);
+        expect(onGrass || onGround, `carried at ${x}, ${z}`).toBe(true);
+        if (onGrass && !onGround) grass++;
+      }
+    }
+    expect(grass).toBeGreaterThan(5_000);
+    // Its mesh lies on the slabs' tops, each triangle over a slab.
+    const inPlan = (x: number, z: number) => x > min.x + tolerance && x < max.x - tolerance && z > min.z + tolerance && z < max.z - tolerance;
+    for (let i = 0; i < graded.positions.length; i += 3) {
+      const [x, y, z] = [graded.positions[i]!, graded.positions[i + 1]!, graded.positions[i + 2]!];
+      if (inPlan(x, z)) expect(y).toBeCloseTo(-COURSE_VILLAGE_GRASS_SINK, 9);
+    }
+    for (let t = 0; t < graded.indices.length; t += 3) {
+      const corners = [0, 1, 2].map((k) => graded.indices[t + k]! * 3);
+      const x = corners.reduce((sum, v) => sum + graded.positions[v]!, 0) / 3;
+      const z = corners.reduce((sum, v) => sum + graded.positions[v + 2]!, 0) / 3;
+      if (!corners.every((v) => inPlan(graded.positions[v]!, graded.positions[v + 2]!) || Math.abs(graded.positions[v + 1]! + COURSE_VILLAGE_GRASS_SINK) < 1e-9)) continue;
+      if (!inPlan(x, z)) continue;
+      expect(onAny(rects, x, z, 1e-6), `slab under the grass at ${x}, ${z}`).toBe(true);
+    }
+  });
+}
+
+test("keeps a course's clearing ground warm across separately parsed copies of it", () => {
+  for (const file of ["falls-view-park.v16.json", "longeron-crossing.v16.json"]) {
+    const read = () => parseCourseDocument(JSON.parse(readFileSync(path.join("src/game/course", file), "utf8")));
+    const [one, two] = [read(), read()];
+    expect(one.objects).not.toBe(two.objects);
+    const first = getCourseClearingGround(one.enclosure, one.objects);
+    expect(getCourseClearingGround(two.enclosure, two.objects), file).toBe(first);
+    // The bundled document finds it too, as the home screen's warm-up does.
+    const bundled = file.startsWith("falls") ? FALLS_VIEW_PARK_DOCUMENT : LONGERON_CROSSING_DOCUMENT;
+    expect(getCourseClearingGround(bundled.enclosure, bundled.objects), file).toBe(first);
+  }
+});
+
+test("lays a village's grass by the colliders a kart stands on, cut clear of ground sunk below it", () => {
+  const village = LONGERON_CROSSING_DOCUMENT;
+  const base = village.objects.find(({ id }) => id === "playground-sandpit")!;
+  // A drivable box at (x, z), turned `yaw`, its collider `w` by `d` with its top at `top`, drawn `visual` across.
+  const box = (id: string, x: number, z: number, w: number, d: number, top: number, yaw = 0, visual = w): CourseObject => ({
+    ...base,
+    id,
+    collision: { ...base.collision!, halfExtents: { x: w / 2, y: 0.05, z: d / 2 } } as CourseObject["collision"],
+    transform: { position: { x, y: top - 0.05, z }, rotation: { x: 0, y: yaw, z: 0 } },
+    visual: { ...base.visual, scale: { x: visual, y: 0.1, z: visual } } as CourseObject["visual"],
+  });
+  const objects = [
+    // Level ground over part of a cell: the rest of it is still grassed.
+    box("partial", 10.3, 10.3, 1.4, 1.4, 0),
+    // A 2 m collider drawn 12 m across: grass all round the collider.
+    box("small-collider", 60, 40, 2, 2, 0, 0, 12),
+    // A small sunk patch: grass right up to its edges.
+    box("sunk-square", 100.5, 30.5, 1, 1, -0.2),
+    // A sunk box turned 30°: no grass inside its outline, grass just outside it.
+    box("sunk-turned", 140, 50, 3, 2, -0.2, 30),
+  ];
+  const ground = getCourseClearingGround(village.enclosure, objects)!;
+  const rects = villageGrass(ground);
+  const carried = (x: number, z: number) => onAny(rects, x, z) || drivableAt(objects, x, z).some((top) => top > -0.5);
+  const grassOver = (x: number, z: number) => onAny(rects, x, z, -1e-6);
+  // Partly covered: carried everywhere around it, by grass beside it.
+  for (const [x, z] of [[9.4, 9.4], [11.2, 11.2], [10.3, 12], [12, 10.3]] as const) expect(grassOver(x, z), `partial ${x}, ${z}`).toBe(true);
+  // A small collider: grass from just outside it, under the rest of its visual.
+  for (const [x, z] of [[61.05, 40], [60, 38.95], [65, 45], [55, 35]] as const) expect(grassOver(x, z), `small collider ${x}, ${z}`).toBe(true);
+  // The square sunk patch: none over it, grass 2 cm from its edges.
+  for (const [x, z] of [[100.5, 30.5], [100.05, 30.05], [100.95, 30.95]] as const) expect(grassOver(x, z), `sunk square ${x}, ${z}`).toBe(false);
+  for (const [x, z] of [[99.98, 30.5], [101.02, 30.5], [100.5, 29.98], [100.5, 31.02]] as const) expect(grassOver(x, z), `beside sunk square ${x}, ${z}`).toBe(true);
+  // The turned sunk box: none inside its outline, grass from within 0.2 m outside it.
+  const cos = Math.cos((30 * Math.PI) / 180);
+  const sin = Math.sin((30 * Math.PI) / 180);
+  const at = (lx: number, lz: number) => [140 + lx * cos + lz * sin, 50 - lx * sin + lz * cos] as const;
+  for (let lx = -1.45; lx <= 1.45; lx += 0.29) {
+    for (let lz = -0.95; lz <= 0.95; lz += 0.19) {
+      const [x, z] = at(lx, lz);
+      expect(grassOver(x, z), `inside turned ${lx}, ${lz}`).toBe(false);
+    }
+  }
+  for (let t = -1; t <= 1; t += 0.1) {
+    for (const [lx, lz] of [[t * 1.5, 1.2], [t * 1.5, -1.2], [1.7, t], [-1.7, t]] as const) {
+      const [x, z] = at(lx, lz);
+      expect(grassOver(x, z), `beside turned ${lx}, ${lz}`).toBe(true);
+    }
+  }
+  // Everywhere else in the footprint, carried (but for the band, within
+  // 0.2 m of the turned outline, where its grass stops short of it).
+  const nearTurned = (x: number, z: number) => {
+    const dx = x - 140;
+    const dz = z - 50;
+    return Math.abs(dx * cos - dz * sin) < 1.7 && Math.abs(dx * sin + dz * cos) < 1.2;
+  };
+  const { max, min } = village.enclosure.clearing!.footprint;
+  for (let x = min.x + 0.5; x < max.x; x += 2) {
+    for (let z = min.z + 0.5; z < max.z; z += 2) {
+      if (!nearTurned(x, z)) expect(carried(x, z), `carried at ${x}, ${z}`).toBe(true);
+    }
+  }
+});
+
+test("grades a village's verge from just below the course's level to the floor", () => {
   const village = LONGERON_CROSSING_DOCUMENT.enclosure;
   const { ground, lift } = getClearingGround(village);
   const floorAt = getClearingFloor(village).floor;
@@ -181,8 +383,8 @@ test("grades a village's verge from the course's level to the floor", () => {
   let farthest = 0;
   let rising = 0;
   for (const [a, s, da, ds] of rays) {
-    // Level with the course's ground at the footprint's edge...
-    level = Math.max(level, Math.abs(ground(a, s).y));
+    // Just below the course's ground at the footprint's edge...
+    level = Math.max(level, Math.abs(ground(a, s).y + COURSE_VILLAGE_GRASS_SINK));
     // ...on the floor's own curve at the verge's outer end and beyond...
     for (const d of [width, width + 2]) {
       const [x, z] = [a + da * d, s + ds * d];
@@ -204,9 +406,11 @@ test("grades a village's verge from the course's level to the floor", () => {
   expect(park.ground(40, -60)).toEqual(floor(40, -60));
 
   // The drawn grass lies on the grade, and the slabs carry a kart across it
-  // with no step: along lines across each side and a corner, the slabs' tops
-  // never step more than 5 mm off the grade's own rise in 2 cm.
-  const graded = getCourseClearingGround(village)!;
+  // with no step: along lines across each side and a corner, from the
+  // course's own ground or the grass inside the footprint out over the
+  // verge, the tops under a wheel never step more than 5 mm off the grade's
+  // own rise in 2 cm.
+  const graded = getCourseClearingGround(village, LONGERON_CROSSING_DOCUMENT.objects)!;
   const { frame, radius: villageRadius } = getClearingFloor(village);
   for (let i = 0; i < graded.positions.length; i += 3) {
     const [x, y, z] = [graded.positions[i]!, graded.positions[i + 1]!, graded.positions[i + 2]!];
@@ -216,9 +420,7 @@ test("grades a village's verge from the course's level to the floor", () => {
   }
   const slabs = graded.pieces.map((piece) => ({ piece, top: along(piece.center, piece.up, piece.halfExtents.y) }));
   const height = (x: number, z: number) => {
-    let best = -Infinity;
-    const { max, min } = village.clearing!.footprint;
-    if (x >= min.x && x <= max.x && z >= min.z && z <= max.z) best = 0;
+    let best = Math.max(-Infinity, ...drivableAt(LONGERON_CROSSING_DOCUMENT.objects, x, z).filter((top) => top >= -0.05 && top <= 0.01));
     for (const { piece, top } of slabs) {
       const y = top.y - (piece.up.x * (x - top.x) + piece.up.z * (z - top.z)) / piece.up.y;
       const offset = sub({ x, y, z }, top);

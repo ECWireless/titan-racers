@@ -107,17 +107,20 @@ export function addLeafCard(
     [u0 + 0.5, v0],
     [u0, v0],
   ];
-  corners.forEach((corner, index) => {
+  // Pushed value by value: a course's hedges add tens of thousands.
+  const { colors, normals, positions } = mesh;
+  for (let index = 0; index < 4; index++) {
+    const corner = corners[index]!;
     const { normal, occlusion } = shading(corner);
-    mesh.positions.push(...corner);
-    mesh.normals.push(...normal);
-    mesh.uvs!.push(...uvs[index]!);
+    positions.push(corner[0], corner[1], corner[2]);
+    normals.push(normal[0], normal[1], normal[2]);
+    mesh.uvs!.push(uvs[index]![0]!, uvs[index]![1]!);
     if (typeof occlusion === "number") {
-      mesh.colors!.push(occlusion, occlusion, occlusion, 1);
+      colors!.push(occlusion, occlusion, occlusion, 1);
     } else {
-      mesh.colors!.push(...occlusion, 1);
+      colors!.push(occlusion[0], occlusion[1], occlusion[2], 1);
     }
-  });
+  }
   mesh.indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
 }
 

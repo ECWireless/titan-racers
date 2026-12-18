@@ -22,6 +22,7 @@ test.describe("loose things' sounds", () => {
       "loose.clay-pot-wide",
       "loose.cup",
       "loose.jug",
+      "loose.nursery-pot",
       "loose.plates-2",
       "loose.plates-3",
       "loose.teapot",

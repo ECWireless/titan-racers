@@ -98,11 +98,14 @@ import { readFirstPersonView } from "@/game/camera/first-person-setting";
 import {
   buildCourseLighting,
   ENCLOSURE_SUN_ID,
+  projectCourseLighting,
 } from "@/game/course/build-course-lighting";
 import {
   addCourseClearing,
   buildRoughCourse,
 } from "@/game/course/build-rough-course";
+import { getCourseMovingModels } from "@/game/course/course-moving-models";
+import { addCourseStaticShadow } from "@/game/course/course-static-shadow";
 import {
   createCourseInteriorAtlas,
   createCourseInteriorTest,
@@ -111,17 +114,24 @@ import {
   getBatchMeshInstances,
 } from "@/game/course/course-interior";
 import { createCourseSurfaceMaterials } from "@/game/course/course-surface-materials";
+import { getCourseBrickWear } from "@/game/course/course-visual-policy";
 import {
   getCourseWaterDistance,
   getCourseWaterVolumes,
   isUnderCourseWater,
 } from "@/game/course/course-water";
-import { loadCourseModelMeshes, needsCourseModelMeshes } from "@/game/course/course-model-meshes";
+import { joinCourseBatchGroup } from "@/game/course/course-batch-groups";
+import {
+  drawsCourseIndoorModels,
+  loadCourseModelMeshes,
+  needsCourseModelMeshes,
+} from "@/game/course/course-model-meshes";
 import { loadCourseKitImages, loadCourseSurfaceImages } from "@/game/course/course-surface-textures";
 import { getCourseClearingLane } from "@/game/course/course-clearing";
 import { addCourseOrchard, loadCourseOrchardImages } from "@/game/course/course-orchard-scene";
 import {
   type CourseDocument,
+  getCourseInteriorKind,
   getCourseStartTransform,
   isDrawnByCourseKit,
   ROUGH_COURSE_DOCUMENT,
@@ -241,6 +251,7 @@ import {
 import {
   applySceneLook,
   applyShadowPolicy,
+  getNearShadowCascadeReach,
   steadyShadowFit,
 } from "@/game/render/scene-look";
 import { FrameBudgetRecorder } from "@/game/runtime/frame-budget";
@@ -607,6 +618,11 @@ function setTouchJoystickPresentation(
 const ROOM_FINISH_REPEAT_MS = 500;
 /** Opponents further than this from the camera cast no shadow. */
 const OPPONENT_SHADOW_METRES = 40;
+/**
+ * Room left for a kart's shadow to fall away from it, as off a jump: only
+ * this far inside the sun's near cascade does the kart cast into no other.
+ */
+const KART_SHADOW_REACH_METRES = 4;
 /** A kart's tire can shove a loose thing whose middle is within this of the kart's. */
 const LOOSE_KART_REACH_METRES = 1.5;
 
@@ -1176,6 +1192,7 @@ export function SoloTimeTrialCanvas({
         COURSE_DOCUMENT.objects.some((object) => object.indoors)
           ? createCourseInteriorAtlas(
               app.graphicsDevice,
+              COURSE_DOCUMENT,
               sceneLux(enclosureDefinition),
               habitatLight.adaptation,
             )
@@ -1188,6 +1205,13 @@ export function SoloTimeTrialCanvas({
           : undefined,
       );
       runtime.addCleanup(() => courseSurfaces.destroy());
+      courseSurfaces.wearBricks(getCourseBrickWear(COURSE_DOCUMENT));
+      // A model standing indoors (a laid table's crockery, a kitchen chair)
+      // draws in the kit's indoor finishes, in the room's light; only a
+      // course with one makes them.
+      const indoorKit = drawsCourseIndoorModels(COURSE_DOCUMENT)
+        ? courseSurfaces.indoorKitMaterials()
+        : null;
       if (courseSurfaceImages) courseSurfaces.useScans(courseSurfaceImages);
       if (kitImages) courseSurfaces.useKitScans(kitImages);
       const courseWater = getCourseWaterVolumes(COURSE_DOCUMENT);
@@ -1248,7 +1272,8 @@ export function SoloTimeTrialCanvas({
       } = buildRoughCourse(app, {
         indoorMaterials: courseSurfaces.indoorMaterials,
         materials: courseSurfaces.materials,
-        movingCoat: () => courseSurfaces.kitMaterials().coat,
+        movingCoat: (indoors) =>
+          (indoors ? indoorKit?.coat : undefined) ?? courseSurfaces.kitMaterials().coat,
         posters: courseSurfaces.posters,
         signs: courseSurfaces.signs,
         topFaces: courseSurfaces.topFaces,
@@ -1290,11 +1315,16 @@ export function SoloTimeTrialCanvas({
         courseSurfaceImages?.leaves ?? null,
       );
       runtime.addCleanup(() => treeMaterials.destroy());
+      // Low hedges' cores are drawn in their boughs' leaves.
+      if (treeMaterials.boughs) {
+        courseSurfaces.useHedgeLeaves(treeMaterials.boughs.diffuseMap!, treeMaterials.boughs.opacityMap!);
+      }
       // Behind a loading screen the park grows after the first frame
       // (below). With none, it would be seen arriving, so it is built now.
       const parkLater = countdownHeldRef.current;
       const trees = addCourseTrees(app, COURSE_DOCUMENT, {
         colliders: true,
+        indoorKit,
         kit: drawsKit ? courseSurfaces.kitMaterials() : undefined,
         materials: treeMaterials,
         parkLater,
@@ -1314,23 +1344,28 @@ export function SoloTimeTrialCanvas({
         if (obstacleEntities.has(id as CourseTestObstacleId)) return;
         if (courseDoors?.movingIds.has(id)) return;
         if (courseLoose?.movingIds.has(id)) return;
-        entity.forEach((node) => {
-          const visual = (node as pc.Entity).render ?? (node as pc.Entity).model;
-          // A kit building's box keeps only its collision.
-          if (visual?.enabled) visual.batchGroupId = courseBatch.id;
-        });
+        // A kit building's box keeps only its collision.
+        joinCourseBatchGroup(entity, courseBatch.id);
       });
       // Loose things draw in one moving batch per finish, as the kart does,
-      // rather than one draw each.
-      const looseBatch = courseLoose
-        ? app.batcher.addGroup("course-loose", true, Number.POSITIVE_INFINITY)
-        : null;
-      courseLoose?.roots.forEach((root) =>
-        root.forEach((node) => {
-          const visual = (node as pc.Entity).render ?? (node as pc.Entity).model;
-          if (visual) visual.batchGroupId = looseBatch!.id;
-        }),
-      );
+      // rather than one draw each. A gate drawn as its model wears the same
+      // coat, so its leaf draws with them. Which leaves are drawn as models
+      // is decided as buildRoughCourse decides it, attached parts and all.
+      const { placements: movingPlacements } = getCourseMovingModels(COURSE_DOCUMENT.objects);
+      const modelledLeaves = COURSE_DOCUMENT.objects.flatMap((object) => {
+        const leaf =
+          object.door && courseDoors?.movingIds.has(object.id) && movingPlacements.has(object.id)
+            ? courseEntities.get(object.id)
+            : undefined;
+        return leaf ? [leaf] : [];
+      });
+      const looseBatch =
+        courseLoose || modelledLeaves.length > 0
+          ? app.batcher.addGroup("course-loose", true, Number.POSITIVE_INFINITY)
+          : null;
+      // A chair drawn as its model leaves its back's and legs' boxes out:
+      // the batcher would draw them, hidden or not.
+      [...(courseLoose?.roots ?? []), ...modelledLeaves].forEach((root) => joinCourseBatchGroup(root, looseBatch!.id));
       // The habitat floor around the course, in its clearing, and its
       // fence; the ground and posts batch with the course's finishes.
       // A village's clearing is an orchard: its grass, lane, and gate are
@@ -1359,6 +1394,74 @@ export function SoloTimeTrialCanvas({
         // A village's floor slabs grow with the park; with no loading
         // screen, they stand from the start, as the park does.
         if (!parkLater) clearing.grow();
+      }
+      // Behind the loading screen, from the second frame on, one batch a
+      // frame is drawn (and cast) wherever it stands, so its shaders compile
+      // then, a frame's worth at a time, and not all at once on the first
+      // frame or when the kart first sees it: the course's indoor batches,
+      // lit only by its own lamps and atlas (their lamps' lenses among
+      // them); the house's own finishes in daylight, its glass among them,
+      // and its back yards' fences, flagstones, and clay pavers; the low
+      // hedges' leafy cores;
+      // and the loose things, a batch a finish (those indoors in the kit's
+      // indoor coat). The kit's own draws, its indoor ones too, are left to
+      // the kit's first frame, which draws them all (course-trees.ts), so
+      // each has one owner; so are the hedges' leaves and cut stems and the
+      // park's finishes, to theirs. PlayCanvas 2.20 builds
+      // each frame's batches in `render` after `prerender` and before
+      // culling, which the scene's `precull` begins, so they are taken as
+      // built; an unculled caster casts too.
+      if (COURSE_DOCUMENT.objects.some((object) => object.indoors)) {
+        const { brick, clayTile, fence, flagstone, glass, hedgeLeafy, paint, plaster } = courseSurfaces.materials;
+        const houseFinishes = new Set<pc.Material>([brick, clayTile, fence, flagstone, glass, hedgeLeafy, paint, plaster]);
+        const candidates = () => [
+          ...getBatchMeshInstances(app, courseBatch.id).filter(
+            (meshInstance) =>
+              meshInstance.mask === pc.MASK_AFFECT_LIGHTMAPPED ||
+              houseFinishes.has(meshInstance.material),
+          ),
+          ...(looseBatch ? getBatchMeshInstances(app, looseBatch.id) : []),
+        ];
+        const warmed = new Set<string>();
+        const key = (meshInstance: pc.MeshInstance) => `${meshInstance.material.id}:${meshInstance.mask}`;
+        let warmThisFrame = false;
+        const nextFrame = () => (warmThisFrame = true);
+        const warmNext = () => {
+          if (!warmThisFrame) return;
+          warmThisFrame = false;
+          const next = candidates().find(
+            (meshInstance) => meshInstance.cull && !warmed.has(key(meshInstance)),
+          );
+          if (!next) {
+            stopWarming();
+            return;
+          }
+          warmed.add(key(next));
+          next.cull = false;
+          app.once("postrender", () => (next.cull = true));
+        };
+        const stopWarming = () => {
+          app.off("prerender", nextFrame);
+          app.scene.off("precull", warmNext);
+        };
+        app.once("postrender", () => {
+          app.on("prerender", nextFrame);
+          app.scene.on("precull", warmNext);
+        });
+        runtime.addCleanup(stopWarming);
+      }
+      // Under a sun that casts shadows, the still course casts as one mesh
+      // (course-static-shadow.ts), not once per finish in each cascade.
+      if (projectCourseLighting(COURSE_DOCUMENT).directionalLights.some((light) => light.shadows)) {
+        const stillVisuals: (pc.RenderComponent | pc.ModelComponent)[] = [];
+        const collect = (node: pc.GraphNode) => {
+          const visual = (node as pc.Entity).render ?? (node as pc.Entity).model;
+          if (visual?.batchGroupId === courseBatch.id) stillVisuals.push(visual);
+        };
+        courseEntities.forEach((entity) => entity.forEach(collect));
+        clearing?.batched.forEach(collect);
+        const staticShadow = addCourseStaticShadow(app, stillVisuals);
+        if (staticShadow) runtime.addCleanup(() => staticShadow.destroy());
       }
 
       function syncObstacleCollision(
@@ -1851,6 +1954,25 @@ export function SoloTimeTrialCanvas({
       lightingEntities.forEach((entity) => {
         if (entity.light?.castShadows) applyShadowPolicy(entity.light);
       });
+      // The kart's own shadow falls beside it, a few meters from the camera,
+      // where only the sun's near cascade is read; so it is drawn into that
+      // one, not every one. A view from far off returns it to them all.
+      // Batches copy no cascade mask when built, so theirs is set each frame.
+      const sunLight = lightingEntities.get(ENCLOSURE_SUN_ID)?.light;
+      const castKartShadow = () => {
+        if (!sunLight?.castShadows) return;
+        const reach =
+          getNearShadowCascadeReach(sunLight, camera.camera!) -
+          KART_SHADOW_REACH_METRES;
+        const cascades =
+          camera.getPosition().distance(kartAssemblyFrame.getPosition()) < reach
+            ? pc.SHADOW_CASCADE_0
+            : pc.SHADOW_CASCADE_ALL;
+        for (const meshInstance of getBatchMeshInstances(app, kartBatchGroup.id)) {
+          meshInstance.shadowCascadeMask = cascades;
+        }
+      };
+      runtime.onRender(castKartShadow);
       runtime.addCleanup(applySceneLook(app, camera.camera!, habitatLight));
       if (initialGhost) {
         installRaceGhost({
@@ -1865,6 +1987,8 @@ export function SoloTimeTrialCanvas({
         }
       }
       const isUnderRoof = createCourseInteriorTest(COURSE_DOCUMENT);
+      // Its indoors is a tunnel's or a house's rooms: lit and heard as one.
+      const courseInteriorKind = getCourseInteriorKind(COURSE_DOCUMENT);
       const habitatAtlas = app.scene.envAtlas;
       if (interiorAtlas && isUnderRoof && habitatAtlas) {
         const setKartIndoors = createKartInteriorLighting(app, {
@@ -4756,6 +4880,7 @@ export function SoloTimeTrialCanvas({
             getStreamLevel(
               getCourseWaterDistance(courseWater, kart.getPosition()),
             ),
+            courseInteriorKind,
           );
         }
         interpolatedKartPosition.lerp(

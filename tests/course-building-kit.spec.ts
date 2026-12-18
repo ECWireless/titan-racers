@@ -9,19 +9,37 @@ import {
 import { KIT_PASSAGE } from "../src/game/course/course-building-kit-passage";
 import { loadCourseModelMeshes } from "../src/game/course/course-model-meshes";
 import { MARKET_STALL_GOODS } from "../src/game/course/course-models";
-import { getCourseStallAwnings, growCourseKitGeometry } from "../src/game/course/course-building-kit";
+import { KIT_TILE_LAPS } from "../src/game/course/course-building-kit-materials";
+import {
+  getCourseCottageNeighbors,
+  getCourseCottageRows,
+  getCourseStallAwnings,
+  getWorkshopBackDecks,
+  growCourseKitGeometry,
+} from "../src/game/course/course-building-kit";
+import {
+  buildCottage,
+  getCottageLayout,
+  KIT_COTTAGE,
+  KIT_OPEN_COTTAGE,
+  planCottage,
+  type CottageKind,
+} from "../src/game/course/course-building-kit-cottage";
 import {
   buildHouseRowHouse,
   buildHouseRowShell,
   createEmptyKitMeshes,
   createEmptyKitShadow,
   DOOR,
+  EAVES_OVERHANG,
+  GABLE_OVERHANG,
   KIT_GILT,
   KIT_MINERAL_CODE,
   KIT_FINISHES,
   KIT_GRID,
   planArchHouse,
   planHouseRow,
+  SOFFIT_DROP,
   type KitMeshData,
   type KitMeshes,
 } from "../src/game/course/course-building-kit-geometry";
@@ -32,6 +50,8 @@ import {
   buildTurret,
   buildWorkshop,
   buildYardWall,
+  getWorkshopBackBays,
+  getWorkshopBackLampRim,
   KIT_PRODUCE,
   LEAN_FRONT,
   planHall,
@@ -41,6 +61,7 @@ import {
   planWorkshop,
   planYardWall,
   TURRET_STRING,
+  WORKSHOP_BACK_LAMP_HEADROOM,
   YARD_COPING,
   type KitPiece,
   type LeanToFrontThing,
@@ -275,6 +296,82 @@ test("rows stand in the course turned by their yaw: every row's front steps face
   }
 });
 
+test("models standing out past a block's buildings, beside a block of models alone, draw with that block: the back yards' models leave the house row's block its own box", () => {
+  const kit = growCourseKitGeometry(LONGERON_CROSSING_DOCUMENT, Infinity)!;
+  const extent = (key: string) => {
+    const block = kit.blocks.find((each) => each.key === key)!;
+    const xs = Object.values(block.meshes).flatMap(({ positions }) => positions.filter((_, i) => i % 3 === 0));
+    return [Math.min(...xs), Math.max(...xs)];
+  };
+  expect(kit.blocks.map(({ key }) => key).sort()).toEqual(["0:0", "0:1", "0:1:overhead", "1:0", "1:1", "2:0", "2:1", "2:1:indoors", "3:0", "3:1"]);
+  // The house row's block ends at the row's back wall; the block south of
+  // it at the cottages' fronts; the back yards' models from the patio east
+  // draw with the yards' blocks of models alone.
+  expect(extent("2:1")[1]).toBeLessThanOrEqual(139.35);
+  expect(extent("2:0")[1]).toBeLessThanOrEqual(120.05);
+  expect(extent("3:1")[0]).toBeGreaterThanOrEqual(139.45);
+  // (The end yard's picket fence starts at the row's back wall, x 139.)
+  expect(extent("3:0")[0]).toBeGreaterThanOrEqual(139 - 1e-6);
+});
+
+test("a model joins a block of models alone only where that costs no draw, by its tilted box's full reach, and of two as near by where they lie, not the objects' order", () => {
+  type Placed = { id: string; like: string; at: [number, number, number]; rotation?: { x: number; y: number; z: number } };
+  const objects = (placed: Placed[]) =>
+    placed.map(({ id, like, at: [x, y, z], rotation }) => {
+      const source = LONGERON_CROSSING_DOCUMENT.objects.find((object) => object.id === like)!;
+      return {
+        ...structuredClone(source),
+        id,
+        transform: { position: { x, y, z }, rotation: rotation ?? { x: 0, y: 0, z: 0 } },
+      };
+    });
+  const grown = (placed: Placed[]) => growCourseKitGeometry({ ...LONGERON_CROSSING_DOCUMENT, objects: objects(placed) }, Infinity)!;
+  const finishes = (kit: ReturnType<typeof grown>, key: string) => {
+    const block = kit.blocks.find((each) => each.key === key);
+    return block ? KIT_FINISHES.filter((finish) => block.meshes[finish].indices.length > 0) : [];
+  };
+  const triangles = (kit: ReturnType<typeof grown>, key: string) => {
+    const block = kit.blocks.find((each) => each.key === key);
+    return block ? KIT_FINISHES.reduce((sum, finish) => sum + block.meshes[finish].indices.length / 3, 0) : 0;
+  };
+  // A yard wall in the square about the origin; a sack (mineral) standing
+  // out past it, 2.6 m from a rag (coat) alone in the next square east.
+  const WALL: Placed = { id: "wall", like: "market-cross-wall", at: [10, 0.7, 0] };
+  const SACK: Placed = { id: "sack", like: "lane-sack", at: [28, 0.35, 0] };
+  const RAG: Placed = { id: "rag", like: "yard-rail-rag-1", at: [31, 0.17, 0] };
+  // The rag's block draws no mineral, so the sack stays with the wall: no new draw.
+  const apart = grown([WALL, SACK, RAG]);
+  expect(finishes(apart, "1:0")).toEqual(["coat"]);
+  expect(finishes(apart, "0:0")).toContain("mineral");
+  // With a sack of its own there, the block draws mineral, and it joins.
+  const joined = grown([WALL, SACK, RAG, { id: "sack-2", like: "lane-sack", at: [32, 0.35, 3] }]);
+  expect(finishes(joined, "1:0").sort()).toEqual(["coat", "mineral"]);
+  const sack = triangles(grown([SACK]), "0:0");
+  const rag = triangles(grown([RAG]), "1:0");
+  expect(triangles(joined, "1:0")).toBe(rag + 2 * sack);
+
+  // A tire swing laid on its side (turned 90° about z) reaches 0.81 m along
+  // x, not the 0 m its four corners at mid-height give: 11.9 m from a rag
+  // alone in the next square, it joins that rag's block.
+  const SWING: Placed = { id: "swing", like: "yard-5-tire-swing", at: [25, 0.4, 0], rotation: { x: 0, y: 0, z: 90 } };
+  const reach = 25 + 1.62 / 2 + 11.9 + 0.24 / 2;
+  const laid = grown([WALL, SWING, { ...RAG, at: [reach, 0.17, 0] }]);
+  expect(triangles(laid, "1:0")).toBe(rag + triangles(grown([SWING]), "0:0"));
+
+  // A sack overlapping a sack alone east of it and one alone north of it
+  // (both at no distance) joins the block at lesser x, either way round.
+  const corner: Placed[] = [
+    { id: "wall", like: "market-cross-wall", at: [10, 0.7, 10] },
+    { id: "between", like: "lane-sack", at: [29.7, 0.35, 29.7] },
+    { id: "east", like: "lane-sack", at: [30.1, 0.35, 29.7] },
+    { id: "north", like: "lane-sack", at: [29.7, 0.35, 30.05] },
+  ];
+  for (const order of [corner, [corner[0]!, ...corner.slice(1).reverse()]]) {
+    const kit = grown(order);
+    expect([triangles(kit, "0:1"), triangles(kit, "1:0")], order.map(({ id }) => id).join()).toEqual([2 * sack, sack]);
+  }
+});
+
 test("Market Lane's rows, stalls, and modelled objects keep to the triangle budget, in at most two blocks", () => {
   // Market Lane alone: its sprint, its weave, and the market cross with its wall.
   const document = {
@@ -393,17 +490,20 @@ const PIECES: Array<{
     build: (size, id) => buildWorkshop(planWorkshop(size, id)),
     worst: (size, id) => {
       // A door bay first for the lamp, then every bay the costliest of each
-      // kind (or every other bay), with a window in every back bay or a vent in
-      // every one.
+      // kind (or every other bay); the back as planned (a window in every
+      // other bay, its two lamps), with a vent in every blank bay left or in
+      // none.
       const plans = [];
       for (const kind of ["doors", "window", "blank"] as const) {
-        for (const [backWindow, alternate] of [[true, false], [false, false], [true, true], [false, true]] as const) {
+        for (const [backVent, alternate] of [[true, false], [false, false], [true, true], [false, true]] as const) {
           const plan = planWorkshop(size, id);
           plan.bays = plan.bays.map((_, k) => (k === 0 || (alternate && k % 2 === 0) ? "doors" : kind));
           const leaf = plan.leaves.find((leaves) => leaves.length > 0)![0]!;
           plan.leaves = plan.bays.map((bay) => (bay === "doors" ? [leaf, leaf] : []));
-          plan.backWindows = plan.bays.map(() => backWindow);
-          plan.vents = { front: plan.bays.map((bay) => bay !== "doors"), back: plan.bays.map(() => !backWindow) };
+          plan.vents = {
+            front: plan.bays.map((bay) => bay !== "doors"),
+            back: plan.bays.map((_, k) => backVent && !plan.backWindows[k] && !plan.backLamps.includes(k)),
+          };
           plan.lamp = { bay: 0, side: 1 };
           plans.push(buildWorkshop(plan));
         }
@@ -466,6 +566,15 @@ const PIECES: Array<{
   { kit: "arch-house", size: { x: 14, y: 5.4, z: 7.2 }, limit: 2_500,
     build: (size, id) => buildHouseRow(size, id, true),
     worst: (size, id) => Array.from({ length: 24 }, (_, seed) => buildHouseRow(size, `${id}-${seed}`, true)) },
+  // A cottage's costliest plan is its own with no neighbor against either
+  // gable, which its estimate counts; the row's are 8.08 m by 19 m.
+  ...(["cottage", "open-cottage"] as const).map((kit) => ({
+    kit,
+    size: { x: 8.08, y: 5.9, z: 19 },
+    limit: 2_700,
+    build: (size: Size, id: string) => buildCottage(planCottage(kit, size, id)),
+    worst: (size: Size, id: string) => [buildCottage(planCottage(kit, size, id))],
+  })),
 ];
 const limitsOf = (kit: SmallKit) => {
   const { x, y, z } = COURSE_BUILDING_KIT_LIMITS[kit];
@@ -637,6 +746,64 @@ test("a course's turret clock tells its time: the hand stands where the sun does
   expect(hand(LONGERON_CROSSING_DOCUMENT.enclosure.mirrorAngle)).toBeCloseTo(22, 6);
   expect(hand(45)).toBeCloseTo(0, 6);
   expect(hand(20)).toBeCloseTo(-50, 6);
+});
+
+test("a workshop's end wall has a window three quarters of the way to its front unless another workshop stands against it, and its front and back are as they were", () => {
+  const document = {
+    ...LONGERON_CROSSING_DOCUMENT,
+    objects: LONGERON_CROSSING_DOCUMENT.objects.filter(({ id }) => /^workshop-.*-block$/.test(id)),
+  };
+  // Each end window's pane, by the way it faces, its plane's x, and its middle's z.
+  const panes = new Map<string, number[]>();
+  for (const { meshes: { window } } of growCourseKitGeometry(document, Infinity)!.blocks) {
+    for (let i = 0; i < window.positions.length; i += 3) {
+      if (Math.abs(window.normals[i]!) < 0.99) continue;
+      const key = `${Math.sign(window.normals[i]!)} ${window.positions[i]!.toFixed(2)}`;
+      panes.set(key, [...(panes.get(key) ?? []), window.positions[i + 2]!]);
+    }
+  }
+  const middles = [...panes].map(([key, zs]) => `${key} ${((Math.min(...zs) + Math.max(...zs)) / 2).toFixed(2)}`).sort();
+  // The first workshop's west end on the square; the ends either side of the ginnel; the second's east end on
+  // the green. The first's two parts stand against each other.
+  expect(middles).toEqual(["-1 -2.91 53.40", "-1 42.09 52.80", "1 39.91 52.80", "1 71.91 52.80"]);
+  // Away from its ends, a workshop builds the same with its end windows as with its ends against neighbors.
+  const size = { x: 14.4, y: 3, z: 7.2 };
+  const plan = planWorkshop(size, "workshop");
+  const own = buildWorkshop(plan).meshes;
+  const against = buildWorkshop(plan, { front: [true, true], back: [true, true] }).meshes;
+  const inner = (mesh: KitMeshData) =>
+    Array.from({ length: mesh.positions.length / 3 }, (_, k) => k)
+      .filter((k) => Math.abs(mesh.positions[k * 3]!) < size.x / 2 - 0.2)
+      .map((k) => [
+        ...mesh.positions.slice(k * 3, k * 3 + 3),
+        ...mesh.normals.slice(k * 3, k * 3 + 3),
+        ...mesh.uvs.slice(k * 2, k * 2 + 2),
+        ...mesh.uvs1.slice(k * 2, k * 2 + 2),
+        ...mesh.colors.slice(k * 4, k * 4 + 4),
+      ]);
+  for (const finish of KIT_FINISHES) expect(inner(own[finish]), finish).toEqual(inner(against[finish]));
+  expect(own.window.indices.length - against.window.indices.length).toBe(12);
+});
+
+test("a workshop's back lamps hang well clear of a deck along its back, and a two-bay back has one", () => {
+  const { objects } = LONGERON_CROSSING_DOCUMENT;
+  const decks = getWorkshopBackDecks(objects);
+  const lamps: Record<string, number[]> = {};
+  for (const object of objects.filter(({ kit }) => kit === "workshop")) {
+    if (object.visual.shape !== "box") throw new Error(object.id);
+    const size = object.visual.scale;
+    const plan = planWorkshop(size, object.id, decks.get(object.id));
+    const rim = getWorkshopBackLampRim(size);
+    for (const k of plan.backLamps) {
+      expect(rim - (decks.get(object.id)?.[k] ?? 0), `${object.id} lamp ${k}`).toBeGreaterThanOrEqual(WORKSHOP_BACK_LAMP_HEADROOM);
+    }
+    // Back u runs from the workshop's +x end.
+    lamps[object.id] = plan.backLamps.map((k) => +(object.transform.position.x + size.x / 2 - getWorkshopBackBays(size)[k]!).toFixed(1)).sort((a, b) => a - b);
+  }
+  // A west's back carries the roofs' scaffold deck: one lamp, at its foot,
+  // the deck 1.81 m under its rim; the others' backs are clear.
+  expect(lamps).toEqual({ "workshop-a-west-block": [-1.1], "workshop-a-east-block": [28.8, 38.4], "workshop-b-block": [55.8, 70.2] });
+  expect(planWorkshop({ x: 4.8, y: 3, z: 6 }, "two-bay").backLamps).toEqual([0]);
 });
 
 test("a hall's knee braces stand in every post of its long sides, up to the beams over it, and nowhere else", () => {
@@ -840,6 +1007,8 @@ test("nothing of a smaller piece below 2 m stands more than 0.1 m off its box, b
             if (y >= 2) continue;
             // The awning reaches 0.6 m out over the lane, its valance no lower than 1.5 m.
             if (piece.kit === "market-stall" && y >= 1.5 && z > 0) continue;
+            // A cottage's front step stands out from the wall (its own test below).
+            if ((piece.kit === "cottage" || piece.kit === "open-cottage") && y <= 0.15 + 1e-6 && z > size.z / 2) continue;
             const outside = Math.max(Math.abs(x) - size.x / 2, Math.abs(z) - size.z / 2, 0);
             if (outside > worst.outside) worst = { outside, at: `${finish} at ${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)}` };
           }
@@ -968,4 +1137,340 @@ test("no two stalls are alike, and neighbours on Market Lane never share an awni
       if (apart < 3.5) expect(awnings.get(other.id), `${stall.id} and ${other.id}`).not.toBe(awnings.get(stall.id));
     }
   }
+});
+
+/** A cottage's sizes: its limits' corners, and the row's. */
+const COTTAGE_SIZES: Size[] = [...cornersOf("cottage"), { x: 8.08, y: 5.6, z: 19 }, { x: 8.08, y: 5.7, z: 15 }];
+
+test("a cottage's front step stands out from its door as its layout gives, and nothing else stands out below 2 m but the lamp's, pipe's, and leaves' few centimetres", () => {
+  for (const kind of ["cottage", "open-cottage"] as const) {
+    for (const size of COTTAGE_SIZES) {
+      for (let seed = 0; seed < 12; seed++) {
+        const id = `${kind}-${seed}`;
+        const at = `${id} ${JSON.stringify(size)}`;
+        const { meshes } = buildCottage(planCottage(kind, size, id));
+        const { front } = getCottageLayout(kind, size, id);
+        expect(front.step.x[1] - front.step.x[0], at).toBeCloseTo(1.1, 6);
+        expect(front.step.z, at).toEqual([size.z / 2, size.z / 2 + 0.3]);
+        expect(front.step.y, at).toEqual([0, 0.15]);
+        // Its tread: four corners at 0.15 m, from the leaf out over the step's span.
+        const treads = stepTreads(meshes.mineral).filter(([, , z]) => z > 0);
+        expect(treads, at).toHaveLength(4);
+        expect(Math.min(...treads.map(([x]) => x)), at).toBeCloseTo(front.step.x[0], 6);
+        expect(Math.max(...treads.map(([x]) => x)), at).toBeCloseTo(front.step.x[1], 6);
+        expect(Math.max(...treads.map(([, , z]) => z)), at).toBeCloseTo(front.step.z[1], 6);
+        // The door's opening is the step's middle.
+        expect((front.door[0] + front.door[1]) / 2, at).toBeCloseTo((front.step.x[0] + front.step.x[1]) / 2, 6);
+        for (const finish of KIT_FINISHES) {
+          const { positions } = meshes[finish];
+          for (let i = 0; i < positions.length; i += 3) {
+            const [x, y, z] = [positions[i]!, positions[i + 1]!, positions[i + 2]!];
+            const out = Math.max(Math.abs(x) - size.x / 2, Math.abs(z) - size.z / 2);
+            if (y > 2 || out <= 0.1 + 1e-6) continue;
+            // Only the step, inside its box.
+            expect(x >= front.step.x[0] - 1e-6 && x <= front.step.x[1] + 1e-6 && y <= 0.15 + 1e-6 && z <= front.step.z[1] + 1e-6, `${finish} ${at} at ${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)}`).toBe(true);
+          }
+        }
+      }
+    }
+  }
+});
+
+test("an open cottage's window is open, no pane or wall in it, its leaves open either side; no other window on its ground floor; its back wall only above the lean-to", () => {
+  const { window: open, leaf, back } = KIT_OPEN_COTTAGE;
+  for (const size of COTTAGE_SIZES) {
+    for (let seed = 0; seed < 12; seed++) {
+      const id = `open-${seed}`;
+      const at = `${id} ${JSON.stringify(size)}`;
+      const plan = planCottage("open-cottage", size, id);
+      const { meshes } = buildCottage(plan);
+      const { front } = getCottageLayout("open-cottage", size, id);
+      const [u0, u1] = [open.offset - open.width / 2, open.offset + open.width / 2];
+      expect(front.opening![0], at).toBeCloseTo(u0, 9);
+      expect(front.opening![1], at).toBeCloseTo(u1, 9);
+      expect((front.door[0] + front.door[1]) / 2, at).toBeCloseTo(KIT_OPEN_COTTAGE.door, 6);
+      expect(front.windows, at).toEqual([]);
+      expect(plan.back.door, at).toBeNull();
+      const half = size.z / 2;
+      const wrong: string[] = [];
+      for (const finish of KIT_FINISHES) {
+        const { positions, indices } = meshes[finish];
+        const p = (k: number) => [positions[3 * k]!, positions[3 * k + 1]!, positions[3 * k + 2]!] as const;
+        for (let t = 0; t < indices.length; t += 3) {
+          const corners = [p(indices[t]!), p(indices[t + 1]!), p(indices[t + 2]!)];
+          const [cx, cy, cz] = [0, 1, 2].map((axis) => corners.reduce((sum, c) => sum + c[axis]!, 0) / 3) as [number, number, number];
+          const where = `${finish} at ${cx.toFixed(2)}, ${cy.toFixed(2)}, ${cz.toFixed(2)}`;
+          // Nothing across the opening, from the room's lining out past the leaves.
+          const across = cx > u0 + 1e-6 && cx < u1 - 1e-6 && cy > open.sill + 1e-6 && cy < open.head - 1e-6;
+          if (across && cz > half - open.wall - 1e-6 && cz < half + leaf.off + leaf.depth + 0.01) wrong.push(`in the opening: ${where}`);
+          // Nothing of the back wall below the lean-to's roof, away from the gables.
+          if (Math.abs(cx) < size.x / 2 - 0.3 && cz < -half + 0.3 && corners.some(([, y]) => y < back - 1e-6)) wrong.push(`low on the back: ${where}`);
+        }
+        // No pane on the ground floor, front or gables.
+        if (finish === "window") for (let k = 0; k < positions.length / 3; k++) if (p(k)[1] <= 2.5) wrong.push(`a pane at ${p(k).join(", ")}`);
+      }
+      expect(wrong, at).toEqual([]);
+      // The leaves: Steel bars either side of the opening, 4 cm off the wall, 0.75 by 1.3 m.
+      const bars = Array.from({ length: meshes.coat.positions.length / 3 }, (_, k) => [meshes.coat.positions[3 * k]!, meshes.coat.positions[3 * k + 1]!, meshes.coat.positions[3 * k + 2]!])
+        .filter(([x, y, z]) => z >= half + leaf.off - 1e-6 && z <= half + leaf.off + leaf.depth + 1e-6 && y >= open.sill - 1e-6 && y <= open.sill + leaf.height + 1e-6 && Math.abs(x - open.offset) <= open.width / 2 + leaf.width + 1e-6);
+      for (const side of [-1, 1]) {
+        const own = bars.filter(([x]) => Math.sign(x - open.offset) === side);
+        expect(Math.min(...own.map(([x]) => Math.abs(x - open.offset))), `${at} ${side}`).toBeCloseTo(open.width / 2, 6);
+        expect(Math.max(...own.map(([x]) => Math.abs(x - open.offset))), `${at} ${side}`).toBeCloseTo(open.width / 2 + leaf.width, 6);
+        expect(Math.min(...own.map(([, y]) => y)), `${at} ${side}`).toBeCloseTo(open.sill, 6);
+        expect(Math.max(...own.map(([, y]) => y)), `${at} ${side}`).toBeCloseTo(open.sill + leaf.height, 6);
+      }
+    }
+  }
+});
+
+test("a gable another cottage stands against is blind and its roof stops at it; a free one has windows on each floor and in its peak", () => {
+  const size = { x: 8.08, y: 5.6, z: 19 };
+  for (let seed = 0; seed < 8; seed++) {
+    const id = `gable-${seed}`;
+    const panes = (adjoined: [boolean, boolean]) => {
+      const { window, mineral } = buildCottage(planCottage("cottage", size, id, { adjoined })).meshes;
+      const ends = [0, 0];
+      for (let k = 0; k < window.positions.length / 3; k += 4) {
+        if (Math.abs(window.normals[3 * k]!) > 0.99) ends[window.normals[3 * k]! < 0 ? 0 : 1]! += 1;
+      }
+      const reach = Math.max(...mineral.positions.filter((_, i) => i % 3 === 0).map(Math.abs));
+      return { ends, reach };
+    };
+    const free = panes([false, false]);
+    const count = planCottage("cottage", size, id).gables.map((us) => us.length);
+    // Both floors' windows, and the peak's.
+    expect(free.ends, id).toEqual(count.map((n) => 2 * n + 1));
+    expect(free.reach, id).toBeCloseTo(size.x / 2 + 0.15, 6);
+    expect(panes([true, false]).ends[0], id).toBe(0);
+    expect(panes([true, true]).ends, id).toEqual([0, 0]);
+    // Against both neighbors, nothing reaches past its gables but the ridge's cap, which stops at them too.
+    expect(panes([true, true]).reach, id).toBeLessThanOrEqual(size.x / 2 + 1e-6);
+  }
+});
+
+test("a cottage's eaves are closed at both ends, front and back, free gable or not, from the soffit up to the roof", () => {
+  // Whether a coat face at x, facing out along the row (sign), covers the point (y, z).
+  const covered = (coat: KitMeshData, x: number, sign: number, y: number, z: number) => {
+    const p = (k: number) => [coat.positions[3 * k]!, coat.positions[3 * k + 1]!, coat.positions[3 * k + 2]!] as const;
+    for (let t = 0; t < coat.indices.length; t += 3) {
+      const [a, b, c] = [p(coat.indices[t]!), p(coat.indices[t + 1]!), p(coat.indices[t + 2]!)];
+      if ([a, b, c].some((v) => Math.abs(v[0] - x) > 1e-6)) continue;
+      const nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]);
+      if (Math.sign(nx) !== sign) continue;
+      const side = (u: readonly number[], v: readonly number[]) => (v[1]! - u[1]!) * (z - u[2]!) - (v[2]! - u[2]!) * (y - u[1]!);
+      const [d1, d2, d3] = [side(a, b), side(b, c), side(c, a)];
+      if ((d1 >= -1e-9 && d2 >= -1e-9 && d3 >= -1e-9) || (d1 <= 1e-9 && d2 <= 1e-9 && d3 <= 1e-9)) return true;
+    }
+    return false;
+  };
+  const wrong: string[] = [];
+  for (const [kind, size] of [["cottage", { x: 8.08, y: 5.6, z: 19 }], ["open-cottage", { x: 8.08, y: 5.7, z: 15 }]] as const) {
+    for (const adjoined of [[false, false], [true, true], [true, false]] as Array<[boolean, boolean]>) {
+      const plan = planCottage(kind, size, `eaves-${kind}`, { adjoined });
+      const { coat } = buildCottage(plan).meshes;
+      const soffit = size.y - SOFFIT_DROP;
+      ([0, 1] as const).forEach((end) => {
+        const sign = end === 0 ? -1 : 1;
+        const x = sign * (size.x / 2 + (adjoined[end] ? 0 : GABLE_OVERHANG));
+        for (const side of [-1, 1]) {
+          // Across the overhang's middle, just over the soffit and just under the roof.
+          const z = side * (size.z / 2 + EAVES_OVERHANG / 2);
+          const roof = size.y - (EAVES_OVERHANG / 2) * Math.tan((plan.pitch * Math.PI) / 180);
+          for (const y of [soffit + 0.01, (soffit + roof) / 2, roof - 0.01]) {
+            if (!covered(coat, x, sign, y, z)) wrong.push(`${kind} ${JSON.stringify(adjoined)} end ${end} side ${side} y ${y.toFixed(3)}`);
+          }
+        }
+      });
+    }
+  }
+  expect(wrong).toEqual([]);
+});
+
+test("Longeron's cottages: each gable between two is blind, the row's two ends free, and no neighbors share a wash", () => {
+  const ids = ["row-cottage-1", "row-cottage-2", "row-cottage-3", "row-cottage-4", "house-shell"];
+  const neighbors = getCourseCottageNeighbors(LONGERON_CROSSING_DOCUMENT.objects);
+  // Each one's left gable (local −X) is its north end.
+  expect(ids.map((id) => neighbors.get(id))).toEqual([[false, true], [true, true], [true, true], [true, true], [true, false]]);
+  // Their places along the row, one apart: washes 2, 3, 0, 1, 2 and front doors Sage and Steel by turns.
+  const rows = getCourseCottageRows(LONGERON_CROSSING_DOCUMENT.objects);
+  expect(ids.map((id) => rows.get(id)!.wash)).toEqual([2, 3, 0, 1, 2]);
+  expect(ids.map((id) => rows.get(id)!.frontPaint)).toEqual(["sage", "steel", "sage", "steel", "sage"]);
+  // The row draws in one street block, its right-hand end's: the kids' house's.
+  const shell = LONGERON_CROSSING_DOCUMENT.objects.find((object) => object.id === "house-shell")!.transform.position;
+  expect(ids.map((id) => rows.get(id)!.end)).toEqual(ids.map(() => ({ x: shell.x, z: shell.z })));
+  const kit = growCourseKitGeometry(LONGERON_CROSSING_DOCUMENT, Infinity)!;
+  expect(kit.blocks.length).toBeGreaterThan(0);
+  const report = ids.map((id) => {
+    const object = LONGERON_CROSSING_DOCUMENT.objects.find((each) => each.id === id)!;
+    if (object.visual.shape !== "box") throw new Error(id);
+    const kind = object.kit as CottageKind;
+    const plan = planCottage(kind, object.visual.scale, id, { wash: rows.get(id)!.wash, frontPaint: rows.get(id)!.frontPaint, adjoined: neighbors.get(id) });
+    const built = triangles(buildCottage(plan).meshes);
+    expect(built, id).toBeLessThanOrEqual(estimateCourseBuildingKitTriangles(kind, object.visual.scale, id));
+    return `${id}: ${built} (wash ${plan.wash}, door ${plan.doorSide} ${plan.front.door!.paint}, pitch ${plan.pitch}°)`;
+  });
+  console.log(`Longeron's cottages: ${report.join("; ")}`);
+});
+
+test("a cottage's downpipes both stand at its right-hand gable's end, and its back's door, paint, and windows vary by the seed", () => {
+  const size = { x: 8.08, y: 5.6, z: 19 };
+  const sides = new Set<string>();
+  const paints = new Set<string>();
+  const groups = new Set<string>();
+  const wrong: string[] = [];
+  for (let seed = 0; seed < 64; seed++) {
+    const id = `back-${seed}`;
+    const plan = planCottage("cottage", size, id);
+    // The front's u runs from its left end, the back's from its right: both at local +X, as the stack.
+    if (plan.pipes.front !== size.x - KIT_COTTAGE.pipe || plan.pipes.back !== KIT_COTTAGE.pipe) wrong.push(`${id}: pipes ${JSON.stringify(plan.pipes)}`);
+    if (getCottageLayout("cottage", size, id).front.pipe !== size.x / 2 - KIT_COTTAGE.pipe) wrong.push(`${id}: layout's pipe`);
+    sides.add(plan.back.door!.u < size.x / 2 ? "left" : "right");
+    paints.add(plan.back.door!.paint);
+    for (const floor of [plan.back.ground, plan.back.upstairs]) {
+      const windows = floor.reduce((sum, { count }) => sum + count, 0);
+      if (windows < 2 || windows > 3) wrong.push(`${id}: ${windows} windows on a floor`);
+      floor.forEach(({ count }) => groups.add(String(count)));
+    }
+  }
+  expect(wrong).toEqual([]);
+  expect([[...sides].sort(), [...paints].sort(), [...groups].sort()]).toEqual([["left", "right"], ["sage", "steel"], ["1", "2", "3"]]);
+});
+
+test("cottages of different widths side by side, wherever they stand, never share a wash or a front door's paint", () => {
+  const template = LONGERON_CROSSING_DOCUMENT.objects.find((object) => object.id === "row-cottage-1")!;
+  const wrong: string[] = [];
+  for (const [offset, widths] of [[0, [7.2, 9, 7.6, 8.4]], [3.6, [9, 7.2, 9, 7.2]], [4.5 + 1e-12, [9, 9, 7.25, 8.08]]] as const) {
+    let z = offset;
+    const objects = widths.map((width, k) => {
+      const middle = z + width / 2;
+      z += width;
+      return {
+        ...template,
+        id: `row-${k}`,
+        transform: { ...template.transform, position: { ...template.transform.position, z: middle } },
+        visual: { ...template.visual, scale: { x: width, y: 5.6, z: 19 } },
+      } as typeof template;
+    });
+    const rows = getCourseCottageRows(objects);
+    const places = objects.map(({ id }) => rows.get(id)!);
+    places.slice(1).forEach((place, k) => {
+      if (place.place !== places[k]!.place + 1) wrong.push(`${offset}: row-${k + 1}'s place`);
+      if (place.wash === places[k]!.wash || place.frontPaint === places[k]!.frontPaint) wrong.push(`${offset}: row-${k + 1} matches row-${k}`);
+    });
+  }
+  expect(wrong).toEqual([]);
+});
+
+test("each slope of a cottage's roof is one flat face of lapped tiles, its UVs in metres from the eaves' edge", () => {
+  for (const [kind, size] of [["cottage", { x: 8.08, y: 5.6, z: 19 }], ["open-cottage", { x: 8.08, y: 5.7, z: 15 }]] as const) {
+    for (const adjoined of [[false, false], [true, true]] as Array<[boolean, boolean]>) {
+      const plan = planCottage(kind, size, `roof-${kind}`, { adjoined });
+      const { mineral } = buildCottage(plan).meshes;
+      const at = (k: number) => [mineral.positions[3 * k]!, mineral.positions[3 * k + 1]!, mineral.positions[3 * k + 2]!];
+      const lapped: number[] = [];
+      for (let t = 0; t < mineral.indices.length; t += 3) {
+        if (Math.floor(mineral.uvs1[2 * mineral.indices[t]!]! + 0.0005) === KIT_MINERAL_CODE.lappedTiles) lapped.push(t);
+      }
+      const where = `${kind} ${JSON.stringify(adjoined)}`;
+      // Two triangles a slope, and no tiles of the old rows' code.
+      expect(lapped.length, where).toBe(4);
+      expect(mineral.uvs1.some((value, i) => i % 2 === 0 && Math.floor(value + 0.0005) === KIT_MINERAL_CODE.tiles), where).toBe(false);
+      const pitch = (plan.pitch * Math.PI) / 180;
+      const slope = (size.z / 2 + EAVES_OVERHANG) / Math.cos(pitch);
+      for (const side of [1, -1]) {
+        const normal = [0, Math.cos(pitch), side * Math.sin(pitch)];
+        const mine = lapped.filter((t) => Math.sign(at(mineral.indices[t]!)[2]!) === side);
+        expect(mine.length, `${where} ${side}`).toBe(2);
+        const corners = mine.flatMap((t) => [0, 1, 2].map((k) => mineral.indices[t + k]!));
+        // Flat: every corner on one plane through the eaves' edge, facing the slope's way.
+        const edge = [0, size.y - EAVES_OVERHANG * Math.tan(pitch), side * (size.z / 2 + EAVES_OVERHANG)];
+        for (const k of corners) {
+          const p = at(k);
+          expect(p.reduce((sum, value, i) => sum + (value - edge[i]!) * normal[i]!, 0), `${where} ${side}`).toBeCloseTo(0, 6);
+          [0, 1, 2].forEach((i) => expect(mineral.normals[3 * k + i]!, `${where} ${side}`).toBeCloseTo(normal[i]!, 3));
+          // u along the row, v up the slope from the eaves' edge.
+          expect(mineral.uvs[2 * k]!, where).toBeCloseTo(p[0]!, 6);
+          const up = Math.hypot(p[1]! - edge[1]!, p[2]! - edge[2]!);
+          expect(mineral.uvs[2 * k + 1]!, where).toBeCloseTo(up, 6);
+          expect(up, where).toBeLessThanOrEqual(slope + 1e-6);
+        }
+      }
+    }
+  }
+});
+
+test("the laps' shade across a row of tiles has the mean the shader fades it to, and its filter keeps that mean", () => {
+  const { fall, dark, riser, mean } = KIT_TILE_LAPS;
+  const f = (t: number) => (1 - fall * t) * (t < riser ? 1 - dark : 1);
+  // A fine numerical integral over one row.
+  const steps = 200_000;
+  let sum = 0;
+  for (let i = 0; i < steps; i++) sum += f((i + 0.5) / steps);
+  expect(sum / steps).toBeCloseTo(mean, 5);
+  // The shader's integral and box filter (kitLapIntegral, kitLaps), as written there.
+  const integral = (t: number) => {
+    const c = Math.min(t, riser);
+    return t - (fall / 2) * t * t - dark * (c - (fall / 2) * c * c);
+  };
+  const smoothstep = (a: number, b: number, x: number) => {
+    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  const laps = (x: number, w: number) => {
+    const h = Math.max(w, 1e-3) * 0.5;
+    const base = Math.floor(x - h);
+    const low = x - h - base;
+    const high = x + h - base;
+    const boxed = (mean * Math.floor(high) + integral(high - Math.floor(high)) - integral(low)) / (2 * h);
+    return boxed + (mean - boxed) * smoothstep(0.25, 0.75, w);
+  };
+  expect(integral(1)).toBeCloseTo(mean, 12);
+  const wrong: string[] = [];
+  for (let i = 0; i < 2000; i++) {
+    const x = (i / 2000) * 40;
+    // Close to, the filter follows the pattern itself away from the riser's edges.
+    const t = x - Math.floor(x);
+    if (Math.abs(t - riser) > 0.01 && t > 0.01 && t < 0.99 && Math.abs(laps(x, 0.002) - f(t)) > 0.002) wrong.push(`near at ${x}`);
+    // A row a pixel or smaller: exactly the mean.
+    if (Math.abs(laps(x, 0.75) - mean) > 1e-9 || Math.abs(laps(x, 3.3) - mean) > 1e-9) wrong.push(`far at ${x}`);
+  }
+  // Averaged along the slope, the filtered shade keeps the mean at every footprint: no jump between near and far.
+  for (const w of [0.002, 0.05, 0.2, 0.4, 0.6]) {
+    let total = 0;
+    const n = 30_000;
+    for (let i = 0; i < n; i++) total += laps(((i + 0.5) / n) * 30, w);
+    if (Math.abs(total / n - mean) > 2e-3) wrong.push(`the mean at footprint ${w}: ${total / n}`);
+  }
+  expect(wrong).toEqual([]);
+});
+
+test("a row with a cottage staggered back still walks from neighbor to neighbor, every cottage placed, and builds", () => {
+  const template = LONGERON_CROSSING_DOCUMENT.objects.find((object) => object.id === "row-cottage-1")!;
+  // Unturned 8 × 19 m cottages, the second set 9 m back: still against both its neighbors along half its depth.
+  const objects = (
+    [
+      ["a", 0, 0],
+      ["b", 8, 9],
+      ["c", 16, 0],
+      ["d", 24, 0],
+    ] as const
+  ).map(([id, x, z]) => ({
+    ...template,
+    id: `staggered-${id}`,
+    transform: { position: { x, y: 2.8, z }, rotation: { x: 0, y: 0, z: 0 } },
+    visual: { ...template.visual, scale: { x: 8, y: 5.6, z: 19 } },
+  })) as Array<typeof template>;
+  const ids = objects.map(({ id }) => id);
+  expect(ids.map((id) => getCourseCottageNeighbors(objects).get(id))).toEqual([[false, true], [true, true], [true, true], [true, false]]);
+  const rows = getCourseCottageRows(objects);
+  const places = ids.map((id) => rows.get(id));
+  expect(places.every(Boolean)).toBe(true);
+  expect(places.map((place) => place!.place)).toEqual([0, 1, 2, 3]);
+  places.slice(1).forEach((place, k) => {
+    expect(place!.wash, ids[k + 1]).not.toBe(places[k]!.wash);
+    expect(place!.frontPaint, ids[k + 1]).not.toBe(places[k]!.frontPaint);
+  });
+  expect(() => growCourseKitGeometry({ ...LONGERON_CROSSING_DOCUMENT, objects }, Infinity)).not.toThrow();
+  expect(growCourseKitGeometry({ ...LONGERON_CROSSING_DOCUMENT, objects }, Infinity)!.blocks.length).toBeGreaterThan(0);
 });

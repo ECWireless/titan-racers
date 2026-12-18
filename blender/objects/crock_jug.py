@@ -1,11 +1,11 @@
-"""Salt-glazed water jug with an iron-brown dipped shoulder and pinched lip."""
+"""Salt-glazed water jug with an red clay dipped shoulder and pinched lip."""
 
 from . import _kit
 from ._crockery import CLAY, loop, turn, ware
 
 SIZE = (0.15, 0.28, 0.15)
 CREAM = _kit.linear("#e0c9a3")
-BROWN = _kit.linear("#754632")
+BROWN = _kit.linear("#ba9893")
 
 
 def build():

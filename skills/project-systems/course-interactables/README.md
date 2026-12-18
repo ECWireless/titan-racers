@@ -10,7 +10,7 @@ the [course interactables
 standard](../../game-concepts/course-interactables/README.md) on [Ammo
 constraints](../../tools/playcanvas-ammo/constraints/README.md). So far
 there are two kinds: the hung door (Falls View Park's door 4, and the two
-wicket gates of Longeron Crossing's market hall) and loose things (53 on
+wicket gates of Longeron Crossing's market hall) and loose things (64 on
 Longeron Crossing, 6 in Falls View Park's store room). Read it before adding
 either, or changing how they are built, sound, light, or reset.
 
@@ -99,8 +99,9 @@ either, or changing how they are built, sound, light, or reset.
   hedge meets the free end first and is turned back in along the leaf; hung
   the other way, the latch post stops it dead. The Speed and Handling karts
   are sometimes swung round with the leaf, which then stands open.
-- Each door is drawn on its own, outside every batch. One whose type has a
-  model is drawn as it; hung on its left, as its mirror image.
+- A door whose type has a model is drawn as it (hung on its left, as its
+  mirror image) in the loose things' batch; any other door is drawn on its
+  own, outside every batch.
 - Door 4 is the north tunnel's, 1.0 × 2.1 m and 45 mm thick, flush with the
   wall's tunnel face. It hangs on its north edge and opens 90° into the
   store room, to rest by the room's north wall. Its handle on each face,
@@ -147,10 +148,10 @@ either, or changing how they are built, sound, light, or reset.
   page's to move; in a room, whoever touches one owns it until it rests
   ([multiplayer rooms](../multiplayer-rooms/README.md)).
 - A thing of 1.2 kg or less (`LOOSE_LIGHT_MASS`) is light, and the tires
-  meet it: 39 of Longeron Crossing's 53 (crockery, shoes, boots, ball,
-  cushions, nursery pots, the plastic watering can) and the store room's
-  broom. The chairs, clay pots, toy box, and toy wagon meet
-  only the kart's body. Wheel probes never hit loose things, so a kart
+  meet it: 49 of Longeron Crossing's 64 (crockery, skittles and their
+  ball, footwear, balls, cushions, clay seed pots, the galvanized watering can)
+  and the store room's broom. The chairs, clay pots, toy box, toy wagon,
+  and mattress meet only the kart's body. Wheel probes never hit loose things, so a kart
   never stands on a shoe. The groups and masks are the
   [collision system's](../collisions/README.md).
 - Each takes no world gravity. `beforeStep` gives each awake body the
@@ -175,8 +176,13 @@ either, or changing how they are built, sound, light, or reset.
   `getPose`/`setPose` read and set a thing's pose from outside, so a room
   can share it.
 - Loose things are drawn through one moving batch group (`course-loose`),
-  like the kart's, outside the static batch: one draw for each finish, all
-  the crockery together in the kit's coat.
+  like the kart's, outside the static batch, with the modelled door leaves:
+  one draw for each finish, the models together in the kit's coat (those
+  indoors in its indoor coat).
+- Longeron Crossing's mattress (`loose.mattress`, 7 kg) stands on its long
+  edge as a crash pad: nudged, it stands; hit at speed, it falls toward the
+  back fence, clear of the route. It is the course's last loose thing, so
+  the others keep their order.
 - **Sound.** A thing sounds when the kart hits it, and when it hits
   anything else after being knocked. Its sound mixes its own material
   (ceramic, metal, wood, or soft, by type) with what it struck, louder for
@@ -223,7 +229,7 @@ either, or changing how they are built, sound, light, or reset.
   A hit is heard as a thing lands, not as it rests, slides, or rolls.
 - `tests/loose-audio.spec.ts`: every loose type has a material, the mix
   with what it struck, loudness by size and distance, and the gate.
-- `tests/longeron-crossing.spec.ts`: the seed's 53 loose bodies.
+- `tests/longeron-crossing.spec.ts`: the seed's 64 loose bodies.
 - `tests/course-doors.spec.ts`: the door types on the vendored Ammo build in
   Node: the wicket gate rests shut until a kart at 3 m/s or more swings it
   wide enough to drive through; without a latch, the door stays shut at rest

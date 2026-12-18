@@ -2265,7 +2265,7 @@ function CollapsibleSection({
 }
 
 // The tree and hedge limits count trees and leaf sprays, not presets, and
-// tunnel and work lamps share one limit.
+// the three indoor lamp kinds (tunnel, work, and household) share one limit.
 const PRESET_LIMIT_UNITS: Partial<Record<CourseObjectPreset, string>> = {
   hedge: " leaf sprays",
   "tree-bed": " trees",
@@ -2273,7 +2273,9 @@ const PRESET_LIMIT_UNITS: Partial<Record<CourseObjectPreset, string>> = {
   "work-light": " indoor lamps",
 };
 
-function presetLimitMessage(preset: CourseObjectPreset, limit: number) {
+function presetLimitMessage(preset: CourseObjectPreset, limit: number | "rooms") {
+  // A course's indoors is a tunnel's or a house's rooms, never both.
+  if (limit === "rooms") return `${COURSE_OBJECT_PRESET_LABELS[preset]}: this course's indoors are rooms, lit by household lamps`;
   return `${COURSE_OBJECT_PRESET_LABELS[preset]} limit reached (${limit}${PRESET_LIMIT_UNITS[preset] ?? ""})`;
 }
 
@@ -2824,7 +2826,7 @@ function ObjectPlacementControl({
       hint: lamp
         ? (lamp === "floodlight" || lamp === "street")
           ? "Floodlights and street lamps stand outdoors."
-          : "Tunnel and work lamps stand indoors."
+          : "Tunnel, work, and household lamps stand indoors."
         : overhead && !boxShaped
           ? "Indoor roofs are boxes."
           : overhead && supportsKarts

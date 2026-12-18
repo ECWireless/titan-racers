@@ -1,5 +1,6 @@
 import * as pc from "playcanvas";
 
+import { applyAdaptedEnvironmentAtlas } from "../render/scene-look";
 import {
   KIT_DIAL_SUN,
   KIT_FELT_LAP,
@@ -8,6 +9,7 @@ import {
   KIT_TAR,
   KIT_TAR_BAND,
   KIT_TILE,
+  TILE_LIP,
 } from "./course-building-kit-geometry";
 
 // The Old Valley kit's materials (course-building-kit-geometry.ts describes the
@@ -20,7 +22,7 @@ import {
 
 /** Scans the kit samples, as course-surface-materials.ts uploads them. */
 export type CourseKitScans = Record<
-  "plaster" | "asphalt" | "smoothConcrete" | "wood",
+  "plaster" | "asphalt" | "smoothConcrete" | "wood" | "soil",
   { albedo: pc.Texture; surface: pc.Texture }
 >;
 
@@ -33,14 +35,45 @@ const GRIT = { metres: 0.55, normal: 0.6, roughness: 0.612 };
 const CONCRETE = { metres: 1, normal: 0.5, roughness: 0.627 };
 // The course's own sawn timber scan, as course-surface-materials.ts lays it.
 const WOOD = { metres: 0.6, normal: 0.6, roughness: 0.405, tint: 0.15 };
+// Garden soil (KIT_MINERAL_CODE.soil): the course's bed soil scan (Ground048,
+// the nursery beds' and the beaten earth's), laid by world position. Drawn
+// at 0.5 m rather than the beds' 1 m, so its bark and twigs shrink to the
+// crumbs of raked fine tilth, its 512 texels about 1 mm each: a kart's eye
+// 0.4 m up sees soil 1.5 m off at about 1.5 mm a pixel across and 6 mm
+// along its view, so the crumbs hold there and blur to their mean no
+// closer. A second, coarser look at 2.3 times its size and turned keeps the
+// repeat from showing on a bed's top. It keeps half the scan's own hue, a
+// little warmer than the nursery beds' soil, so turned earth reads richer
+// than the trodden path beside it; its relief whole, and the gloss of
+// moist, freshly turned earth.
+const SOIL = { metres: 0.5, normal: 1, roughness: 0.669, tint: 0.5, coarse: 0.43, gloss: 0.08 };
 /** How metal gold leaf is: nearly wholly. */
 const GILT_METAL = 0.85;
 
 /** A number as a GLSL float literal. */
 const float = (value: number) => (Number.isInteger(value) ? `${value}.0` : `${value}`);
 
+/**
+ * A slope of lapped tiles drawn as one face (KIT_MINERAL_CODE.lappedTiles):
+ * each row's shade, as the house row's tiles have it in geometry, falls
+ * from 1 at its lower, proud edge by `fall` to its upper edge under the
+ * next row; its riser's shadow, `riser` of a row (the lip's 16 mm in a
+ * 0.3 m row), darkens its foot by `dark`. Across a row, t from 0 to 1 up
+ * the slope, the shade is f(t) = (1 − fall·t)(1 − dark·[t < riser]), whose
+ * mean over a row is 1 − fall/2 − dark·(riser − fall·riser²/2).
+ */
+export const KIT_TILE_LAPS = (() => {
+  const fall = 0.22;
+  const dark = 0.45;
+  const riser = TILE_LIP / KIT_TILE.row;
+  return { fall, dark, riser, mean: 1 - fall / 2 - dark * (riser - (fall * riser * riser) / 2) };
+})();
+
 // Finishes by code (KIT_MINERAL_CODE): 1 stucco, 2 tar tiles, 3 plain
-// tar, 4 concrete, 5 felt, 6 timber, 7 cloth, 8 the turret clock's dial.
+// tar, 4 concrete, 5 felt, 6 timber, 7 cloth, 8 the turret clock's dial,
+// 9 a whole slope of lapped tar tiles (code 2's tiles and the rows' laps),
+// 10 garden soil. Code 9 takes the tar's branch with 2, 3, and 5; soil is
+// tested first, so it never reaches the tar's; the dial is the last.
 const MINERAL_ALBEDO = `
 uniform sampler2D kitPlasterAlbedo;
 uniform sampler2D kitPlasterSurface;
@@ -50,6 +83,8 @@ uniform sampler2D kitConcreteAlbedo;
 uniform sampler2D kitConcreteSurface;
 uniform sampler2D kitWoodAlbedo;
 uniform sampler2D kitWoodSurface;
+uniform sampler2D kitSoilAlbedo;
+uniform sampler2D kitSoilSurface;
 // Repeats per metre of the plaster, the tar's grit, the concrete, and the wood.
 uniform vec4 kitScanScale;
 // Each scan's relief strength and mean roughness.
@@ -65,6 +100,13 @@ float kitRoughnessMean;
 float kitGloss;
 // Gilt on the turret's dial is gold leaf: metal.
 float kitMetal;
+// Soil's relief, laid by world position, as a tilt of the face's own
+// normal in world space.
+vec3 kitSoilTilt;
+// Two turns, by a 3-4-5 and a 7-24-25 triangle's angles, as the course's
+// ground turns its scans.
+const mat2 kitTurnA = mat2(0.8, -0.6, 0.6, 0.8);
+const mat2 kitTurnB = mat2(0.28, 0.96, -0.96, 0.28);
 
 float kitHash(vec2 p) {
     p = fract(p * vec2(0.1031, 0.1030));
@@ -89,6 +131,25 @@ float kitLine(float d, float halfWidth, float pixel, float mean) {
 float kitBand(float x, float low, float high, float foot) {
     return clamp((x - low) / foot + 0.5, 0.0, 1.0) - clamp((x - high) / foot + 0.5, 0.0, 1.0);
 }
+// The laps' shade across rows of tiles (KIT_TILE_LAPS), at x rows up the
+// slope: G is f's integral over a row from its foot to t. The shade is f
+// box-filtered over the pixel's footprint w (in rows) exactly, from G, so a
+// riser thinner than a pixel is averaged rather than sampled; and as a row
+// shrinks toward a pixel (w from 0.25 to 0.75 of a row) it fades to f's
+// exact mean, so far off a slope is one even tone, the near pattern's
+// average.
+float kitLapIntegral(float t) {
+    float c = min(t, ${float(KIT_TILE_LAPS.riser)});
+    return t - ${float(KIT_TILE_LAPS.fall / 2)} * t * t - ${float(KIT_TILE_LAPS.dark)} * (c - ${float(KIT_TILE_LAPS.fall / 2)} * c * c);
+}
+float kitLaps(float x, float w) {
+    float h = max(w, 1.0e-3) * 0.5;
+    float base = floor(x - h);
+    float low = x - h - base;
+    float high = x + h - base;
+    float boxed = (${float(KIT_TILE_LAPS.mean)} * floor(high) + kitLapIntegral(fract(high)) - kitLapIntegral(low)) / (2.0 * h);
+    return mix(boxed, ${float(KIT_TILE_LAPS.mean)}, smoothstep(0.25, 0.75, w));
+}
 // A pixel's width along \`d\`, from how the surface's coordinates change across it.
 float kitFoot(vec2 d, vec2 dx, vec2 dy) {
     return max(abs(dot(d, dx)) + abs(dot(d, dy)), 1.0e-5);
@@ -110,7 +171,42 @@ void getAlbedo() {
     vec2 uv = vUv0;
     vec3 tint = kitVertexColor();
     vec2 pixel = fwidth(uv);
-    if (kitCode < 1.5) {
+    if (kitCode > 9.5) {
+        // Garden soil, raked: the bed soil scan laid by world position, so
+        // a model's faces need no UVs for it and neighbouring beds run on
+        // without a seam. Faces turned up take it from above, turned, with
+        // a coarser look over it; sides take it from the two planes they
+        // face, as the course's triplanar finishes do.
+        vec3 facing = pow(abs(dVertexNormalW), vec3(4.0));
+        vec3 w = facing / (facing.x + facing.y + facing.z);
+        vec3 at = vPositionW * ${float(1 / SOIL.metres)};
+        // Image rows run down from its top, so world up is -v on the sides.
+        vec2 side = vec2(at.z, -at.y);
+        vec2 front = vec2(at.x, -at.y);
+        vec2 above = kitTurnA * at.xz;
+        vec4 sideSurface = texture2D(kitSoilSurface, side);
+        vec4 aboveSurface = texture2D(kitSoilSurface, above);
+        vec4 frontSurface = texture2D(kitSoilSurface, front);
+        vec3 coarse = texture2D(kitSoilAlbedo, kitTurnB * at.xz * ${float(SOIL.coarse)} + vec2(0.37, 0.71)).rgb * 4.0;
+        vec3 top = mix(texture2D(kitSoilAlbedo, above).rgb * 4.0, coarse, 0.35);
+        vec3 ratio = texture2D(kitSoilAlbedo, side).rgb * 4.0 * w.x
+            + top * w.y
+            + texture2D(kitSoilAlbedo, front).rgb * 4.0 * w.z;
+        kitSurface = sideSurface * w.x + aboveSurface * w.y + frontSurface * w.z;
+        float brightness = dot(ratio, vec3(0.2126, 0.7152, 0.0722));
+        vec3 hue = mix(vec3(1.0), ratio / max(brightness, 0.002), ${float(SOIL.tint)});
+        dAlbedo = tint * brightness * hue;
+        // Each plane's relief tilts the face along that plane's image axes:
+        // x along the image's u, its up (OpenGL green) toward falling v.
+        vec2 x = (sideSurface.rg * 2.0 - 1.0) * ${float(SOIL.normal)};
+        vec2 y = (aboveSurface.rg * 2.0 - 1.0) * ${float(SOIL.normal)};
+        vec2 z = (frontSurface.rg * 2.0 - 1.0) * ${float(SOIL.normal)};
+        vec2 yWorld = y.x * vec2(kitTurnA[0][0], kitTurnA[1][0]) - y.y * vec2(kitTurnA[0][1], kitTurnA[1][1]);
+        kitSoilTilt = w.x * vec3(0.0, x.y, x.x) + w.y * vec3(yWorld.x, 0.0, yWorld.y) + w.z * vec3(z.x, z.y, 0.0);
+        kitRelief = 0.0;
+        kitRoughnessMean = ${float(SOIL.roughness)};
+        kitGloss = ${float(SOIL.gloss)};
+    } else if (kitCode < 1.5) {
         // Stucco: the wash over the plaster scan, laid on the wall.
         vec2 at = vec2(uv.x, -uv.y) * kitScanScale.x;
         vec3 ratio = texture2D(kitPlasterAlbedo, at).rgb * 4.0;
@@ -145,7 +241,7 @@ void getAlbedo() {
         vec3 tar = kitTar * mix(1.0, brightness, 0.6);
         dAlbedo = mix(wall, tar, band);
         kitGloss = mix(kitGloss, 0.22, band);
-    } else if (kitCode < 3.5 || (kitCode > 4.5 && kitCode < 5.5)) {
+    } else if (kitCode < 3.5 || (kitCode > 4.5 && kitCode < 5.5) || kitCode > 8.5) {
         // Tar: matte, over the asphalt scan's grit at a fine scale.
         vec2 at = uv * kitScanScale.y;
         vec3 ratio = texture2D(kitGritAlbedo, at).rgb * 4.0;
@@ -155,7 +251,7 @@ void getAlbedo() {
         kitRelief = kitScanNormal.y;
         kitRoughnessMean = kitScanRoughness.y;
         kitGloss = 0.16;
-        if (kitCode < 2.5) {
+        if (kitCode < 2.5 || kitCode > 8.5) {
             // Lapped tiles in rows, each row staggered by half a tile:
             // their joints, and each tile's own tone.
             float row = floor(uv.y / ${float(KIT_TILE.row)});
@@ -167,6 +263,10 @@ void getAlbedo() {
             // About one tile in a hundred and fifty patched with a blacker one.
             tone = mix(tone, 0.64, step(0.9935, kitHash(vec2(column * 1.7 + 5.0, row * 0.61 + 2.0))));
             tar *= mix(tone, 1.0, far) * (1.0 - 0.55 * joint);
+            // A whole slope as one face: the rows' laps too, over the larger
+            // of the pixel's footprints along u and v, so a grazing view
+            // cannot alias them either way.
+            if (kitCode > 8.5) tar *= kitLaps(uv.y / ${float(KIT_TILE.row)}, max(pixel.x, pixel.y) / ${float(KIT_TILE.row)});
         } else if (kitCode > 4.5) {
             // Felt in strips across u, each its own tone, each lapping the
             // next: a soft shade along the lap rather than a line, and a
@@ -385,9 +485,16 @@ void getAlbedo() {
 `;
 
 // The scans' relief, tilted in the frame of the surface's metres; stucco
-// samples its scan with v flipped, so its relief's v flips too.
+// samples its scan with v flipped, so its relief's v flips too. Soil is
+// laid by world position, so its relief tilts the face's normal in the world.
 const MINERAL_NORMAL = `
 void getNormal() {
+    if (kitCode > 9.5) {
+        // Only the tilt across the face: on a ridge's slope the part along
+        // the face's own normal would light one side harder than the other.
+        dNormalW = normalize(dVertexNormalW + kitSoilTilt - dVertexNormalW * dot(kitSoilTilt, dVertexNormalW));
+        return;
+    }
     vec2 slope = (kitSurface.rg * 2.0 - 1.0) * kitRelief;
     if (kitCode < 1.5) slope.y = -slope.y;
     dNormalW = normalize(dTBN * vec3(slope, 1.0));
@@ -577,7 +684,7 @@ void getNormal() {
 // at grazing angles only to the specularity itself, so a dielectric's 4%
 // never grows. Glass does: toward its gloss squared as the view grazes it,
 // as the engine's own clear coat does. Re-verify on any engine upgrade.
-const WINDOW_FRESNEL = `
+export const GLASS_FRESNEL = `
 float pow5(float x) {
     float x2 = x * x;
     return x2 * x2 * x;
@@ -598,18 +705,10 @@ void getGlossiness() {
 }
 `;
 
-/**
- * The kit's three materials, and the plain one its shadow stand-in casts
- * with. They sample the scans once `useScans` gives them; until then (or
- * for any scan that fails) a flat grey stands in. The caller destroys them.
- */
-export function createCourseKitMaterials(
-  device: pc.GraphicsDevice,
-) {
-  // A flat stand-in for each scan: its mean colour (a quarter, as packed)
-  // and a level surface at its mean roughness.
-  // Albedo is sRGB, as the scans are; the surface (normal and roughness)
-  // stays linear.
+// A flat stand-in for each scan: its mean colour (a quarter, as packed) and
+// a level surface at its mean roughness. Albedo is sRGB, as the scans are;
+// the surface (normal and roughness) stays linear.
+function createFlatScans(device: pc.GraphicsDevice) {
   const flat = (name: string, format: number, r: number, g: number, b: number) =>
     new pc.Texture(device, {
       name,
@@ -619,11 +718,20 @@ export function createCourseKitMaterials(
       levels: [new Uint8Array([r, g, b, 255])],
       mipmaps: false,
     });
-  const flatAlbedo = flat("course-kit-flat-albedo", pc.PIXELFORMAT_SRGBA8, 137, 137, 137);
-  const flatSurface = flat("course-kit-flat-surface", pc.PIXELFORMAT_RGBA8, 128, 128, 190);
+  return {
+    albedo: flat("course-kit-flat-albedo", pc.PIXELFORMAT_SRGBA8, 137, 137, 137),
+    surface: flat("course-kit-flat-surface", pc.PIXELFORMAT_RGBA8, 128, 128, 190),
+  };
+}
 
+/**
+ * The kit's mineral finishes (stucco, tar, concrete, timber, cloth, the
+ * dial, soil), with a way to bind the scans they sample; until then, and
+ * for any scan that fails, the flat stand-ins.
+ */
+function createMineralMaterial(flats: ReturnType<typeof createFlatScans>, name: string) {
   const mineral = new pc.StandardMaterial();
-  mineral.name = "course-kit-mineral";
+  mineral.name = name;
   mineral.diffuseVertexColor = true;
   mineral.aoVertexColor = true;
   mineral.aoVertexColorChannel = "a";
@@ -632,7 +740,7 @@ export function createCourseKitMaterials(
   mineral.gloss = 0.15;
   (mineral as pc.StandardMaterial & { forceUv1: boolean }).forceUv1 = true;
   // The normal map's UVs give the shader UV0 and a tangent frame from them.
-  mineral.normalMap = flatSurface;
+  mineral.normalMap = flats.surface;
   mineral.shaderChunks.version = "2.20";
   mineral.shaderChunks.glsl.set("diffusePS", MINERAL_ALBEDO);
   mineral.shaderChunks.glsl.set("normalMapPS", MINERAL_NORMAL);
@@ -643,20 +751,26 @@ export function createCourseKitMaterials(
   mineral.setParameter("kitScanRoughness", [PLASTER.roughness, GRIT.roughness, CONCRETE.roughness, WOOD.roughness]);
   mineral.setParameter("kitTar", KIT_TAR);
   const bindScans = (scans: Partial<CourseKitScans> | null) => {
-    mineral.setParameter("kitPlasterAlbedo", scans?.plaster?.albedo ?? flatAlbedo);
-    mineral.setParameter("kitPlasterSurface", scans?.plaster?.surface ?? flatSurface);
-    mineral.setParameter("kitGritAlbedo", scans?.asphalt?.albedo ?? flatAlbedo);
-    mineral.setParameter("kitGritSurface", scans?.asphalt?.surface ?? flatSurface);
-    mineral.setParameter("kitConcreteAlbedo", scans?.smoothConcrete?.albedo ?? flatAlbedo);
-    mineral.setParameter("kitConcreteSurface", scans?.smoothConcrete?.surface ?? flatSurface);
-    mineral.setParameter("kitWoodAlbedo", scans?.wood?.albedo ?? flatAlbedo);
-    mineral.setParameter("kitWoodSurface", scans?.wood?.surface ?? flatSurface);
+    mineral.setParameter("kitPlasterAlbedo", scans?.plaster?.albedo ?? flats.albedo);
+    mineral.setParameter("kitPlasterSurface", scans?.plaster?.surface ?? flats.surface);
+    mineral.setParameter("kitGritAlbedo", scans?.asphalt?.albedo ?? flats.albedo);
+    mineral.setParameter("kitGritSurface", scans?.asphalt?.surface ?? flats.surface);
+    mineral.setParameter("kitConcreteAlbedo", scans?.smoothConcrete?.albedo ?? flats.albedo);
+    mineral.setParameter("kitConcreteSurface", scans?.smoothConcrete?.surface ?? flats.surface);
+    mineral.setParameter("kitWoodAlbedo", scans?.wood?.albedo ?? flats.albedo);
+    mineral.setParameter("kitWoodSurface", scans?.wood?.surface ?? flats.surface);
+    mineral.setParameter("kitSoilAlbedo", scans?.soil?.albedo ?? flats.albedo);
+    mineral.setParameter("kitSoilSurface", scans?.soil?.surface ?? flats.surface);
   };
   bindScans(null);
   mineral.update();
+  return { bindScans, mineral };
+}
 
+/** The kit's coated parts: each vertex's colour, its alpha the finish's gloss. */
+function createCoatMaterial(name: string) {
   const coat = new pc.StandardMaterial();
-  coat.name = "course-kit-coat";
+  coat.name = name;
   coat.diffuseVertexColor = true;
   coat.useMetalness = true;
   coat.metalness = 0;
@@ -666,6 +780,20 @@ export function createCourseKitMaterials(
   coat.shaderChunks.glsl.set("glossPS", COAT_GLOSS);
   coat.shaderChunks.glsl.set("metalnessPS", COAT_METALNESS);
   coat.update();
+  return coat;
+}
+
+/**
+ * The kit's three materials, and the plain one its shadow stand-in casts
+ * with. They sample the scans once `useScans` gives them; until then (or
+ * for any scan that fails) a flat grey stands in. The caller destroys them.
+ */
+export function createCourseKitMaterials(
+  device: pc.GraphicsDevice,
+) {
+  const flats = createFlatScans(device);
+  const { bindScans, mineral } = createMineralMaterial(flats, "course-kit-mineral");
+  const coat = createCoatMaterial("course-kit-coat");
 
   const window = new pc.StandardMaterial();
   window.name = "course-kit-window";
@@ -674,12 +802,12 @@ export function createCourseKitMaterials(
   window.metalness = 0;
   window.gloss = 0.96;
   (window as pc.StandardMaterial & { forceUv1: boolean }).forceUv1 = true;
-  window.normalMap = flatSurface;
+  window.normalMap = flats.surface;
   window.shaderChunks.version = "2.20";
   window.shaderChunks.glsl.set("diffusePS", WINDOW_ALBEDO);
   window.shaderChunks.glsl.set("normalMapPS", WINDOW_NORMAL);
   window.shaderChunks.glsl.set("glossPS", WINDOW_GLOSS);
-  window.shaderChunks.glsl.set("fresnelSchlickPS", WINDOW_FRESNEL);
+  window.shaderChunks.glsl.set("fresnelSchlickPS", GLASS_FRESNEL);
   window.setParameter("kitBars", KIT_STEEL);
   window.update();
 
@@ -700,10 +828,46 @@ export function createCourseKitMaterials(
     },
     destroy() {
       [coat, mineral, shadow, window].forEach((material) => material.destroy());
-      flatAlbedo.destroy();
-      flatSurface.destroy();
+      flats.albedo.destroy();
+      flats.surface.destroy();
     },
   };
 }
 
 export type CourseKitMaterials = ReturnType<typeof createCourseKitMaterials>;
+
+/**
+ * Indoor copies of the kit's mineral and coat, for models standing in a
+ * house's rooms: lit by the interior's environment (`atlas`, stored as the
+ * habitat's is, brightened by the race's `adaptation`) and, through their
+ * mesh instances' indoor mask, only by lights that reach indoors (its
+ * household lamps), never the sun. A model's baked shading (the mineral's
+ * vertex alpha, the coat's darkened colour) still multiplies the room's
+ * ambient light, as outdoors it does the sky's. The caller destroys them.
+ */
+export function createCourseKitIndoorMaterials(
+  device: pc.GraphicsDevice,
+  { adaptation, atlas }: { adaptation: number; atlas: pc.Texture },
+) {
+  const flats = createFlatScans(device);
+  const { bindScans, mineral } = createMineralMaterial(flats, "course-kit-mineral-indoors");
+  const coat = createCoatMaterial("course-kit-coat-indoors");
+  applyAdaptedEnvironmentAtlas(mineral, atlas, adaptation);
+  applyAdaptedEnvironmentAtlas(coat, atlas, adaptation);
+  return {
+    coat,
+    mineral,
+    /** Switches the mineral finishes to the scans given; the rest stay flat. */
+    useScans(scans: Partial<CourseKitScans>) {
+      bindScans(scans);
+      mineral.update();
+    },
+    destroy() {
+      [coat, mineral].forEach((material) => material.destroy());
+      flats.albedo.destroy();
+      flats.surface.destroy();
+    },
+  };
+}
+
+export type CourseKitIndoorMaterials = ReturnType<typeof createCourseKitIndoorMaterials>;

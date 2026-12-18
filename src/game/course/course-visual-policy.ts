@@ -1,4 +1,4 @@
-import type { CourseVisualMaterial } from "./course-document";
+import type { CourseDocument, CourseVisualMaterial } from "./course-document";
 
 export const COURSE_ASPHALT_COLOR = [0.34, 0.37, 0.39] as const;
 export const COURSE_TURF_COLOR = "#65735a";
@@ -56,14 +56,22 @@ export function getCourseSurfaceLayerSlopeDepthBias(
   );
 }
 
+/**
+ * A village's own grass lies a few millimetres below its paving
+ * (COURSE_VILLAGE_GRASS_SINK) and is drawn one layer's step beneath the base
+ * ground as well, so the paving draws over it from any distance and angle.
+ */
+export const COURSE_VILLAGE_GRASS_DEPTH_BIAS = -COURSE_SURFACE_LAYER_DEPTH_BIAS_STEP;
+export const COURSE_VILLAGE_GRASS_SLOPE_DEPTH_BIAS = -COURSE_SURFACE_LAYER_SLOPE_DEPTH_BIAS_STEP;
+
 function getCourseSurfaceLayer(
   material: CourseVisualMaterial,
   objectId: string,
 ): CourseSurfaceLayer | null {
   if (material === "asphalt" || material === "verge") return material;
   // Paving edges the road from beneath, as verge turf does; a playground's
-  // earth lies level with its paving.
-  if (material === "concrete" || material === "earth") return "verge";
+  // earth lies level with its paving, and a floor's tiles as paving does.
+  if (material === "concrete" || material === "earth" || material === "clayTile") return "verge";
   // Soil spread in a thin layer, such as a bed's top, lies on the earth.
   if (material === "mulch") return "ground";
   if (material === "ground" || material === "lawn") {
@@ -195,4 +203,43 @@ export function isCourseBaseGround(
     (material === "ground" || material === "lawn") &&
     objectId === COURSE_BASE_GROUND_OBJECT_ID
   );
+}
+
+/**
+ * Where feet have worn a course's pavers paler: down the middle of its
+ * longest paved path, a drivable brick box turned square to the axes and at
+ * least three times as long as it is wide, for its whole length. A course
+ * with no such path has no worn line.
+ */
+export type CourseBrickWear = {
+  /** The line's middle across the path (z for a path along x, else x). */
+  across: number;
+  alongZ: boolean;
+  from: number;
+  to: number;
+};
+export function getCourseBrickWear(document: CourseDocument): CourseBrickWear | null {
+  let best: { line: CourseBrickWear; length: number } | null = null;
+  for (const object of document.objects) {
+    const visual = object.visual;
+    if (!visual || visual.material !== "brick" || visual.shape !== "box") continue;
+    if (object.collision?.role !== "drivable-surface") continue;
+    const { rotation, position } = object.transform;
+    if (Math.abs(rotation.x) + Math.abs(rotation.y) + Math.abs(rotation.z) > 1e-6) continue;
+    const { x: width, z: depth } = visual.scale;
+    const length = Math.max(width, depth);
+    if (length < 3 * Math.min(width, depth) || (best && best.length >= length)) continue;
+    const alongZ = depth > width;
+    const middle = alongZ ? position.z : position.x;
+    best = {
+      length,
+      line: {
+        across: alongZ ? position.x : position.z,
+        alongZ,
+        from: middle - length / 2,
+        to: middle + length / 2,
+      },
+    };
+  }
+  return best?.line ?? null;
 }

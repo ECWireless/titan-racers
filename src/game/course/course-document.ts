@@ -8,12 +8,13 @@ import {
 } from "../enclosure/island-three";
 import { getApprovedSurfaceMaterial } from "../kart/kart-material-registry";
 import { COURSE_ARC_MAXIMUM_WIDTH_RATIO } from "./course-arc";
+import { estimateCottageTriangles } from "./course-building-kit-cottage";
 import { houseRowRoof, planHouseRow } from "./course-building-kit-geometry";
 import { KIT_PASSAGE } from "./course-building-kit-passage";
 import { getCourseDoorType } from "./course-door-types";
 import { getCourseLooseType } from "./course-loose-types";
 import { COURSE_MODELS, planMarketStallGoods, type CourseModel } from "./course-models";
-import { getCourseMovingModel } from "./course-moving-models";
+import { getCourseAttachedParts, getCourseMovingModel } from "./course-moving-models";
 import { getCoursePoster } from "./course-posters";
 import fallsViewParkDocumentJson from "./falls-view-park.v16.json";
 import type { OfficialCourseId } from "./course-ids";
@@ -211,8 +212,14 @@ export const COURSE_STREET_LAMP_LIMIT = 8;
 // A course's footprint stays this close to its placement, inside the
 // clearing's fence.
 const COURSE_CLEARING_FOOTPRINT_REACH = 200;
-export type CourseLampKind = "floodlight" | "tunnel" | "work" | "street";
-export const COURSE_INDOOR_LAMP_KINDS = ["tunnel", "work"] as const;
+export type CourseLampKind = "floodlight" | "tunnel" | "work" | "street" | "household";
+/**
+ * Indoor lamps light only indoor objects (their mask parts indoors from
+ * outdoors, not one room or tunnel from another): a tunnel's luminaires, the
+ * youth's work lights, and, from version sixteen's first room, a house's own
+ * household fittings. All three share the indoor lamp limit.
+ */
+export const COURSE_INDOOR_LAMP_KINDS = ["tunnel", "work", "household"] as const;
 /** The bicycles a course can park. */
 export const COURSE_BICYCLES = ["hardtail", "bmx"] as const;
 export type CourseBicycle = (typeof COURSE_BICYCLES)[number];
@@ -221,8 +228,9 @@ export const COURSE_KITS = ["crowd-barrier", "elbow", "handwheel"] as const;
 /**
  * From version fifteen, the Old Valley's building kit: a box naming its
  * piece, drawn as that building in the box's place (course-building-kit.ts).
- * The yard wall and the arch house came with version sixteen's first
- * course; no stored version-fifteen document names either.
+ * The yard wall, the arch house, and the long cottage (whole, or open on
+ * its ground floor) came with version sixteen's first course; no stored
+ * version-fifteen document names any of them.
  */
 export const COURSE_BUILDING_KITS = [
   "house-row",
@@ -233,6 +241,8 @@ export const COURSE_BUILDING_KITS = [
   "market-stall",
   "yard-wall",
   "arch-house",
+  "cottage",
+  "open-cottage",
 ] as const;
 export type CourseBuildingKit = (typeof COURSE_BUILDING_KITS)[number];
 /**
@@ -242,40 +252,48 @@ export type CourseBuildingKit = (typeof COURSE_BUILDING_KITS)[number];
  * plan (x = z), its height to its finial's top; a lean-to's height is its
  * roof's high back edge; a market stall's box is its counter; a yard
  * wall's is the wall to its coping's top, its length along whichever of x
- * and z is the longer; an arch house's is a house row's.
+ * and z is the longer; an arch house's is a house row's; a cottage's (or
+ * an open cottage's) is its front's length, its eaves height, and its
+ * depth from front to back.
  */
 export const COURSE_BUILDING_KIT_LIMITS = {
   "house-row": { name: "A house row", axes: "length, eaves height, and depth", x: { min: 7.2, max: 60 }, y: { min: 5.1, max: 6 }, z: { min: 6, max: 9 } },
-  workshop: { name: "A workshop", axes: "length, height, and depth", x: { min: 4.8, max: 36 }, y: { min: 2.4, max: 3.6 }, z: { min: 4.8, max: 9 } },
+  workshop: { name: "A workshop", axes: "length, height, and depth", x: { min: 4.8, max: 36 }, y: { min: 2.4, max: 3.6 }, z: { min: 4.8, max: 13 } },
   hall: { name: "A hall's roof", axes: "length, thickness, and depth", x: { min: 4.8, max: 36 }, y: { min: 0.15, max: 0.3 }, z: { min: 4.8, max: 14.4 } },
   turret: { name: "A turret", axes: "width, height, and width again", x: { min: 2.4, max: 3 }, y: { min: 7, max: 13 }, z: { min: 2.4, max: 3 } },
   "lean-to": { name: "A lean-to", axes: "length, height, and depth", x: { min: 2.4, max: 7.2 }, y: { min: 2.4, max: 3 }, z: { min: 2.4, max: 4.8 } },
   "market-stall": { name: "A market stall", axes: "length, counter height, and depth", x: { min: 1.8, max: 4.5 }, y: { min: 0.7, max: 0.9 }, z: { min: 0.9, max: 1.5 } },
   "yard-wall": { name: "A yard wall", axes: "length, height, and thickness", x: { min: 0.5, max: 30 }, y: { min: 1, max: 2.4 }, z: { min: 0.15, max: 0.9 } },
   "arch-house": { name: "An arch house", axes: "length, eaves height, and depth", x: { min: 12, max: 20 }, y: { min: 5.1, max: 6 }, z: { min: 6, max: 9 } },
+  cottage: { name: "A cottage", axes: "front, eaves height, and depth", x: { min: 7.2, max: 9 }, y: { min: 5.1, max: 6.2 }, z: { min: 12, max: 20 } },
+  "open-cottage": { name: "An open cottage", axes: "front, eaves height, and depth", x: { min: 7.2, max: 9 }, y: { min: 5.1, max: 6.2 }, z: { min: 12, max: 20 } },
 } as const satisfies Record<CourseBuildingKit, { name: string; axes: string; x: Range; y: Range; z: Range }>;
 type Range = { readonly min: number; readonly max: number };
 /**
  * The kit is drawn in detail. A course's kit pieces together stay under
  * this many triangles, each counted by its estimate below.
  */
-export const COURSE_BUILDING_KIT_TRIANGLE_LIMIT = 150_000;
-/** The costliest modelled display crate's triangles, and its block's two. */
+export const COURSE_BUILDING_KIT_TRIANGLE_LIMIT = 280_000;
+/**
+ * The costliest modelled display crate's triangles, and its block's two:
+ * a crate of each produce a stall shows (KIT_PRODUCE).
+ */
 const STALL_DISPLAY_CRATE =
   Math.max(
-    ...Object.entries(COURSE_MODELS)
-      .filter(([model]) => model.startsWith("crate-"))
-      .map(([, { triangles }]) => triangles),
+    ...(["crate-red-apples", "crate-pears", "crate-jars", "crate-green-apples", "crate-bottles"] as const).map(
+      (model) => COURSE_MODELS[model].triangles,
+    ),
   ) + 2;
 /**
  * A kit piece's triangles in the main view at most, from its kind, box,
  * and ID: a house row by its houses and roof, and a stall by its frame
  * and the goods beneath its counter, each from its plan (which its ID
- * seeds); a workshop by its bays; a hall's roof by its bay lines; a
- * lean-to by its length; a turret and a yard wall whole; an arch house by
- * the houses either side of its passage. Each bounds the piece's costliest
- * plan at its size, or a row's or stall's own plan however its other
- * choices fall (tests/course-building-kit.spec.ts).
+ * seeds); a workshop by its bays and end windows; a hall's roof by its
+ * bay lines; a lean-to by its length; a turret and a yard wall whole; an
+ * arch house by the houses either side of its passage; a cottage by its
+ * plan, as though no neighbor stood against either gable. Each bounds the
+ * piece's costliest plan at its size, or a row's or stall's own plan
+ * however its other choices fall (tests/course-building-kit.spec.ts).
  */
 export function estimateCourseBuildingKitTriangles(
   kit: CourseBuildingKit,
@@ -301,7 +319,10 @@ export function estimateCourseBuildingKitTriangles(
       return houses + 68 * pipes + 64 * (plan.houses.length - 1) + 124 + 8 * houseRowRoof(size.z).rows + 24 * gableWindows;
     }
     case "workshop":
-      return 240 + 140 * Math.ceil(size.x / 2.4);
+      // Its bays, a window in each end wall, and its front's lamp and its
+      // back's two (at most). Its worst case comes within a few triangles of
+      // 380 at three bays, so it allows 40 more to stay a bound.
+      return 420 + 140 * Math.ceil(size.x / 2.4);
     case "hall":
       // Its beams, and three knee braces at each post of its long sides.
       return 60 + 80 * Math.ceil(size.x / 2.4) + 8 * Math.ceil(size.z / 2.4);
@@ -314,6 +335,9 @@ export function estimateCourseBuildingKitTriangles(
     case "arch-house":
       // A house to every 3.6 m at most of each side of its passage.
       return 600 + 850 * 2 * Math.floor((size.x - KIT_PASSAGE.width) / 2 / 3.6 + 1e-6);
+    case "cottage":
+    case "open-cottage":
+      return estimateCottageTriangles(kit, size, id);
     case "market-stall": {
       // Its frame and cloths, then the modelled goods beneath its counter:
       // a display crate as the costliest produce's, on its block, since
@@ -686,7 +710,7 @@ function validateCourseObjectsV6(
   if (countCourseIndoorLamps(document) > indoorLampLimit) {
     context.addIssue({
       code: "custom",
-      message: `A course has at most ${indoorLampLimit} tunnel and work lamps`,
+      message: `A course has at most ${indoorLampLimit} indoor lamps`,
       path: ["objects"],
     });
   }
@@ -698,7 +722,7 @@ function validateCourseObjectsV6(
     ) {
       context.addIssue({
         code: "custom",
-        message: "Tunnel and work lamps stand indoors and floodlights outdoors",
+        message: "Tunnel, work, and household lamps stand indoors, and floodlights and street lamps outdoors",
         path: ["objects", index, "indoors"],
       });
     }
@@ -813,16 +837,54 @@ export function getCourseHedgeSprayCounts(size: { x: number; y: number; z: numbe
   ].map((area) => Math.round(area * HEDGE_SPRAYS_PER_SQUARE_METRE));
 }
 
-export function countCourseHedgeSprays(document: {
-  objects: Array<{ visual: { material: string; scale?: { x: number; y: number; z: number }; shape: string } }>;
-}) {
-  return document.objects.reduce(
-    (total, { visual }) =>
-      visual.material === "hedge" && visual.shape === "box" && visual.scale
-        ? total + getCourseHedgeSprayCounts(visual.scale).reduce((sum, count) => sum + count, 0)
-        : total,
-    0,
+/**
+ * A hedge box lower than this, in metres, is a low hedge, drawn closer and
+ * fuller (course-hedge-geometry.ts).
+ */
+export const COURSE_LOW_HEDGE_HEIGHT = 1.5;
+/**
+ * A low hedge box's sprays as tall ones' in the limit: a tall hedge draws a
+ * bough for every two sprays, a low one about 1.8 (1.6 for its faces and
+ * top, the rest its foot course and its cuts' sprays, as Longeron
+ * Crossing's hedges draw them), so each counts 3.6 times over.
+ */
+const LOW_HEDGE_SPRAY_WEIGHT = 3.6;
+
+/**
+ * A course's hedge sprays for the limit: a tall hedge's as counted, a low
+ * one's weighted by the boughs it draws.
+ */
+export function countCourseHedgeSprays(
+  document: {
+    objects: Array<{ visual: { material: string; scale?: { x: number; y: number; z: number }; shape: string } }>;
+  },
+  lowWeight = LOW_HEDGE_SPRAY_WEIGHT,
+) {
+  return Math.round(
+    document.objects.reduce(
+      (total, { visual }) =>
+        visual.material === "hedge" && visual.shape === "box" && visual.scale
+          ? total +
+            getCourseHedgeSprayCounts(visual.scale).reduce((sum, count) => sum + count, 0) *
+              (visual.scale.y < COURSE_LOW_HEDGE_HEIGHT ? lowWeight : 1)
+          : total,
+      0,
+    ),
   );
+}
+
+/**
+ * Refuses a course whose hedges would draw more than the limit allows, low
+ * ones weighted. Asked when a revision is saved, not when one is read: a
+ * stored revision is read by the count it was saved under, every hedge as a
+ * tall one, so it loads as it always did.
+ */
+export function assertCourseHedgesWithinLimit(document: Parameters<typeof countCourseHedgeSprays>[0]) {
+  if (countCourseHedgeSprays(document) > COURSE_HEDGE_SPRAY_LIMIT) {
+    throw new z.ZodError([
+      { code: "custom", message: "A course's hedges are too large", path: ["objects"] },
+    ]);
+  }
 }
 
 const courseDocumentV7BaseSchema = courseDocumentV6BaseSchema
@@ -872,7 +934,9 @@ function validateCourseObjectsV7(
       path: ["objects"],
     });
   }
-  if (countCourseHedgeSprays(document) > COURSE_HEDGE_SPRAY_LIMIT) {
+  // Counted as stored revisions always were; a save weighs low hedges too
+  // (assertCourseHedgesWithinLimit).
+  if (countCourseHedgeSprays(document, 1) > COURSE_HEDGE_SPRAY_LIMIT) {
     context.addIssue({
       code: "custom",
       message: "A course's hedges are too large",
@@ -1112,6 +1176,10 @@ const UNBEVELLED_FINISHES = new Set<string>([
   "timber",
   "verge",
   "water",
+  "clayTile",
+  "fence",
+  "flagstone",
+  "brick",
 ]);
 
 const courseDocumentV11BaseSchema = courseDocumentV10BaseSchema.extend({
@@ -1408,6 +1476,7 @@ const COURSE_PARK_KINDS = [
   "bin",
   "shade-tree",
   "ornamental-tree",
+  "apple-tree",
   "shrub",
   "flower-bed",
 ] as const;
@@ -1417,6 +1486,7 @@ export const COURSE_PARK_SIZES = {
   bin: { x: 0.56, y: 0.92, z: 0.56 },
   "shade-tree": { x: 7.8, y: 10.5, z: 7.8 },
   "ornamental-tree": { x: 3.8, y: 4.8, z: 3.8 },
+  "apple-tree": { x: 3.8, y: 3.7, z: 3.8 },
   shrub: { x: 1.5, y: 1.15, z: 1.5 },
   "flower-bed": { x: 2.4, y: 0.7, z: 1.1 },
 } as const;
@@ -1747,8 +1817,8 @@ function validateCourseObjectsV15(
     if (
       visual.shape !== "box" ||
       !isPlainBox(object) ||
-      // An arch house does not collide: its solid walls are parts.
-      !(kit === "arch-house" ? object.collision === null : collidesAsItsBox(object)) ||
+      // An arch house or an open cottage does not collide: its solid walls are parts.
+      !(kit === "arch-house" || kit === "open-cottage" ? object.collision === null : collidesAsItsBox(object)) ||
       !isUpright(object.transform.rotation) ||
       // A hall's roof alone may stand overhead.
       (object.overhead && kit !== "hall")
@@ -1756,7 +1826,7 @@ function validateCourseObjectsV15(
       context.addIssue({
         code: "custom",
         message:
-          "A building of the kit is a standard, upright outdoor box, colliding as that solid box (an arch house not at all: its solid walls are parts), that is nothing else: not loose, a door, lamp, sign, or park piece, and not overhead unless it is a hall's roof",
+          "A building of the kit is a standard, upright outdoor box, colliding as that solid box (an arch house or an open cottage not at all: its solid walls are parts), that is nothing else: not loose, a door, lamp, sign, or park piece, and not overhead unless it is a hall's roof",
         path: ["objects", index, "kit"],
       });
       return;
@@ -1795,23 +1865,25 @@ function validateCourseObjectsV15(
 
 /**
  * The triangles of the mesh an object is drawn as: the model it names, or
- * its loose or door type's (course-moving-models.ts), which counts as a
- * placed one does though it is drawn apart.
+ * its loose or door type's (course-moving-models.ts), indoors or out, which
+ * counts as a placed one does though it is drawn apart. A loose thing with
+ * parts attached (a chair's back and legs on its seat) is matched with them.
  */
-function estimateCourseModelTriangles(object: CourseObject) {
-  const model = object.model ?? getCourseMovingModel(object);
+function estimateCourseModelTriangles(object: CourseObject, attached: readonly CourseObject[] = []) {
+  const model = object.model ?? getCourseMovingModel(object, attached);
   return model ? COURSE_MODELS[model].triangles : 0;
 }
 
 /**
  * A valid course object's triangles toward the kit's limit: its kit
- * piece's estimate and its model's mesh.
+ * piece's estimate and its model's mesh. A loose thing's attached parts,
+ * if it has any, are given with it: its model may draw them too.
  */
-export function estimateCourseObjectTriangles(object: CourseObject) {
+export function estimateCourseObjectTriangles(object: CourseObject, attached: readonly CourseObject[] = []) {
   return (
     (isCourseBuildingKit(object) && object.visual.shape === "box"
       ? estimateCourseBuildingKitTriangles(object.kit as CourseBuildingKit, object.visual.scale, object.id)
-      : 0) + estimateCourseModelTriangles(object)
+      : 0) + estimateCourseModelTriangles(object, attached)
   );
 }
 
@@ -1833,11 +1905,31 @@ const courseDocumentV15Schema = courseDocumentV15BaseSchema.superRefine(
 // round post a modelled object draws, solid (a square's round stone seat):
 // a race and the editor do not draw it, and it casts no shadow, but it
 // collides, sounds, and travels in rooms as the plain box or post it is.
-const visualMaterialV16Schema = z.enum([...visualMaterialV11Schema.options, "earth", "sand"]);
+// It also adds a house's indoor finishes: smooth wall plaster, painted
+// woodwork, and quarry tiles; and glass, a glazed opening's pane. A modelled
+// object, frame, or prop may stand indoors. And two of a village's back
+// yards: a close-board fence (its runs, posts, capping, and gate leaves, by
+// their sizes: course-fence.ts) and sandstone flagstones; and clay pavers
+// laid in herringbone.
+const visualMaterialV16Schema = z.enum([
+  ...visualMaterialV11Schema.options,
+  "earth",
+  "sand",
+  "plaster",
+  "paint",
+  "clayTile",
+  "glass",
+  "fence",
+  "flagstone",
+  "brick",
+]);
 const courseDocumentV16BaseSchema = courseDocumentV15BaseSchema.extend({
   schemaVersion: z.literal(16),
   objects: courseDocumentV15BaseSchema.shape.objects.element
     .extend({
+      // A household lamp is a house's ceiling fitting or pendant: the race
+      // hangs its opal lens and its light beneath it.
+      lamp: z.enum(["floodlight", "tunnel", "work", "street", "household"]).optional(),
       model: z.enum(Object.keys(COURSE_MODELS) as [CourseModel, ...CourseModel[]]).optional(),
       part: z.literal(true).optional(),
       visual: z.discriminatedUnion("shape", [
@@ -1853,8 +1945,9 @@ const courseDocumentV16BaseSchema = courseDocumentV15BaseSchema.extend({
 export const courseDocumentSchema = courseDocumentV16BaseSchema.superRefine(
   (document, context) => {
     // A modelled object's mesh counts toward the kit's triangles.
+    const attachedParts = getCourseAttachedParts(document.objects as CourseObject[]);
     const modelTriangles = document.objects.reduce(
-      (sum, object) => sum + estimateCourseModelTriangles(object as CourseObject),
+      (sum, object) => sum + estimateCourseModelTriangles(object as CourseObject, attachedParts.get(object.id)),
       0,
     );
     // The earlier rules read no model or finish that version sixteen adds.
@@ -1869,7 +1962,10 @@ export const courseDocumentSchema = courseDocumentV16BaseSchema.superRefine(
       const { size, standing } = model;
       // A frame or a prop does not collide: a frame's solids are parts.
       const solid = !("solid" in model && model.solid === false);
-      const box = object as unknown as CourseObjectV15;
+      // From version sixteen's furnished rooms, it may stand indoors, lit
+      // by the room's light (course-trees.ts draws it in the kit's indoor
+      // finishes); otherwise as outdoors.
+      const box = { ...object, indoors: undefined } as unknown as CourseObjectV15;
       const { visual } = object;
       if (
         visual.shape !== "box" ||
@@ -1884,11 +1980,65 @@ export const courseDocumentSchema = courseDocumentV16BaseSchema.superRefine(
         context.addIssue({
           code: "custom",
           message: solid
-            ? `A modelled object is a standard outdoor box of its model's size (${size.x} × ${size.y} × ${size.z} m)${standing ? ", upright" : ""}, colliding as that solid box, that is nothing else: not bevelled, a kit piece, loose, a door, lamp, sign, or park piece, and not overhead`
-            : `A modelled frame or prop is a standard, upright outdoor box of its model's size (${size.x} × ${size.y} × ${size.z} m) with no collision, that is nothing else: not bevelled, a kit piece, loose, a door, lamp, sign, or park piece, and not overhead`,
+            ? `A modelled object is a standard box of its model's size (${size.x} × ${size.y} × ${size.z} m)${standing ? ", upright" : ""}, outdoors or indoors, colliding as that solid box, that is nothing else: not bevelled, a kit piece, loose, a door, lamp, sign, or park piece, and not overhead`
+            : `A modelled frame or prop is a standard, upright box of its model's size (${size.x} × ${size.y} × ${size.z} m), outdoors or indoors, with no collision, that is nothing else: not bevelled, a kit piece, loose, a door, lamp, sign, or park piece, and not overhead`,
           path: ["objects", index, "model"],
         });
       }
+    });
+    // One interior atlas lights a course's indoors, as a tunnel's or as a
+    // room's (getCourseInteriorKind), so its indoor lamps are of one kind.
+    const household = document.objects.some((object) => object.lamp === "household");
+    if (household && document.objects.some((object) => object.lamp === "tunnel" || object.lamp === "work")) {
+      context.addIssue({
+        code: "custom",
+        message:
+          "A course's indoor lamps are all household lamps, lighting rooms, or all tunnel and work lamps: never both",
+        path: ["objects"],
+      });
+    }
+    // A room's light runs along its indoor roof's long side; household
+    // lamps without such a roof would have no room to light.
+    if (household && !getCourseRoomAxis(document)) {
+      context.addIssue({
+        code: "custom",
+        message: "A course with household lamps has a level indoor roof over its rooms: an overhead, indoor box",
+        path: ["objects"],
+      });
+    }
+    // Glass is a pane in a glazed opening, seen from both sides: a
+    // standard outdoor box with no collision that is nothing else. It never
+    // collides, casts no shadow, and is never indoors or a roof.
+    document.objects.forEach((object, index) => {
+      if (object.visual.material !== "glass") return;
+      if (
+        object.visual.shape !== "box" ||
+        object.visual.bevel ||
+        object.collision !== null ||
+        !isBareOutdoorObject(object as unknown as CourseObjectV15) ||
+        object.overhead ||
+        object.planting ||
+        object.kit ||
+        object.model ||
+        object.part
+      ) {
+        context.addIssue({
+          code: "custom",
+          message: "Glass is a standard outdoor box without collision that is nothing else: not a roof, bevelled, a kit piece, modelled object, part, loose, a door, lamp, sign, poster, park piece, bicycle, or planting",
+          path: ["objects", index, "visual", "material"],
+        });
+      }
+    });
+    // A close-board fence's pieces are boxes: its finish reads each one's
+    // kind from the mesh a box is built with (course-fence.ts), which no
+    // other shape carries.
+    document.objects.forEach((object, index) => {
+      if (object.visual.material !== "fence" || object.visual.shape === "box") return;
+      context.addIssue({
+        code: "custom",
+        message: "A close-board fence's run, post, capping, or gate leaf is a box",
+        path: ["objects", index, "visual", "shape"],
+      });
     });
     document.objects.forEach((object, index) => {
       if (!object.part) return;
@@ -1912,6 +2062,51 @@ export const courseDocumentSchema = courseDocumentV16BaseSchema.superRefine(
     });
   },
 );
+
+/**
+ * How a course's indoors is lit: as rooms, by a house's own household lamps
+ * and the daylight at its ends, when it has a household lamp; otherwise as a
+ * lamp-lit tunnel.
+ */
+export type CourseInteriorKind = "room" | "tunnel";
+export function getCourseInteriorKind(document: { objects: readonly { lamp?: string }[] }): CourseInteriorKind {
+  return document.objects.some((object) => object.lamp === "household") ? "room" : "tunnel";
+}
+
+/**
+ * The long horizontal axis of a course's indoor roof (its overhead indoor
+ * boxes), as a unit vector in plan: the largest roof's longer side, turned
+ * as it is. A row house's front and back lie at its ends. Null with no
+ * roof, or when that side stands upright.
+ */
+export function getCourseRoomAxis(document: {
+  objects: readonly {
+    indoors?: boolean;
+    overhead?: boolean;
+    transform: { rotation: { x: number; y: number; z: number } };
+    visual: { shape: string; scale?: { x: number; y: number; z: number } };
+  }[];
+}) {
+  let largest: (typeof document.objects)[number] | null = null;
+  let largestArea = -1;
+  for (const object of document.objects) {
+    const { scale } = object.visual;
+    if (!object.overhead || !object.indoors || object.visual.shape === "arc" || !scale) continue;
+    if (scale.x * scale.z > largestArea) {
+      largest = object;
+      largestArea = scale.x * scale.z;
+    }
+  }
+  if (!largest) return null;
+  const scale = largest.visual.scale!;
+  const side = rotateCourseDirection(
+    scale.x >= scale.z ? { x: 1, y: 0, z: 0 } : { x: 0, y: 0, z: 1 },
+    { x: 0, y: 0, z: 0 },
+    largest.transform.rotation,
+  );
+  const length = Math.hypot(side.x, side.z);
+  return length > 0.5 ? { x: side.x / length, z: side.z / length } : null;
+}
 
 export type CourseDocumentV1 = z.infer<typeof courseDocumentV1Schema>;
 type CourseDocumentV3 = z.infer<typeof courseDocumentV3Schema>;

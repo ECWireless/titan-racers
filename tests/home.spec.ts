@@ -1603,7 +1603,13 @@ test.describe("home screen", () => {
     ).toHaveCount(0);
   });
 
-  test("opens the full-screen solo time trial canvas", async ({ page }) => {
+  test("opens the full-screen solo time trial canvas", async ({
+    page,
+  }, testInfo) => {
+    // The course is loaded before the tap, and a test draws no loading
+    // screen to wait for, so the race builds its scene inside the click.
+    // Under software WebGL that holds the page some ten seconds longer.
+    testInfo.setTimeout(90_000);
     const browserErrors: string[] = [];
     page.on("console", (message) => {
       if (message.type() === "error") browserErrors.push(message.text());
@@ -1775,8 +1781,12 @@ test.describe("home screen", () => {
     const canvas = page.getByTestId("solo-time-trial-canvas");
     await waitForSceneReady(canvas);
 
-    // Unpublished, it falls back to the bundled seed.
-    expect(requested).toEqual(["/api/courses/falls-view-park/published"]);
+    // Unpublished, it falls back to the bundled seed: asked for when the
+    // course was chosen, and again at the tap.
+    expect(requested).toEqual([
+      "/api/courses/falls-view-park/published",
+      "/api/courses/falls-view-park/published",
+    ]);
     await expect(canvas).toHaveAttribute(
       "data-course-document-id",
       "falls-view-park",
@@ -2349,6 +2359,129 @@ test.describe("home screen", () => {
     const canvas = page.getByTestId("solo-time-trial-canvas");
     const state = await getCollisionDebugState(canvas);
     expect(state.sunDirection?.y).toBeCloseTo(1);
+  });
+
+  test("loads the published course and its ghost when the course is chosen", async ({
+    page,
+  }) => {
+    const asked: string[] = [];
+    await page.route("**/api/courses/*/published", (route) => {
+      const courseId = new URL(route.request().url()).pathname.split("/")[3]!;
+      asked.push(courseId);
+      return courseId === LONGERON_CROSSING_DOCUMENT.courseId
+        ? route.fulfill({
+            json: {
+              courseId,
+              document: LONGERON_CROSSING_DOCUMENT,
+              publishedAt: new Date("2026-12-01T00:00:00.000Z").toISOString(),
+              revision: 2,
+              schemaVersion: 4,
+            },
+          })
+        : route.fulfill({ json: { error: "Not found." }, status: 404 });
+    });
+    const ghostsAsked: string[] = [];
+    await page.route("**/api/leaderboards/*/ghost?*", (route) => {
+      const url = new URL(route.request().url());
+      ghostsAsked.push(`${url.pathname.split("/")[3]} ${url.searchParams.get("best")}`);
+      return route.fulfill({ json: { ghost: null } });
+    });
+
+    await page.goto("/");
+    await page.getByRole("button", { exact: true, name: "Time Trial" }).click();
+    await chooseCourse(page, LONGERON_CROSSING_DOCUMENT.name);
+    // Asked for as the course is chosen, and its ghost once its revision is
+    // known, before any kart is tapped.
+    await expect
+      .poll(() => ghostsAsked)
+      .toEqual([`${LONGERON_CROSSING_DOCUMENT.courseId} course`]);
+    expect(asked.filter((id) => id === LONGERON_CROSSING_DOCUMENT.courseId)).toHaveLength(1);
+    await chooseKart(page);
+    const canvas = page.getByTestId("solo-time-trial-canvas");
+    await expect(canvas).toHaveAttribute(
+      "data-course-document-id",
+      LONGERON_CROSSING_DOCUMENT.courseId,
+      { timeout: 30_000 },
+    );
+    // The tap asked for neither again.
+    expect(asked.filter((id) => id === LONGERON_CROSSING_DOCUMENT.courseId)).toHaveLength(1);
+    expect(ghostsAsked).toHaveLength(1);
+  });
+
+  test("asks again at the tap for a published course that failed when chosen", async ({
+    page,
+  }) => {
+    const publishedDocument = structuredClone(ROUGH_COURSE_DOCUMENT);
+    // Noon puts the sun overhead, unlike the bundled seed.
+    publishedDocument.enclosure.mirrorAngle = 45;
+    let asked = 0;
+    await page.route("**/api/courses/rough-course/published", (route) => {
+      asked += 1;
+      // The server is down when the course is chosen, and back by the tap.
+      return asked === 1
+        ? route.fulfill({ json: { error: "Unavailable." }, status: 503 })
+        : route.fulfill({
+            json: {
+              courseId: "rough-course",
+              document: publishedDocument,
+              publishedAt: new Date("2026-07-12T00:05:00.000Z").toISOString(),
+              revision: 3,
+              schemaVersion: 4,
+            },
+          });
+    });
+
+    await page.goto("/?sandbox-course");
+    await page.getByRole("button", { exact: true, name: "Time Trial" }).click();
+    await chooseCourse(page);
+    await expect.poll(() => asked).toBe(1);
+    await chooseKart(page);
+    const canvas = page.getByTestId("solo-time-trial-canvas");
+    const state = await getCollisionDebugState(canvas);
+    expect(asked).toBe(2);
+    expect(state.sunDirection?.y).toBeCloseTo(1);
+  });
+
+  test("races the ghost of a Ghost setting changed after the course was chosen", async ({
+    page,
+  }) => {
+    await page.route(
+      `**/api/courses/${FALLS_VIEW_PARK_DOCUMENT.courseId}/published`,
+      (route) =>
+        route.fulfill({
+          json: {
+            courseId: FALLS_VIEW_PARK_DOCUMENT.courseId,
+            document: FALLS_VIEW_PARK_DOCUMENT,
+            publishedAt: new Date("2026-12-01T00:00:00.000Z").toISOString(),
+            revision: 2,
+            schemaVersion: 4,
+          },
+        }),
+    );
+    const ghostsAsked: string[] = [];
+    await page.route("**/api/leaderboards/*/ghost?*", (route) => {
+      ghostsAsked.push(new URL(route.request().url()).searchParams.get("best")!);
+      return route.fulfill({ json: { ghost: null } });
+    });
+
+    // The course is chosen, and its ghost asked for.
+    await page.goto("/");
+    await page.getByRole("button", { exact: true, name: "Time Trial" }).click();
+    await chooseCourse(page);
+    await expect.poll(() => ghostsAsked).toEqual(["course"]);
+    await page.getByRole("button", { name: "Open utility menu" }).click();
+    await page
+      .locator("#home-utility-menu")
+      .getByRole("radiogroup", { name: "Ghost" })
+      .getByRole("radio", { name: "Your best" })
+      .click();
+    await page.getByRole("button", { name: "Close utility menu" }).click();
+    await chooseKart(page);
+    await expect(page.getByTestId("solo-time-trial-canvas")).toBeAttached({
+      timeout: 30_000,
+    });
+    // The race waited for your best, asked for at the tap.
+    expect(ghostsAsked).toEqual(["course", "mine"]);
   });
 
   test("constructs guest racing from the published kart revision", async ({
@@ -3417,17 +3550,33 @@ test.describe("home screen", () => {
       "The loading screen flow only needs to run once.",
     );
     await page.setViewportSize({ height: 270, width: 480 });
+    // The course asked for as it is chosen is unpublished, so each tap asks
+    // again, and its answer waits until the test lets it go: the race is
+    // still loading meanwhile.
+    let asked = 0;
+    let answerHeld = () => {};
+    await page.route("**/api/courses/*/published", async (route) => {
+      asked += 1;
+      if (asked > 1) {
+        await new Promise<void>((resolve) => {
+          answerHeld = resolve;
+        });
+      }
+      await route.fulfill({ json: { error: "Not found." }, status: 404 });
+    });
     await page.goto("/?enclosure");
     await page.getByRole("button", { exact: true, name: "Time Trial" }).click();
     await chooseCourse(page);
     const solo = chosenKart(page);
     const cover = page.getByTestId("course-loading-screen");
+    await expect.poll(() => asked).toBe(1);
 
     await solo.click();
     await expect(cover.getByRole("status")).toHaveText("Loading race…");
     // Next's dev indicator covers the corner Exit sits in, so use the keyboard.
     await cover.getByRole("button", { name: "Exit" }).press("Enter");
     await expect(cover).toHaveCount(0);
+    answerHeld();
     await expect(solo).not.toHaveAttribute("aria-disabled", "true");
 
     await pauseSimulationWhenSceneReady(page);
@@ -3439,6 +3588,8 @@ test.describe("home screen", () => {
     await cover.evaluate((element) => {
       element.dataset.firstCover = "true";
     });
+    await expect.poll(() => asked).toBe(3);
+    answerHeld();
     await expect(page.getByTestId("solo-time-trial-canvas")).toBeAttached();
     await expect(cover).toHaveAttribute("data-first-cover", "true");
     await expect(cover).toHaveCount(0, { timeout: 90_000 });

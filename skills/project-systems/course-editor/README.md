@@ -104,7 +104,8 @@ owns only Resume and Exit.
 - The palette shows the `lamp` preset as "floodlight" beside a "tunnel lamp"
   preset hung from a 3.6 m roof and a "work light" hung from a 1.2 m
   culvert's; each kind stops at its own limit, tunnel and work lamps
-  sharing one. A "street lamp" preset places a 6 m outdoor column with its
+  sharing one, and either is refused, with a message, on a course whose indoors is a
+  house's rooms. A "street lamp" preset places a 6 m outdoor column with its
   own eight-lamp budget, independent of the floodlights and indoor lamps.
   The "water" preset is a 6 × 3 m box 0.3 m deep, filled from
   the ground and flowing along its length.

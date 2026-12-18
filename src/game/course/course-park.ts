@@ -1,9 +1,12 @@
+import { getEnclosureFrame } from "../enclosure/island-three";
 import { rotateByEulerAngles, type CourseDocument } from "./course-document";
 import {
+  buildParkAppleTree,
   buildParkBench,
   buildParkBin,
   buildParkFlowerBed,
   buildParkOrnamentalTree,
+  buildParkRoseClimber,
   buildParkShadeTree,
   buildParkShrub,
   createEmptyParkMeshes,
@@ -25,6 +28,13 @@ type CourseParkGeometry = {
     yaw: number;
   }>;
 };
+
+/**
+ * The model whose frame the park's climbing roses grow over: they are drawn
+ * with the park (buildParkRoseClimber), and its own blooms and leaves with
+ * the model.
+ */
+const ROSE_PERGOLA = "rose-pergola";
 
 let bench: ParkGeometry | undefined;
 let bin: ParkGeometry | undefined;
@@ -61,8 +71,9 @@ export function growCourseParkGeometry(
   budgetMs: number,
 ) {
   if (cached?.document !== document) {
-    const objects = document.objects.filter((object) => object.park);
-    const key = JSON.stringify(objects);
+    const objects = document.objects.filter((object) => object.park || object.model === ROSE_PERGOLA);
+    // The rose leans to the enclosure's sun.
+    const key = JSON.stringify([document.enclosure, objects]);
     if (cached?.key === key) {
       cached.document = document;
     } else {
@@ -78,7 +89,7 @@ export function growCourseParkGeometry(
   const { objects, geometry } = cached;
   const until = performance.now() + budgetMs;
   while (cached.built < objects.length) {
-    addParkPiece(geometry, objects[cached.built]!);
+    addParkPiece(geometry, objects[cached.built]!, cached.document);
     cached.built++;
     if (performance.now() >= until) break;
   }
@@ -88,24 +99,14 @@ export function growCourseParkGeometry(
 function addParkPiece(
   { meshes, colliders }: CourseParkGeometry,
   object: CourseDocument["objects"][number],
+  document: CourseDocument,
 ) {
-  if (!object.park || object.visual.shape !== "box") return;
+  const roses = object.model === ROSE_PERGOLA;
+  if ((!object.park && !roses) || object.visual.shape !== "box") return;
   const kind = object.park;
   // Each tree, shrub, and bed grows its own way, by its ID.
   const value = hashString(object.id);
   const size = object.visual.scale;
-  const geometry =
-    kind === "bench"
-      ? (bench ??= buildParkBench())
-      : kind === "bin"
-        ? (bin ??= buildParkBin())
-        : kind === "shade-tree"
-          ? buildParkShadeTree(value)
-          : kind === "ornamental-tree"
-            ? buildParkOrnamentalTree(value)
-            : kind === "shrub"
-              ? buildParkShrub(value)
-              : buildParkFlowerBed(value);
   // The editor can express an upright yaw as (180, 180 - y, 180).
   const right = rotateByEulerAngles(object.transform.rotation, {
     x: 1,
@@ -115,6 +116,21 @@ function addParkPiece(
   const angle = Math.atan2(-right.z, right.x);
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
+  const geometry = roses
+    ? buildParkRoseClimber(value, toPiece(getEnclosureFrame(document.enclosure).sunDirection(), cos, sin))
+    : kind === "bench"
+      ? (bench ??= buildParkBench())
+      : kind === "bin"
+        ? (bin ??= buildParkBin())
+        : kind === "shade-tree"
+          ? buildParkShadeTree(value)
+          : kind === "ornamental-tree"
+            ? buildParkOrnamentalTree(value)
+            : kind === "apple-tree"
+              ? buildParkAppleTree(value)
+              : kind === "shrub"
+                ? buildParkShrub(value)
+                : buildParkFlowerBed(value);
   // A piece stands on its box's base.
   const { x, z } = object.transform.position;
   const base = object.transform.position.y - size.y / 2;
@@ -145,8 +161,13 @@ function addParkPiece(
       halfExtents: box.halfExtents,
       id: object.id,
       position: [cx * cos + cz * sin + x, cy + base, -cx * sin + cz * cos + z],
-      tree: kind === "shade-tree" || kind === "ornamental-tree",
+      tree: kind === "shade-tree" || kind === "ornamental-tree" || kind === "apple-tree",
       yaw: (angle * 180) / Math.PI,
     });
   }
+}
+
+/** A course direction in a piece's own frame, turned by its yaw. */
+function toPiece(direction: { x: number; y: number; z: number }, cos: number, sin: number): V {
+  return [direction.x * cos - direction.z * sin, direction.y, direction.x * sin + direction.z * cos];
 }

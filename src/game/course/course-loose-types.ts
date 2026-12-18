@@ -28,10 +28,22 @@ const solid = (mass: number, friction: number, restitution: number) => ({
 // was lightened. A published type version never changes; new values are a
 // new version.
 const COURSE_LOOSE_TYPES = {
-  // A grown-up's leather shoe, 28 cm long, rubber-soled.
+  // Footwear, 28 cm long, each kind a left and a right foot of the same
+  // build (the right drawn as the left's mirror image, course-moving-models.ts).
+  // A grown-up's canvas sneaker, rubber-soled.
   "loose.shoe": { 1: solid(0.35, 0.7, 0.2) },
+  "loose.shoe-right": { 1: solid(0.35, 0.7, 0.2) },
   // A rubber garden boot, 30 cm tall.
   "loose.boot": { 1: solid(0.8, 0.7, 0.15) },
+  "loose.boot-right": { 1: solid(0.8, 0.7, 0.15) },
+  // A clog: a carved alder sole under a leather upper, 0.45 kg. Its wood
+  // slides more readily than rubber and knocks back a little.
+  "loose.clog": { 1: solid(0.45, 0.5, 0.25) },
+  "loose.clog-right": { 1: solid(0.45, 0.5, 0.25) },
+  // A leather walking boot to the ankle, lug-soled: a little heavier than
+  // the sneaker, 0.55 kg.
+  "loose.walking-boot": { 1: solid(0.55, 0.7, 0.15) },
+  "loose.walking-boot-right": { 1: solid(0.55, 0.7, 0.15) },
   // A size-5 soccer ball, 22 cm across, pumped up: it bounces, and grass slows
   // its roll over a few meters.
   "loose.ball": {
@@ -39,7 +51,10 @@ const COURSE_LOOSE_TYPES = {
   },
   // A fiber-filled sofa back cushion.
   "loose.cushion": { 1: solid(0.7, 0.8, 0.05) },
-  // An empty black plastic nursery pot, 26 cm across, upturned.
+  // An old single cotton-and-foam mattress stood on its long edge, light enough that a kart at speed tips it.
+  "loose.mattress": { 1: solid(7, 0.7, 0.02) },
+  // A small thin-walled clay seed pot, 26 cm across, upturned: light for
+  // fired clay, its wall only a few millimeters thick.
   "loose.nursery-pot": { 1: solid(0.2, 0.5, 0.3) },
   // Empty terracotta pots, by rim: 28–30 cm, 32–34 cm, and 36 cm. A pot's
   // wall thickens with its size, so its weight grows nearly as its volume.
@@ -52,11 +67,12 @@ const COURSE_LOOSE_TYPES = {
   "loose.clay-pot-wide": {
     1: { friction: 0.6, mass: 5, restitution: 0.1, rollingFriction: 0.003 },
   },
-  // An empty plastic 9-liter watering can.
+  // A small empty galvanized watering can, 32 cm across and about five
+  // liters, of thin sheet steel: light.
   "loose.watering-can": {
     1: { friction: 0.5, mass: 0.5, restitution: 0.2, rollingFriction: 0.003 },
   },
-  // A child's steel pull wagon with its wheels off, sliding on its bed.
+  // A child's wooden pull wagon. It skids when shoved: its wheels do not turn.
   "loose.toy-wagon": { 1: solid(4, 0.5, 0.1) },
   // A plywood toy box, 60 cm long, half full of toys.
   "loose.toy-box": { 1: solid(8, 0.5, 0.05) },
@@ -89,6 +105,15 @@ const COURSE_LOOSE_TYPES = {
   // (0.5 kg) of stiff plastic bristles (0.15 kg). It leans on a wall by the
   // friction of its bristles on the floor.
   "loose.yard-broom": { 1: solid(1.1, 0.5, 0.1) },
+  // A skittle: a pin of turned beech, 30 cm tall, 10 cm across its belly and
+  // narrow at its neck: 1.1 liters at about 720 kg/m³, or 0.75 kg. It knocks
+  // rather than bounces.
+  "loose.skittle": { 1: solid(0.75, 0.5, 0.3) },
+  // A skittle ball of turned hardwood, 12 cm across: 0.9 liters at about
+  // 830 kg/m³, or 0.75 kg. Hard and true, it rolls a good way on mown grass.
+  "loose.skittle-ball": {
+    1: { friction: 0.5, mass: 0.75, restitution: 0.4, rollingFriction: 0.003 },
+  },
 } satisfies Record<string, Record<number, CourseLooseType>>;
 
 /** What a loose thing sounds of, and how many like pieces it is stacked from. */
@@ -102,16 +127,25 @@ const sound = (material: ImpactMaterial, pieces = 1): CourseLooseSound => ({
 // How each type sounds, whatever its version.
 const COURSE_LOOSE_SOUNDS: Record<keyof typeof COURSE_LOOSE_TYPES, CourseLooseSound> = {
   "loose.shoe": sound("soft"),
+  "loose.shoe-right": sound("soft"),
   "loose.boot": sound("soft"),
+  "loose.boot-right": sound("soft"),
+  // A clog's wooden sole knocks.
+  "loose.clog": sound("wood"),
+  "loose.clog-right": sound("wood"),
+  "loose.walking-boot": sound("soft"),
+  "loose.walking-boot-right": sound("soft"),
   "loose.ball": sound("soft"),
   "loose.cushion": sound("soft"),
-  // Thin plastic has no ring of its own: a dull pat.
-  "loose.nursery-pot": sound("soft"),
+  "loose.mattress": sound("soft"),
+  // A thin clay wall gives a light knock.
+  "loose.nursery-pot": sound("ceramic"),
   "loose.clay-pot-small": sound("ceramic"),
   "loose.clay-pot-medium": sound("ceramic"),
   "loose.clay-pot-wide": sound("ceramic"),
-  "loose.watering-can": sound("soft"),
-  "loose.toy-wagon": sound("metal"),
+  // Thin galvanized sheet rings as metal.
+  "loose.watering-can": sound("metal"),
+  "loose.toy-wagon": sound("wood"),
   "loose.toy-box": sound("wood"),
   "loose.chair": sound("wood"),
   "loose.cup": sound("ceramic"),
@@ -124,6 +158,8 @@ const COURSE_LOOSE_SOUNDS: Record<keyof typeof COURSE_LOOSE_TYPES, CourseLooseSo
   "loose.steel-jerrycan": sound("metal"),
   "loose.apple-crate": sound("wood"),
   "loose.yard-broom": sound("wood"),
+  "loose.skittle": sound("wood"),
+  "loose.skittle-ball": sound("wood"),
 };
 
 export const COURSE_LOOSE_TYPE_IDS = Object.keys(COURSE_LOOSE_TYPES);

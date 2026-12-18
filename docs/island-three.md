@@ -258,8 +258,9 @@ toward the window darkens the habitat the same way.
   on outdoor cylinder columns, at the habitat roads' 1,000 cd warm white,
   on the same schedule and without shadows; their light does not change
   the race's exposure (Falls View Park's are placed in the
-  [visual identity](visual-identity.md#light)). Indoor tunnel and work lamps
-  share a separate twenty-four-lamp limit
+  [visual identity](visual-identity.md#light)). Indoor lamps (a tunnel's
+  luminaires and work lamps, or a house's household lamps, never both on
+  one course) share a separate twenty-four-lamp limit
   ([course data](../skills/project-systems/course-data/README.md)).
 
 Everything rotates together, so the light holds still for a whole race. The

@@ -3,6 +3,7 @@ import { add, cross } from "../enclosure/island-three";
 import {
   COURSE_CLEARING_FENCE,
   COURSE_CLEARING_VERGE,
+  COURSE_VILLAGE_GRASS_SINK,
   getClearingFloor,
   getClearingGround,
   getClearingFootprint,
@@ -13,10 +14,13 @@ import type { CourseDocument } from "./course-document";
 import appleTree from "./tree-textures/apple-tree.json";
 
 /**
- * A village's orchard, in its clearing around the footprint: apple trees in
- * straight rows along its lane (ORCHARD in habitat-land.ts), the lane between
- * two rows. Trunks stand `footprintMargin` clear of the footprint (and of
- * the course's own trees, all inside it); inside the fence a headland
+ * A village's orchard, in its clearing around the footprint and over its
+ * open ground: apple trees in straight rows along its lane (ORCHARD in
+ * habitat-land.ts), the lane between two rows. `footprintMargin` or more
+ * clear of the footprint every tree in the rows stands; nearer it, and
+ * inside it, a tree stands only where its bark is `keepClear` clear of
+ * everything the village has built or laid, and `parkClear` from the
+ * centre of each of the course's own trees. Inside the fence a headland
  * `headland` deep is left unplanted, and beyond it they start again past
  * the clearing's edge, out to the orchard's. Trees stand within `jitter` of
  * their places, as planted, and grow from `scale[0]` to `scale[1]` of the
@@ -24,6 +28,8 @@ import appleTree from "./tree-textures/apple-tree.json";
  */
 export const COURSE_ORCHARD = {
   footprintMargin: 9,
+  keepClear: 3,
+  parkClear: 4,
   headland: 8,
   jitter: 0.15,
   scale: [0.88, 1.1],
@@ -47,12 +53,102 @@ export type CourseOrchardTree = {
   mirror: boolean;
 };
 
-/** A village's orchard trees; none for a park or a village without a lane. */
-export function getCourseOrchardTrees(enclosure: CourseDocument["enclosure"]): CourseOrchardTree[] {
+/**
+ * The trunk every orchard tree inside the fence collides as: a cylinder from
+ * the grass up past its fork, as thick as a grown trunk at its foot.
+ */
+export const COURSE_ORCHARD_TRUNK = { height: 1.2, radius: 0.14 } as const;
+
+/**
+ * How near a point (course coordinates) comes to the village's objects'
+ * plan boxes, and to its own trees' centres, both within `reach`: a lookup
+ * over a coarse grid of their boxes, kept to `bounds` (the only ground it
+ * is asked about), however large a box is. Park objects (trees, benches,
+ * beds) count as points at their centres, which is near enough for the
+ * spacing between trees it keeps (Longeron's are all trees).
+ */
+function getVillageClearance(
+  objects: CourseDocument["objects"],
+  reach: number,
+  bounds: { x: [number, number]; z: [number, number] },
+) {
+  const cell = 10;
+  const boxes: Array<{ cos: number; sin: number; x: number; z: number; hx: number; hz: number }> = [];
+  const trees: Array<{ x: number; z: number }> = [];
+  const grid = new Map<string, number[]>();
+  const key = (i: number, j: number) => `${i},${j}`;
+  const [i0, i1] = bounds.x.map((x) => Math.floor(x / cell));
+  const [j0, j1] = bounds.z.map((z) => Math.floor(z / cell));
+  for (const object of objects) {
+    if (object.indoors) continue;
+    const { position, rotation } = object.transform;
+    if (object.park) {
+      trees.push({ x: position.x, z: position.z });
+      continue;
+    }
+    // An arc by the square about its whole circle.
+    const { visual } = object;
+    const [hx, hz] = "scale" in visual
+      ? [visual.scale.x / 2, visual.scale.z / 2]
+      : [visual.arc.innerRadius + visual.arc.width, visual.arc.innerRadius + visual.arc.width];
+    const angle = (rotation.y * Math.PI) / 180;
+    const box = { cos: Math.cos(angle), sin: Math.sin(angle), x: position.x, z: position.z, hx, hz };
+    const r = Math.hypot(box.hx, box.hz) + reach;
+    for (let i = Math.max(i0!, Math.floor((box.x - r) / cell)); i <= Math.min(i1!, Math.floor((box.x + r) / cell)); i++) {
+      for (let j = Math.max(j0!, Math.floor((box.z - r) / cell)); j <= Math.min(j1!, Math.floor((box.z + r) / cell)); j++) {
+        const list = grid.get(key(i, j)) ?? [];
+        list.push(boxes.length);
+        grid.set(key(i, j), list);
+      }
+    }
+    boxes.push(box);
+  }
+  return {
+    /** The distance to the nearest box, or `reach` when none is nearer. */
+    toBuilt(x: number, z: number) {
+      let nearest = reach;
+      for (const index of grid.get(key(Math.floor(x / cell), Math.floor(z / cell))) ?? []) {
+        const box = boxes[index]!;
+        const dx = x - box.x;
+        const dz = z - box.z;
+        // Into the box's own axes (a turn of rotation.y about up).
+        const lx = dx * box.cos - dz * box.sin;
+        const lz = dx * box.sin + dz * box.cos;
+        const ex = Math.max(Math.abs(lx) - box.hx, 0);
+        const ez = Math.max(Math.abs(lz) - box.hz, 0);
+        nearest = Math.min(nearest, Math.hypot(ex, ez));
+      }
+      return nearest;
+    },
+    toTree(x: number, z: number) {
+      return trees.reduce((nearest, tree) => Math.min(nearest, Math.hypot(x - tree.x, z - tree.z)), Infinity);
+    },
+  };
+}
+
+/**
+ * A village's orchard trees, among the course's `objects`; none for a park
+ * or a village without a lane.
+ */
+export function getCourseOrchardTrees(
+  enclosure: CourseDocument["enclosure"],
+  objects: CourseDocument["objects"],
+): CourseOrchardTree[] {
   const lane = getCourseClearingLane(enclosure);
   const footprint = getClearingFootprint(enclosure);
   if (!lane || !footprint) return [];
-  const { footprintMargin, headland, jitter, scale, beyondFence } = COURSE_ORCHARD;
+  const { footprintMargin, keepClear, parkClear, headland, jitter, scale, beyondFence } = COURSE_ORCHARD;
+  const { floor } = getClearingFloor(enclosure);
+  // Clear of what is built by `keepClear` at the bark, not the trunk's centre.
+  const builtClear = keepClear + COURSE_ORCHARD_TRUNK.radius;
+  // Asked about only within the margin of the footprint (a metre spare for
+  // the floor's curve between clearing and course coordinates).
+  const { max, min } = enclosure.clearing!.footprint;
+  const spare = footprintMargin + 1;
+  const clearance = getVillageClearance(objects, builtClear, {
+    x: [min.x - spare, max.x + spare],
+    z: [min.z - spare, max.z + spare],
+  });
   const { outer, rowSpacing, treeSpacing } = ORCHARD;
   const d = lane.direction;
   // Across the rows, to the lane's left.
@@ -83,7 +179,11 @@ export function getCourseOrchardTrees(enclosure: CourseDocument["enclosure"]): C
         footprint.s[0] - s,
         s - footprint.s[1],
       );
-      if (outside < footprintMargin) continue;
+      if (outside < footprintMargin) {
+        // Course coordinates, from the clearing's frame (any heading).
+        const { x, z } = floor(a, s);
+        if (clearance.toBuilt(x, z) < builtClear || clearance.toTree(x, z) < parkClear) continue;
+      }
       const r3 = hash(row * 1.91 + step * 0.37, step * 2.71 - row * 0.53);
       const r4 = hash(row * 3.33 - step * 1.17, row * 0.71 + step * 4.07);
       trees.push({
@@ -99,6 +199,46 @@ export function getCourseOrchardTrees(enclosure: CourseDocument["enclosure"]): C
     }
   }
   return trees;
+}
+
+let cachedOrchard:
+  | {
+      enclosure: CourseDocument["enclosure"];
+      objects: CourseDocument["objects"];
+      key: string;
+      trees: CourseOrchardTree[] | null;
+      shade: Uint8Array | null;
+      cards: CourseOrchardCards | null;
+    }
+  | undefined;
+
+/**
+ * A course's orchard, its trees, their shade, and their cards, each worked
+ * out once per page when first asked for, and kept for the last course
+ * asked about: home's warm-up fills them while a kart is chosen, and the
+ * race finds them ready, or works out what is left. Keyed by content, so
+ * an equal course from elsewhere shares them; callers never change them.
+ */
+export function getCourseOrchard(
+  enclosure: CourseDocument["enclosure"],
+  objects: CourseDocument["objects"],
+) {
+  if (cachedOrchard?.enclosure !== enclosure || cachedOrchard.objects !== objects) {
+    const key = `${JSON.stringify(enclosure)}|${JSON.stringify(objects)}`;
+    if (cachedOrchard?.key === key) {
+      cachedOrchard.enclosure = enclosure;
+      cachedOrchard.objects = objects;
+    } else {
+      cachedOrchard = { cards: null, enclosure, key, objects, shade: null, trees: null };
+    }
+  }
+  const entry = cachedOrchard;
+  const trees = () => (entry.trees ??= getCourseOrchardTrees(enclosure, objects));
+  return {
+    cards: () => (entry.cards ??= getCourseOrchardCards(enclosure, trees())),
+    shade: () => (entry.shade ??= getCourseOrchardShade(enclosure, trees())),
+    trees,
+  };
 }
 
 /** The orchard's trees inside the fence, whose trunks stop a kart. */
@@ -130,9 +270,12 @@ const CARDS = 3;
  */
 export function getCourseOrchardCards(
   enclosure: CourseDocument["enclosure"],
-  trees = getCourseOrchardTrees(enclosure),
+  trees: readonly CourseOrchardTree[],
 ): CourseOrchardCards {
-  const { floor, frame, up } = getClearingFloor(enclosure);
+  const { frame, up } = getClearingFloor(enclosure);
+  // Each stands on the ground: the floor, or over a village's verge and
+  // footprint the grass graded to its level.
+  const { ground: floor } = getClearingGround(enclosure);
   const { sunward } = frame;
   const vertices = trees.length * CARDS * 4;
   const positions = new Float32Array(vertices * 3);
@@ -241,7 +384,9 @@ export function getCourseOrchardLane(enclosure: CourseDocument["enclosure"]): Co
       const a = centre.a + n.a * offset;
       const s = centre.s + n.s * offset;
       const normal = up(a, s);
-      const lift = LANE_LIFT * start;
+      // At the footprint's edge it meets the village's lane at its level,
+      // the grass there a little below (COURSE_VILLAGE_GRASS_SINK).
+      const lift = LANE_LIFT * start + COURSE_VILLAGE_GRASS_SINK * (1 - start);
       const point = add(ground(a, s), normal, lift);
       geometry.positions.push(point.x, point.y, point.z);
       geometry.normals.push(normal.x, normal.y, normal.z);
@@ -282,7 +427,7 @@ const SHADE = { depth: 0.5, radius: 2.9 } as const;
  */
 export function getCourseOrchardShade(
   enclosure: CourseDocument["enclosure"],
-  trees = getCourseOrchardTrees(enclosure),
+  trees: readonly CourseOrchardTree[],
 ) {
   const size = COURSE_ORCHARD_SHADE_SIZE;
   const light = new Float32Array(size * size).fill(1);

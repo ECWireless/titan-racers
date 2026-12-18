@@ -156,14 +156,14 @@ const GRASS_SURFACE_IDS = new Set([
   "surface.short-grass",
 ]);
 const SAND_SURFACE_ID = "surface.sand";
-const CONCRETE_LOOKS = new Set(["concrete", "kerb", "obstacleBlock", "timber"]);
+const CONCRETE_LOOKS = new Set(["brick", "clayTile", "concrete", "fence", "flagstone", "kerb", "obstacleBlock", "timber"]);
 const GRAVEL_LOOKS = new Set(["earth", "gravel", "mulch", "sand"]);
 
 /**
  * What a tire rolls on, by how the ground looks and grips. Water wins when
- * the contact is under a course water volume. Timber decks sound like smooth
- * concrete, and sand under any finish like loose gravel; anything unknown
- * sounds like asphalt.
+ * the contact is under a course water volume. Timber decks and quarry tiles
+ * sound like smooth concrete, and sand under any finish like loose gravel;
+ * anything unknown sounds like asphalt.
  */
 export function getAudioSurface(
   physicsSurfaceId: string | null,
@@ -181,13 +181,25 @@ export function getAudioSurface(
 }
 
 const IMPACT_MATERIALS: Readonly<Record<string, ImpactMaterial>> = {
+  // Clay pavers, a floor's quarry tiles, and a wall's plaster are as hard
+  // as concrete.
+  brick: "concrete",
+  clayTile: "concrete",
   earth: "soft",
+  // A yard's board fence knocks as timber does; its flagstones are stone.
+  fence: "wood",
+  flagstone: "concrete",
+  // Glass never collides; were it struck, it would ring hard and brittle.
+  glass: "ceramic",
   gravel: "soft",
   ground: "soft",
   hedge: "soft",
   lawn: "soft",
   mulch: "soft",
   obstacleBarrel: "metal",
+  // Painted woodwork: a skirting board, a frame, a glazing bar.
+  paint: "wood",
+  plaster: "concrete",
   ramp: "metal",
   sand: "soft",
   steel: "metal",
@@ -210,6 +222,7 @@ export const PARK_IMPACT_MATERIALS: Record<
   bin: "wood",
   "shade-tree": "wood",
   "ornamental-tree": "wood",
+  "apple-tree": "wood",
   shrub: "soft",
   "flower-bed": "concrete",
 };
@@ -217,7 +230,8 @@ export const PARK_IMPACT_MATERIALS: Record<
 /**
  * What a kart hits of a kit building: the timber of a stall, lean-to,
  * turret, or hall; a house row's, workshop's, or yard wall's stucco and
- * concrete. An arch house never collides: its parts sound as their finish.
+ * concrete, and a cottage's. An arch house or an open cottage never
+ * collides: its parts sound as their finish.
  */
 export const BUILDING_KIT_IMPACT_MATERIALS: Record<CourseBuildingKit, ImpactMaterial> = {
   "house-row": "concrete",
@@ -228,14 +242,21 @@ export const BUILDING_KIT_IMPACT_MATERIALS: Record<CourseBuildingKit, ImpactMate
   "market-stall": "wood",
   "yard-wall": "concrete",
   "arch-house": "concrete",
+  cottage: "concrete",
+  "open-cottage": "concrete",
 };
 
 /**
  * What a kart hits of a modelled object: a sack's cloth, the timber of a
- * basket, ladder, crate, shed, post, handcart, or gate, a phone's metal and
- * glass, the market cross's concrete or the trough's stone, or crockery's
- * stoneware. A model that is not solid is never hit: a frame's parts sound
- * as the boxes they are.
+ * basket, ladder, crate, shed, post, handcart, or gate, of a timber stack,
+ * a roof bed, or a water tank's stand, a phone's, wheelbarrow's, or solar
+ * panel's metal, the market cross's concrete or the trough's stone, a stair
+ * head's or rooflight's walling as a workshop's, a pile of soil sacks packed
+ * hard as a block, crockery's or an umbrella crock's stoneware, the timber
+ * of a juice press, a stack of lugs, a potting bench, or a skittle, or a
+ * flower border's edging stones, a toy box's or a kitchen chair's wood, a
+ * clog's carved sole, a shoe's or a boot's rubber and canvas. A model that
+ * is not solid is never hit: a frame's parts sound as the boxes they are.
  */
 const MODEL_IMPACT_MATERIALS: Record<SolidCourseModel, ImpactMaterial> = {
   sack: "soft",
@@ -267,6 +288,44 @@ const MODEL_IMPACT_MATERIALS: Record<SolidCourseModel, ImpactMaterial> = {
   "crock-plates-2": "ceramic",
   "crock-plates-3": "ceramic",
   "stone-trough": "concrete",
+  "timber-stack": "wood",
+  "sack-pile": "concrete",
+  wheelbarrow: "metal",
+  "solar-panel": "metal",
+  "water-tank": "wood",
+  rooflight: "concrete",
+  "roof-bed": "wood",
+  "roof-bed-empty": "wood",
+  "stair-head": "concrete",
+  "juice-press": "wood",
+  "lug-stack": "wood",
+  "potting-bench": "wood",
+  skittle: "wood",
+  "flower-border-a": "concrete",
+  "flower-border-b": "concrete",
+  "toy-box": "wood",
+  "kitchen-chair": "wood",
+  shoe: "soft",
+  boot: "soft",
+  // A clog's carved sole knocks; a walking boot is leather and rubber.
+  clog: "wood",
+  "walking-boot": "soft",
+  "umbrella-crock": "ceramic",
+  // The kids' crash pad and cushions are soft; a seed pot's thin clay wall
+  // knocks; the small galvanized can rings.
+  "mattress-stop": "soft",
+  cushion: "soft",
+  "nursery-pot": "ceramic",
+  "watering-can": "metal",
+  // The paved yard's empty terracotta pots, the play yard's wooden wagon,
+  // and its rubber ball.
+  "clay-pot-28": "ceramic",
+  "clay-pot-30": "ceramic",
+  "clay-pot-32": "ceramic",
+  "clay-pot-34": "ceramic",
+  "clay-pot-36": "ceramic",
+  "toy-wagon": "wood",
+  "play-ball": "soft",
 };
 
 /**

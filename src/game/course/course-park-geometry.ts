@@ -338,26 +338,28 @@ function addLobe(
     const vary = 0.88 + 0.24 * rng();
     const hue: V = [0.94 + 0.12 * rng(), 1, 0.9 + 0.2 * rng()];
     addLeafCard(mesh, foot, up, across, card, Math.floor(rng() * 4), (corner) => {
-      const inCrown = sub(corner, crown.centre).map(
-        (value, axis) => value / crown.radii[axis]!,
-      ) as V;
+      // Written out value by value: a park has tens of thousands of corners.
+      const inCrown: V = [
+        (corner[0] - crown.centre[0]) / crown.radii[0],
+        (corner[1] - crown.centre[1]) / crown.radii[1],
+        (corner[2] - crown.centre[2]) / crown.radii[2],
+      ];
+      const fromLobe: V = [corner[0] - centre[0], corner[1] - centre[1], corner[2] - centre[2]];
       const normal = unit(
         add(
-          add(mul(unit(inCrown), 0.55), mul(unit(sub(corner, centre)), 0.45)),
+          add(mul(unit(inCrown), 0.55), mul(unit(fromLobe), 0.45)),
           [0, 0.15, 0],
         ),
       );
       // Light reaches the outside of the crown, and its top most.
       const shade =
-        (0.34 + 0.66 * smooth(0.35, 1, Math.hypot(...inCrown))) *
+        (0.34 + 0.66 * smooth(0.35, 1, Math.hypot(inCrown[0], inCrown[1], inCrown[2]))) *
         (0.82 + 0.18 * smooth(-1, 0.6, inCrown[1])) *
-        (0.78 + 0.22 * smooth(0.3, 1, Math.hypot(...sub(corner, centre)) / radius)) *
+        (0.78 + 0.22 * smooth(0.3, 1, Math.hypot(fromLobe[0], fromLobe[1], fromLobe[2]) / radius)) *
         vary;
       return {
         normal,
-        occlusion: crown.tint.map(
-          (value, axis) => value * hue[axis]! * shade,
-        ) as V,
+        occlusion: [crown.tint[0] * hue[0] * shade, crown.tint[1] * hue[1] * shade, crown.tint[2] * hue[2] * shade],
       };
     });
   }
@@ -521,6 +523,534 @@ export function buildParkOrnamentalTree(seed: number): ParkGeometry {
   // The stems stand within a quarter of a metre of each other at the lawn.
   collider(p, [0, 0.6, 0], [0.5, 1.2, 0.5]);
   return p;
+}
+
+/**
+ * An orchard apple tree (Malus domestica) on a half-standard stock, 3.7 m
+ * high and 3.7 m across: one short trunk forking at about 1 m into an open
+ * vase of four or five scaffold limbs, each with a side branch or two, all
+ * ending in rounded lobes of dark, dull green leaves, 7 to 9.5 cm long, with
+ * sky between them; the crown's top is flattened, as pruned. About thirty
+ * apples hang under the outer lobes, most of them red, some still green.
+ * The village's far orchard is cards baked from a larger tree of the same
+ * habit, built leaf by leaf (scripts/apple-tree-geometry.ts).
+ */
+export function buildParkAppleTree(seed: number): ParkGeometry {
+  const p = piece();
+  const rng = random(seed);
+  const { bark, boughs, solid } = p.meshes;
+  const crown: Crown = {
+    centre: [0, 2.45, 0],
+    radii: [1.8, 1.2, 1.8],
+    reach: 1.86,
+    low: 1.3,
+    high: 3.62,
+    tint: [0.6, 0.74, 0.5],
+  };
+  const fork = 0.95 + 0.2 * rng();
+  // Its radius at knee height: 17 to 20 cm across.
+  const girth = 0.085 + 0.015 * rng();
+  const lean: V = [(rng() - 0.5) * 0.16, 0, (rng() - 0.5) * 0.16];
+  // The trunk stands straight out of the grass, then leans as it rises.
+  const leader = (height: number): V => [
+    lean[0] * Math.max(0, height - 0.12),
+    height,
+    lean[2] * Math.max(0, height - 0.12),
+  ];
+  const flare = rng() * Math.PI * 2;
+  tube(
+    bark,
+    [0, 0.12, 0.5, fork + 0.08].map(leader),
+    (ring, angle) =>
+      girth *
+      [1.4, 1.12, 1, 0.92][ring]! *
+      // Three low roots stand out at the grass.
+      (1 + (ring < 2 ? 0.08 : 0.03) * Math.cos(angle * 3 + flare)),
+    6,
+  );
+
+  const lobes: Array<{ centre: V; radius: number; outer: boolean }> = [];
+  // Within the crown's envelope, `margin` metres in from its side and ends.
+  const fits = ([x, y, z]: V, margin: number) =>
+    Math.hypot(x, z) <= crown.reach - margin &&
+    y >= crown.low + margin * 0.7 &&
+    y <= crown.high - margin;
+  const limbs = rng() < 0.5 ? 4 : 5;
+  const twist = rng() * Math.PI * 2;
+  const wood: V[] = [];
+  /** Each limb's two lengths, with the radius at its thicker end. */
+  const scaffolds: Array<[from: V, to: V, radius: number]> = [];
+  for (let limb = 0; limb < limbs; limb++) {
+    const azimuth = twist + (limb / limbs) * Math.PI * 2 + (rng() - 0.5) * 0.5;
+    const away: V = [Math.cos(azimuth), 0, Math.sin(azimuth)];
+    const side: V = [-away[2], 0, away[0]];
+    const start = leader(fork - 0.05 * (limb % 2));
+    // Out and up, steepening toward its end, as a pruned scaffold grows.
+    const end: V = add(mul(away, 1.2 + 0.3 * rng()), [0, 2 + 0.6 * rng(), 0]);
+    const elbow = add(add(mul(start, 0.5), mul(end, 0.5)), [0, -0.12, 0]);
+    tube(bark, [start, elbow, end], (ring) => girth * [0.6, 0.42, 0.2][ring]!, 4);
+    wood.push(elbow, end);
+    scaffolds.push([start, elbow, girth * 0.6], [elbow, end, girth * 0.42]);
+    lobes.push({ centre: add(end, [0, 0.14, 0]), radius: 0.5 + 0.1 * rng(), outer: true });
+    // One or two side branches along it, the second to the other side.
+    const branches = rng() < 0.55 ? 2 : 1;
+    const hand = rng() < 0.5 ? 1 : -1;
+    for (let branch = 0; branch < branches; branch++) {
+      const t = 0.35 + 0.4 * rng();
+      const from = t < 0.5
+        ? add(start, mul(sub(elbow, start), t * 2))
+        : add(elbow, mul(sub(end, elbow), t * 2 - 1));
+      const turn = (branch ? -hand : hand) * (0.65 + 0.5 * rng());
+      const out = unit(
+        add(add(mul(away, Math.cos(turn)), mul(side, Math.sin(turn))), [0, 0.35 + 0.35 * rng(), 0]),
+      );
+      let reach = 0.6 + 0.3 * rng();
+      for (let attempt = 0; attempt < 8 && !fits(add(from, mul(out, reach)), 0.42); attempt++) {
+        reach *= 0.85;
+      }
+      if (reach < 0.3) continue;
+      const tip = add(from, mul(out, reach));
+      tube(bark, [from, tip], (ring) => (ring ? 0.008 : 0.024), 3);
+      lobes.push({ centre: tip, radius: 0.42 + 0.12 * rng(), outer: true });
+    }
+  }
+  // One or two lobes over the vase's open middle, each on a shoot from the
+  // nearest limb.
+  const middles = rng() < 0.5 ? 1 : 2;
+  for (let middle = 0; middle < middles; middle++) {
+    const turn = twist + middle * Math.PI + 0.6 + (rng() - 0.5) * 0.8;
+    const out = 0.25 + 0.3 * rng();
+    const centre: V = [Math.cos(turn) * out, 3 + 0.15 * rng(), Math.sin(turn) * out];
+    const from = wood
+      .filter((node) => node[1] < centre[1] - 0.3)
+      .reduce((best, node) =>
+        Math.hypot(...sub(node, centre)) < Math.hypot(...sub(best, centre)) ? node : best,
+      );
+    tube(bark, [from, centre], (ring) => (ring ? 0.008 : 0.022), 3);
+    lobes.push({ centre, radius: 0.5 + 0.1 * rng(), outer: false });
+  }
+
+  const apples = 26 + Math.floor(rng() * 7);
+  const woodTriangles = bark.indices.length / 3;
+  const each = Math.floor((720 - woodTriangles - apples * 8) / 2 / lobes.length);
+  // Leaves of 7 to 9.5 cm: the boughs at a little under three quarters.
+  const cards = lobes.map((lobe) => {
+    const first = boughs.positions.length / 3;
+    addLobe(boughs, crown, lobe.centre, lobe.radius, each, 1.45, rng);
+    return { first, last: boughs.positions.length / 3 };
+  });
+
+  // Apples hang just under the outer lobes' leaves: where a card's spray
+  // is (its middle, not its bare corners), low on the lobe and on its outer
+  // side, never deep inside it. Each lobe gives its likeliest places.
+  const corner = (index: number): V => [
+    boughs.positions[index * 3]!,
+    boughs.positions[index * 3 + 1]!,
+    boughs.positions[index * 3 + 2]!,
+  ];
+  const places: Array<{ at: V; lobe: number; score: number }> = [];
+  lobes.forEach((lobe, index) => {
+    if (!lobe.outer) return;
+    const outward = unit([lobe.centre[0], 0, lobe.centre[2]]);
+    for (let card = cards[index]!.first; card < cards[index]!.last; card += 4) {
+      const [a, b, , d] = [0, 1, 2, 3].map((k) => corner(card + k));
+      for (const [s, t] of [[0.5, 0.35], [0.3, 0.55], [0.7, 0.55], [0.5, 0.75]] as const) {
+        const at = add(add(a!, mul(sub(b!, a!), s)), mul(sub(d!, a!), t));
+        const from = sub(at, lobe.centre);
+        const depth = Math.hypot(...from) / lobe.radius;
+        if (at[1] < 1.4 || at[1] > 2.65 || depth < 0.6) continue;
+        places.push({
+          at,
+          lobe: index,
+          score: -from[1] / lobe.radius + 0.5 * dot(from, outward) / lobe.radius + 0.4 * rng(),
+        });
+      }
+    }
+  });
+  places.sort((a, b) => b.score - a.score);
+  const hung: V[] = [];
+  const perLobe = new Map<number, number>();
+  for (let round = 1; round <= 7 && hung.length < apples; round++) {
+    for (const place of places) {
+      if (hung.length >= apples) break;
+      if ((perLobe.get(place.lobe) ?? 0) >= round) continue;
+      const across = 0.07 + 0.015 * rng();
+      const at = sub(place.at, [0, across * 0.6 + 0.01, 0]);
+      if (Math.hypot(at[0], at[2]) + across * 0.6 > crown.reach) continue;
+      if (hung.some((other) => Math.hypot(...sub(other, at)) < 0.12)) continue;
+      // Clear of the limbs: an apple hangs from a spur, never in the wood.
+      const inWood = scaffolds.some(([from, to, radius]) => {
+        const along = sub(to, from);
+        const t = Math.min(1, Math.max(0, dot(sub(at, from), along) / dot(along, along)));
+        return Math.hypot(...sub(at, add(from, mul(along, t)))) < radius + across * 0.6 + 0.01;
+      });
+      if (inWood) continue;
+      hung.push(at);
+      perLobe.set(place.lobe, (perLobe.get(place.lobe) ?? 0) + 1);
+      // Three in four have colored; the rest are still green.
+      const flush = rng() < 0.75 ? 0.85 + 0.15 * rng() : 0.25 * rng();
+      addApple(solid, at, across, flush, rng() * Math.PI);
+    }
+  }
+  // Only the trunk collides; the limbs start above a kart.
+  collider(p, [0, 0.6, 0], [0.3, 1.2, 0.3]);
+  return p;
+}
+
+// An apple `across` metres wide and a little squat: an octahedron hung with
+// a face up and a face down, so that its outline from the side is six-sided
+// and never a diamond, with smooth normals. Red flushed over yellow-green as
+// `flush` says, redder on top and on its side facing out of the crown.
+const APPLE_GREEN: V = [0.4, 0.42, 0.09];
+const APPLE_RED: V = [0.45, 0.03, 0.03];
+function addApple(mesh: TreeMeshData, at: V, across: number, flush: number, spin: number) {
+  // Its corners stand a little proud so its outline averages its width.
+  const half = (across / 2) * 1.12;
+  const outward = unit([at[0], 0, at[2]]);
+  // Three corners above and three below, each lower one between two upper.
+  const directions = Array.from({ length: 6 }, (_, k): V => {
+    const angle = spin + (k * Math.PI) / 3;
+    return [Math.cos(angle), k % 2 ? -0.75 : 0.75, Math.sin(angle)];
+  });
+  const first = mesh.positions.length / 3;
+  for (const direction of directions) {
+    const normal = unit(direction);
+    mesh.positions.push(...add(at, mul(direction, half)));
+    mesh.normals.push(...normal);
+    mesh.uvs!.push(0, 0);
+    const red =
+      Math.min(1, Math.max(0, flush + 0.25 * normal[1] + 0.15 * dot(normal, outward))) ** 0.5;
+    mesh.colors!.push(
+      ...APPLE_GREEN.map((green, axis) => green + (APPLE_RED[axis]! - green) * red),
+      1,
+    );
+  }
+  // Its top and bottom faces, and the six round its middle, each wound to
+  // face out.
+  const faces = [
+    [0, 2, 4],
+    [1, 3, 5],
+    ...[0, 1, 2, 3, 4, 5].map((k) => [k, (k + 1) % 6, (k + 2) % 6]),
+  ];
+  for (const [a, b, c] of faces) {
+    const [pa, pb, pc] = [a!, b!, c!].map((k) => directions[k]!);
+    const facing = dot(cross(sub(pb!, pa!), sub(pc!, pa!)), add(add(pa!, pb!), pc!));
+    mesh.indices.push(first + a!, first + (facing > 0 ? b! : c!), first + (facing > 0 ? c! : b!));
+  }
+}
+
+/**
+ * The climbing roses trained over a rose pergola (the `rose-pergola`
+ * model: oak posts at x -2, 0, and 2 and z -0.7 and 0.7, 2.2 m high, cross
+ * beams over them, and a rail along each side at 2.3 to 2.4 m), in leaf
+ * and in bloom, standing on the pergola's base: four of the six posts each
+ * carry a rose, its two old stems wound up the post. Below about 1.5 m a
+ * rose has only a sprig here and there, the oak and its stems showing; from
+ * there up it is full. Along the rails it grows unevenly, 0.15 to 0.5 m
+ * deep, the bare rail showing in two or three places and the beams' ends
+ * clear; a few long shoots arch free above it; over each long side it hangs
+ * in separate swags between the posts, down to about 1.6 m, with gaps
+ * between them. Seen from across a yard it is a frame with a rose grown over
+ * it, never a box. Its leaves stop 0.55 m above the ground, clear of the
+ * path under it. Its blooms, pink on two roses and cream on the other two,
+ * open in clusters where a kart sees them: across the top and on its outer
+ * upper growth, and 0.8 to 1.8 m up on the swags and posts, turned to
+ * `toSun` (the sun's direction, in the piece's frame).
+ */
+export function buildParkRoseClimber(seed: number, toSun: V): ParkGeometry {
+  const p = piece();
+  const rng = random(seed);
+  const { bark, boughs, solid } = p.meshes;
+  // The roof's growth shaded as one low, flat crown along the frame, its
+  // top lit and its underside in its own shade, the same green as the
+  // yard's privet in the same light.
+  const crown: Crown = {
+    centre: [0, 2.35, 0],
+    radii: [2.5, 0.5, 1.0],
+    reach: 2.55,
+    low: 0.55,
+    high: 3.2,
+    tint: [0.56, 0.75, 0.44],
+  };
+  // The swags lit as a band round the frame, outward and up.
+  const swagCrown: Crown = { ...crown, centre: [0, 0.3, 0], radii: [2.4, 1.5, 0.75] };
+  // The climbed posts and their roses' colours (as the model plants them).
+  const roses: Array<{ post: V; pink: boolean }> = [
+    { post: [-2, 0, 0.7], pink: true },
+    { post: [0, 0, 0.7], pink: false },
+    { post: [-2, 0, -0.7], pink: false },
+    { post: [2, 0, -0.7], pink: true },
+  ];
+  type Lobe = { centre: V; radius: number; size: number; count: number; crown: Crown; post?: V; low?: boolean; top?: boolean };
+  const lobes: Lobe[] = [];
+  const canes: Lobe[] = [];
+  for (const { post } of roses) {
+    // A post's leaves are lit as a column round it.
+    const postCrown: Crown = { ...crown, centre: [post[0], 0.2, post[2]], radii: [0.25, 1.5, 0.25] };
+    // Two old stems wound up the post's outside, tied in, to the rail.
+    for (let stem = 0; stem < 2; stem++) {
+      const start = rng() * Math.PI * 2;
+      const turns = 0.8 + 0.5 * rng();
+      const path: V[] = Array.from({ length: 9 }, (_, k) => {
+        const t = k / 8;
+        const angle = start + t * turns * Math.PI * 2 + stem * Math.PI;
+        const out = 0.085 + 0.01 * Math.sin(t * 9 + stem);
+        return [post[0] + Math.cos(angle) * out, t * 2.36, post[2] + Math.sin(angle) * out];
+      });
+      tube(bark, path, (ring) => 0.013 - 0.0008 * ring, 3);
+    }
+    // Low down, a sprig here and there off the stems.
+    for (let y = 0.7 + 0.1 * rng(); y < 1.45; y += 0.2 + 0.1 * rng()) {
+      if (rng() < 0.35) continue;
+      const turn = rng() * Math.PI * 2;
+      const away = 0.1 + 0.03 * rng();
+      lobes.push({
+        centre: [post[0] + Math.cos(turn) * away, y, post[2] + Math.sin(turn) * away],
+        radius: 0.06 + 0.03 * rng(),
+        size: 0.36,
+        count: 3 + Math.floor(rng() * 3),
+        crown: postCrown,
+        post,
+        low: true,
+      });
+    }
+    // Blooming off the bare stems too, where no leaves are.
+    for (let y = 0.85 + 0.1 * rng(); y < 1.5; y += 0.16 + 0.08 * rng()) {
+      const turn = rng() * Math.PI * 2;
+      canes.push({
+        centre: [post[0] + Math.cos(turn) * 0.1, y, post[2] + Math.sin(turn) * 0.1],
+        radius: 0.02,
+        size: 0.15,
+        count: 0,
+        crown: postCrown,
+        post,
+        low: true,
+      });
+    }
+    // From about 1.5 m, full all round, fuller toward the rail.
+    for (let y = 1.45 + 0.08 * rng(); y < 2.2; y += 0.15 + 0.05 * rng()) {
+      const up = smooth(1.4, 2.2, y);
+      for (let k = 0; k < 2; k++) {
+        if (rng() < 0.2) continue;
+        const turn = rng() * Math.PI * 2;
+        const away = 0.12 + 0.05 * rng();
+        lobes.push({
+          centre: [post[0] + Math.cos(turn) * away, y, post[2] + Math.sin(turn) * away],
+          radius: 0.15 + 0.08 * up,
+          size: 0.55,
+          count: Math.round(12 + 8 * up),
+          crown: postCrown,
+          post,
+          low: true,
+        });
+      }
+    }
+  }
+  // Along each rail, unevenly: 0.15 to 0.5 m of growth, and bare rail in
+  // two or three stretches where the rose has not reached or was cut back.
+  const bare: Array<{ z: number; from: number; to: number }> = [];
+  for (const [z, stretches] of [[0.7, 2], [-0.7, 1]] as const) {
+    for (let k = 0; k < stretches; k++) {
+      const middle = -1.9 + ((k + 0.25 + 0.5 * rng()) / stretches) * 3.8;
+      const wide = 0.35 + 0.2 * rng();
+      bare.push({ z, from: middle - wide / 2, to: middle + wide / 2 });
+    }
+  }
+  const depth = (x: number, z: number) =>
+    0.15 + 0.35 * (0.5 + 0.5 * Math.sin(x * 2.1 + z * 3.7 + seed * 0.001) * Math.sin(x * 0.7 - z * 2 + 1.3));
+  for (const z of [-0.7, 0.7]) {
+    const out = Math.sign(z);
+    for (let x = -2.3; x <= 2.3; x += 0.2) {
+      const at = x + (rng() - 0.5) * 0.1;
+      if (bare.some((stretch) => stretch.z === z && at > stretch.from - 0.12 && at < stretch.to + 0.12)) continue;
+      const deep = depth(at, z) * (0.8 + 0.4 * rng());
+      const radius = Math.max(0.1, 0.5 * deep);
+      lobes.push({
+        centre: [at, 2.38 + 0.6 * radius, z + out * (rng() - 0.5) * 0.1],
+        radius,
+        size: 0.6,
+        count: Math.round(8 + 40 * radius),
+        crown,
+        top: true,
+      });
+    }
+  }
+  // Out over the beams, thinly, toward the middle, their ends left clear.
+  for (const x of [-2, 0, 2]) {
+    for (let z = -0.42; z <= 0.42; z += 0.28) {
+      if (rng() < 0.5) continue;
+      lobes.push({
+        centre: [x + (rng() - 0.5) * 0.12, 2.42 + 0.06 * rng(), z + (rng() - 0.5) * 0.1],
+        radius: 0.15 + 0.08 * rng(),
+        size: 0.6,
+        count: 12,
+        crown,
+        top: true,
+      });
+    }
+  }
+  // A few long shoots arching free above it, leafy toward their ends.
+  for (let shoot = 0; shoot < 5; shoot++) {
+    const z = rng() < 0.5 ? -0.7 : 0.7;
+    const out = Math.sign(z);
+    const from = -2 + 4 * rng();
+    const lean = (rng() < 0.5 ? -1 : 1) * (0.3 + 0.4 * rng());
+    const rise = 0.35 + 0.25 * rng();
+    const reach = 0.35 + 0.3 * rng();
+    // Up out of the growth, then over and down, its end weighed down.
+    const path: V[] = Array.from({ length: 7 }, (_, k) => {
+      const t = k / 6;
+      return [from + lean * t, 2.42 + rise * Math.sin(Math.PI * 0.9 * t), z + out * reach * t];
+    });
+    tube(bark, path, (ring) => 0.007 - 0.0006 * ring, 3);
+    for (const k of [3, 4, 5, 6]) {
+      lobes.push({ centre: path[k]!, radius: 0.05 + 0.02 * rng(), size: 0.34, count: 3, crown, top: true });
+    }
+  }
+  // Over each long side, a swag to a bay, hanging between the posts and
+  // clear of them, separate, the deepest down to about 1.6 m: a thin cane
+  // strung with leaves.
+  for (const z of [-0.7, 0.7]) {
+    const out = Math.sign(z);
+    for (const from of [-2, 0]) {
+      const deep = 0.4 + 0.32 * rng();
+      const start = from + 0.22 + 0.2 * rng();
+      const end = from + 2 - 0.22 - 0.2 * rng();
+      const off = 0.12 + 0.04 * rng();
+      const path: V[] = Array.from({ length: 9 }, (_, k) => {
+        const t = k / 8;
+        const sag = deep * Math.pow(Math.sin(Math.PI * t), 1.2);
+        return [start + (end - start) * t, 2.34 - sag, z + out * (off + 0.03 * Math.sin(Math.PI * t))];
+      });
+      tube(bark, path, () => 0.007, 3);
+      const steps = Math.round((end - start) / 0.22);
+      for (let k = 1; k < steps; k++) {
+        if (rng() < 0.25) continue;
+        const t = (k + (rng() - 0.5) * 0.5) / steps;
+        const sag = deep * Math.pow(Math.sin(Math.PI * t), 1.2);
+        lobes.push({
+          centre: [start + (end - start) * t, 2.34 - sag - 0.03 * rng(), z + out * (off + 0.03 * Math.sin(Math.PI * t))],
+          radius: 0.05 + 0.03 * rng(),
+          size: 0.4,
+          count: 4,
+          crown: swagCrown,
+          low: true,
+        });
+      }
+    }
+  }
+  for (const lobe of lobes) {
+    const first = boughs.normals.length;
+    addLobe(boughs, lobe.crown, lobe.centre, lobe.radius, lobe.count, lobe.size, rng);
+    if (!lobe.low) continue;
+    // The posts' and swags' leaves turned a little to the sky, as a
+    // hedge's are, so that seen close on the shaded side they read as
+    // leaves, not a dark mass.
+    for (let index = first; index < boughs.normals.length; index += 3) {
+      const normal = unit([boughs.normals[index]!, boughs.normals[index + 1]! + 0.5, boughs.normals[index + 2]!]);
+      boughs.normals[index] = normal[0];
+      boughs.normals[index + 1] = normal[1];
+      boughs.normals[index + 2] = normal[2];
+    }
+  }
+
+  // Blooms open in clusters of two to four: across the top and on its outer
+  // upper growth, out to each side and turned to the sun, where a kart sees
+  // them across a yard; and 0.8 to 1.8 m up on the swags and the posts, out
+  // toward the path under the pergola or toward the sun, where it sees them
+  // close.
+  const sun = unit(toSun);
+  const level = unit([sun[0], 0, sun[2]]);
+  const spots = [...lobes, ...canes]
+    .filter((lobe) => (lobe.low && lobe.centre[1] > 0.8 && lobe.centre[1] < 1.85) || lobe.top)
+    .map((lobe) => {
+      const [x, , z] = lobe.centre;
+      let aim: V;
+      if (lobe.top) {
+        aim = unit(add(add([0, 0, Math.sign(z) || 1], [0, 0.6 + 0.6 * rng(), 0]), mul(level, 0.4)));
+      } else if (lobe.post) {
+        const away = unit([x - lobe.post[0], 0, z - lobe.post[2]]);
+        const toward: V = rng() < 0.5 ? [0, 0, -Math.sign(lobe.post[2])] : level;
+        aim = unit(add(add(away, mul(toward, 0.9)), [0, 0.1, 0]));
+      } else {
+        const outward: V = [0, 0, Math.sign(z)];
+        aim = rng() < 0.3 ? unit([0, -0.6, -Math.sign(z)]) : unit(add(add(outward, mul(level, 0.4)), [0, -0.1, 0]));
+      }
+      return { aim, lobe, score: rng() };
+    })
+    .sort((a, b) => b.score - a.score);
+  const blooms: V[] = [];
+  const counts = { top: 0, low: 0 };
+  for (const { aim, lobe } of spots) {
+    const kind = lobe.top ? "top" : "low";
+    if (counts[kind] >= (lobe.top ? 45 : 55)) continue;
+    const [x, , z] = lobe.centre;
+    const pink = roses.reduce((best, rose) =>
+      Math.hypot(rose.post[0] - x, rose.post[2] - z) < Math.hypot(best.post[0] - x, best.post[2] - z) ? rose : best,
+    ).pink;
+    const size = 2 + Math.floor(rng() * 3);
+    for (let tries = 0, placed = 0; placed < size && tries < 10; tries++) {
+      const facing = unit(add(aim, [(rng() - 0.5) * 0.7, (rng() - 0.5) * 0.5, (rng() - 0.5) * 0.7]));
+      // 10 to 13 cm, an old garden rose's, at the lobe's leafy surface.
+      const across = 0.1 + 0.03 * rng();
+      const at = add(lobe.centre, mul(facing, lobe.radius + (lobe.top ? 0.12 : 0.3 * lobe.size)));
+      const low = !lobe.top && (at[1] < 0.75 || at[1] > 1.85);
+      if (low || blooms.some((other) => Math.hypot(other[0] - at[0], other[1] - at[1], other[2] - at[2]) < across)) continue;
+      blooms.push(at);
+      placed++;
+      counts[kind]++;
+      addRose(solid, at, unit(add(facing, mul(sun, 0.3))), across, pink, rng() * Math.PI, 0.85 + 0.3 * rng());
+    }
+  }
+  return p;
+}
+
+// A rose in bloom `across` metres wide, open toward `facing`: five outer
+// petals cupped back, five inner ones turned between them and standing
+// forward, and its heart, coloured per vertex in linear albedo, the petals'
+// edges paler than its heart.
+const ROSE_PINK: [V, V] = [[0.78, 0.4, 0.52], [0.62, 0.2, 0.36]];
+const ROSE_CREAM: [V, V] = [[0.82, 0.76, 0.6], [0.78, 0.6, 0.38]];
+function addRose(mesh: TreeMeshData, at: V, facing: V, across: number, pink: boolean, spin: number, tone: number) {
+  const [edge, heart] = pink ? ROSE_PINK : ROSE_CREAM;
+  const axis = unit(facing);
+  const u = unit(cross(axis, Math.abs(axis[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]));
+  const v = cross(axis, u);
+  const ring = (radius: number, forward: number, offset: number) =>
+    Array.from({ length: 5 }, (_, k): V => {
+      const angle = spin + offset + (k * Math.PI * 2) / 5;
+      return add(add(at, mul(axis, forward * across)), add(mul(u, Math.cos(angle) * radius * across), mul(v, Math.sin(angle) * radius * across)));
+    });
+  const outer = ring(0.5, -0.12, 0);
+  const inner = ring(0.3, 0.12, Math.PI / 5);
+  const points: Array<[V, V]> = [
+    [add(at, mul(axis, 0.16 * across)), heart],
+    [add(at, mul(axis, -0.3 * across)), heart],
+    ...inner.map((point): [V, V] => [point, heart.map((value, k) => (value + edge[k]!) / 2) as V]),
+    ...outer.map((point): [V, V] => [point, edge]),
+  ];
+  const first = mesh.positions.length / 3;
+  for (const [point, colour] of points) {
+    mesh.positions.push(...point);
+    mesh.normals.push(...unit(add(unit(sub(point, at)), mul(axis, 0.6))));
+    mesh.uvs!.push(0, 0);
+    mesh.colors!.push(...colour.map((value) => Math.min(1, value * tone)), 1);
+  }
+  const triangles: Array<[number, number, number]> = [];
+  for (let k = 0; k < 5; k++) {
+    const next = (k + 1) % 5;
+    // The heart to the inner petals; inner to outer; and the cup's back.
+    triangles.push([0, 2 + k, 2 + next]);
+    triangles.push([2 + k, 7 + next, 2 + next]);
+    triangles.push([2 + k, 7 + k, 7 + next]);
+    triangles.push([1, 7 + next, 7 + k]);
+  }
+  for (const [a, b, c] of triangles) {
+    const [pa, pb, pc] = [a, b, c].map((k) => points[k]![0]);
+    const centre = mul(add(add(pa!, pb!), pc!), 1 / 3);
+    const facingOut = dot(cross(sub(pb!, pa!), sub(pc!, pa!)), sub(centre, add(at, mul(axis, -0.05 * across))));
+    mesh.indices.push(first + a, first + (facingOut > 0 ? b : c), first + (facingOut > 0 ? c : b));
+  }
 }
 
 /**

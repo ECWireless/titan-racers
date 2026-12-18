@@ -41,14 +41,18 @@ from the real thing. `build()` returns a `_kit.Model`: its name, its box
 is a frame or a prop), its triangle cap, its parts, a stand-in that casts its
 sun shadow, and how far its soft shadowing reaches.
 
-A frame (the climbing frame, the swing set, the seesaw, the bench, the Long
+A frame (such as the climbing frame, the swing set, the seesaw, the bench, the Long
 Table's deck and ramp, the planter troughs, the square's apple lugs and
-pump) is drawn over boxes the course already has, solid or driven on, which
-stay its collision as parts the game does not draw (the lime's seat is
-drawn over a round post). Where a kart drives through the rest of its box,
-or a camera sees into it, it is exported with `cull=False` to keep the
-faces seen from inside. A prop (the back gate, the garden beds' planting,
-the pendant lamp) does not collide at all; planting is exported with
+pump, the roofs' scaffold ramp and door kicker, the crate shop's store and
+the board ramp, the fruit cart, the green's long table, the beehives, and
+the kids' window ramp)
+is drawn over boxes the course already has, solid or driven on, which stay
+its collision as parts the game does not draw (the lime's seat, a barrel,
+and the birdbath are drawn over a round post). Where a kart drives through
+the rest of its box, or a camera sees into it, it is exported with
+`cull=False` to keep the faces seen from inside. A prop (such as the back gate, the
+garden beds' planting, the pendant lamp, the roofs' carpet, the hammock, a
+drift of daisies) does not collide at all; planting is exported with
 `cull=False` too, its leaves being seen from both sides. What stands along
 the square's terrace is a prop with a part or two where a kart can touch
 it: a pot by its rim, a bicycle by its wheels and lower pedal.
@@ -60,7 +64,8 @@ it: a pot by its rim, a bicycle by its wheels and lower pedal.
   the grain or weave and its color (linear) painted per corner, turned into
   an object by `_kit.to_object` (smooth, flat, or split above an angle), and
   given a finish: `_kit.timber(board)`, `slatted(board)`, `cloth(pattern)`,
-  `concrete()` for the mineral finishes, or `coat(gloss)`.
+  `concrete()`, `soil()` (garden soil, its scan laid by world position, so
+  its UV0 is not read) for the mineral finishes, or `coat(gloss)`.
 - The export bakes ambient occlusion over all parts (with a ground unless
   the object has none) into each vertex: the mineral finishes' alpha, or
   darkening the color on `coat`, whose alpha is its gloss. `_kit.set_shade`
@@ -79,7 +84,11 @@ A module whose name starts with an underscore is shared code, not an object:
 `_kit.py` (finishes, the bake, the cut, and packing the file),
 `_shapes.py` (lofts through rings and tubes along paths), and what a family
 of objects shares: `_crates.py`, `_play.py`, `_yard.py`, `_garden.py`,
-`_hall.py`, `_planter.py`, `_crockery.py`, `_lugs.py`, and `_square.py`.
+`_hall.py`, `_planter.py`, `_crockery.py`, `_lugs.py`, `_square.py`,
+`_scaffold.py`, `_roofs.py`, `_store.py`, `_orchard.py`, `_green.py`,
+`_living.py`, `_kitchen.py`, `_sunroom.py`, `_footwear.py`, `_plot.py`,
+`_veg.py`, `_paved_yard.py`, `_clay_pot.py`, and `_end_yard.py`. `--check`
+covers every object, 150 meshes.
 
 The export refuses a mesh over its cap, any vertex outside its box, a
 stand-in over 160 triangles, or a part whose finish names no piece.
@@ -93,9 +102,13 @@ parts sound as their own finish). The course format lists its name from the
 table. A frame's parts are boxes, or upright round posts, marked
 `part: true` in the course, placed where the frame's mesh covers them.
 
-Crockery and the wicket gate's leaf move: a kart knocks the one about and
-swings the other. The course keeps each as a plain loose box or door, and
-`COURSE_MOVING_MODELS` (`src/game/course/course-moving-models.ts`) names the
-model drawn in its place, whose box must be its own. Such a model is wholly
+Some models move: the wicket gate's leaf swings, and loose things (the
+crockery, skittles, kitchen chairs, footwear, cushions, the mattress,
+pots, a watering can, the toy box and wagon, and the play ball) are
+knocked about. The course keeps each as a plain loose box or door, and
+`COURSE_MOVING_MODELS` (`src/game/course/course-moving-models.ts`) names
+the model drawn in its place, whose box must be its own: a chair's model
+also draws the back and legs attached to its seat, a right foot is its
+left's mirror image, and loose clay pots take the model of their size. Such a model is wholly
 `coat(gloss)`, is exported with `ground=False` and `cull=False` since every
 side of it is seen, and casts its shadow from its own mesh, not its stand-in.
