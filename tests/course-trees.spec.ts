@@ -3,9 +3,11 @@ import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
 
 import {
+  assertCourseHedgesWithinLimit,
   COURSE_HEDGE_SPRAY_LIMIT,
   type CourseDocument,
   countCourseHedgeSprays,
+  parseCourseDocument,
   FALLS_VIEW_PARK_DOCUMENT,
   LONGERON_CROSSING_DOCUMENT,
   isCoursePrimitiveObject,
@@ -532,4 +534,20 @@ test("the hedge spray limit counts a low hedge by the boughs it draws: a counted
   // Its faces' sprays, 24 to a square metre, each face's rounded.
   const sprays = 96 + 96 + 14 + 14 + 58;
   expect(countCourseHedgeSprays({ objects: [low] })).toBe(Math.round(sprays * 3.6));
+});
+
+test("a stored course with low hedges still loads, counted as it was saved; a save weighs them", () => {
+  // Inside the limit with every hedge counted as a tall one, as before low
+  // hedges had their own look, and over it once the low one is weighted.
+  const stored = structuredClone(FALLS_VIEW_PARK_DOCUMENT);
+  const hedge = structuredClone(stored.objects.find((object) => object.visual.material === "hedge")!);
+  hedge.id = "low-hedge";
+  hedge.visual = { material: "hedge", scale: { x: 50, y: 1, z: 1 }, shape: "box" };
+  if (hedge.collision?.shape === "box") hedge.collision.halfExtents = { x: 25, y: 0.5, z: 0.5 };
+  stored.objects.push(hedge);
+  expect(countCourseHedgeSprays(stored, 1)).toBeLessThanOrEqual(COURSE_HEDGE_SPRAY_LIMIT);
+  expect(countCourseHedgeSprays(stored)).toBeGreaterThan(COURSE_HEDGE_SPRAY_LIMIT);
+  expect(() => parseCourseDocument(stored)).not.toThrow();
+  expect(() => assertCourseHedgesWithinLimit(stored)).toThrow("hedges are too large");
+  expect(() => assertCourseHedgesWithinLimit(FALLS_VIEW_PARK_DOCUMENT)).not.toThrow();
 });

@@ -72,7 +72,8 @@ export function growCourseParkGeometry(
 ) {
   if (cached?.document !== document) {
     const objects = document.objects.filter((object) => object.park || object.model === ROSE_PERGOLA);
-    const key = JSON.stringify(objects);
+    // The rose leans to the enclosure's sun.
+    const key = JSON.stringify([document.enclosure, objects]);
     if (cached?.key === key) {
       cached.document = document;
     } else {

@@ -6,6 +6,7 @@ import { db } from "@/db/client";
 import { coursePublications, courseRevisions, courses } from "@/db/schema";
 import {
   type CourseDocument,
+  assertCourseHedgesWithinLimit,
   parseCourseDocument,
 } from "@/game/course/course-document";
 
@@ -150,6 +151,7 @@ export async function saveCourseRevision(input: {
   expectedRevision: number | null;
 }): Promise<PersistedCourseRevision> {
   const document = parseCourseDocument(input.document);
+  assertCourseHedgesWithinLimit(document);
   const nextRevision = (input.expectedRevision ?? 0) + 1;
 
   return db.transaction(async (transaction) => {

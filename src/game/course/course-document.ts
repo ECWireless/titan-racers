@@ -854,20 +854,37 @@ const LOW_HEDGE_SPRAY_WEIGHT = 3.6;
  * A course's hedge sprays for the limit: a tall hedge's as counted, a low
  * one's weighted by the boughs it draws.
  */
-export function countCourseHedgeSprays(document: {
-  objects: Array<{ visual: { material: string; scale?: { x: number; y: number; z: number }; shape: string } }>;
-}) {
+export function countCourseHedgeSprays(
+  document: {
+    objects: Array<{ visual: { material: string; scale?: { x: number; y: number; z: number }; shape: string } }>;
+  },
+  lowWeight = LOW_HEDGE_SPRAY_WEIGHT,
+) {
   return Math.round(
     document.objects.reduce(
       (total, { visual }) =>
         visual.material === "hedge" && visual.shape === "box" && visual.scale
           ? total +
             getCourseHedgeSprayCounts(visual.scale).reduce((sum, count) => sum + count, 0) *
-              (visual.scale.y < COURSE_LOW_HEDGE_HEIGHT ? LOW_HEDGE_SPRAY_WEIGHT : 1)
+              (visual.scale.y < COURSE_LOW_HEDGE_HEIGHT ? lowWeight : 1)
           : total,
       0,
     ),
   );
+}
+
+/**
+ * Refuses a course whose hedges would draw more than the limit allows, low
+ * ones weighted. Asked when a revision is saved, not when one is read: a
+ * stored revision is read by the count it was saved under, every hedge as a
+ * tall one, so it loads as it always did.
+ */
+export function assertCourseHedgesWithinLimit(document: Parameters<typeof countCourseHedgeSprays>[0]) {
+  if (countCourseHedgeSprays(document) > COURSE_HEDGE_SPRAY_LIMIT) {
+    throw new z.ZodError([
+      { code: "custom", message: "A course's hedges are too large", path: ["objects"] },
+    ]);
+  }
 }
 
 const courseDocumentV7BaseSchema = courseDocumentV6BaseSchema
@@ -917,7 +934,9 @@ function validateCourseObjectsV7(
       path: ["objects"],
     });
   }
-  if (countCourseHedgeSprays(document) > COURSE_HEDGE_SPRAY_LIMIT) {
+  // Counted as stored revisions always were; a save weighs low hedges too
+  // (assertCourseHedgesWithinLimit).
+  if (countCourseHedgeSprays(document, 1) > COURSE_HEDGE_SPRAY_LIMIT) {
     context.addIssue({
       code: "custom",
       message: "A course's hedges are too large",
