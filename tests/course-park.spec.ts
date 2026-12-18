@@ -4,6 +4,7 @@ import { createCourseArcGeometry } from "../src/game/course/course-arc";
 import {
   COURSE_PARK_SIZES,
   FALLS_VIEW_PARK_DOCUMENT,
+  LONGERON_CROSSING_DOCUMENT,
   rotateByEulerAngles,
   type CourseObject,
 } from "../src/game/course/course-document";
@@ -382,4 +383,69 @@ test("a park grown a piece at a time is the park built at once", () => {
     expect(growCourseParkGeometry(call < 5 ? some : { ...some }, 0)).toBeNull();
   }
   expect(growCourseParkGeometry({ ...some }, 0)).toEqual(whole);
+});
+
+test("a rose pergola's climbing roses grow over its frame, drawn with the park: uneven along the rails with bare rail between, separate swags over their outer sides, four posts climbed, thin low and full high, pink and cream blooms across its top and where a kart looks close, nothing low over the path, no new solid", () => {
+  const pergola = LONGERON_CROSSING_DOCUMENT.objects.find((object) => object.model === "rose-pergola")!;
+  expect(pergola).toBeDefined();
+  const { x, z } = pergola.transform.position;
+  const park = getCourseParkGeometry(LONGERON_CROSSING_DOCUMENT);
+  const within = (mesh: ParkGeometry["meshes"][keyof ParkGeometry["meshes"]]) => {
+    const points: Array<[number, number, number]> = [];
+    for (let index = 0; index < mesh.positions.length; index += 3) {
+      const point = mesh.positions.slice(index, index + 3) as [number, number, number];
+      if (Math.abs(point[0] - x) < 2.9 && Math.abs(point[2] - z) < 1.6) points.push(point);
+    }
+    return points;
+  };
+  const leaves = within(park.meshes.boughs);
+  expect(leaves.length / 4).toBeGreaterThan(500);
+  // Each spray's middle, from its four corners.
+  const sprays: Array<[number, number, number]> = [];
+  const positions = park.meshes.boughs.positions;
+  for (let index = 0; index < positions.length; index += 12) {
+    const middle = [0, 1, 2].map((axis) => (positions[index + axis]! + positions[index + 3 + axis]! + positions[index + 6 + axis]! + positions[index + 9 + axis]!) / 4) as [number, number, number];
+    if (Math.abs(middle[0] - x) < 2.9 && Math.abs(middle[2] - z) < 1.6) sprays.push(middle);
+  }
+  // No leaf below 0.5 m, over the brick path or anywhere under it.
+  expect(Math.min(...leaves.map(([, y]) => y))).toBeGreaterThanOrEqual(0.5);
+  for (const side of [-1, 1]) {
+    const rail = leaves.filter(([, y, pz]) => y > 2.2 && Math.abs(pz - (z + side * 0.7)) < 0.3);
+    expect(rail.length / 4).toBeGreaterThan(80);
+    // Uneven along it: somewhere the bare rail shows, no spray's middle
+    // over it in a 20 cm stretch.
+    const bare = Array.from({ length: 40 }, (_, k) => -2 + k * 0.1).some(
+      (along) => !sprays.some(([px, y, pz]) => y > 2.2 && y < 2.7 && Math.abs(pz - (z + side * 0.7)) < 0.3 && Math.abs(px - (x + along)) < 0.1),
+    );
+    expect(bare).toBe(true);
+    // Hanging in swags over each rail's outer side, down to about 1.6 m.
+    const swag = leaves.filter(([, y, pz]) => y < 2.1 && side * (pz - z) > 0.75);
+    expect(swag.length / 4).toBeGreaterThan(30);
+    expect(Math.min(...swag.map(([, y]) => y))).toBeLessThan(1.8);
+  }
+  // Long shoots arch free above it.
+  expect(Math.max(...leaves.map(([, y]) => y))).toBeGreaterThan(2.9);
+  // With sky between the rails: the roof's middle, over the beams only,
+  // carries under half a rail's leaves.
+  const middle = leaves.filter(([, y, pz]) => y > 2.2 && Math.abs(pz - z) < 0.3).length / 4;
+  const rail = leaves.filter(([, y, pz]) => y > 2.2 && Math.abs(pz - (z + 0.7)) < 0.3).length / 4;
+  expect(middle).toBeLessThan(rail / 2);
+  // Climbing four posts: a few sprigs low, the post showing, full from 1.5 m.
+  for (const [px, pz] of [[-2, 0.7], [0, 0.7], [-2, -0.7], [2, -0.7]] as const) {
+    const near = leaves.filter(([lx, , lz]) => Math.hypot(lx - (x + px), lz - (z + pz)) < 0.35);
+    const low = near.filter(([, y]) => y < 1.4).length;
+    const high = near.filter(([, y]) => y >= 1.5 && y < 2.2).length;
+    expect(low).toBeGreaterThan(0);
+    expect(high).toBeGreaterThan(2 * low);
+  }
+  // About 100 blooms, pink and cream: across the top, and 0.75 to 1.9 m up
+  // on the swags and posts, none lower.
+  const blooms = within(park.meshes.solid);
+  const heights = Array.from({ length: blooms.length / 12 }, (_, k) => blooms[k * 12]![1]);
+  expect(heights.length).toBeGreaterThan(85);
+  expect(Math.min(...heights)).toBeGreaterThan(0.7);
+  expect(heights.filter((y) => y > 2.3).length).toBeGreaterThan(30);
+  expect(heights.filter((y) => y < 1.9).length).toBeGreaterThan(40);
+  // No collider of its own: the model's solids are the pergola's.
+  expect(park.colliders.some(({ id }) => id === pergola.id)).toBe(false);
 });

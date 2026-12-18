@@ -72,7 +72,7 @@ const COURSE_LOOSE_TYPES = {
   "loose.watering-can": {
     1: { friction: 0.5, mass: 0.5, restitution: 0.2, rollingFriction: 0.003 },
   },
-  // A child's steel pull wagon with its wheels off, sliding on its bed.
+  // A child's wooden pull wagon. It skids when shoved: its wheels do not turn.
   "loose.toy-wagon": { 1: solid(4, 0.5, 0.1) },
   // A plywood toy box, 60 cm long, half full of toys.
   "loose.toy-box": { 1: solid(8, 0.5, 0.05) },
@@ -145,7 +145,7 @@ const COURSE_LOOSE_SOUNDS: Record<keyof typeof COURSE_LOOSE_TYPES, CourseLooseSo
   "loose.clay-pot-wide": sound("ceramic"),
   // Thin galvanized sheet rings as metal.
   "loose.watering-can": sound("metal"),
-  "loose.toy-wagon": sound("metal"),
+  "loose.toy-wagon": sound("wood"),
   "loose.toy-box": sound("wood"),
   "loose.chair": sound("wood"),
   "loose.cup": sound("ceramic"),

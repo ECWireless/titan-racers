@@ -129,6 +129,29 @@ import vegBedCabbagesJson from "./model-meshes/veg-bed-cabbages.json";
 import vegBedRootsJson from "./model-meshes/veg-bed-roots.json";
 import vegBedBeansJson from "./model-meshes/veg-bed-beans.json";
 import wateringCanJson from "./model-meshes/watering-can.json";
+import potLavenderJson from "./model-meshes/pot-lavender.json";
+import potDaisiesJson from "./model-meshes/pot-daisies.json";
+import potFigJson from "./model-meshes/pot-fig.json";
+import halfBarrelStrawberriesJson from "./model-meshes/half-barrel-strawberries.json";
+import poleGoalJson from "./model-meshes/pole-goal.json";
+import clayPot28Json from "./model-meshes/clay-pot-28.json";
+import clayPot30Json from "./model-meshes/clay-pot-30.json";
+import clayPot32Json from "./model-meshes/clay-pot-32.json";
+import clayPot34Json from "./model-meshes/clay-pot-34.json";
+import clayPot36Json from "./model-meshes/clay-pot-36.json";
+import sandboxJson from "./model-meshes/sandbox.json";
+import playhouseJson from "./model-meshes/playhouse.json";
+import stumpSeatJson from "./model-meshes/stump-seat.json";
+import toyWagonJson from "./model-meshes/toy-wagon.json";
+import playBallJson from "./model-meshes/play-ball.json";
+import picketRunJson from "./model-meshes/picket-run.json";
+import kidsRampJson from "./model-meshes/kids-ramp.json";
+import doorsDownJson from "./model-meshes/doors-down.json";
+import rosePergolaJson from "./model-meshes/rose-pergola.json";
+import waterButtJson from "./model-meshes/water-butt.json";
+import potPansiesJson from "./model-meshes/pot-pansies.json";
+import potSweetPeasJson from "./model-meshes/pot-sweet-peas.json";
+import birdbathStoneJson from "./model-meshes/birdbath-stone.json";
 
 type EncodedMesh = { positions: number[]; normals: number[]; colors: number[]; uvs: number[]; uvs1: number[]; indices: number[] };
 type ModelMeshFile = {
@@ -267,4 +290,27 @@ export const COURSE_MODEL_MESH_FILES: Record<CourseModel, ModelMeshFile> = {
   "veg-bed-roots": vegBedRootsJson,
   "veg-bed-beans": vegBedBeansJson,
   "watering-can": wateringCanJson,
+  "pot-lavender": potLavenderJson,
+  "pot-daisies": potDaisiesJson,
+  "pot-fig": potFigJson,
+  "half-barrel-strawberries": halfBarrelStrawberriesJson,
+  "pole-goal": poleGoalJson,
+  "clay-pot-28": clayPot28Json,
+  "clay-pot-30": clayPot30Json,
+  "clay-pot-32": clayPot32Json,
+  "clay-pot-34": clayPot34Json,
+  "clay-pot-36": clayPot36Json,
+  sandbox: sandboxJson,
+  playhouse: playhouseJson,
+  "stump-seat": stumpSeatJson,
+  "toy-wagon": toyWagonJson,
+  "play-ball": playBallJson,
+  "picket-run": picketRunJson,
+  "kids-ramp": kidsRampJson,
+  "doors-down": doorsDownJson,
+  "rose-pergola": rosePergolaJson,
+  "water-butt": waterButtJson,
+  "pot-pansies": potPansiesJson,
+  "pot-sweet-peas": potSweetPeasJson,
+  "birdbath-stone": birdbathStoneJson,
 };

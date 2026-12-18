@@ -200,17 +200,24 @@ test("each kind of footwear's right foot builds and sounds as its left, and is d
 
 test("Longeron Crossing has every loose and door type drawn as a model, each a box (or a round thing's cylinder) of its model's size", () => {
   const attached = getCourseAttachedParts(LONGERON_CROSSING_DOCUMENT.objects);
-  for (const [id, model] of Object.entries(COURSE_MOVING_MODELS)) {
+  for (const [id, listed] of Object.entries(COURSE_MOVING_MODELS)) {
     const things = LONGERON_CROSSING_DOCUMENT.objects.filter(({ door, loose }) => (loose ?? door?.type)?.id === id);
     expect(things.length, id).toBeGreaterThan(0);
+    // A type of several sizes has a thing of each.
+    const models: readonly CourseModel[] = typeof listed === "string" ? [listed] : listed;
+    const drawn = new Set<CourseModel | null>();
     for (const thing of things) {
       // A chair with its back and legs, the rest alone.
       const parts = attached.get(thing.id) ?? [];
-      expect(getCourseMovingModel(thing, parts), thing.id).toBe(model);
+      const model = getCourseMovingModel(thing, parts);
+      drawn.add(model);
+      expect(models, thing.id).toContain(model);
       // Of another size it is drawn as its box; outdoors or indoors, as its
       // model still, in the coat or its indoor copy.
       const wider = structuredClone(thing);
       if (wider.visual.shape === "box") wider.visual.scale.x += parts.length ? 0.5 : 0.002;
+      // A ball is a round sphere: one wider along x is not.
+      if (wider.visual.shape === "sphere") wider.visual.scale.x += 0.002;
       // A round one stays round.
       if (wider.visual.shape === "cylinder") {
         wider.visual.scale.x += 0.002;
@@ -220,8 +227,9 @@ test("Longeron Crossing has every loose and door type drawn as a model, each a b
       expect(getCourseMovingModel({ ...thing, indoors: true } as CourseObject, parts), thing.id).toBe(model);
       expect(getCourseMovingModel({ ...thing, indoors: undefined } as CourseObject, parts), thing.id).toBe(model);
     }
+    expect([...drawn].sort(), id).toEqual([...models].sort());
     // It is drawn in the coat alone.
-    expect(getCourseModelMesh(model).meshes.mineral.indices, model).toEqual([]);
+    for (const model of models) expect(getCourseModelMesh(model).meshes.mineral.indices, model).toEqual([]);
   }
 });
 
@@ -263,6 +271,21 @@ test("a loose thing indoors is drawn as its model, and one with nothing attached
   expect(offsetCourseModelMesh(coat, { x: 0, y: 0, z: 0 })).toBe(coat);
 });
 
+test("a loose type of several sizes draws each thing as the model of its own size, and one between sizes as its box", () => {
+  const pot = LONGERON_CROSSING_DOCUMENT.objects.find(({ loose }) => loose?.id === "loose.clay-pot-small")!;
+  const sized = (model: CourseModel, grow = 0) => {
+    const { size } = COURSE_MODELS[model];
+    return { ...structuredClone(pot), visual: { ...pot.visual, scale: { x: size.x + grow, y: size.y, z: size.z + grow } } } as CourseObject;
+  };
+  // Both small pots under the one type, each by its own size.
+  expect(getCourseMovingModel(sized("clay-pot-28"))).toBe("clay-pot-28");
+  expect(getCourseMovingModel(sized("clay-pot-30"))).toBe("clay-pot-30");
+  // A pot between the two is neither.
+  expect(getCourseMovingModel(sized("clay-pot-28", 0.01))).toBeNull();
+  // Nor is a size listed under another type.
+  expect(getCourseMovingModel(sized("clay-pot-32"))).toBeNull();
+});
+
 test("a round loose thing, an upright cylinder with nothing attached, is drawn as its model when its bounds are the model's", () => {
   const { size } = COURSE_MODELS["crock-bowl"];
   const bowl = LONGERON_CROSSING_DOCUMENT.objects.find(({ loose }) => loose?.id === "loose.bowl")!;
@@ -284,7 +307,7 @@ test("a round loose thing, an upright cylinder with nothing attached, is drawn a
   expect(getCourseMovingModel(round({ ...size, x: size.x + 0.0005 }))).toBeNull();
   const thing = round({ ...size });
   expect(getCourseMovingModel(thing, [{ transform: thing.transform, visual: { ...thing.visual, shape: "box" } as CourseObject["visual"] }])).toBeNull();
-  // A sphere never is.
+  // Nor is a sphere that is not round (only a ball is drawn as a sphere's model).
   expect(getCourseMovingModel({ ...thing, visual: { ...thing.visual, shape: "sphere" } as CourseObject["visual"] })).toBeNull();
   // Turned about y it still stands upright; tipped on x or z, it lies on its
   // side, and is drawn as its cylinder.

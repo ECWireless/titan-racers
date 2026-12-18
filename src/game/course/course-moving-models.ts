@@ -6,8 +6,10 @@ import { conjugate, rotate, type Quaternion, type Vec3 } from "./course-pose";
  * The loose and door types drawn as a modelled object (course-models.ts) in
  * place of their box. Each is drawn wholly in the kit's coat: outdoors, the
  * coat the sun lights; indoors, its indoor copy, which the room's light does.
+ * A type whose things come in several sizes lists a model for each size,
+ * and each thing is drawn as the one its box fits.
  */
-export const COURSE_MOVING_MODELS: Readonly<Record<string, CourseModel>> = {
+export const COURSE_MOVING_MODELS: Readonly<Record<string, CourseModel | readonly CourseModel[]>> = {
   "door.wicket-gate": "wicket-gate",
   "loose.cup": "crock-cup",
   "loose.jug": "crock-jug",
@@ -30,6 +32,13 @@ export const COURSE_MOVING_MODELS: Readonly<Record<string, CourseModel>> = {
   "loose.mattress": "mattress-stop",
   "loose.nursery-pot": "nursery-pot",
   "loose.watering-can": "watering-can",
+  // The paved yard's empty pots, each drawn as the model of its own size.
+  "loose.clay-pot-small": ["clay-pot-28", "clay-pot-30"],
+  "loose.clay-pot-medium": ["clay-pot-32", "clay-pot-34"],
+  "loose.clay-pot-wide": ["clay-pot-36"],
+  "loose.toy-wagon": "toy-wagon",
+  // A child's ball: the play yard's, and the one at the foot of the stairs.
+  "loose.ball": "play-ball",
 };
 
 /**
@@ -113,8 +122,9 @@ export function getCourseMovingBounds(thing: Placed, attached: readonly Placed[]
  * (a watering can), is matched by its bounds alone, the model standing in
  * it: upright (turned about y alone), and colliding, if at all, as an
  * upright cylinder too (its axis y, its offset unturned), since its model
- * stands up its cylinder's axis. Null for any other, which is drawn as its
- * boxes.
+ * stands up its cylinder's axis. A ball, a round sphere with nothing
+ * attached, is matched by its size alone and turns as it rolls. Null for any other, which
+ * is drawn as its boxes.
  */
 export function getCourseMovingModelPlacement(
   thing: MovingThing,
@@ -122,10 +132,20 @@ export function getCourseMovingModelPlacement(
 ): CourseMovingModelPlacement | null {
   const { door, loose, visual } = thing;
   const type = (loose ?? door?.type)?.id;
-  const model = type !== undefined && Object.hasOwn(COURSE_MOVING_MODELS, type) ? COURSE_MOVING_MODELS[type] : undefined;
-  if (!model || (visual.shape !== "box" && visual.shape !== "cylinder")) return null;
-  const { size } = COURSE_MODELS[model];
-  const fits = (extent: Vec3) => (["x", "y", "z"] as const).every((axis) => Math.abs(extent[axis] - size[axis]) <= 1e-3);
+  const listed = type !== undefined && Object.hasOwn(COURSE_MOVING_MODELS, type) ? COURSE_MOVING_MODELS[type] : undefined;
+  if (!listed || (visual.shape !== "box" && visual.shape !== "cylinder" && visual.shape !== "sphere")) return null;
+  const sizeFits = (model: CourseModel, extent: Vec3) =>
+    (["x", "y", "z"] as const).every((axis) => Math.abs(extent[axis] - COURSE_MODELS[model].size[axis]) <= 1e-3);
+  // A type of several sizes: the model its box fits, by its own box (its
+  // parts' bounds are not used to choose), or none.
+  const model = typeof listed === "string" ? listed : listed.find((candidate) => sizeFits(candidate, visual.scale));
+  if (!model) return null;
+  const fits = (extent: Vec3) => sizeFits(model, extent);
+  // A ball, with nothing attached, rolls any way: its model turns with it.
+  if (visual.shape === "sphere") {
+    const ball = visual.scale.x === visual.scale.y && visual.scale.y === visual.scale.z;
+    return ball && attached.length === 0 && fits(visual.scale) ? { model, center: { x: 0, y: 0, z: 0 } } : null;
+  }
   if (visual.shape === "cylinder") {
     const round = visual.scale.x === visual.scale.z;
     const upright = thing.transform !== undefined && rotate(turnOf(thing.transform.rotation), { x: 0, y: 1, z: 0 }).y > 1 - 1e-9;

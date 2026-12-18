@@ -56678,7 +56678,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "flagstone",
         "scale": {
           "x": 2.6,
           "y": 0.5,
@@ -56733,7 +56733,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "brick",
         "scale": {
           "x": 9.5,
           "y": 0.5,
@@ -56788,7 +56788,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "brick",
         "scale": {
           "x": 3.2,
           "y": 0.5,
@@ -56860,7 +56860,7 @@
         "halfExtents": {
           "x": 1,
           "y": 0.25,
-          "z": 3.45
+          "z": 2.6
         },
         "offset": {
           "position": {
@@ -56889,7 +56889,7 @@
         "position": {
           "x": 152.3,
           "y": -0.25,
-          "z": 12.75
+          "z": 11.9
         },
         "rotation": {
           "x": 0,
@@ -56902,7 +56902,62 @@
         "scale": {
           "x": 2,
           "y": 0.5,
-          "z": 6.9
+          "z": 5.2
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "surface",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 1,
+          "y": 0.25,
+          "z": 0.85
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "drivable-surface",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.lawn-grass",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "yard-1-ground-5",
+      "label": "Lawn before the back gate",
+      "transform": {
+        "position": {
+          "x": 152.3,
+          "y": -0.25,
+          "z": 15.35
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "lawn",
+        "scale": {
+          "x": 2,
+          "y": 0.5,
+          "z": 1.7
         },
         "shape": "box"
       }
@@ -57558,7 +57613,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "flagstone",
         "scale": {
           "x": 2.6,
           "y": 0.5,
@@ -57593,7 +57648,7 @@
         "role": "drivable-surface",
         "shape": "box",
         "surfaceMaterial": {
-          "id": "surface.lawn-grass",
+          "id": "surface.sand",
           "version": 1
         }
       },
@@ -57613,7 +57668,7 @@
         }
       },
       "visual": {
-        "material": "line",
+        "material": "sand",
         "scale": {
           "x": 2,
           "y": 0.5,
@@ -57998,7 +58053,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "flagstone",
         "scale": {
           "x": 2.6,
           "y": 0.5,
@@ -58053,7 +58108,7 @@
         }
       },
       "visual": {
-        "material": "obstacleBlock",
+        "material": "flagstone",
         "scale": {
           "x": 8.5,
           "y": 0.5,
@@ -62948,6 +63003,7 @@
       "editable": true,
       "id": "yard-3-pot-1",
       "label": "Clay pot, planted",
+      "part": true,
       "transform": {
         "position": {
           "x": 148.2,
@@ -62968,6 +63024,36 @@
           "z": 0.44
         },
         "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-3-pot-1-planting",
+      "label": "Lavender in a pot",
+      "model": "pot-lavender",
+      "transform": {
+        "position": {
+          "x": 148.2,
+          "y": 0.4,
+          "z": 26.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 30,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.6,
+          "y": 0.8,
+          "z": 0.6
+        },
+        "shape": "box"
       }
     },
     {
@@ -63115,6 +63201,7 @@
       "editable": true,
       "id": "yard-3-pot-4",
       "label": "Clay pot, planted",
+      "part": true,
       "transform": {
         "position": {
           "x": 147.9,
@@ -63135,6 +63222,36 @@
           "z": 0.4
         },
         "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-3-pot-4-planting",
+      "label": "Marguerite daisies in a pot",
+      "model": "pot-daisies",
+      "transform": {
+        "position": {
+          "x": 147.9,
+          "y": 0.35,
+          "z": 31.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 200,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.56,
+          "y": 0.7,
+          "z": 0.56
+        },
+        "shape": "box"
       }
     },
     {
@@ -63225,6 +63342,7 @@
       "editable": true,
       "id": "yard-3-pot-6",
       "label": "Clay pot, planted",
+      "part": true,
       "transform": {
         "position": {
           "x": 148,
@@ -63245,6 +63363,36 @@
           "z": 0.48
         },
         "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-3-pot-6-planting",
+      "label": "Sweet peas up canes in a pot",
+      "model": "pot-sweet-peas",
+      "transform": {
+        "position": {
+          "x": 148,
+          "y": 0.725,
+          "z": 32.3
+        },
+        "rotation": {
+          "x": 0,
+          "y": 110,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.62,
+          "y": 1.45,
+          "z": 0.62
+        },
+        "shape": "box"
       }
     },
     {
@@ -63335,6 +63483,7 @@
       "editable": true,
       "id": "yard-3-pot-8",
       "label": "Clay pot, planted",
+      "part": true,
       "transform": {
         "position": {
           "x": 150.9,
@@ -63355,6 +63504,36 @@
           "z": 0.4
         },
         "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-3-pot-8-planting",
+      "label": "Pansies in a pot",
+      "model": "pot-pansies",
+      "transform": {
+        "position": {
+          "x": 150.9,
+          "y": 0.31,
+          "z": 27
+        },
+        "rotation": {
+          "x": 0,
+          "y": 300,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.52,
+          "y": 0.62,
+          "z": 0.52
+        },
+        "shape": "box"
       }
     },
     {
@@ -63502,6 +63681,7 @@
       "editable": true,
       "id": "yard-3-pot-11",
       "label": "Clay pot, planted",
+      "part": true,
       "transform": {
         "position": {
           "x": 151,
@@ -63522,6 +63702,36 @@
           "z": 0.44
         },
         "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-3-pot-11-planting",
+      "label": "Lavender in a pot",
+      "model": "pot-lavender",
+      "transform": {
+        "position": {
+          "x": 151,
+          "y": 0.4,
+          "z": 31
+        },
+        "rotation": {
+          "x": 0,
+          "y": 165,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.6,
+          "y": 0.8,
+          "z": 0.6
+        },
+        "shape": "box"
       }
     },
     {
@@ -63669,6 +63879,7 @@
       "editable": true,
       "id": "yard-3-pot-14",
       "label": "Clay pot, planted",
+      "part": true,
       "transform": {
         "position": {
           "x": 145.8,
@@ -63689,6 +63900,36 @@
           "z": 0.6
         },
         "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-3-pot-14-planting",
+      "label": "A young fig tree in a pot",
+      "model": "pot-fig",
+      "transform": {
+        "position": {
+          "x": 145.8,
+          "y": 0.75,
+          "z": 26.3
+        },
+        "rotation": {
+          "x": 0,
+          "y": 20,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1,
+          "y": 1.5,
+          "z": 1
+        },
+        "shape": "box"
       }
     },
     {
@@ -63722,6 +63963,7 @@
       "editable": true,
       "id": "yard-3-pot-15",
       "label": "Clay pot, planted",
+      "part": true,
       "transform": {
         "position": {
           "x": 145.7,
@@ -63742,6 +63984,36 @@
           "z": 0.6
         },
         "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-3-pot-15-planting",
+      "label": "A young fig tree in a pot",
+      "model": "pot-fig",
+      "transform": {
+        "position": {
+          "x": 145.7,
+          "y": 0.75,
+          "z": 32.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 235,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1,
+          "y": 1.5,
+          "z": 1
+        },
+        "shape": "box"
       }
     },
     {
@@ -63775,6 +64047,7 @@
       "editable": true,
       "id": "yard-3-tub-1",
       "label": "Planted tub",
+      "part": true,
       "transform": {
         "position": {
           "x": 152.6,
@@ -63795,6 +64068,36 @@
           "z": 0.8
         },
         "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-3-tub-1-strawberries",
+      "label": "Strawberries in half a cask",
+      "model": "half-barrel-strawberries",
+      "transform": {
+        "position": {
+          "x": 152.6,
+          "y": 0.425,
+          "z": 26.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 25,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1,
+          "y": 0.85,
+          "z": 1
+        },
+        "shape": "box"
       }
     },
     {
@@ -63828,6 +64131,7 @@
       "editable": true,
       "id": "yard-3-tub-2",
       "label": "Planted tub",
+      "part": true,
       "transform": {
         "position": {
           "x": 152.6,
@@ -63848,6 +64152,36 @@
           "z": 0.8
         },
         "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-3-tub-2-strawberries",
+      "label": "Strawberries in half a cask",
+      "model": "half-barrel-strawberries",
+      "transform": {
+        "position": {
+          "x": 152.6,
+          "y": 0.425,
+          "z": 32.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 140,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1,
+          "y": 0.85,
+          "z": 1
+        },
+        "shape": "box"
       }
     },
     {
@@ -63881,6 +64215,7 @@
       "editable": true,
       "id": "yard-3-birdbath",
       "label": "Birdbath",
+      "part": true,
       "transform": {
         "position": {
           "x": 147,
@@ -63936,6 +64271,7 @@
       "editable": true,
       "id": "yard-3-birdbath-bowl",
       "label": "Birdbath",
+      "part": true,
       "transform": {
         "position": {
           "x": 147,
@@ -63954,6 +64290,36 @@
           "x": 0.76,
           "y": 0.12,
           "z": 0.76
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-3-birdbath-stone",
+      "label": "Stone birdbath",
+      "model": "birdbath-stone",
+      "transform": {
+        "position": {
+          "x": 147,
+          "y": 0.43,
+          "z": 29.3
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.78,
+          "y": 0.86,
+          "z": 0.78
         },
         "shape": "box"
       }
@@ -64277,6 +64643,7 @@
       "editable": true,
       "id": "yard-hedge-west",
       "label": "Hedge",
+      "part": true,
       "transform": {
         "position": {
           "x": 143.8,
@@ -64291,6 +64658,35 @@
       },
       "visual": {
         "material": "verge",
+        "scale": {
+          "x": 9.6,
+          "y": 1,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-hedge-west-privet",
+      "label": "Clipped privet",
+      "transform": {
+        "position": {
+          "x": 143.8,
+          "y": 0.5,
+          "z": 25.56
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "hedge",
         "scale": {
           "x": 9.6,
           "y": 1,
@@ -64332,6 +64728,7 @@
       "editable": true,
       "id": "yard-hedge-east",
       "label": "Hedge",
+      "part": true,
       "transform": {
         "position": {
           "x": 151.9,
@@ -64346,6 +64743,35 @@
       },
       "visual": {
         "material": "verge",
+        "scale": {
+          "x": 3,
+          "y": 1,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-hedge-east-privet",
+      "label": "Clipped privet",
+      "transform": {
+        "position": {
+          "x": 151.9,
+          "y": 0.5,
+          "z": 25.56
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "hedge",
         "scale": {
           "x": 3,
           "y": 1,
@@ -64388,6 +64814,7 @@
       "id": "yard-hedge-over-slot",
       "label": "Hedge over the kids' slot, high enough to drive under",
       "overhead": true,
+      "part": true,
       "transform": {
         "position": {
           "x": 149.5,
@@ -64402,6 +64829,35 @@
       },
       "visual": {
         "material": "verge",
+        "scale": {
+          "x": 1.8,
+          "y": 0.55,
+          "z": 0.6
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-hedge-over-slot-privet",
+      "label": "Clipped privet",
+      "transform": {
+        "position": {
+          "x": 149.5,
+          "y": 0.725,
+          "z": 25.56
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "hedge",
         "scale": {
           "x": 1.8,
           "y": 0.55,
@@ -64561,6 +65017,7 @@
       "editable": true,
       "id": "yard-2-goal-post-1",
       "label": "The kids' goal: a pole",
+      "part": true,
       "transform": {
         "position": {
           "x": 148.3,
@@ -64574,7 +65031,7 @@
         }
       },
       "visual": {
-        "material": "line",
+        "material": "timber",
         "scale": {
           "x": 0.1,
           "y": 1.3,
@@ -64616,6 +65073,7 @@
       "editable": true,
       "id": "yard-2-goal-post-2",
       "label": "The kids' goal: a pole",
+      "part": true,
       "transform": {
         "position": {
           "x": 150.7,
@@ -64629,7 +65087,7 @@
         }
       },
       "visual": {
-        "material": "line",
+        "material": "timber",
         "scale": {
           "x": 0.1,
           "y": 1.3,
@@ -64672,6 +65130,7 @@
       "id": "yard-2-goal-bar",
       "label": "The kids' goal: its crossbar",
       "overhead": true,
+      "part": true,
       "transform": {
         "position": {
           "x": 149.5,
@@ -64685,11 +65144,41 @@
         }
       },
       "visual": {
-        "material": "line",
+        "material": "timber",
         "scale": {
           "x": 2.5,
           "y": 0.1,
           "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-2-goal",
+      "label": "The kids' goal of poles",
+      "model": "pole-goal",
+      "transform": {
+        "position": {
+          "x": 149.5,
+          "y": 0.71,
+          "z": 25.06
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2.62,
+          "y": 1.42,
+          "z": 0.2
         },
         "shape": "box"
       }
@@ -64727,6 +65216,7 @@
       "editable": true,
       "id": "yard-2-sandbox-north",
       "label": "Sandbox",
+      "part": true,
       "transform": {
         "position": {
           "x": 144,
@@ -64782,6 +65272,7 @@
       "editable": true,
       "id": "yard-2-sandbox-south",
       "label": "Sandbox",
+      "part": true,
       "transform": {
         "position": {
           "x": 144,
@@ -64837,6 +65328,7 @@
       "editable": true,
       "id": "yard-2-sandbox-west",
       "label": "Sandbox",
+      "part": true,
       "transform": {
         "position": {
           "x": 142.95,
@@ -64892,6 +65384,7 @@
       "editable": true,
       "id": "yard-2-sandbox-east",
       "label": "Sandbox",
+      "part": true,
       "transform": {
         "position": {
           "x": 145.05,
@@ -64910,6 +65403,254 @@
           "x": 0.1,
           "y": 0.2,
           "z": 2
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-2-sandbox",
+      "label": "Sandbox",
+      "model": "sandbox",
+      "transform": {
+        "position": {
+          "x": 144,
+          "y": 0.21,
+          "z": 23.3
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2.24,
+          "y": 0.42,
+          "z": 2.24
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "axis": 1,
+        "friction": 0.7,
+        "height": 0.233,
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "radius": 0.143,
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "cylinder",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "yard-2-sand-castle-1",
+      "label": "Sand castle",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 143.888,
+          "y": 0.1165,
+          "z": 23.253
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "sand",
+        "scale": {
+          "x": 0.286,
+          "y": 0.233,
+          "z": 0.286
+        },
+        "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "axis": 1,
+        "friction": 0.7,
+        "height": 0.173,
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "radius": 0.117,
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "cylinder",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "yard-2-sand-castle-2",
+      "label": "Sand castle",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 144.041,
+          "y": 0.0865,
+          "z": 23.073
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "sand",
+        "scale": {
+          "x": 0.234,
+          "y": 0.173,
+          "z": 0.234
+        },
+        "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "axis": 1,
+        "friction": 0.7,
+        "height": 0.151,
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "radius": 0.112,
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "cylinder",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "yard-2-sand-castle-3",
+      "label": "Sand castle",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 144.115,
+          "y": 0.0755,
+          "z": 23.308
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "sand",
+        "scale": {
+          "x": 0.224,
+          "y": 0.151,
+          "z": 0.224
+        },
+        "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.12,
+          "y": 0.11,
+          "z": 0.11
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "yard-2-sand-pail",
+      "label": "Zinc pail",
+      "part": true,
+      "transform": {
+        "position": {
+          "x": 144.036,
+          "y": 0.11,
+          "z": 23.699
+        },
+        "rotation": {
+          "x": 0,
+          "y": -17.7,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "steel",
+        "scale": {
+          "x": 0.24,
+          "y": 0.22,
+          "z": 0.22
         },
         "shape": "box"
       }
@@ -64947,6 +65688,7 @@
       "editable": true,
       "id": "yard-2-playhouse",
       "label": "Playhouse",
+      "part": true,
       "transform": {
         "position": {
           "x": 152.45,
@@ -64974,57 +65716,27 @@
       "category": "marker",
       "collision": null,
       "editable": true,
-      "id": "yard-2-playhouse-roof-front",
-      "label": "Roof",
-      "overhead": true,
+      "id": "yard-2-playhouse-model",
+      "label": "Playhouse",
+      "model": "playhouse",
       "transform": {
         "position": {
-          "x": 151.903679,
-          "y": 1.651599,
+          "x": 152.45,
+          "y": 1.1,
           "z": 18.8
         },
         "rotation": {
           "x": 0,
           "y": 0,
-          "z": 35
+          "z": 0
         }
       },
       "visual": {
-        "material": "asphalt",
+        "material": "kerb",
         "scale": {
-          "x": 1.403891,
-          "y": 0.1,
-          "z": 2
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "yard-2-playhouse-roof-back",
-      "label": "Roof",
-      "overhead": true,
-      "transform": {
-        "position": {
-          "x": 152.996321,
-          "y": 1.651599,
-          "z": 18.8
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": -35
-        }
-      },
-      "visual": {
-        "material": "asphalt",
-        "scale": {
-          "x": 1.403891,
-          "y": 0.1,
-          "z": 2
+          "x": 1.86,
+          "y": 2.2,
+          "z": 2.2
         },
         "shape": "box"
       }
@@ -65060,6 +65772,7 @@
       "editable": true,
       "id": "yard-2-stool-1",
       "label": "Stump stool",
+      "part": true,
       "transform": {
         "position": {
           "x": 151.6,
@@ -65080,6 +65793,36 @@
           "z": 0.4
         },
         "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-2-stool-1-stump",
+      "label": "Stump stool",
+      "model": "stump-seat",
+      "transform": {
+        "position": {
+          "x": 151.6,
+          "y": 0.185,
+          "z": 22.9
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.44,
+          "y": 0.37,
+          "z": 0.44
+        },
+        "shape": "box"
       }
     },
     {
@@ -65113,6 +65856,7 @@
       "editable": true,
       "id": "yard-2-stool-2",
       "label": "Stump stool",
+      "part": true,
       "transform": {
         "position": {
           "x": 152.2,
@@ -65133,6 +65877,36 @@
           "z": 0.4
         },
         "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-2-stool-2-stump",
+      "label": "Stump stool",
+      "model": "stump-seat",
+      "transform": {
+        "position": {
+          "x": 152.2,
+          "y": 0.185,
+          "z": 23.6
+        },
+        "rotation": {
+          "x": 0,
+          "y": 130,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.44,
+          "y": 0.37,
+          "z": 0.44
+        },
+        "shape": "box"
       }
     },
     {
@@ -65166,6 +65940,7 @@
       "editable": true,
       "id": "yard-2-stool-3",
       "label": "Stump stool",
+      "part": true,
       "transform": {
         "position": {
           "x": 151.5,
@@ -65186,6 +65961,36 @@
           "z": 0.4
         },
         "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-2-stool-3-stump",
+      "label": "Stump stool",
+      "model": "stump-seat",
+      "transform": {
+        "position": {
+          "x": 151.5,
+          "y": 0.185,
+          "z": 24.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 250,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.44,
+          "y": 0.37,
+          "z": 0.44
+        },
+        "shape": "box"
       }
     },
     {
@@ -65220,7 +66025,7 @@
       },
       "editable": true,
       "id": "yard-2-toy-wagon",
-      "label": "Toy wagon, its wheels off",
+      "label": "Toy wagon",
       "loose": {
         "id": "loose.toy-wagon",
         "version": 1
@@ -65394,6 +66199,7 @@
       "editable": true,
       "id": "yard-picket-fence",
       "label": "White picket fence",
+      "part": true,
       "transform": {
         "position": {
           "x": 146.2,
@@ -65407,10 +66213,190 @@
         }
       },
       "visual": {
-        "material": "line",
+        "material": "timber",
         "scale": {
           "x": 14.4,
           "y": 0.9,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-picket-run-1",
+      "label": "White picket fence",
+      "model": "picket-run",
+      "transform": {
+        "position": {
+          "x": 140.2,
+          "y": 0.5,
+          "z": 17.18
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2.4,
+          "y": 1,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-picket-run-2",
+      "label": "White picket fence",
+      "model": "picket-run",
+      "transform": {
+        "position": {
+          "x": 142.6,
+          "y": 0.5,
+          "z": 17.18
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2.4,
+          "y": 1,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-picket-run-3",
+      "label": "White picket fence",
+      "model": "picket-run",
+      "transform": {
+        "position": {
+          "x": 145,
+          "y": 0.5,
+          "z": 17.18
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2.4,
+          "y": 1,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-picket-run-4",
+      "label": "White picket fence",
+      "model": "picket-run",
+      "transform": {
+        "position": {
+          "x": 147.4,
+          "y": 0.5,
+          "z": 17.18
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2.4,
+          "y": 1,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-picket-run-5",
+      "label": "White picket fence",
+      "model": "picket-run",
+      "transform": {
+        "position": {
+          "x": 149.8,
+          "y": 0.5,
+          "z": 17.18
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2.4,
+          "y": 1,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-picket-run-6",
+      "label": "White picket fence",
+      "model": "picket-run",
+      "transform": {
+        "position": {
+          "x": 152.2,
+          "y": 0.5,
+          "z": 17.18
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2.4,
+          "y": 1,
           "z": 0.1
         },
         "shape": "box"
@@ -65449,6 +66435,7 @@
       "editable": true,
       "id": "yard-ramp-foot",
       "label": "Planks splayed at the foot of the kids' ramp",
+      "part": true,
       "transform": {
         "position": {
           "x": 149.5,
@@ -65504,6 +66491,7 @@
       "editable": true,
       "id": "yard-ramp-planks",
       "label": "Planks laid on a ladder (the kids' ramp over the fence)",
+      "part": true,
       "transform": {
         "position": {
           "x": 149.5,
@@ -65520,64 +66508,6 @@
         "material": "timber",
         "scale": {
           "x": 1.6,
-          "y": 0.1,
-          "z": 4.969884
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "yard-ramp-ladder-1",
-      "label": "The ladder under the planks",
-      "transform": {
-        "position": {
-          "x": 148.9,
-          "y": 0.429023,
-          "z": 19.741645
-        },
-        "rotation": {
-          "x": 9.619728,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "timber",
-        "scale": {
-          "x": 0.1,
-          "y": 0.1,
-          "z": 4.969884
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "yard-ramp-ladder-2",
-      "label": "The ladder under the planks",
-      "transform": {
-        "position": {
-          "x": 150.1,
-          "y": 0.429023,
-          "z": 19.741645
-        },
-        "rotation": {
-          "x": 9.619728,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "timber",
-        "scale": {
-          "x": 0.1,
           "y": 0.1,
           "z": 4.969884
         },
@@ -65617,6 +66547,7 @@
       "editable": true,
       "id": "yard-ramp-stump",
       "label": "Tree stump propping the ramp",
+      "part": true,
       "transform": {
         "position": {
           "x": 149.5,
@@ -65672,6 +66603,7 @@
       "editable": true,
       "id": "yard-ramp-crate",
       "label": "Apple crate propping the ramp",
+      "part": true,
       "transform": {
         "position": {
           "x": 149.5,
@@ -65727,6 +66659,7 @@
       "editable": true,
       "id": "yard-ramp-crates",
       "label": "Two apple crates, stacked, propping the ramp",
+      "part": true,
       "transform": {
         "position": {
           "x": 149.5,
@@ -65754,43 +66687,14 @@
       "category": "marker",
       "collision": null,
       "editable": true,
-      "id": "yard-ramp-stake-1",
-      "label": "A stake driven in beside the ramp",
-      "transform": {
-        "position": {
-          "x": 148.385,
-          "y": 0.3,
-          "z": 22.95
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "timber",
-        "scale": {
-          "x": 0.03,
-          "y": 0.6,
-          "z": 0.03
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
       "id": "yard-ramp-rag-1",
       "label": "Strip of rag tied on by the kids",
       "model": "rag-tie",
       "transform": {
         "position": {
-          "x": 148.385,
-          "y": 0.42,
-          "z": 22.95
+          "x": 148.65,
+          "y": 0.47,
+          "z": 17.18
         },
         "rotation": {
           "x": 0,
@@ -65813,43 +66717,14 @@
       "category": "marker",
       "collision": null,
       "editable": true,
-      "id": "yard-ramp-stake-2",
-      "label": "A stake driven in beside the ramp",
-      "transform": {
-        "position": {
-          "x": 150.615,
-          "y": 0.3,
-          "z": 22.95
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "timber",
-        "scale": {
-          "x": 0.03,
-          "y": 0.6,
-          "z": 0.03
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
       "id": "yard-ramp-rag-2",
       "label": "Strip of rag tied on by the kids",
       "model": "rag-tie",
       "transform": {
         "position": {
-          "x": 150.615,
-          "y": 0.42,
-          "z": 22.95
+          "x": 151.05,
+          "y": 0.47,
+          "z": 17.18
         },
         "rotation": {
           "x": 0,
@@ -65900,6 +66775,7 @@
       "editable": true,
       "id": "yard-ramp-crest",
       "label": "The last plank, laid level across the top of the fence",
+      "part": true,
       "transform": {
         "position": {
           "x": 149.5,
@@ -65918,6 +66794,36 @@
           "x": 1.6,
           "y": 0.1,
           "z": 0.25
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-kids-ramp",
+      "label": "The kids' ramp over the picket fence",
+      "model": "kids-ramp",
+      "transform": {
+        "position": {
+          "x": 149.5,
+          "y": 0.5,
+          "z": 20.125
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2.2,
+          "y": 1,
+          "z": 6.15
         },
         "shape": "box"
       }
@@ -65955,6 +66861,7 @@
       "editable": true,
       "id": "yard-doors-down-1",
       "label": "An old door, the top half of the way down",
+      "part": true,
       "transform": {
         "position": {
           "x": 149.5,
@@ -66010,6 +66917,7 @@
       "editable": true,
       "id": "yard-doors-down-2",
       "label": "An old door, the bottom half of the way down",
+      "part": true,
       "transform": {
         "position": {
           "x": 149.5,
@@ -66065,6 +66973,7 @@
       "editable": true,
       "id": "yard-doors-crates",
       "label": "Apple crates propping the doors",
+      "part": true,
       "transform": {
         "position": {
           "x": 149.5,
@@ -66083,6 +66992,36 @@
           "x": 1.2,
           "y": 0.755449,
           "z": 0.4
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-doors-down",
+      "label": "Old doors laid down into the end yard",
+      "model": "doors-down",
+      "transform": {
+        "position": {
+          "x": 149.5,
+          "y": 0.5,
+          "z": 15.325
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 1.6,
+          "y": 1,
+          "z": 3.45
         },
         "shape": "box"
       }
@@ -66120,6 +67059,7 @@
       "editable": true,
       "id": "yard-1-pergola-post-1",
       "label": "Pergola post",
+      "part": true,
       "transform": {
         "position": {
           "x": 143,
@@ -66175,6 +67115,7 @@
       "editable": true,
       "id": "yard-1-pergola-post-2",
       "label": "Pergola post",
+      "part": true,
       "transform": {
         "position": {
           "x": 143,
@@ -66193,35 +67134,6 @@
           "x": 0.14,
           "y": 2.2,
           "z": 0.14
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "yard-1-pergola-beam-1",
-      "label": "Pergola beam",
-      "transform": {
-        "position": {
-          "x": 143,
-          "y": 2.25,
-          "z": 11
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "timber",
-        "scale": {
-          "x": 0.1,
-          "y": 0.1,
-          "z": 1.8
         },
         "shape": "box"
       }
@@ -66259,6 +67171,7 @@
       "editable": true,
       "id": "yard-1-pergola-post-3",
       "label": "Pergola post",
+      "part": true,
       "transform": {
         "position": {
           "x": 145,
@@ -66314,6 +67227,7 @@
       "editable": true,
       "id": "yard-1-pergola-post-4",
       "label": "Pergola post",
+      "part": true,
       "transform": {
         "position": {
           "x": 145,
@@ -66332,35 +67246,6 @@
           "x": 0.14,
           "y": 2.2,
           "z": 0.14
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "yard-1-pergola-beam-2",
-      "label": "Pergola beam",
-      "transform": {
-        "position": {
-          "x": 145,
-          "y": 2.25,
-          "z": 11
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "timber",
-        "scale": {
-          "x": 0.1,
-          "y": 0.1,
-          "z": 1.8
         },
         "shape": "box"
       }
@@ -66398,6 +67283,7 @@
       "editable": true,
       "id": "yard-1-pergola-post-5",
       "label": "Pergola post",
+      "part": true,
       "transform": {
         "position": {
           "x": 147,
@@ -66453,6 +67339,7 @@
       "editable": true,
       "id": "yard-1-pergola-post-6",
       "label": "Pergola post",
+      "part": true,
       "transform": {
         "position": {
           "x": 147,
@@ -66480,12 +67367,13 @@
       "category": "marker",
       "collision": null,
       "editable": true,
-      "id": "yard-1-pergola-beam-3",
-      "label": "Pergola beam",
+      "id": "yard-1-pergola",
+      "label": "Rose pergola",
+      "model": "rose-pergola",
       "transform": {
         "position": {
-          "x": 147,
-          "y": 2.25,
+          "x": 145,
+          "y": 1.425,
           "z": 11
         },
         "rotation": {
@@ -66495,98 +67383,11 @@
         }
       },
       "visual": {
-        "material": "timber",
+        "material": "kerb",
         "scale": {
-          "x": 0.1,
-          "y": 0.1,
-          "z": 1.8
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "yard-1-pergola-rail-1",
-      "label": "Pergola beam",
-      "transform": {
-        "position": {
-          "x": 145,
-          "y": 2.35,
-          "z": 10.3
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "timber",
-        "scale": {
-          "x": 4.6,
-          "y": 0.1,
-          "z": 0.1
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "yard-1-pergola-rail-2",
-      "label": "Pergola beam",
-      "transform": {
-        "position": {
-          "x": 145,
-          "y": 2.35,
-          "z": 11.7
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "timber",
-        "scale": {
-          "x": 4.6,
-          "y": 0.1,
-          "z": 0.1
-        },
-        "shape": "box"
-      }
-    },
-    {
-      "availability": "standard",
-      "category": "marker",
-      "collision": null,
-      "editable": true,
-      "id": "yard-1-roses",
-      "label": "Climbing roses",
-      "transform": {
-        "position": {
-          "x": 145,
-          "y": 2.5,
-          "z": 11
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "visual": {
-        "material": "verge",
-        "scale": {
-          "x": 4.4,
-          "y": 0.2,
-          "z": 1.6
+          "x": 4.8,
+          "y": 2.85,
+          "z": 2.1
         },
         "shape": "box"
       }
@@ -66821,6 +67622,7 @@
       "editable": true,
       "id": "yard-1-water-butt",
       "label": "Water butt",
+      "part": true,
       "transform": {
         "position": {
           "x": 139.6,
@@ -66841,6 +67643,122 @@
           "z": 0.7
         },
         "shape": "cylinder"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-1-water-butt-model",
+      "label": "Water butt",
+      "model": "water-butt",
+      "transform": {
+        "position": {
+          "x": 139.6,
+          "y": 0.525,
+          "z": 9.8
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 0.74,
+          "y": 1.05,
+          "z": 0.74
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 1.75,
+          "y": 0.45,
+          "z": 0.35
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "yard-1-border",
+      "label": "Flower border",
+      "model": "flower-border-a",
+      "transform": {
+        "position": {
+          "x": 144.8,
+          "y": 0.45,
+          "z": 9.52
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 3.5,
+          "y": 0.9,
+          "z": 0.7
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "marker",
+      "collision": null,
+      "editable": true,
+      "id": "yard-1-daisies",
+      "label": "Daisies in the border",
+      "model": "daisy-drift",
+      "transform": {
+        "position": {
+          "x": 152.3,
+          "y": 0.05,
+          "z": 12.1
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "visual": {
+        "material": "kerb",
+        "scale": {
+          "x": 2,
+          "y": 0.1,
+          "z": 2
+        },
+        "shape": "box"
       }
     },
     {

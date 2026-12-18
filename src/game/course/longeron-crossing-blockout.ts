@@ -29,6 +29,7 @@ type Vector = { x: number; y: number; z: number };
 
 type Finish =
   | "asphalt"
+  | "brick"
   | "clayTile"
   | "concrete"
   | "earth"
@@ -2487,21 +2488,6 @@ export function buildLongeronCrossingBlockout() {
   // window, across the living room, under the kitchen table, down the back
   // hall, through the sunroom and out of the back doors, all in one straight
   // line. Once a kart leaves the sill there is no steering.
-  /** A pitched roof over a small building, its ridge along z (a shed's or a playhouse's). */
-  const roof = (id: string, x: Span, z: Span, eaves: number, pitch: number) => {
-    const ridge = (x[0] + x[1]) / 2;
-    const rise = ((ridge - x[0]) * Math.tan(radians(pitch)));
-    slope(`${id}-roof-front`, "asphalt", "x", { at: x[0] - 0.3, y: eaves - 0.3 * Math.tan(radians(pitch)) }, { at: ridge, y: eaves + rise }, z, {
-      label: "Roof",
-      overhead: true,
-      role: null,
-    });
-    slope(`${id}-roof-back`, "asphalt", "x", { at: ridge, y: eaves + rise }, { at: x[1] + 0.3, y: eaves - 0.3 * Math.tan(radians(pitch)) }, z, {
-      label: "Roof",
-      overhead: true,
-      role: null,
-    });
-  };
   // Each is the kit's cottage, one house to a box, turned so its front
   // (local +Z) faces the green and its front's length (local X) runs south
   // along the row; the kit draws its roof at the cottage's own pitch.
@@ -3486,17 +3472,24 @@ export function buildLongeronCrossingBlockout() {
   const BOUNDARY = Array.from({ length: ROW.houses + 1 }, (_, index) => ROW.north + index * PLOT);
   const yardZ = (yard: number): Span => [BOUNDARY[yard]!, BOUNDARY[yard + 1]!];
   const FLOWERS: Ground = { finish: "verge", label: "Flower border", surface: "lawn-grass" };
+  /** Clay pavers in herringbone, driven on as the paving they replaced. */
+  const BRICKS: Ground = { ...PAVING, finish: "brick" };
   // Yards 1 (the end yard, north) to 5 (the kid's own, south): what each
   // has laid on its ground besides its patio and lawn.
   const YARD_GROUND: ReadonlyArray<ReadonlyArray<readonly [Ground, Patch]>> = [
     [
-      [{ ...PAVING, label: "Brick path" }, { x: [141.6, 151.1], z: [10.5, 11.5] }],
-      [{ ...PAVING, label: "Brick apron inside the gate" }, { x: [147.9, 151.1], z: [ROW.north, 10.5] }],
+      [{ ...BRICKS, label: "Brick path" }, { x: [141.6, 151.1], z: [10.5, 11.5] }],
+      [{ ...BRICKS, label: "Brick apron inside the gate" }, { x: [147.9, 151.1], z: [ROW.north, 10.5] }],
       [FLOWERS, { x: [142, 147.6], z: [9.3, 10.1] }],
-      [FLOWERS, { x: [151.3, 153.3], z: [9.3, 16.2] }],
+      // Along the back fence, as far as its back gate: in front of the gate,
+      // where people walk to it, the bed stops and the lawn runs on (driven
+      // on as the border was).
+      [FLOWERS, { x: [151.3, 153.3], z: [9.3, 14.5] }],
+      [{ finish: "lawn", label: "Lawn before the back gate", surface: "lawn-grass" }, { x: [151.3, 153.3], z: [14.5, 16.2] }],
     ],
-    [[{ finish: "line", label: "Sandbox", surface: "lawn-grass" }, { x: [143, 145], z: [22.3, 24.3] }]],
-    [[{ ...PAVING, label: "Flagstones" }, { x: [145, ROW.yards], z: yardZ(2) }]],
+    // The sandbox's floor is play sand, as the playground's sandpit is.
+    [[{ finish: "sand", label: "Sandbox", surface: "sand" }, { x: [143, 145], z: [22.3, 24.3] }]],
+    [[{ finish: "flagstone", label: "Flagstones" }, { x: [145, ROW.yards], z: yardZ(2) }]],
     [
       // Drawn as trodden earth; driven on as before (standard-course).
       [{ finish: "earth", label: "Trodden earth path" }, { x: [148.1, 150.9], z: yardZ(3) }],
@@ -3507,9 +3500,8 @@ export function buildLongeronCrossingBlockout() {
   for (let yard = 0; yard < ROW.houses; yard += 1) {
     const z = yardZ(yard);
     const patio: Patch = { x: [ROW.back, ROW.back + 2.6], z: [z[0] + 1.2, z[1] - 1.2] };
-    // The kids' yard and the vegetable garden have sandstone flagstones
-    // (yards 3 to 1, plain paving until they are dressed).
-    lay(`yard-${yard + 1}-patio`, { ...PAVING, finish: yard >= 3 ? "flagstone" : PAVING.finish, label: "Patio" }, patio);
+    // Every patio is of sandstone flagstones.
+    lay(`yard-${yard + 1}-patio`, { ...PAVING, finish: "flagstone", label: "Patio" }, patio);
     YARD_GROUND[yard]!.forEach(([ground, patch], index) => lay(`yard-${yard + 1}-ground-${index + 1}`, ground, patch));
     cut({ x: [ROW.back, ROW.yards], z }, [patio, ...YARD_GROUND[yard]!.map(([, patch]) => patch)]).forEach((patch, piece) => {
       lay(`yard-${yard + 1}-lawn-${piece + 1}`, { ...MOWN, label: "Lawn" }, patch);
@@ -3553,6 +3545,11 @@ export function buildLongeronCrossingBlockout() {
       model: "rag-tie",
       role: null,
     });
+  /** A modelled thing standing on the ground at `at`, turned `yaw`, drawing the solids laid out for it. */
+  const dressed = (id: string, model: CourseModel, at: Point, yaw: number, label: string) => {
+    const { size } = COURSE_MODELS[model];
+    placed(id, "kerb", vector(at.x, size.y / 2, at.z), size, vector(0, yaw, 0), { label, model, role: null });
+  };
 
   // 5, the kid's own yard: lawn, an apple tree with a tire swing, a patio
   // table, a flower border along the back fence. The kids' crash pad is an
@@ -3715,6 +3712,17 @@ export function buildLongeronCrossingBlockout() {
   // 3, the paved yard: flagstones from the lawn to the back fence, clay
   // pots in clusters either side of a clear way, two tubs, a birdbath, a
   // bench by the back fence. The kids chalked an arrow north on the flags.
+  // The planted pots, each drawn as its plant in its pot over its post
+  // (numbered as below), turned its own way.
+  const PLANTED: Partial<Record<number, readonly [CourseModel, number, string]>> = {
+    1: ["pot-lavender", 30, "Lavender in a pot"],
+    4: ["pot-daisies", 200, "Marguerite daisies in a pot"],
+    6: ["pot-sweet-peas", 110, "Sweet peas up canes in a pot"],
+    8: ["pot-pansies", 300, "Pansies in a pot"],
+    11: ["pot-lavender", 165, "Lavender in a pot"],
+    14: ["pot-fig", 20, "A young fig tree in a pot"],
+    15: ["pot-fig", 235, "A young fig tree in a pot"],
+  };
   (
     [
       [148.2, 26.4, 0.22],
@@ -3737,33 +3745,45 @@ export function buildLongeronCrossingBlockout() {
     // The small pots stand empty, waiting for spring, and a kart shoves them
     // about; the larger ones are planted, far too heavy for a kart to move.
     const loose = radius > 0.18 ? undefined : radius < 0.155 ? "clay-pot-small" : radius < 0.175 ? "clay-pot-medium" : "clay-pot-wide";
+    const planted = PLANTED[pot + 1];
     post(`yard-3-pot-${pot + 1}`, "kerb", { x, z }, radius, radius * 2.2, {
       label: loose ? "Clay pot, empty" : "Clay pot, planted",
       loose,
+      part: planted ? true : undefined,
       round: true,
     });
+    if (planted) dressed(`yard-3-pot-${pot + 1}-planting`, planted[0], { x, z }, planted[1], planted[2]);
   });
   (
     [
       [152.6, 26.2],
       [152.6, 32.5],
     ] as const
-  ).forEach(([x, z], tub) => post(`yard-3-tub-${tub + 1}`, "timber", { x, z }, 0.4, 0.6, { label: "Planted tub", round: true }));
-  post("yard-3-birdbath", "obstacleBlock", { x: 147, z: 29.3 }, 0.1, 0.7, { label: "Birdbath", round: true });
-  box("yard-3-birdbath-bowl", "obstacleBlock", [146.62, 147.38], [0.7, 0.82], [28.92, 29.68], { label: "Birdbath" });
+  ).forEach(([x, z], tub) => {
+    // Each half an old cask of strawberries, drawn over its post.
+    post(`yard-3-tub-${tub + 1}`, "timber", { x, z }, 0.4, 0.6, { label: "Planted tub", part: true, round: true });
+    dressed(`yard-3-tub-${tub + 1}-strawberries`, "half-barrel-strawberries", { x, z }, tub ? 140 : 25, "Strawberries in half a cask");
+  });
+  // The birdbath, drawn over its stem and bowl, its lichen on its north (-z) side.
+  post("yard-3-birdbath", "obstacleBlock", { x: 147, z: 29.3 }, 0.1, 0.7, { label: "Birdbath", part: true, round: true });
+  box("yard-3-birdbath-bowl", "obstacleBlock", [146.62, 147.38], [0.7, 0.82], [28.92, 29.68], { label: "Birdbath", part: true });
+  dressed("yard-3-birdbath-stone", "birdbath-stone", { x: 147, z: 29.3 }, 0, "Stone birdbath");
   bench("yard-3-bench", 153, 28.4);
   chalkArrow("yard-3-arrow", { x: THROUGH, z: 31 }, 90, [["west", -1], ["east", 1]]);
 
   // 3 | 2: a clipped hedge, with a slot the kids cut through its foot on
-  // their line, 0.45 m high; the hedge over it still stands.
+  // their line, 0.45 m high; the hedge over it still stands. Its three boxes
+  // grow as one hedge, the slot's sides and roof cut flat.
   // On the play yard's side, their goal of poles.
   const SLOT = { top: 0.45, x: [148.6, 150.4] as Span, z: [BOUNDARY[2]!, BOUNDARY[2]! + HEDGE.thick] as Span };
-  box("yard-hedge-west", "verge", [ROW.back, SLOT.x[0]], [0, HEDGE.height], SLOT.z, { label: "Hedge" });
-  box("yard-hedge-east", "verge", [SLOT.x[1], ROW.yards - FENCE.thick], [0, HEDGE.height], SLOT.z, { label: "Hedge" });
-  box("yard-hedge-over-slot", "verge", SLOT.x, [SLOT.top, HEDGE.height], SLOT.z, {
-    label: "Hedge over the kids' slot, high enough to drive under",
-    overhead: true,
-  });
+  // Each box's solid an undrawn part, drawn as clipped privet over it.
+  const yardHedge = (id: string, x: Span, y: Span, label: string, extra: { overhead?: true } = {}) => {
+    box(id, "verge", x, y, SLOT.z, { label, part: true, ...extra });
+    box(`${id}-privet`, "hedge", x, y, SLOT.z, { label: "Clipped privet", role: null });
+  };
+  yardHedge("yard-hedge-west", [ROW.back, SLOT.x[0]], [0, HEDGE.height], "Hedge");
+  yardHedge("yard-hedge-east", [SLOT.x[1], ROW.yards - FENCE.thick], [0, HEDGE.height], "Hedge");
+  yardHedge("yard-hedge-over-slot", SLOT.x, [SLOT.top, HEDGE.height], "Hedge over the kids' slot, high enough to drive under", { overhead: true });
   // Its rags are tied round a stake pushed into each end of the slot, just
   // above it, in the hedge's face toward the kids' approach.
   SLOT.x.forEach((x, side) => {
@@ -3775,11 +3795,16 @@ export function buildLongeronCrossingBlockout() {
     rag(`yard-hedge-rag-${side + 1}`, stake, 0.5);
   });
   const GOAL = { bar: 1.2, x: [148.3, 150.7] as Span, z: BOUNDARY[2]! - 0.2 };
-  GOAL.x.forEach((x, side) => post(`yard-2-goal-post-${side + 1}`, "line", { x, z: GOAL.z }, THIN / 2, GOAL.bar + THIN, { label: "The kids' goal: a pole" }));
-  box("yard-2-goal-bar", "line", [GOAL.x[0] - THIN / 2, GOAL.x[1] + THIN / 2], [GOAL.bar, GOAL.bar + THIN], [GOAL.z - THIN / 2, GOAL.z + THIN / 2], {
+  // Three peeled poles lashed together, drawn over their solids.
+  GOAL.x.forEach((x, side) =>
+    post(`yard-2-goal-post-${side + 1}`, "timber", { x, z: GOAL.z }, THIN / 2, GOAL.bar + THIN, { label: "The kids' goal: a pole", part: true }),
+  );
+  box("yard-2-goal-bar", "timber", [GOAL.x[0] - THIN / 2, GOAL.x[1] + THIN / 2], [GOAL.bar, GOAL.bar + THIN], [GOAL.z - THIN / 2, GOAL.z + THIN / 2], {
     label: "The kids' goal: its crossbar",
     overhead: true,
+    part: true,
   });
+  dressed("yard-2-goal", "pole-goal", { x: (GOAL.x[0] + GOAL.x[1]) / 2, z: GOAL.z }, 0, "The kids' goal of poles");
 
   // 2, the play yard: lawn, a sandbox, a playhouse, stump stools, a toy
   // wagon and a ball.
@@ -3790,18 +3815,41 @@ export function buildLongeronCrossingBlockout() {
       ["west", [142.9, 143], [22.3, 24.3]],
       ["east", [145, 145.1], [22.3, 24.3]],
     ] as const
-  ).forEach(([side, x, z]) => box(`yard-2-sandbox-${side}`, "timber", x, [0, 0.2], z, { label: "Sandbox" }));
-  box("yard-2-playhouse", "timber", [151.6, 153.3], [0, 1.5], [17.8, 19.8], { label: "Playhouse" });
-  roof("yard-2-playhouse", [151.6, 153.3], [17.8, 19.8], 1.5, 35);
+  ).forEach(([side, x, z]) => box(`yard-2-sandbox-${side}`, "timber", x, [0, 0.2], z, { label: "Sandbox", part: true }));
+  // The sandbox, the playhouse (its door to the lawn, west), and the
+  // stump stools, each drawn over its solids.
+  dressed("yard-2-sandbox", "sandbox", { x: 144, z: 23.3 }, 0, "Sandbox");
+  // The toys on its sand, solid as a kart meets them: the castle's three
+  // towers, each a round post as wide as its foot, and the zinc pail lying
+  // on its side, a box about it, turned as it lies. The spade lies flat on
+  // the sand, 3 cm high, and a kart rolls over it.
+  (
+    [
+      [143.888, 23.253, 0.143, 0.233],
+      [144.041, 23.073, 0.117, 0.173],
+      [144.115, 23.308, 0.112, 0.151],
+    ] as const
+  ).forEach(([x, z, radius, height], tower) =>
+    post(`yard-2-sand-castle-${tower + 1}`, "sand", { x, z }, radius, height, { label: "Sand castle", part: true, round: true }),
+  );
+  placed("yard-2-sand-pail", "steel", { x: 144.036, y: 0.11, z: 23.699 }, { x: 0.24, y: 0.22, z: 0.22 }, { x: 0, y: -17.7, z: 0 }, {
+    label: "Zinc pail",
+    part: true,
+  });
+  box("yard-2-playhouse", "timber", [151.6, 153.3], [0, 1.5], [17.8, 19.8], { label: "Playhouse", part: true });
+  dressed("yard-2-playhouse-model", "playhouse", { x: 152.45, z: 18.8 }, 0, "Playhouse");
   (
     [
       [151.6, 22.9],
       [152.2, 23.6],
       [151.5, 24.2],
     ] as const
-  ).forEach(([x, z], stool) => post(`yard-2-stool-${stool + 1}`, "timber", { x, z }, 0.2, 0.35, { label: "Stump stool", round: true }));
+  ).forEach(([x, z], stool) => {
+    post(`yard-2-stool-${stool + 1}`, "timber", { x, z }, 0.2, 0.35, { label: "Stump stool", part: true, round: true });
+    dressed(`yard-2-stool-${stool + 1}-stump`, "stump-seat", { x, z }, [0, 130, 250][stool]!, "Stump stool");
+  });
   placed("yard-2-toy-wagon", "steel", { x: 146.6, y: 0.15, z: 19.6 }, { x: 0.7, y: 0.3, z: 0.4 }, { x: 0, y: -25, z: 0 }, {
-    label: "Toy wagon, its wheels off",
+    label: "Toy wagon",
     loose: "toy-wagon",
   });
   // A soccer ball, 22 cm across, resting on the lawn.
@@ -3832,27 +3880,30 @@ export function buildLongeronCrossingBlockout() {
   // little higher than the fence, and two old doors laid end to end down
   // into the end yard. Slow karts roll down the doors; fast ones fly them.
   const PICKET = 0.9;
-  box("yard-picket-fence", "line", [ROW.back, ROW.yards - FENCE.thick], [0, PICKET], [BOUNDARY[1]! - 0.05, BOUNDARY[1]! + 0.05], {
+  box("yard-picket-fence", "timber", [ROW.back, ROW.yards - FENCE.thick], [0, PICKET], [BOUNDARY[1]! - 0.05, BOUNDARY[1]! + 0.05], {
     label: "White picket fence",
+    part: true,
   });
+  // Drawn as six runs of pickets end to end, each with its post at its west
+  // end, the pickets' faces toward the play yard.
+  const PICKET_RUN = COURSE_MODELS["picket-run"].size;
+  for (let run = 0; run < 6; run += 1) {
+    dressed(`yard-picket-run-${run + 1}`, "picket-run", { x: ROW.back + (run + 0.5) * PICKET_RUN.x, z: BOUNDARY[1]! }, 0, "White picket fence");
+  }
   const KIDS_RAMP = { flare: 1, foot: 23.2, lip: BOUNDARY[1]! + 0.12, top: 1 };
   const kidsRampRun = KIDS_RAMP.foot - KIDS_RAMP.lip;
   const kidsRampPitch = Math.atan2(KIDS_RAMP.top, kidsRampRun);
   const kidsRampAt = (z: number) => (KIDS_RAMP.top * (KIDS_RAMP.foot - z)) / kidsRampRun;
   const kidsRampUnder = (z: number) => kidsRampAt(z) - THIN / Math.cos(kidsRampPitch) - 0.01;
   const flareEnd = KIDS_RAMP.foot - KIDS_RAMP.flare;
+  // The ramp and its props are drawn by its model (below), over its solids.
   slope("yard-ramp-foot", "timber", "z", { at: KIDS_RAMP.foot, y: 0 }, { at: flareEnd, y: kidsRampAt(flareEnd) }, [THROUGH - 1.1, THROUGH + 1.1], {
     label: "Planks splayed at the foot of the kids' ramp",
+    part: true,
   });
   slope("yard-ramp-planks", "timber", "z", { at: flareEnd, y: kidsRampAt(flareEnd) }, { at: KIDS_RAMP.lip, y: KIDS_RAMP.top }, [THROUGH - 0.8, THROUGH + 0.8], {
     label: "Planks laid on a ladder (the kids' ramp over the fence)",
-  });
-  [-0.6, 0.6].forEach((dx, side) => {
-    const drop = THIN / Math.cos(kidsRampPitch) + 0.005;
-    slope(`yard-ramp-ladder-${side + 1}`, "timber", "z", { at: flareEnd, y: kidsRampAt(flareEnd) - drop }, { at: KIDS_RAMP.lip, y: KIDS_RAMP.top - drop }, [THROUGH + dx - 0.05, THROUGH + dx + 0.05], {
-      label: "The ladder under the planks",
-      role: null,
-    });
+    part: true,
   });
   (
     [
@@ -3862,50 +3913,65 @@ export function buildLongeronCrossingBlockout() {
     ] as const
   ).forEach(([name, along, length, half, label]) => {
     const south = KIDS_RAMP.foot - along * kidsRampRun;
-    box(`yard-ramp-${name}`, "timber", [THROUGH - half, THROUGH + half], [0, kidsRampUnder(south)], [south - length, south], { label });
+    box(`yard-ramp-${name}`, "timber", [THROUGH - half, THROUGH + half], [0, kidsRampUnder(south)], [south - length, south], { label, part: true });
   });
-  // Its rags are tied round a stake driven in against each side of the
-  // splayed planks, near their foot.
-  [-1, 1].forEach((sign, side) => {
-    const stake = { x: THROUGH + sign * (1.1 + 0.015), z: KIDS_RAMP.foot - 0.25 };
-    box(`yard-ramp-stake-${side + 1}`, "timber", [stake.x - 0.015, stake.x + 0.015], [0, 0.6], [stake.z - 0.015, stake.z + 0.015], {
-      label: "A stake driven in beside the ramp",
-      role: null,
-    });
-    rag(`yard-ramp-rag-${side + 1}`, stake, 0.25);
-  });
+  // Its rags are tied round the picket fence's posts either side of the
+  // crest. The fence is six copies of its 2.4 m run from the houses' back
+  // line, each with a post 0.10 m square at its west end: the posts either
+  // side of the crest are the fifth and sixth copies'.
+  [4, 5].forEach((copy, side) => rag(`yard-ramp-rag-${side + 1}`, { x: ROW.back + copy * 2.4 + 0.05, z: BOUNDARY[1]! }, 0.3));
   const DOORS_DOWN = { foot: 13.6, from: BOUNDARY[1]! - 0.13, top: KIDS_RAMP.top };
   box("yard-ramp-crest", "timber", [THROUGH - 0.8, THROUGH + 0.8], [KIDS_RAMP.top - THIN, KIDS_RAMP.top], [DOORS_DOWN.from, KIDS_RAMP.lip], {
     label: "The last plank, laid level across the top of the fence",
+    part: true,
     role: "drivable-surface",
   });
+  dressed("yard-kids-ramp", "kids-ramp", { x: THROUGH, z: (DOORS_DOWN.from + KIDS_RAMP.foot) / 2 }, 0, "The kids' ramp over the picket fence");
   const doorsAt = (z: number) => (DOORS_DOWN.top * (z - DOORS_DOWN.foot)) / (DOORS_DOWN.from - DOORS_DOWN.foot);
   const doorsUnder = (z: number) =>
     doorsAt(z) - THIN / Math.cos(Math.atan2(DOORS_DOWN.top, DOORS_DOWN.from - DOORS_DOWN.foot)) - 0.01;
   const doorsMid = (DOORS_DOWN.from + DOORS_DOWN.foot) / 2;
   slope("yard-doors-down-1", "steel", "z", { at: DOORS_DOWN.from, y: DOORS_DOWN.top }, { at: doorsMid, y: doorsAt(doorsMid) }, [THROUGH - 0.8, THROUGH + 0.8], {
     label: "An old door, the top half of the way down",
+    part: true,
   });
   slope("yard-doors-down-2", "steel", "z", { at: doorsMid, y: doorsAt(doorsMid) }, { at: DOORS_DOWN.foot, y: 0 }, [THROUGH - 0.8, THROUGH + 0.8], {
     label: "An old door, the bottom half of the way down",
+    part: true,
   });
   box("yard-doors-crates", "timber", [THROUGH - 0.6, THROUGH + 0.6], [0, doorsUnder(DOORS_DOWN.from - 0.45)], [DOORS_DOWN.from - 0.45, DOORS_DOWN.from - 0.05], {
     label: "Apple crates propping the doors",
+    part: true,
   });
+  // Four old house doors on two rails, drawn over their solids.
+  dressed("yard-doors-down", "doors-down", { x: THROUGH, z: (DOORS_DOWN.from + DOORS_DOWN.foot) / 2 }, 0, "Old doors laid down into the end yard");
 
   // 1, the end yard: open lawn where the karts land; west of their line a
   // brick path from the patio under a rose pergola to a brick apron inside
   // the yard's double gate, a bench, a water butt, flower borders.
+  // The pergola and its climbing roses are drawn by its model over its
+  // posts; the water butt by its own over its post.
   [143, 145, 147].forEach((x, bay) => {
-    [10.3, 11.7].forEach((z, side) => post(`yard-1-pergola-post-${bay * 2 + side + 1}`, "timber", { x, z }, 0.07, 2.2, { label: "Pergola post" }));
-    box(`yard-1-pergola-beam-${bay + 1}`, "timber", [x - 0.05, x + 0.05], [2.2, 2.3], [10.1, 11.9], { label: "Pergola beam", role: null });
+    [10.3, 11.7].forEach((z, side) => post(`yard-1-pergola-post-${bay * 2 + side + 1}`, "timber", { x, z }, 0.07, 2.2, { label: "Pergola post", part: true }));
   });
-  [10.3, 11.7].forEach((z, side) => {
-    box(`yard-1-pergola-rail-${side + 1}`, "timber", [142.7, 147.3], [2.3, 2.4], [z - 0.05, z + 0.05], { label: "Pergola beam", role: null });
-  });
-  box("yard-1-roses", "verge", [142.8, 147.2], [2.4, 2.6], [10.2, 11.8], { label: "Climbing roses", role: null });
+  dressed("yard-1-pergola", "rose-pergola", { x: 145, z: 11 }, 0, "Rose pergola");
   bench("yard-1-bench", 15.575, 143.1, "x");
-  post("yard-1-water-butt", "steel", { x: 139.6, z: 9.8 }, 0.35, 0.9, { label: "Water butt", round: true });
+  post("yard-1-water-butt", "steel", { x: 139.6, z: 9.8 }, 0.35, 0.9, { label: "Water butt", part: true, round: true });
+  dressed("yard-1-water-butt-model", "water-butt", { x: 139.6, z: 9.8 }, 0, "Water butt");
+  // A flower border along the north fence, its back (the model's -z) 2 cm
+  // off the fence's face, solid as the green's are.
+  const END_BORDER = COURSE_MODELS["flower-border-a"].size;
+  placed("yard-1-border", "kerb", vector(144.8, END_BORDER.y / 2, ROW.north + FENCE.thick / 2 + 0.02 + END_BORDER.z / 2), END_BORDER, ZERO, {
+    label: "Flower border",
+    model: "flower-border-a",
+  });
+  // The bed along the back fence, to the back gate, sown with daisies.
+  const END_DAISIES = COURSE_MODELS["daisy-drift"].size;
+  placed("yard-1-daisies", "kerb", vector(152.3, END_DAISIES.y / 2, 12.1), END_DAISIES, ZERO, {
+    label: "Daisies in the border",
+    model: "daisy-drift",
+    role: null,
+  });
   // The end yard's own double gate onto the street, both leaves stood open
   // outward, clear of the turn.
   const GATE: Span = [148, 151];

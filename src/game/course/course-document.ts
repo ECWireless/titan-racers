@@ -835,15 +835,36 @@ export function getCourseHedgeSprayCounts(size: { x: number; y: number; z: numbe
   ].map((area) => Math.round(area * HEDGE_SPRAYS_PER_SQUARE_METRE));
 }
 
+/**
+ * A hedge box lower than this, in metres, is a low hedge, drawn closer and
+ * fuller (course-hedge-geometry.ts).
+ */
+export const COURSE_LOW_HEDGE_HEIGHT = 1.5;
+/**
+ * A low hedge box's sprays as tall ones' in the limit: a tall hedge draws a
+ * bough for every two sprays, a low one about 1.8 (1.6 for its faces and
+ * top, the rest its foot course and its cuts' sprays, as Longeron
+ * Crossing's hedges draw them), so each counts 3.6 times over.
+ */
+const LOW_HEDGE_SPRAY_WEIGHT = 3.6;
+
+/**
+ * A course's hedge sprays for the limit: a tall hedge's as counted, a low
+ * one's weighted by the boughs it draws.
+ */
 export function countCourseHedgeSprays(document: {
   objects: Array<{ visual: { material: string; scale?: { x: number; y: number; z: number }; shape: string } }>;
 }) {
-  return document.objects.reduce(
-    (total, { visual }) =>
-      visual.material === "hedge" && visual.shape === "box" && visual.scale
-        ? total + getCourseHedgeSprayCounts(visual.scale).reduce((sum, count) => sum + count, 0)
-        : total,
-    0,
+  return Math.round(
+    document.objects.reduce(
+      (total, { visual }) =>
+        visual.material === "hedge" && visual.shape === "box" && visual.scale
+          ? total +
+            getCourseHedgeSprayCounts(visual.scale).reduce((sum, count) => sum + count, 0) *
+              (visual.scale.y < COURSE_LOW_HEDGE_HEIGHT ? LOW_HEDGE_SPRAY_WEIGHT : 1)
+          : total,
+      0,
+    ),
   );
 }
 
@@ -1137,6 +1158,7 @@ const UNBEVELLED_FINISHES = new Set<string>([
   "clayTile",
   "fence",
   "flagstone",
+  "brick",
 ]);
 
 const courseDocumentV11BaseSchema = courseDocumentV10BaseSchema.extend({
@@ -1866,7 +1888,8 @@ const courseDocumentV15Schema = courseDocumentV15BaseSchema.superRefine(
 // woodwork, and quarry tiles; and glass, a glazed opening's pane. A modelled
 // object, frame, or prop may stand indoors. And two of a village's back
 // yards: a close-board fence (its runs, posts, capping, and gate leaves, by
-// their sizes: course-fence.ts) and sandstone flagstones.
+// their sizes: course-fence.ts) and sandstone flagstones; and clay pavers
+// laid in herringbone.
 const visualMaterialV16Schema = z.enum([
   ...visualMaterialV11Schema.options,
   "earth",
@@ -1877,6 +1900,7 @@ const visualMaterialV16Schema = z.enum([
   "glass",
   "fence",
   "flagstone",
+  "brick",
 ]);
 const courseDocumentV16BaseSchema = courseDocumentV15BaseSchema.extend({
   schemaVersion: z.literal(16),

@@ -73,8 +73,8 @@ function versionElevenFallsViewPark() {
 
 // A course object as a version before sixteen could hold it: earth and
 // sand, a house's plaster, paint, and quarry tiles, a pane's glass, and a
-// yard's board fence and flagstones, drawn in an earlier finish, and a
-// household lamp's fitting unlit.
+// yard's board fence, flagstones, and clay pavers, drawn in an earlier
+// finish, and a household lamp's fitting unlit.
 function downgradeGroundFinish(object: CourseObject) {
   if (object.visual.material === "earth") object.visual.material = "kerb";
   if (object.visual.material === "sand") object.visual.material = "line";
@@ -84,6 +84,7 @@ function downgradeGroundFinish(object: CourseObject) {
   if (object.visual.material === "glass") object.visual.material = "steel";
   if (object.visual.material === "fence") object.visual.material = "timber";
   if (object.visual.material === "flagstone") object.visual.material = "obstacleBlock";
+  if (object.visual.material === "brick") object.visual.material = "obstacleBlock";
   if (object.lamp === "household") delete object.lamp;
 }
 
@@ -2362,18 +2363,27 @@ test("validates a house's household lamps and finishes in v16, never mixed with 
   expect(getCourseInteriorKind(FALLS_VIEW_PARK_DOCUMENT)).toBe("tunnel");
   expect(getCourseInteriorKind(ROUGH_COURSE_DOCUMENT)).toBe("tunnel");
   // The village validates, its house in plaster, paint, and quarry tiles,
-  // its back yards' fences and patios in board fence and flagstones.
+  // its back yards' fences and patios in board fence and flagstones, and
+  // its end yard's path in clay pavers.
   expect(issues(LONGERON_CROSSING_DOCUMENT)).toBeUndefined();
   const finishes = new Set(LONGERON_CROSSING_DOCUMENT.objects.map(({ visual }) => visual.material));
-  for (const finish of ["plaster", "paint", "clayTile", "fence", "flagstone"] as const) expect(finishes.has(finish)).toBe(true);
+  for (const finish of ["plaster", "paint", "clayTile", "fence", "flagstone", "brick"] as const) expect(finishes.has(finish)).toBe(true);
   // Each finish validates on any object; a household lamp stands indoors.
   const edited = (edit: (document: CourseDocument) => void) => {
     const document = structuredClone(LONGERON_CROSSING_DOCUMENT);
     edit(document);
     return document;
   };
-  for (const finish of ["plaster", "paint", "clayTile", "fence", "flagstone"] as const) {
+  for (const finish of ["plaster", "paint", "clayTile", "fence", "flagstone", "brick"] as const) {
     expect(issues(edited((document) => (document.objects[0]!.visual.material = finish)))).toBeUndefined();
+  }
+  // Pavers and flagstones tile a surface, so neither takes a bevel.
+  for (const finish of ["flagstone", "brick"] as const) {
+    const bevelled = edited((document) => {
+      document.objects[0]!.visual.material = finish;
+      if (document.objects[0]!.visual.shape !== "arc") document.objects[0]!.visual.bevel = 0.01;
+    });
+    expect(issues(bevelled), finish).toContainEqual(expect.objectContaining({ path: ["objects", 0, "visual", "bevel"] }));
   }
   // A fence's pieces are boxes, whose meshes say what each is: on any other
   // shape (a cylinder or sphere of the village's, an arc of the park's) the

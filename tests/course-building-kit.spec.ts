@@ -306,7 +306,8 @@ test("models standing out past a block's buildings, beside a block of models alo
   expect(extent("2:1")[1]).toBeLessThanOrEqual(139.35);
   expect(extent("2:0")[1]).toBeLessThanOrEqual(120.05);
   expect(extent("3:1")[0]).toBeGreaterThanOrEqual(139.45);
-  expect(extent("3:0")[0]).toBeGreaterThanOrEqual(143);
+  // (The end yard's picket fence starts at the row's back wall, x 139.)
+  expect(extent("3:0")[0]).toBeGreaterThanOrEqual(139 - 1e-6);
 });
 
 test("a model joins a block of models alone only where that costs no draw, by its tilted box's full reach, and of two as near by where they lie, not the objects' order", () => {

@@ -3,7 +3,7 @@ import * as pc from "playcanvas";
 import { PHYSICS_GROUP, PHYSICS_MASK } from "../physics/collision-groups";
 import { createBicycleGeometry } from "./course-bicycle-geometry";
 import type { CourseBicycle, CourseDocument } from "./course-document";
-import { growCourseHedgeGeometry } from "./course-hedge-geometry";
+import { createCourseHedgeCutGeometry, growCourseHedgeGeometry } from "./course-hedge-geometry";
 import { growCourseKitGeometry, KIT_INDOORS } from "./course-building-kit";
 import { KIT_FINISHES, type KitMeshData } from "./course-building-kit-geometry";
 import type { CourseKitIndoorMaterials, CourseKitMaterials } from "./course-building-kit-materials";
@@ -386,7 +386,7 @@ export function addCourseTrees(
     placed?: Placed[],
     castShadows = true,
   ) => {
-    if ((placed && placed.length === 0) || data.indices.length === 0) return;
+    if ((placed && placed.length === 0) || data.indices.length === 0) return null;
     const meshInstance = new pc.MeshInstance(
       createMesh(device, data),
       material,
@@ -435,6 +435,16 @@ export function addCourseTrees(
     // The render component owns its mesh instances' bounds.
     if (bounds) entity.render!.customAabb = bounds;
     root.addChild(entity);
+    return meshInstance;
+  };
+  // Drawn whole for their first frame, wherever they stand, as the kit's
+  // blocks are (addKit): so the hedges' leaves and cut stems and the
+  // park's finishes (a pergola's climber among them) compile their shaders
+  // and upload behind the loading screen, not when the kart first sees them.
+  const warmOnce = (drawn: (pc.MeshInstance | null)[]) => {
+    const warmed = drawn.filter((meshInstance) => meshInstance !== null);
+    warmed.forEach((meshInstance) => (meshInstance.cull = false));
+    app.once("postrender", () => warmed.forEach((meshInstance) => (meshInstance.cull = true)));
   };
 
   for (let variant = 0; variant < NURSERY_TREE_VARIANTS; variant++) {
@@ -587,7 +597,12 @@ export function addCourseTrees(
       if (!boughs) return false;
       hedgesStand = true;
       // The hedge's core beneath already casts its shadow.
-      addDraw("course-hedge-leaves", boughs, materials.boughs!, undefined, false);
+      warmOnce([
+        addDraw("course-hedge-leaves", boughs, materials.boughs!, undefined, false),
+        // Where a hedge's boxes meet, the stems cut through at its cut ends
+        // (none on a course whose hedges meet no other).
+        addDraw("course-hedge-cuts", createCourseHedgeCutGeometry(document), materials.parkCoat, undefined, false),
+      ]);
     }
     if (!parkStands) {
       const park = growCourseParkGeometry(document, budgetMs);
@@ -605,17 +620,20 @@ export function addCourseTrees(
   const addParkDraws = (
     park: NonNullable<ReturnType<typeof growCourseParkGeometry>>,
   ) => {
-    for (const finish of PARK_FINISHES) {
-      const material = parkFinishes[finish];
-      if (!material) continue;
-      addDraw(
-        `course-park-${finish}`,
-        park.meshes[finish],
-        material,
-        undefined,
-        finish === "timber" || finish === "bark" || finish === "boughs",
-      );
-    }
+    warmOnce(
+      PARK_FINISHES.map((finish) => {
+        const material = parkFinishes[finish];
+        return material
+          ? addDraw(
+              `course-park-${finish}`,
+              park.meshes[finish],
+              material,
+              undefined,
+              finish === "timber" || finish === "bark" || finish === "boughs",
+            )
+          : null;
+      }),
+    );
     if (colliders) {
       // Named for its object, which gives a hit its sound.
       park.colliders.forEach((box, index) =>

@@ -380,6 +380,8 @@ export class CourseEditorScene {
       this.app.graphicsDevice,
       images.leaves,
     );
+    const boughs = this.treeMaterials.boughs;
+    if (boughs) this.courseSurfaces.useHedgeLeaves(boughs.diffuseMap!, boughs.opacityMap!);
     this.plantTrees();
     // Replanting redraws the kit's overhead pieces: hide them again if roofs are hidden.
     this.showRoofs();

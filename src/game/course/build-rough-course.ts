@@ -24,8 +24,11 @@ import {
 } from "./course-clearing";
 import { createCourseBevelGeometry, type CourseMeshGeometry } from "./course-bevel";
 import {
+  type CourseHedgeJoin,
   createCourseHedgeCoreGeometry,
+  getCourseHedgeJoins,
   isCourseHedge,
+  isLowCourseHedge,
 } from "./course-hedge-geometry";
 import {
   type CourseKitBox,
@@ -90,6 +93,8 @@ export type RoughCourseMaterials = Record<
   // side faces through the walls beside it.
   mulchLayer: pc.StandardMaterial;
   earthLayer: pc.StandardMaterial;
+  // A low hedge's core, drawn in its boughs' leaves (isLowCourseHedge).
+  hedgeLeafy: pc.StandardMaterial;
 };
 
 const LAYER_FINISHES = { earth: "earthLayer", mulch: "mulchLayer" } as const;
@@ -230,6 +235,8 @@ export function buildRoughCourse(
   const village = document.enclosure.clearing?.setting === "village";
   // Moving things drawn as models, and the parts those models draw too.
   const movingModels = movingCoat ? getCourseMovingModels(objects) : null;
+  // Hedge boxes whose ends meet grow as one hedge.
+  const hedgeJoins = getCourseHedgeJoins(objects.filter(isCourseHedge));
 
   try {
     objects.forEach(
@@ -246,7 +253,7 @@ export function buildRoughCourse(
           ? createCourseMovingMesh(app.graphicsDevice, movingModel, isCourseMovingModelMirrored(object))
           : flags
           ? createCourseFlagsMesh(app.graphicsDevice, object, topOnly)
-          : createCourseObjectMesh(app.graphicsDevice, object, signs, printed);
+          : createCourseObjectMesh(app.graphicsDevice, object, signs, printed, hedgeJoins.get(object.id));
         let entity: pc.Entity;
         try {
           entity = createEntity(
@@ -267,7 +274,9 @@ export function buildRoughCourse(
                   ? finishes.baseAsphalt
                   : projection.visual.material in LAYER_FINISHES && drawsCourseTopFaceOnly(object)
                     ? finishes[LAYER_FINISHES[projection.visual.material as keyof typeof LAYER_FINISHES]]
-                    : finishes[projection.visual.material],
+                    : isCourseHedge(object) && isLowCourseHedge(object.visual.scale, hedgeJoins.get(object.id))
+                      ? finishes.hedgeLeafy
+                      : finishes[projection.visual.material],
             generated ??
               (object.visual.shape !== "arc" &&
               object.visual.shape !== "sphere" &&
@@ -510,6 +519,7 @@ function createCourseObjectMesh(
   object: CourseObject,
   signs?: CourseSignFinishes,
   printed = false,
+  hedgeJoin?: CourseHedgeJoin,
 ): CourseObjectMesh | undefined {
   const { visual } = object;
   const solid = (geometry: CourseMeshGeometry) => ({
@@ -550,7 +560,7 @@ function createCourseObjectMesh(
     return solid(createCourseBevelGeometry(visual.shape, visual.scale, visual.bevel));
   }
   // A hedge draws its dark core; course-trees.ts covers it in boughs.
-  if (isCourseHedge(object)) return solid(createCourseHedgeCoreGeometry(visual.scale));
+  if (isCourseHedge(object)) return solid(createCourseHedgeCoreGeometry(visual.scale, hedgeJoin));
   return undefined;
 }
 

@@ -12,6 +12,7 @@ import {
   COURSE_TURF_COLOR,
   getCourseSurfaceLayerDepthBias,
   getCourseSurfaceLayerSlopeDepthBias,
+  type CourseBrickWear,
   type CourseSurfaceLayer,
 } from "./course-visual-policy";
 import {
@@ -76,6 +77,43 @@ void getAlbedo() {
     float variation = (grain - 0.25) * courseFinish.x + (broad - 0.5) * courseFinish.y;
     float mowing = sin(world.y * 1.5707963) * courseFinish.z;
     dAlbedo = material_diffuse * (1.0 + variation + mowing);
+}
+`;
+
+// A low hedge's core, seen close through the gaps between its boughs, drawn
+// in the boughs' own leaves (leaf-boughs-colour.jpg, its 2 × 2 atlas over
+// 0.8 m, about a bough's size on a low hedge) laid by world position on
+// each face: the nearer leaves, and where they leave a gap two layers
+// further in, each turned, smaller, and darker, and where all three leave
+// one, the atlas's own olive ground, darker still. material_diffuse is the
+// boughs' tint at the core's depth, so the core is the boughs' colour in
+// their shade. courseHedgeLeafy x: metres the atlas spans, y: the second
+// layer's shade (the third's is its square), z: the gaps'.
+const HEDGE_LEAFY_ALBEDO = `
+uniform vec3 material_diffuse;
+uniform sampler2D courseHedgeLeaves;
+uniform sampler2D courseHedgeCover;
+uniform vec3 courseHedgeLeafy;
+vec3 courseHedgeLayer(vec2 uv, vec3 under, float shade) {
+    float cover = smoothstep(0.2, 0.6, texture2D(courseHedgeCover, uv).r);
+    return mix(under, texture2D(courseHedgeLeaves, uv).rgb * shade, cover);
+}
+void getAlbedo() {
+    vec3 facing = abs(dVertexNormalW);
+    // Image rows run down from its top, so world up is -v on the sides.
+    vec2 at = facing.y > 0.9
+        ? vPositionW.xz
+        : facing.x > facing.z ? vec2(vPositionW.z, -vPositionW.y) : vec2(vPositionW.x, -vPositionW.y);
+    vec2 near = at / courseHedgeLeafy.x;
+    vec2 deep = mat2(0.8, -0.6, 0.6, 0.8) * near * 1.3 + vec2(0.37, 0.21);
+    vec2 deepest = mat2(0.64, 0.77, -0.77, 0.64) * near * 1.7 + vec2(0.71, 0.53);
+    // The deepest layer and the gaps it leaves are the same leaves, read
+    // once: the layer's shade where it covers, the gaps' where it does not.
+    float deepestCover = smoothstep(0.2, 0.6, texture2D(courseHedgeCover, deepest).r);
+    vec3 under = texture2D(courseHedgeLeaves, deepest).rgb
+        * mix(courseHedgeLeafy.z, courseHedgeLeafy.y * courseHedgeLeafy.y, deepestCover);
+    under = courseHedgeLayer(deep, under, courseHedgeLeafy.y);
+    dAlbedo = material_diffuse * courseHedgeLayer(near, under, 1.0);
 }
 `;
 
@@ -953,6 +991,127 @@ void getNormal() {
 }
 `;
 
+// Clay pavers, 215 × 102.5 mm, laid in herringbone at 45° to x (so its
+// zigzags run along x), on sand with 10 mm sand-filled joints: twice a
+// paver's width and a joint make its length, as herringbone needs. The
+// pattern is the 2 × 1 herringbone tiling, in units of a paver's width and a
+// joint: a paver lying along a, its corner at (i + 2j, i - 2j), and one
+// lying along b, at (i + 2j, i - 2j + 1). Each takes its own tone from a hash
+// of which it is: brick red to rust brown, about one in eight darker, all
+// grayed, as old clay is. The joints are box-filtered and fade into their
+// mean once thinner than a pixel, and the pavers' tones once a paver is a
+// few pixels across, so it cannot shimmer. The clay's grain is the smooth
+// concrete scan, as the flagstones'. Down the middle of a course's long
+// paved path (getCourseBrickWear finds it, Longeron Crossing's end-yard path
+// at z 11) feet have worn the pavers paler; a course without one has none.
+// Faces turned up only.
+const BRICKS = {
+  unit: 0.1125,
+  joint: 0.01,
+  arris: 0.004,
+  slope: 0.35,
+  // Each paver's tone either side of its mean, its hue between brick red
+  // and rust brown, and the darker ones.
+  spread: 0.08,
+  red: [1.04, 0.97, 0.98],
+  brown: [1.0, 0.99, 0.91],
+  darkShare: 0.12,
+  dark: 0.8,
+  // The joints' sand, a dull buff (linear albedo), and old soil in them.
+  sand: [0.27, 0.23, 0.165],
+  // The worn line: its half width, and how much paler and grayer the
+  // pavers are on it. Where it runs comes from the course.
+  wear: { half: 0.55, pale: 0.14, gray: 0.35 },
+} as const;
+const BRICK_ALBEDO = `
+uniform vec3 material_diffuse;
+uniform sampler2D courseGrain;
+uniform vec3 courseFinish;
+uniform sampler2D courseScanAlbedo;
+uniform sampler2D courseScanSurface;
+uniform vec4 courseScan;
+// The worn line: its middle across the path, whether it runs along z (1) or
+// x (0), and where along it starts and ends; all zero, none.
+uniform vec4 courseBrickWear;
+vec4 courseScanSample;
+// The arrises' lean toward the nearest joints, along world x and z.
+vec2 courseStoneTilt;
+float courseStoneHash(vec2 id) {
+    vec3 p = fract(id.xyx * 0.1031);
+    p += dot(p, p.yzx + 33.33);
+    return fract((p.x + p.y) * p.z);
+}
+void getAlbedo() {
+    const mat2 TURN_A = mat2(0.8, -0.6, 0.6, 0.8);
+    const mat2 TURN_B = mat2(0.28, 0.96, -0.96, 0.28);
+    const vec3 LUMINANCE = vec3(0.2126, 0.7152, 0.0722);
+    const float UNIT = ${glsl(BRICKS.unit)};
+    vec2 world = vPositionW.xz;
+    // The pattern's axes, a and b, at 45° either side of x, in meters.
+    vec2 ab = vec2(dot(world, vec2(0.70710678, -0.70710678)), dot(world, vec2(0.70710678, 0.70710678)));
+    vec2 g = ab / UNIT;
+    float fa = floor(g.x);
+    float fb = floor(g.y);
+    // Which paver: one along a if its row's run covers the point, else one along b.
+    vec2 id;
+    vec2 local;
+    vec2 size;
+    if (mod(g.x - fb, 4.0) < 2.0) {
+        float j = floor((g.x - fb) / 4.0);
+        id = vec2(fb + 2.0 * j, j);
+        local = vec2(g.x - fb - 4.0 * j, g.y - fb);
+        size = vec2(2.0, 1.0);
+    } else {
+        float r = g.y - fa - 1.0;
+        float j = ceil(-r / 4.0);
+        id = vec2(fa - 2.0 * j + 0.5, j + 0.5);
+        local = vec2(g.x - fa, r + 4.0 * j);
+        size = vec2(1.0, 2.0);
+    }
+    // Distance to the paver's nearest joints' center lines, in meters, along a and b.
+    vec2 edge = min(local, size - local) * UNIT;
+    vec2 footprint = max(fwidth(ab), vec2(0.00001));
+    vec2 reach = 0.5 * footprint;
+    vec2 joint = max(min(edge + reach, vec2(${glsl(BRICKS.joint / 2)}))
+        - max(edge - reach, vec2(${glsl(-BRICKS.joint / 2)})), 0.0) / footprint;
+    vec2 arris = max(min(edge + reach, vec2(${glsl(BRICKS.joint / 2 + BRICKS.arris)}))
+        - max(edge - reach, vec2(${glsl(-BRICKS.joint / 2 - BRICKS.arris)})), 0.0) / footprint - joint;
+    float widest = max(footprint.x, footprint.y);
+    float far = smoothstep(${glsl(BRICKS.joint)}, ${glsl(3 * BRICKS.joint)}, widest);
+    // The joints' mean share along each axis, over pavers both ways.
+    joint = mix(joint, vec2(${glsl((0.75 * BRICKS.joint) / BRICKS.unit)}), far);
+    float covered = joint.x + joint.y - joint.x * joint.y;
+    float tiny = smoothstep(0.015, 0.05, widest);
+    float h = courseStoneHash(id + 0.5);
+    float dark = mix(h < ${glsl(BRICKS.darkShare)} ? ${glsl(BRICKS.dark)} : 1.0, ${glsl(1 - BRICKS.darkShare * (1 - BRICKS.dark))}, tiny);
+    float tone = mix(1.0 + (courseStoneHash(id + 2.7) - 0.5) * ${glsl(2 * BRICKS.spread)}, 1.0, tiny) * dark;
+    vec3 red = vec3(${BRICKS.red.map(glsl).join(", ")});
+    vec3 brown = vec3(${BRICKS.brown.map(glsl).join(", ")});
+    vec3 hue = mix(mix(red, brown, courseStoneHash(id + 7.3)), mix(red, brown, 0.5), tiny);
+    vec2 uv = TURN_A * world * courseScan.x;
+    vec3 ratio = texture2D(courseScanAlbedo, uv).rgb * 4.0;
+    vec3 coarse = texture2D(courseScanAlbedo, TURN_B * world * courseScan.x * 0.37 + 0.5).rgb * 4.0;
+    courseScanSample = texture2D(courseScanSurface, uv);
+    float brightness = dot(mix(ratio, coarse, 0.4), LUMINANCE);
+    vec3 tint = mix(vec3(1.0), ratio / max(dot(ratio, LUMINANCE), 0.002), courseScan.z);
+    float broad = texture2D(courseGrain, TURN_A * world / 48.0).g;
+    vec3 clay = material_diffuse * brightness * tint * hue * tone * (1.0 + (broad - 0.5) * courseFinish.y);
+    // Worn paler and grayer down the path's middle.
+    float across = courseBrickWear.y > 0.5 ? world.x : world.y;
+    float along = courseBrickWear.y > 0.5 ? world.y : world.x;
+    // An unset line (start and end both zero) wears nothing, even at the origin.
+    float worn = step(courseBrickWear.z + 1e-4, courseBrickWear.w)
+        * step(courseBrickWear.z, along) * step(along, courseBrickWear.w)
+        * (1.0 - smoothstep(0.2, ${glsl(BRICKS.wear.half)}, abs(across - courseBrickWear.x)));
+    clay = mix(clay, vec3(dot(clay, LUMINANCE)), worn * ${glsl(BRICKS.wear.gray)}) * (1.0 + worn * ${glsl(BRICKS.wear.pale)});
+    float face = smoothstep(0.8, 0.95, dVertexNormalW.y);
+    dAlbedo = mix(clay, vec3(${BRICKS.sand.map(glsl).join(", ")}), covered * face);
+    // The lean, from the pattern's axes back to x and z.
+    vec2 lean = sign(local - 0.5 * size) * arris * (1.0 - far) * ${glsl(BRICKS.slope)} * face;
+    courseStoneTilt = vec2(lean.x + lean.y, lean.y - lean.x) * 0.70710678;
+}
+`;
+
 const FLAGS_SURFACE_ALBEDO = `
 uniform vec3 material_diffuse;
 uniform sampler2D courseGrain;
@@ -1038,6 +1197,7 @@ void getNormal() {
 const EARTH_COLOR = "#8a7d6e";
 const FENCE_COLOR = "#8a8479";
 const FLAGSTONE_COLOR = "#a59d8c";
+const BRICK_COLOR = "#8e6e64";
 const EARTH_STONE_COLOR = "#8f8676";
 const EARTH = {
   // The share of the soil scan's variation kept where the earth lies loose
@@ -1184,6 +1344,7 @@ void getGlossiness() {
 
 type ScannedFinish =
   | "asphalt"
+  | "brick"
   | "castConcrete"
   | "concrete"
   | "earth"
@@ -1213,8 +1374,9 @@ const SCANNED_SURFACES: Record<
   ScanLayer & {
     // How the scan is laid: from above, along each axis, along a timber
     // piece's grain, as road paint, as paving flags, as a playground's
-    // earth or sand, as a close-board fence's boards, or as flagstones.
-    projection: "boards" | "earth" | "flags" | "flagstones" | "grain" | "paint" | "sand" | "top" | "triplanar";
+    // earth or sand, as a close-board fence's boards, as flagstones, or as
+    // clay pavers in herringbone.
+    projection: "boards" | "bricks" | "earth" | "flags" | "flagstones" | "grain" | "paint" | "sand" | "top" | "triplanar";
     tint: number;
     // Earth's stones, or sand's dimples: a second scan, keeping this share
     // of its hue.
@@ -1227,6 +1389,9 @@ const SCANNED_SURFACES: Record<
   }
 > = {
   asphalt: { image: "asphalt", projection: "top", metres: 2.2, normal: 1, tint: 0.12, roughness: 0.612 },
+  // Fired clay's fine sandy face, from the smooth concrete's pressed face
+  // drawn smaller than the flagstones'.
+  brick: { image: "smoothConcrete", projection: "bricks", metres: 0.7, normal: 0.6, tint: 0.12, roughness: 0.627 },
   // Cast-in-place concrete poured against 1.2 m formwork panels: tunnels,
   // retaining walls, and fill.
   castConcrete: { image: "castConcrete", projection: "triplanar", metres: 4.8, normal: 0.6, tint: 0.12, roughness: 0.692, grime: 0.12 },
@@ -1301,6 +1466,7 @@ const SCANNED_SURFACES: Record<
 
 const SCANNED_CHUNKS = {
   boards: { diffusePS: FENCE_ALBEDO, normalMapPS: FENCE_NORMAL },
+  bricks: { diffusePS: BRICK_ALBEDO, normalMapPS: FLAGSTONE_NORMAL },
   flagstones: { diffusePS: FLAGSTONE_ALBEDO, normalMapPS: FLAGSTONE_NORMAL },
   earth: { diffusePS: EARTH_SURFACE_ALBEDO, normalMapPS: GROUND_SURFACE_NORMAL },
   flags: { diffusePS: FLAGS_SURFACE_ALBEDO, normalMapPS: FLAGS_SURFACE_NORMAL },
@@ -1399,6 +1565,11 @@ export function createCourseSurfaceMaterials(
     material.setParameter("courseFinish", variation);
     material.update();
     if (scanned) scannedMaterials.push([material, scanned]);
+    return material;
+  };
+  // Pavers start with no worn line; wearBricks lays the course's.
+  const unworn = (material: pc.StandardMaterial) => {
+    material.setParameter("courseBrickWear", [0, 0, 0, 0]);
     return material;
   };
   const scannedMaterials: Array<[pc.StandardMaterial, ScannedFinish]> = [];
@@ -1541,6 +1712,9 @@ export function createCourseSurfaceMaterials(
     mulch: soil(),
     mulchLayer: soil("ground"),
     hedge: finish(hex("#232b18"), 0.08, [0.35, 0.25, 0]),
+    // A low hedge's core: the hedge's until the boughs' leaves arrive
+    // (useHedgeLeaves), then drawn in them.
+    hedgeLeafy: finish(hex("#232b18"), 0.08, [0.35, 0.25, 0]),
     // A working nursery's brushed-concrete trolley lanes, weathered to about
     // 30% reflectance.
     concrete: finish(hex("#8e8d88"), 0.16, [0.3, 0.2, 0], "verge", "concrete"),
@@ -1574,6 +1748,9 @@ export function createCourseSurfaceMaterials(
     fence: fence(),
     // Sandstone flagstones, a gray-buff (about 35%), each its own tone.
     flagstone: finish(hex(FLAGSTONE_COLOR), 0.14, [0.3, 0.2, 0], undefined, "flagstone"),
+    // Old clay pavers in herringbone, a grayed brick red (about 20%), each
+    // its own tone.
+    brick: unworn(finish(hex(BRICK_COLOR), 0.12, [0.3, 0.2, 0], undefined, "brick")),
   });
   const materials = createFinishes();
   const indoorMaterials = interior ? createFinishes() : null;
@@ -1751,10 +1928,45 @@ export function createCourseSurfaceMaterials(
     topFaces,
     /**
      * Switches the scanned finishes (asphalt, cast and brushed concrete,
-     * kerbs, paving flags, flagstones, gravel, turf, lawn, soil, earth,
+     * kerbs, paving flags, flagstones, clay pavers, gravel, turf, lawn, soil, earth,
      * sand, steel, timber, a board fence, and road paint) to their scans. Until then (or if the scans never load)
      * they keep the code-built grain.
      */
+    /**
+     * Draws low hedges' cores in the boughs' leaf atlas and its coverage
+     * (the trees' own textures, shared): lit and tinted as the boughs are
+     * at the core's depth.
+     */
+    useHedgeLeaves(colour: pc.Texture, coverage: pc.Texture) {
+      for (const finishes of [materials, indoorMaterials]) {
+        if (!finishes) continue;
+        const material = finishes.hedgeLeafy;
+        material.shaderChunks.glsl.set("diffusePS", HEDGE_LEAFY_ALBEDO);
+        // The boughs' tint (LEAF_TINT by HEDGE_TINT, linear) as deep in as
+        // the core stands, where the innermost boughs are (about 0.3 of the
+        // outer boughs' light), so it reads as depth behind them in sun and
+        // shade alike; matt, so a low sun does not wash it pale. Set as sRGB.
+        material.diffuse = new pc.Color(0.2, 0.28, 0.11).gamma();
+        material.gloss = 0.05;
+        // The sky reaches into its gaps half as well as onto the outer
+        // leaves, so in shade, too, the gaps read as depth.
+        material.ambient = new pc.Color(0.5, 0.5, 0.5).gamma();
+        material.setParameter("courseHedgeLeaves", colour);
+        material.setParameter("courseHedgeCover", coverage);
+        material.setParameter("courseHedgeLeafy", [0.8, 0.7, 0.4]);
+        material.update();
+      }
+    },
+    /** Lays the pavers' worn line where the course has one (getCourseBrickWear, in course-visual-policy). */
+    wearBricks(line: CourseBrickWear | null) {
+      for (const finishes of [materials, indoorMaterials]) {
+        if (!finishes) continue;
+        finishes.brick.setParameter(
+          "courseBrickWear",
+          line ? [line.across, line.alongZ ? 1 : 0, line.from, line.to] : [0, 0, 0, 0],
+        );
+      }
+    },
     useScans(images: CourseSurfaceImages) {
       if (scansUsed) return;
       scansUsed = true;

@@ -156,7 +156,7 @@ const GRASS_SURFACE_IDS = new Set([
   "surface.short-grass",
 ]);
 const SAND_SURFACE_ID = "surface.sand";
-const CONCRETE_LOOKS = new Set(["clayTile", "concrete", "fence", "flagstone", "kerb", "obstacleBlock", "timber"]);
+const CONCRETE_LOOKS = new Set(["brick", "clayTile", "concrete", "fence", "flagstone", "kerb", "obstacleBlock", "timber"]);
 const GRAVEL_LOOKS = new Set(["earth", "gravel", "mulch", "sand"]);
 
 /**
@@ -181,7 +181,9 @@ export function getAudioSurface(
 }
 
 const IMPACT_MATERIALS: Readonly<Record<string, ImpactMaterial>> = {
-  // A floor's quarry tiles and a wall's plaster are as hard as concrete.
+  // Clay pavers, a floor's quarry tiles, and a wall's plaster are as hard
+  // as concrete.
+  brick: "concrete",
   clayTile: "concrete",
   earth: "soft",
   // A yard's board fence knocks as timber does; its flagstones are stone.
@@ -315,6 +317,15 @@ const MODEL_IMPACT_MATERIALS: Record<SolidCourseModel, ImpactMaterial> = {
   cushion: "soft",
   "nursery-pot": "ceramic",
   "watering-can": "metal",
+  // The paved yard's empty terracotta pots, the play yard's wooden wagon,
+  // and its rubber ball.
+  "clay-pot-28": "ceramic",
+  "clay-pot-30": "ceramic",
+  "clay-pot-32": "ceramic",
+  "clay-pot-34": "ceramic",
+  "clay-pot-36": "ceramic",
+  "toy-wagon": "wood",
+  "play-ball": "soft",
 };
 
 /**

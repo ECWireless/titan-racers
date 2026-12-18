@@ -114,6 +114,7 @@ import {
   getBatchMeshInstances,
 } from "@/game/course/course-interior";
 import { createCourseSurfaceMaterials } from "@/game/course/course-surface-materials";
+import { getCourseBrickWear } from "@/game/course/course-visual-policy";
 import {
   getCourseWaterDistance,
   getCourseWaterVolumes,
@@ -1204,6 +1205,7 @@ export function SoloTimeTrialCanvas({
           : undefined,
       );
       runtime.addCleanup(() => courseSurfaces.destroy());
+      courseSurfaces.wearBricks(getCourseBrickWear(COURSE_DOCUMENT));
       // A model standing indoors (a laid table's crockery, a kitchen chair)
       // draws in the kit's indoor finishes, in the room's light; only a
       // course with one makes them.
@@ -1313,6 +1315,10 @@ export function SoloTimeTrialCanvas({
         courseSurfaceImages?.leaves ?? null,
       );
       runtime.addCleanup(() => treeMaterials.destroy());
+      // Low hedges' cores are drawn in their boughs' leaves.
+      if (treeMaterials.boughs) {
+        courseSurfaces.useHedgeLeaves(treeMaterials.boughs.diffuseMap!, treeMaterials.boughs.opacityMap!);
+      }
       // Behind a loading screen the park grows after the first frame
       // (below). With none, it would be seen arriving, so it is built now.
       const parkLater = countdownHeldRef.current;
@@ -1395,17 +1401,19 @@ export function SoloTimeTrialCanvas({
       // frame or when the kart first sees it: the course's indoor batches,
       // lit only by its own lamps and atlas (their lamps' lenses among
       // them); the house's own finishes in daylight, its glass among them,
-      // and its back yard's fences and flagstones;
+      // and its back yards' fences, flagstones, and clay pavers; the low
+      // hedges' leafy cores;
       // and the loose things, a batch a finish (those indoors in the kit's
       // indoor coat). The kit's own draws, its indoor ones too, are left to
       // the kit's first frame, which draws them all (course-trees.ts), so
-      // each has one owner. PlayCanvas 2.20 builds
+      // each has one owner; so are the hedges' leaves and cut stems and the
+      // park's finishes, to theirs. PlayCanvas 2.20 builds
       // each frame's batches in `render` after `prerender` and before
       // culling, which the scene's `precull` begins, so they are taken as
       // built; an unculled caster casts too.
       if (COURSE_DOCUMENT.objects.some((object) => object.indoors)) {
-        const { clayTile, fence, flagstone, glass, paint, plaster } = courseSurfaces.materials;
-        const houseFinishes = new Set<pc.Material>([clayTile, fence, flagstone, glass, paint, plaster]);
+        const { brick, clayTile, fence, flagstone, glass, hedgeLeafy, paint, plaster } = courseSurfaces.materials;
+        const houseFinishes = new Set<pc.Material>([brick, clayTile, fence, flagstone, glass, hedgeLeafy, paint, plaster]);
         const candidates = () => [
           ...getBatchMeshInstances(app, courseBatch.id).filter(
             (meshInstance) =>
