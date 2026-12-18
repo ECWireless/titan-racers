@@ -14,6 +14,7 @@ import {
   getCourseCottageNeighbors,
   getCourseCottageRows,
   getCourseStallAwnings,
+  getWorkshopBackDecks,
   growCourseKitGeometry,
 } from "../src/game/course/course-building-kit";
 import {
@@ -49,6 +50,8 @@ import {
   buildTurret,
   buildWorkshop,
   buildYardWall,
+  getWorkshopBackBays,
+  getWorkshopBackLampRim,
   KIT_PRODUCE,
   LEAN_FRONT,
   planHall,
@@ -58,6 +61,7 @@ import {
   planWorkshop,
   planYardWall,
   TURRET_STRING,
+  WORKSHOP_BACK_LAMP_HEADROOM,
   YARD_COPING,
   type KitPiece,
   type LeanToFrontThing,
@@ -486,17 +490,20 @@ const PIECES: Array<{
     build: (size, id) => buildWorkshop(planWorkshop(size, id)),
     worst: (size, id) => {
       // A door bay first for the lamp, then every bay the costliest of each
-      // kind (or every other bay), with a window in every back bay or a vent in
-      // every one.
+      // kind (or every other bay); the back as planned (a window in every
+      // other bay, its two lamps), with a vent in every blank bay left or in
+      // none.
       const plans = [];
       for (const kind of ["doors", "window", "blank"] as const) {
-        for (const [backWindow, alternate] of [[true, false], [false, false], [true, true], [false, true]] as const) {
+        for (const [backVent, alternate] of [[true, false], [false, false], [true, true], [false, true]] as const) {
           const plan = planWorkshop(size, id);
           plan.bays = plan.bays.map((_, k) => (k === 0 || (alternate && k % 2 === 0) ? "doors" : kind));
           const leaf = plan.leaves.find((leaves) => leaves.length > 0)![0]!;
           plan.leaves = plan.bays.map((bay) => (bay === "doors" ? [leaf, leaf] : []));
-          plan.backWindows = plan.bays.map(() => backWindow);
-          plan.vents = { front: plan.bays.map((bay) => bay !== "doors"), back: plan.bays.map(() => !backWindow) };
+          plan.vents = {
+            front: plan.bays.map((bay) => bay !== "doors"),
+            back: plan.bays.map((_, k) => backVent && !plan.backWindows[k] && !plan.backLamps.includes(k)),
+          };
           plan.lamp = { bay: 0, side: 1 };
           plans.push(buildWorkshop(plan));
         }
@@ -776,6 +783,27 @@ test("a workshop's end wall has a window three quarters of the way to its front 
       ]);
   for (const finish of KIT_FINISHES) expect(inner(own[finish]), finish).toEqual(inner(against[finish]));
   expect(own.window.indices.length - against.window.indices.length).toBe(12);
+});
+
+test("a workshop's back lamps hang well clear of a deck along its back, and a two-bay back has one", () => {
+  const { objects } = LONGERON_CROSSING_DOCUMENT;
+  const decks = getWorkshopBackDecks(objects);
+  const lamps: Record<string, number[]> = {};
+  for (const object of objects.filter(({ kit }) => kit === "workshop")) {
+    if (object.visual.shape !== "box") throw new Error(object.id);
+    const size = object.visual.scale;
+    const plan = planWorkshop(size, object.id, decks.get(object.id));
+    const rim = getWorkshopBackLampRim(size);
+    for (const k of plan.backLamps) {
+      expect(rim - (decks.get(object.id)?.[k] ?? 0), `${object.id} lamp ${k}`).toBeGreaterThanOrEqual(WORKSHOP_BACK_LAMP_HEADROOM);
+    }
+    // Back u runs from the workshop's +x end.
+    lamps[object.id] = plan.backLamps.map((k) => +(object.transform.position.x + size.x / 2 - getWorkshopBackBays(size)[k]!).toFixed(1)).sort((a, b) => a - b);
+  }
+  // A west's back carries the roofs' scaffold deck: one lamp, at its foot,
+  // the deck 1.81 m under its rim; the others' backs are clear.
+  expect(lamps).toEqual({ "workshop-a-west-block": [-1.1], "workshop-a-east-block": [28.8, 38.4], "workshop-b-block": [55.8, 70.2] });
+  expect(planWorkshop({ x: 4.8, y: 3, z: 6 }, "two-bay").backLamps).toEqual([0]);
 });
 
 test("a hall's knee braces stand in every post of its long sides, up to the beams over it, and nowhere else", () => {

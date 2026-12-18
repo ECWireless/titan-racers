@@ -56,6 +56,14 @@ export function getCourseSurfaceLayerSlopeDepthBias(
   );
 }
 
+/**
+ * A village's own grass lies a few millimetres below its paving
+ * (COURSE_VILLAGE_GRASS_SINK) and is drawn one layer's step beneath the base
+ * ground as well, so the paving draws over it from any distance and angle.
+ */
+export const COURSE_VILLAGE_GRASS_DEPTH_BIAS = -COURSE_SURFACE_LAYER_DEPTH_BIAS_STEP;
+export const COURSE_VILLAGE_GRASS_SLOPE_DEPTH_BIAS = -COURSE_SURFACE_LAYER_SLOPE_DEPTH_BIAS_STEP;
+
 function getCourseSurfaceLayer(
   material: CourseVisualMaterial,
   objectId: string,

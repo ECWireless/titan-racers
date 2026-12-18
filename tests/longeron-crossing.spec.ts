@@ -3,6 +3,12 @@ import path from "node:path";
 
 import { expect, test } from "@playwright/test";
 
+import {
+  COURSE_VILLAGE_GRASS_SINK,
+  getCourseClearingGround,
+  getCourseClearingPieceSurface,
+} from "../src/game/course/course-clearing";
+import { getAudioSurface } from "../src/game/audio/race-audio-mapping";
 import { getCourseDoorFrame } from "../src/game/course/course-doors";
 import { getCourseFencePiece } from "../src/game/course/course-fence";
 import { getCourseCottageRows } from "../src/game/course/course-building-kit";
@@ -934,7 +940,7 @@ const outsidePlan = ({ transform, visual }: CourseObject, point: { x: number; z:
   return Math.hypot(Math.max(localX, 0), Math.max(localZ, 0)) || Math.max(localX, localZ);
 };
 
-test("south of the green and the row, orchard grass replaces the paving, its fruit trees 2.5 m clear of every wall, fence, and hedge, the lane, and the ground's edge", () => {
+test("south of the green and the row, the orchard's own grass replaces the paving, its fruit trees 2.5 m clear of every wall, fence, and hedge, the lane, and the ground's edge", () => {
   const LANE_WEST = 154.4;
   const patches = [{ x: [72, LANE_WEST], z: [56, 70] }, { x: [120, 153.5], z: [49.5, 56] }];
   type Plan = { x: number[]; z: number[] };
@@ -944,16 +950,38 @@ test("south of the green and the row, orchard grass replaces the paving, its fru
   };
   const shared = (a: Plan, b: Plan) =>
     Math.max(0, Math.min(a.x[1]!, b.x[1]!) - Math.max(a.x[0]!, b.x[0]!)) * Math.max(0, Math.min(a.z[1]!, b.z[1]!) - Math.max(a.z[0]!, b.z[0]!));
-  const grass = document.objects.filter(({ id }: CourseObject) => /^orchard-grass-\d+$/.test(id));
-  const paving = document.objects.filter(({ id }: CourseObject) => /^ground-/.test(id));
+  // The clearing's grass over the footprint (course-clearing.ts), just below the paving's level.
+  const grass = getCourseClearingGround(document.enclosure, document.objects)!.pieces
+    .filter((piece) => piece.inFootprint)
+    .map((piece): Plan => ({
+      x: [piece.center.x - piece.halfExtents.x, piece.center.x + piece.halfExtents.x],
+      z: [piece.center.z - piece.halfExtents.z, piece.center.z + piece.halfExtents.z],
+    }));
+  const surfaces = document.objects.filter(({ category, visual }: CourseObject) => category === "surface" && visual.shape === "box");
   for (const patch of patches) {
     const area = (patch.x[1]! - patch.x[0]!) * (patch.z[1]! - patch.z[0]!);
-    // Covered by orchard grass, its pieces laid side by side, with none of the base paving left under it.
-    expect(grass.reduce((sum, piece) => sum + shared(plan(piece), patch), 0)).toBeCloseTo(area, 3);
-    for (const piece of grass.filter((each) => shared(plan(each), patch) > 0)) {
-      expect([piece.visual.material, piece.collision?.surfaceMaterial.id, piece.transform.position.y], piece.id).toEqual(["lawn", "surface.short-grass", -0.25]);
-    }
-    for (const slab of paving) expect(shared(plan(slab), patch), slab.id).toBe(0);
+    // Covered by the grass, its pieces side by side, with no paving or laid lawn over it.
+    expect(grass.reduce((sum, piece) => sum + shared(piece, patch), 0)).toBeCloseTo(area, 3);
+    for (const surface of surfaces) expect(shared(plan(surface), patch), surface.id).toBe(0);
+  }
+  expect(COURSE_VILLAGE_GRASS_SINK).toBeLessThan(0.01);
+  // A kart on it inside the village drives and sounds as on the short grass
+  // laid there before (orchard-grass, friction 0.7, surface.short-grass):
+  // at the middle of each of the lawns it replaced.
+  const ground = getCourseClearingGround(document.enclosure, document.objects)!;
+  const formerLawns: Array<[number, number]> = [
+    [78.67, 18.38], [92, 18.38], [105.33, 18.38], [78.67, 31.13], [92, 31.13], [105.33, 31.13], [103.5, -4.2], [103.5, 7.2],
+    [78.87, 63], [92.6, 63], [106.33, 63], [120.07, 63], [133.8, 63], [147.53, 63], [125.58, 52.75], [136.75, 52.75], [147.92, 52.75], [153.95, 55],
+  ];
+  for (const [x, z] of formerLawns) {
+    const piece = ground.pieces.find(
+      ({ center, halfExtents, inFootprint }) =>
+        inFootprint && Math.abs(x - center.x) <= halfExtents.x && Math.abs(z - center.z) <= halfExtents.z,
+    );
+    expect(piece, `grass at ${x}, ${z}`).toBeDefined();
+    const surface = getCourseClearingPieceSurface(piece!);
+    expect([surface.friction, surface.restitution, surface.surfaceMaterial.id], `${x}, ${z}`).toEqual([0.7, 0, "surface.short-grass"]);
+    expect(getAudioSurface(surface.surfaceMaterial.id, "lawn", false)).toBe("grass");
   }
   const trees = document.objects.filter(({ id }: CourseObject) => id.startsWith("orchard-south-tree-"));
   expect(trees).toHaveLength(20);

@@ -31,11 +31,47 @@ export const COURSE_CLEARING_SURFACE = {
   surfaceMaterial: { id: "surface.lawn-grass", version: 1 },
 } as const;
 
+/**
+ * A village's grass inside its footprint, where it is not built on or
+ * paved: kept short, as the village's own lawns are, and driven as they
+ * are.
+ */
+export const COURSE_VILLAGE_GRASS_SURFACE = {
+  friction: 0.7,
+  restitution: 0,
+  surfaceMaterial: { id: "surface.short-grass", version: 1 },
+} as const;
+
+/**
+ * What a clearing slab is driven on: inside a village's footprint its short
+ * grass (COURSE_VILLAGE_GRASS_SURFACE), elsewhere the clearing's lawn.
+ */
+export function getCourseClearingPieceSurface(piece: { inFootprint?: true }) {
+  return piece.inFootprint ? COURSE_VILLAGE_GRASS_SURFACE : COURSE_CLEARING_SURFACE;
+}
+
+/**
+ * How far a village's grass lies below its paving (y = 0), inside the
+ * footprint and at its edge: paving always draws over it and always meets
+ * a wheel first. Under a kart's wheel the step is nothing.
+ */
+export const COURSE_VILLAGE_GRASS_SINK = 0.005;
+
+/**
+ * A village's grass inside its footprint is cut into cells about this big
+ * (metres, along the axis and across it); a cell wholly under the course's
+ * own level ground is left out, and runs of cells along the axis share a
+ * slab at most `COURSE_CLEARING_GROUND.pieceLength` long.
+ */
+const FOOTPRINT_CELL = 5;
+
 /** A slab of ground: its centre, half-extents, and local axes. */
 type CourseClearingPiece = {
   center: Vector3;
   forward: Vector3;
   halfExtents: Vector3;
+  /** A village's grass inside its footprint: short grass (COURSE_VILLAGE_GRASS_SURFACE). */
+  inFootprint?: true;
   right: Vector3;
   up: Vector3;
 };
@@ -94,10 +130,12 @@ export const COURSE_CLEARING_VERGE = { eastWest: 5, pieces: 10, width: 8 } as co
 /**
  * The ground of a course's clearing, in clearing coordinates: the habitat
  * floor, except round a village, whose verge lifts or lowers it straight up
- * or down to the course's level (y = 0) at the footprint's edge, easing
- * smoothly to nothing `COURSE_CLEARING_VERGE.width` out (no crease at
- * either end; corners rounded by distance to the footprint). A park's ground
- * is its floor, unchanged. `normal` is the ground's up, toward the axis.
+ * or down to just below the course's level (y = -COURSE_VILLAGE_GRASS_SINK)
+ * at the footprint's edge, easing smoothly to nothing
+ * `COURSE_CLEARING_VERGE.width` out (no crease at either end; corners
+ * rounded by distance to the footprint), and holds it there over the
+ * footprint. A park's ground is its floor, unchanged. `normal` is the
+ * ground's up, toward the axis.
  */
 export function getClearingGround(enclosure: CourseDocument["enclosure"]) {
   const { floor } = getClearingFloor(enclosure);
@@ -108,7 +146,7 @@ export function getClearingGround(enclosure: CourseDocument["enclosure"]) {
     const edgeS = Math.min(Math.max(s, footprint.s[0]), footprint.s[1]);
     const t = Math.hypot(a - edgeA, s - edgeS) / COURSE_CLEARING_VERGE.width;
     if (t >= 1) return 0;
-    return -floor(edgeA, edgeS).y * (1 - t * t * (3 - 2 * t));
+    return (-floor(edgeA, edgeS).y - COURSE_VILLAGE_GRASS_SINK) * (1 - t * t * (3 - 2 * t));
   };
   const ground = (a: number, s: number): Vector3 => {
     const point = floor(a, s);
@@ -193,20 +231,211 @@ function getGateSpan(enclosure: CourseDocument["enclosure"]) {
 let cachedGround: { key: string; ground: ReturnType<typeof buildClearingGround> } | undefined;
 
 /**
- * The floor of a course's clearing outside its footprint, from the habitat
- * model: the colliding slabs, and the mesh of their tops clipped to the
- * clearing's edge, in course coordinates. Null for a course without one.
- * Built once per page for the last enclosure asked for (a village's takes
- * tens of milliseconds), so the home screen can warm it; callers read it
- * and never change it.
+ * The floor of a course's clearing, from the habitat model: the colliding
+ * slabs, and the mesh of their tops clipped to the clearing's edge, in
+ * course coordinates. Outside the footprint, all of it; inside a village's,
+ * its grass where the course's own `objects` leave the ground open (none
+ * for a park, whose course lies on its floor). Null for a course without a
+ * clearing. Built once per page for the last ground asked for (a village's
+ * takes tens of milliseconds), so the home screen can warm it; callers read
+ * it and never change it. It is keyed on content, not identity: a park's on
+ * its enclosure alone, a village's on its enclosure and the ground its
+ * objects lay (getFootprintGround), so a race's freshly parsed copy of a
+ * course finds what home warmed for the bundled one.
  */
-export function getCourseClearingGround(enclosure: CourseDocument["enclosure"]) {
-  const key = JSON.stringify(enclosure);
-  if (cachedGround?.key !== key) cachedGround = { key, ground: buildClearingGround(enclosure) };
+export function getCourseClearingGround(
+  enclosure: CourseDocument["enclosure"],
+  objects: CourseDocument["objects"],
+) {
+  const village = enclosure.clearing?.setting === "village";
+  const footprintGround = village ? getFootprintGround(enclosure, objects) : null;
+  const key = footprintGround
+    ? `${JSON.stringify(enclosure)}|${JSON.stringify(footprintGround)}`
+    : JSON.stringify(enclosure);
+  if (cachedGround?.key !== key) {
+    cachedGround = { key, ground: buildClearingGround(enclosure, footprintGround) };
+  }
   return cachedGround.ground;
 }
 
-function buildClearingGround(enclosure: CourseDocument["enclosure"]) {
+/** A rectangle of the clearing, in clearing coordinates (a along, s around). */
+type ClearingRect = { a: [number, number]; s: [number, number] };
+
+/**
+ * Ground sunk below a village's grass, which the grass must never cover:
+ * its outline's bounds, and, for one turned off the axes, the outline
+ * itself (its corners in order, in clearing coordinates).
+ */
+type SunkGround = ClearingRect & { outline?: [number, number][] };
+
+/**
+ * The course's own ground inside a village's footprint, in clearing
+ * coordinates, as the colliders a kart stands on (not their visuals): its
+ * drivable boxes turned only about up, `level` those square to the axes
+ * whose tops lie within a few centimetres of the course's level (the grass
+ * is left out wholly beneath them), `sunk` any whose tops lie below the
+ * grass (it is laid only outside their outlines). Ground sunk half a metre
+ * or more, tilted ground, and a collider turned within its object are not
+ * read: the grass runs over them. A sunk box turned off the axes is costly,
+ * some hundreds of grass pieces about its edge; keep sunk ground square to
+ * the village.
+ */
+function getFootprintGround(enclosure: CourseDocument["enclosure"], objects: CourseDocument["objects"]) {
+  const { frame, radius } = getClearingFloor(enclosure);
+  const toClearing = (x: number, z: number): [number, number] => {
+    const point = { x, y: 0, z };
+    return [dot(point, frame.sunward), radius * Math.asin(dot(point, frame.spinward) / radius)];
+  };
+  const level: ClearingRect[] = [];
+  const sunk: SunkGround[] = [];
+  const round = (value: number) => Math.round(value * 1e6) / 1e6;
+  for (const object of objects) {
+    const collision = object.collision;
+    if (collision?.role !== "drivable-surface" || collision.shape !== "box") continue;
+    const { position, rotation } = object.transform;
+    const { offset } = collision;
+    if (Math.abs(rotation.x) > 1e-9 || Math.abs(rotation.z) > 1e-9) continue;
+    if (Math.abs(offset.rotation.x) > 1e-9 || Math.abs(offset.rotation.y) > 1e-9 || Math.abs(offset.rotation.z) > 1e-9) continue;
+    const half = collision.halfExtents;
+    const angle = (rotation.y * Math.PI) / 180;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    // A turn of rotation.y about up: local (x, z) to course (x cos + z sin, -x sin + z cos).
+    const turn = (x: number, z: number): [number, number] => [x * cos + z * sin, -x * sin + z * cos];
+    const [ox, oz] = turn(offset.position.x, offset.position.z);
+    const centre = { x: position.x + ox, z: position.z + oz };
+    const top = position.y + offset.position.y + half.y;
+    const sunken = top < -COURSE_VILLAGE_GRASS_SINK - 1e-4 && top > -0.5;
+    if (!sunken && !(top >= -0.05 && top <= 0.01)) continue;
+    const outline = ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([i, k]) => {
+      const [dx, dz] = turn(i * half.x, k * half.z);
+      const [a, s] = toClearing(centre.x + dx, centre.z + dz);
+      return [round(a), round(s)] as [number, number];
+    });
+    const as = outline.map(([a]) => a);
+    const ss = outline.map(([, s]) => s);
+    const bounds: ClearingRect = { a: [Math.min(...as), Math.max(...as)], s: [Math.min(...ss), Math.max(...ss)] };
+    const square = Math.abs(Math.sin(2 * angle)) < 1e-9;
+    if (sunken) sunk.push(square ? bounds : { ...bounds, outline });
+    else if (square) level.push(bounds);
+  }
+  return { level, sunk };
+}
+
+/** Whether `rects` together cover `cell` wholly. */
+function covers(rects: readonly ClearingRect[], cell: ClearingRect) {
+  const tolerance = 1e-6;
+  const near = rects.filter(
+    (rect) => rect.a[0] < cell.a[1] && rect.a[1] > cell.a[0] && rect.s[0] < cell.s[1] && rect.s[1] > cell.s[0],
+  );
+  if (near.length === 0) return false;
+  const cuts = (axis: "a" | "s") =>
+    [...new Set([cell[axis][0], cell[axis][1], ...near.flatMap((rect) => rect[axis])])]
+      .filter((value) => value >= cell[axis][0] && value <= cell[axis][1])
+      .sort((a, b) => a - b);
+  const as = cuts("a");
+  const ss = cuts("s");
+  for (let i = 0; i < as.length - 1; i++) {
+    if (as[i + 1]! - as[i]! < tolerance) continue;
+    const a = (as[i]! + as[i + 1]!) / 2;
+    for (let j = 0; j < ss.length - 1; j++) {
+      if (ss[j + 1]! - ss[j]! < tolerance) continue;
+      const s = (ss[j]! + ss[j + 1]!) / 2;
+      if (!near.some((rect) => a > rect.a[0] - tolerance && a < rect.a[1] + tolerance && s > rect.s[0] - tolerance && s < rect.s[1] + tolerance)) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+/** A rectangle's corners, in order. */
+const cornersOf = (rect: ClearingRect): [number, number][] => [
+  [rect.a[0], rect.s[0]], [rect.a[1], rect.s[0]], [rect.a[1], rect.s[1]], [rect.a[0], rect.s[1]],
+];
+
+/** Whether a convex outline and a rectangle share any area (no separating axis). */
+function outlineMeets(outline: readonly [number, number][], rect: ClearingRect) {
+  const tolerance = 1e-6;
+  const box = cornersOf(rect);
+  const axes: [number, number][] = [[1, 0], [0, 1]];
+  outline.forEach(([a, s], i) => {
+    const [na, ns] = outline[(i + 1) % outline.length]!;
+    axes.push([-(ns - s), na - a]);
+  });
+  return axes.every(([u, v]) => {
+    const along = (points: readonly [number, number][]) => points.map(([a, s]) => a * u + s * v);
+    const one = along(outline);
+    const two = along(box);
+    const scale = Math.hypot(u, v);
+    return Math.min(Math.max(...one), Math.max(...two)) - Math.max(Math.min(...one), Math.min(...two)) > tolerance * scale;
+  });
+}
+
+/** Whether a convex outline holds a rectangle wholly. */
+function outlineHolds(outline: readonly [number, number][], rect: ClearingRect) {
+  const turn = outline.reduce((sum, [a, s], i) => {
+    const [na, ns] = outline[(i + 1) % outline.length]!;
+    return sum + (a * ns - na * s);
+  }, 0);
+  return cornersOf(rect).every(([pa, ps]) =>
+    outline.every(([a, s], i) => {
+      const [na, ns] = outline[(i + 1) % outline.length]!;
+      return Math.sign(turn) * ((na - a) * (ps - s) - (ns - s) * (pa - a)) >= -1e-9;
+    }),
+  );
+}
+
+/** Whether sunk ground shares any area with a rectangle. */
+const sunkMeets = (sunk: SunkGround, rect: ClearingRect) =>
+  sunk.a[0] < rect.a[1] - 1e-6 && sunk.a[1] > rect.a[0] + 1e-6 && sunk.s[0] < rect.s[1] - 1e-6 && sunk.s[1] > rect.s[0] + 1e-6 &&
+  (!sunk.outline || outlineMeets(sunk.outline, rect));
+
+/** Whether sunk ground holds a rectangle wholly. */
+const sunkHolds = (sunk: SunkGround, rect: ClearingRect) =>
+  sunk.outline
+    ? outlineHolds(sunk.outline, rect)
+    : sunk.a[0] <= rect.a[0] + 1e-6 && sunk.a[1] >= rect.a[1] - 1e-6 && sunk.s[0] <= rect.s[0] + 1e-6 && sunk.s[1] >= rect.s[1] - 1e-6;
+
+/**
+ * Where a turned outline of sunk ground crosses a cell, the cell is halved
+ * and halved again down to this size (metres), and grass laid only in the
+ * parts wholly outside it: the grass stops within this of its true edge.
+ */
+const SUNK_EDGE = 0.125;
+
+/**
+ * The parts of `cell` to lay grass on, clear of every sunk outline: cut at a
+ * square outline's bounds, halved about a turned one down to SUNK_EDGE.
+ */
+function clearOfSunk(cell: ClearingRect, sunk: readonly SunkGround[]): ClearingRect[] {
+  const near = sunk.filter((item) => sunkMeets(item, cell));
+  if (near.length === 0) return [cell];
+  if (near.some((item) => sunkHolds(item, cell))) return [];
+  const within = (axis: "a" | "s") =>
+    [...new Set(near.filter((item) => !item.outline).flatMap((item) => item[axis]))]
+      .filter((value) => value > cell[axis][0] + 1e-6 && value < cell[axis][1] - 1e-6);
+  let cutsA = within("a");
+  let cutsS = within("s");
+  if (cutsA.length === 0 && cutsS.length === 0) {
+    // Only turned outlines cross it.
+    const wide = cell.a[1] - cell.a[0] > SUNK_EDGE + 1e-9;
+    const deep = cell.s[1] - cell.s[0] > SUNK_EDGE + 1e-9;
+    if (!wide && !deep) return [];
+    cutsA = wide ? [(cell.a[0] + cell.a[1]) / 2] : [];
+    cutsS = deep ? [(cell.s[0] + cell.s[1]) / 2] : [];
+  }
+  const as = [cell.a[0], ...cutsA.sort((x, y) => x - y), cell.a[1]];
+  const ss = [cell.s[0], ...cutsS.sort((x, y) => x - y), cell.s[1]];
+  return as.slice(1).flatMap((aTo, i) =>
+    ss.slice(1).flatMap((sTo, j) => clearOfSunk({ a: [as[i]!, aTo], s: [ss[j]!, sTo] }, near)),
+  );
+}
+
+function buildClearingGround(
+  enclosure: CourseDocument["enclosure"],
+  footprintGround: ReturnType<typeof getFootprintGround> | null,
+) {
   if (!enclosure.clearing) return null;
   const { ground: floor, normal } = getClearingGround(enclosure);
   const footprint = getClearingFootprint(enclosure)!;
@@ -350,6 +579,97 @@ function buildClearingGround(enclosure: CourseDocument["enclosure"]) {
       for (let cut = 0; cut < cuts; cut++) {
         addPiece(aFrom, aTo, sFrom + ((sTo - sFrom) * cut) / cuts, sFrom + ((sTo - sFrom) * (cut + 1)) / cuts);
       }
+    }
+  }
+
+  // A village's own grass, over its footprint: level just below its paving
+  // (getClearingGround), in cells sharing the verge's corners along the
+  // footprint's edges, each left out where the course's level ground covers
+  // it wholly, and cut clear of any ground sunk below it. Course
+  // coordinates come from the clearing's frame, so any heading square to
+  // the axis lays it right.
+  if (village && footprintGround) {
+    const { level, sunk } = footprintGround;
+    const split = (cuts: number[], from: number, to: number) =>
+      cuts
+        .filter((value) => value >= from - tolerance && value <= to + tolerance)
+        .flatMap((value, index, kept) => {
+          if (index === kept.length - 1) return [value];
+          const next = kept[index + 1]!;
+          const count = Math.max(1, Math.round((next - value) / FOOTPRINT_CELL));
+          return Array.from({ length: count }, (_, k) => value + ((next - value) * k) / count);
+        });
+    const cellA = split(alongBreaks, a0, a1);
+    const cellS = split(acrossBreaks, s0, s1);
+    // A slab under a level rectangle of grass, square to the course's axes.
+    const addSlab = (rect: ClearingRect) => {
+      const corners = cornersOf(rect).map(([a, s]) => floor(a, s));
+      const xs = corners.map((point) => point.x);
+      const zs = corners.map((point) => point.z);
+      const x: [number, number] = [Math.min(...xs), Math.max(...xs)];
+      const z: [number, number] = [Math.min(...zs), Math.max(...zs)];
+      const top = floor((rect.a[0] + rect.a[1]) / 2, (rect.s[0] + rect.s[1]) / 2);
+      pieces.push({
+        center: { x: (x[0] + x[1]) / 2, y: top.y - depth / 2, z: (z[0] + z[1]) / 2 },
+        forward: { x: 0, y: 0, z: 1 },
+        halfExtents: { x: (x[1] - x[0]) / 2, y: depth / 2, z: (z[1] - z[0]) / 2 },
+        inFootprint: true,
+        right: { x: 1, y: 0, z: 0 },
+        up: { x: 0, y: 1, z: 0 },
+      });
+    };
+    // Its top face.
+    const addTop = (rect: ClearingRect) => {
+      const first = positions.length / 3;
+      const corners: [number, number][] = [[rect.a[0], rect.s[0]], [rect.a[0], rect.s[1]], [rect.a[1], rect.s[1]], [rect.a[1], rect.s[0]]];
+      for (const [a, s] of corners) {
+        const point = floor(a, s);
+        positions.push(point.x, point.y, point.z);
+        normals.push(0, 1, 0);
+        uvs.push(...getClearingUv(a, s));
+      }
+      const p00 = floor(rect.a[0], rect.s[0]);
+      const p01 = floor(rect.a[0], rect.s[1]);
+      const p11 = floor(rect.a[1], rect.s[1]);
+      const facing = cross(sub(p01, p00), sub(p11, p00)).y;
+      indices.push(
+        ...(facing >= 0
+          ? [first, first + 1, first + 2, first, first + 2, first + 3]
+          : [first, first + 2, first + 1, first, first + 3, first + 2]),
+      );
+    };
+    for (let row = 0; row < cellS.length - 1; row++) {
+      const sFrom = cellS[row]!;
+      const sTo = cellS[row + 1]!;
+      let run: number | null = null;
+      const close = (end: number) => {
+        if (run === null) return;
+        addSlab({ a: [cellA[run]!, cellA[end]!], s: [sFrom, sTo] });
+        run = null;
+      };
+      for (let column = 0; column < cellA.length - 1; column++) {
+        const aFrom = cellA[column]!;
+        const aTo = cellA[column + 1]!;
+        const cell: ClearingRect = { a: [aFrom, aTo], s: [sFrom, sTo] };
+        if (covers(level, cell)) {
+          close(column);
+          continue;
+        }
+        if (sunk.some((item) => sunkMeets(item, cell))) {
+          // Cut clear of the sunk ground, each part its own slab.
+          close(column);
+          for (const part of clearOfSunk(cell, sunk)) {
+            if (covers(level, part)) continue;
+            addSlab(part);
+            addTop(part);
+          }
+          continue;
+        }
+        if (run !== null && aTo - cellA[run]! > pieceLength + tolerance) close(column);
+        run ??= column;
+        addTop(cell);
+      }
+      close(cellA.length - 1);
     }
   }
 

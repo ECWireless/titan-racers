@@ -358,7 +358,10 @@ export type WorkshopPlan = {
   end: number;
   bays: Array<"doors" | "window" | "blank">;
   leaves: Leaf[][];
+  /** A window in every other bay of the back, from the second. */
   backWindows: boolean[];
+  /** The back's two lamps, each in a blank bay: one nearest its middle, one at the end away from its downpipe. */
+  backLamps: number[];
   vents: { front: boolean[]; back: boolean[] };
   lamp: { bay: number; side: 1 | -1 };
   pipe: 1 | -1;
@@ -366,7 +369,36 @@ export type WorkshopPlan = {
   seed: number;
 };
 
-export function planWorkshop(size: Size, id: string): WorkshopPlan {
+/** Where a workshop's back lamps' shades' rims hang, above its foot. */
+export function getWorkshopBackLampRim(size: Size) {
+  const top = size.y - CAPPING;
+  return 2.805 + Math.max(-0.76, Math.min(0, top - 0.05 - 3.06));
+}
+
+/**
+ * A back lamp goes only where the highest drivable ground under it (a
+ * scaffold deck along the wall) lies at least this far (metres) below its
+ * shade's rim, so a chase camera following a kart up it never passes
+ * through the lamp.
+ */
+export const WORKSHOP_BACK_LAMP_HEADROOM = 1.6;
+
+/**
+ * Where each of a workshop's back bays' centres stands along its back (u,
+ * from its start, local +x end, as the back is built).
+ */
+export function getWorkshopBackBays(size: Size) {
+  const count = Math.max(1, Math.floor(size.x / BAY + 1e-6));
+  const end = (size.x - count * BAY) / 2;
+  return Array.from({ length: count }, (_, k) => end + (k + 0.5) * BAY);
+}
+
+/**
+ * A workshop's plan, from its size and ID; `backDecks`, if given, is the
+ * highest drivable top under each back bay's lamp (above its foot; null
+ * where there is none), which keeps its lamps clear of a deck along it.
+ */
+export function planWorkshop(size: Size, id: string, backDecks?: ReadonlyArray<number | null>): WorkshopPlan {
   const count = Math.max(1, Math.floor(size.x / BAY + 1e-6));
   const end = (size.x - count * BAY) / 2;
   const nextBay = stream(id, "bays");
@@ -378,12 +410,18 @@ export function planWorkshop(size: Size, id: string): WorkshopPlan {
   for (let k = 1; k < count; k++) if (bays[k] === "blank" && bays[k - 1] === "blank") bays[k] = "window";
   const nextLeaf = stream(id, "leaves");
   const leaves = bays.map((bay) => (bay === "doors" ? [planLeaf(nextLeaf), planLeaf(nextLeaf)] : []));
-  const nextBack = stream(id, "back");
-  const backWindows = bays.map(() => nextBack() < 0.33);
+  const backWindows = bays.map((_, k) => k % 2 === 1);
+  const pipe = stream(id, "pipe")() < 0.5 ? -1 : 1;
+  const rim = getWorkshopBackLampRim(size);
+  const clear = (k: number) => {
+    const deck = backDecks?.[k];
+    return deck === null || deck === undefined || rim - deck >= WORKSHOP_BACK_LAMP_HEADROOM;
+  };
+  const backLamps = planBackLamps(count, pipe, clear);
   const nextVent = stream(id, "vents");
   const vents = {
     front: bays.map((bay) => bay === "blank" || (bay === "window" && nextVent() < 0.5)),
-    back: backWindows.map((window) => !window && nextVent() < 0.4),
+    back: backWindows.map((window, k) => !window && !backLamps.includes(k) && nextVent() < 0.4),
   };
   const nextLamp = stream(id, "lamp");
   const doorBays = bays.flatMap((bay, k) => (bay === "doors" ? [k] : []));
@@ -397,12 +435,33 @@ export function planWorkshop(size: Size, id: string): WorkshopPlan {
     bays,
     leaves,
     backWindows,
+    backLamps,
     vents,
     lamp,
-    pipe: stream(id, "pipe")() < 0.5 ? -1 : 1,
+    pipe,
     color,
     seed: pieceSeed(id),
   };
+}
+
+/**
+ * The blank bays of a workshop's back (every other one, from the first)
+ * that carry its lamps, among those `clear` of any deck below: the one
+ * nearest the middle, and the one at the end away from the downpipe (at
+ * the back's far end, u = its width, when `pipe` > 0), or if those are one
+ * bay, the next nearest the middle. A back with one blank bay (two bays)
+ * gets one lamp, as does one with only one bay clear; one with none, none.
+ */
+function planBackLamps(count: number, pipe: 1 | -1, clear: (k: number) => boolean = () => true) {
+  const blank = Array.from({ length: count }, (_, k) => k).filter((k) => k % 2 === 0 && clear(k));
+  if (blank.length === 0) return [];
+  const middle = (count - 1) / 2;
+  const byMiddle = [...blank].sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle) || a - b);
+  const away = pipe > 0 ? blank[0]! : blank.at(-1)!;
+  const lamps = [byMiddle[0]!];
+  const second = away !== lamps[0] ? away : byMiddle[1];
+  if (second !== undefined) lamps.push(second);
+  return lamps.sort((a, b) => a - b);
 }
 
 /** Soft shadowing on a flat-roofed wall: along its foot, and under its capping. */
@@ -492,13 +551,15 @@ export function buildWorkshop(plan: WorkshopPlan, runOn = NO_RUN_ON): KitPiece {
     // Its shade's rim no lower than 2 m, its plate tucked under the capping.
     addLamp(ctx, f, lampCenter, Math.max(-0.76, Math.min(0, top - 0.05 - 3.06)));
   }
-  // Back: mostly blank, a window in about a third of the bays.
+  // Back: a window in every other bay, and two unlit lamps over the blank
+  // bays between, as on its front.
   {
     const f = frames.back;
     const holes = plan.backWindows.flatMap((window, k) => (window ? [windowAt(end + (k + 0.5) * BAY)] : []));
     grid(meshes.mineral, f, size.x, top, holes, [0.4, top - 0.35], stucco, shade);
     holes.forEach((rect) => addWindow(ctx, f, rect, color, seed, rooms()));
     plan.vents.back.forEach((vent, k) => vent && addVent(ctx, f, end + (k + 0.5) * BAY));
+    for (const k of plan.backLamps) addLamp(ctx, f, end + (k + 0.5) * BAY, Math.max(-0.76, Math.min(0, top - 0.05 - 3.06)));
     addHopperPipe(ctx, f, plan.pipe > 0 ? size.x - 0.3 : 0.3, top);
   }
   // Each end: one window three quarters of the way from the back to the

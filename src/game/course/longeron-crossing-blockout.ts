@@ -537,7 +537,48 @@ export function buildLongeronCrossingBlockout() {
     { x: [ROW.front, ROW.yards], z: [ROW.south, GREEN[0].z[1]] },
     { x: [ROW.yards, LANE_OUT.x[0]], z: [BACK_STREET.z[1], GREEN[0].z[1]] },
   ];
-  const LAID: readonly Patch[] = [PLAYGROUND, ...ORCHARD, ...ORCHARD_SOUTH, ...GREEN, FORECOURTS, YARDS, VERGE, LANE_ON, BACK_STREET, LANE_OUT];
+  // Open ground: where the village has built nothing and paved nothing,
+  // the orchard's grass (the clearing's own, course-clearing.ts) comes in
+  // to its walls and its paving's edges. Paving is kept as people would
+  // have laid it: the lanes and the square, round the hall and along its
+  // north side, the ramp's foot down to the yard wall south of the square,
+  // the workshops' south apron, 3 m before the yards' fronts, the back
+  // street, and the orchard's lane. Along a slanting back wall the grass
+  // comes in in 2 m steps, its corners under the wall.
+  const weaveNorthBack = (x: number) => 3.13 - 0.5774 * (x - 39.8);
+  const weaveSouthBack = (x: number) => 22.87 - 0.5774 * (x - 51.2);
+  const steps = (from: number, to: number, patch: (x0: number, x1: number) => Patch) =>
+    Array.from({ length: Math.ceil((to - from) / 2 - 1e-9) }, (_, k) => patch(from + 2 * k, Math.min(to, from + 2 * k + 2)));
+  const OPEN_GROUND: readonly Patch[] = [
+    // North-west: north of the yards row's front street and the back lane,
+    // west of the gable path, and round the weave's end house.
+    { x: [WEST_STRIP[0], 39.8], z: [GROUND.z[0], 9.5] },
+    { x: [WEST_STRIP[0], 13], z: [9.5, 24] },
+    { x: [30.8, 39.8], z: [9.5, 10.54] },
+    { x: [39.8, 42], z: [3.13, 8.21] },
+    // North of Market Lane's north rows: behind the weave's north row, and
+    // the walled garden behind the market cross.
+    { x: [39.8, 96], z: [GROUND.z[0], -11.4] },
+    ...steps(39.8, 59.7, (x0, x1) => ({ x: [x0, x1], z: [-11.4, weaveNorthBack(x0)] })),
+    { x: [59.7, 70], z: [-11.4, -7.8] },
+    // North of the home straight, and east of the back street.
+    { x: [96, GROUND.x[1]], z: [GROUND.z[0], -4.2] },
+    { x: [STREET.west, GROUND.x[1]], z: [-4.2, -STREET.half] },
+    { x: [STREET.east, GROUND.x[1]], z: [-STREET.half, BACK_STREET.z[1]] },
+    { x: [LANE_OUT.x[1], GROUND.x[1]], z: [BACK_STREET.z[1], GROUND.z[1]] },
+    // Behind the weave's south row and Market Lane's south row, out to the
+    // green's garden wall and the orchard.
+    ...steps(51.2, 69.59, (x0, x1) => ({ x: [x0, x1], z: [weaveSouthBack(x1), 43.2] })),
+    { x: [69.59, 72], z: [11.4, 43.2] },
+    { x: [66, 96], z: [11.4, 12] },
+    { x: [STREET.west, 97], z: [STREET.half, 4.2] },
+    { x: [96, 97], z: [4.2, 12] },
+    // South of the square's yard wall, and south of the workshops' apron.
+    { x: [WEST_STRIP[0], -24.3], z: [50, 52.3] },
+    { x: [WEST_STRIP[0], -6], z: [52.3, GROUND.z[1]] },
+    { x: [-6, 72], z: [60, GROUND.z[1]] },
+  ];
+  const LAID: readonly Patch[] = [PLAYGROUND, ...ORCHARD, ...ORCHARD_SOUTH, ...GREEN, FORECOURTS, YARDS, VERGE, LANE_ON, BACK_STREET, LANE_OUT, ...OPEN_GROUND];
   const CELL = { x: 13, z: 15 };
   for (let column = 0; column * CELL.x < GROUND.x[1] - GROUND.x[0]; column += 1) {
     for (let row = 0; row * CELL.z < GROUND.z[1] - GROUND.z[0]; row += 1) {
@@ -556,9 +597,13 @@ export function buildLongeronCrossingBlockout() {
   }
   // The strip west of the cells, in pieces on their rows.
   for (let row = 0; row * CELL.z < GROUND.z[1] - GROUND.z[0]; row += 1) {
-    box(`ground-0-${row + 1}`, "concrete", WEST_STRIP, [-0.5, 0], [GROUND.z[0] + row * CELL.z, GROUND.z[0] + (row + 1) * CELL.z], {
-      category: "surface",
-      role: "drivable-surface",
+    const pieces = cut({ x: WEST_STRIP, z: [GROUND.z[0] + row * CELL.z, GROUND.z[0] + (row + 1) * CELL.z] }, OPEN_GROUND);
+    pieces.forEach((piece, index) => {
+      const part = pieces.length > 1 ? `-${index + 1}` : "";
+      box(`ground-0-${row + 1}${part}`, "concrete", piece.x, [-0.5, 0], piece.z, {
+        category: "surface",
+        role: "drivable-surface",
+      });
     });
   }
 
@@ -746,11 +791,7 @@ export function buildLongeronCrossingBlockout() {
     model: "market-cross",
   });
   // Behind the wall, out of the karts' reach, a walled garden: two apple
-  // trees, each turned its own way, on mown grass laid over the ground.
-  box("market-garden-grass", "lawn", [KINK_X - 9, KINK_X + 2], [0, 0.004], [GROUND.z[0], -FRONT - 3.6], {
-    label: "Garden grass",
-    role: null,
-  });
+  // trees, each turned its own way, in the orchard's grass.
   park("market-garden-tree-1", "apple-tree", { x: 62.5, z: -11.2 }, 137);
   park("market-garden-tree-2", "apple-tree", { x: 66.8, z: -10.6 }, 248);
 
@@ -1903,6 +1944,49 @@ export function buildLongeronCrossingBlockout() {
   workshop("workshop-a-west", [CLIMB.x[0], CLIMB.x[1]], [CLIMB.z[1], ROOF.z[1]]);
   workshop("workshop-a-east", [CLIMB.x[1], GINNEL[0]], ROOF.z);
   workshop("workshop-b", WORKSHOP_B, ROOF.z);
+  // On the workshops' paved apron, south of their doors and clear of them,
+  // what they work with: timber against the first's blank wall, a stack of
+  // new lugs against the second part's, and empty crates by the crate
+  // shop's last doors, two side by side and one on top.
+  const TIMBER_STACK = COURSE_MODELS["timber-stack"].size;
+  placed("workshops-apron-timber-stack", "kerb", vector(13.3, TIMBER_STACK.y / 2, ROOF.z[1] + 0.05 + TIMBER_STACK.z / 2), TIMBER_STACK, ZERO, {
+    label: "Stack of timber by the workshop",
+    model: "timber-stack",
+  });
+  const APRON_LUGS = COURSE_MODELS["lug-stack"].size;
+  placed("workshops-apron-lug-stack", "kerb", vector(31.2, APRON_LUGS.y / 2, ROOF.z[1] + 0.05 + APRON_LUGS.z / 2), APRON_LUGS, ZERO, {
+    label: "Stack of new lugs by the workshop",
+    model: "lug-stack",
+  });
+  const EMPTY_CRATE = COURSE_MODELS["crate-empty"].size;
+  const apronCrates: Array<[x: number, y: number, yaw: number]> = [
+    [67.5, EMPTY_CRATE.y / 2, 0],
+    [68.07, EMPTY_CRATE.y / 2, 180],
+    [67.8, EMPTY_CRATE.y * 1.5, 7],
+  ];
+  apronCrates.forEach(([x, y, yaw], k) => {
+    placed(`workshops-apron-crate-${k + 1}`, "kerb", vector(x, y, ROOF.z[1] + 0.05 + EMPTY_CRATE.z / 2), EMPTY_CRATE, vector(0, yaw, 0), {
+      label: "Empty crate by the crate shop's doors",
+      model: "crate-empty",
+    });
+  });
+  // South of the square, a low yard wall from the west terrace's corner to
+  // the first workshop's west wall, keeping the paving at the ramp's foot
+  // from the orchard's grass, with a gap at its east end for the path down
+  // to the workshops' apron. Three apple trees stand just behind it.
+  const YARD_WALL = { height: 1, thick: 0.3 } as const;
+  const yardWall = (id: string, x: Span, z: Span) =>
+    box(id, "kerb", x, [0, YARD_WALL.height], z, { kit: "yard-wall", label: "Yard wall" });
+  yardWall("square-south-wall-return", [-24 - YARD_WALL.thick, -24], [50, 52 + YARD_WALL.thick]);
+  yardWall("square-south-wall", [-24 - YARD_WALL.thick, -6], [52, 52 + YARD_WALL.thick]);
+  yardWall("square-south-wall-end", [-4, CLIMB.x[0]], [52, 52 + YARD_WALL.thick]);
+  (
+    [
+      [-20.5, 54.4, 211],
+      [-15, 54.2, 74],
+      [-9.5, 54.4, 302],
+    ] as const
+  ).forEach(([x, z, yaw], index) => park(`square-south-tree-${index + 1}`, "apple-tree", { x, z }, yaw));
   // The ramp is builders' scaffolding, not part of the building: the
   // village is fitting out the roofs, and soil, timber and panels go up by
   // wheelbarrow. Planks on steel tube, stood against the workshop's north
@@ -2046,7 +2130,6 @@ export function buildLongeronCrossingBlockout() {
       role: "drivable-surface",
       ...(ground.surface ? { surface: ground.surface } : {}),
     });
-  const GRASS: Ground = { finish: "lawn", label: "Orchard grass", surface: "short-grass" };
   const MOWN: Ground = { finish: "lawn", label: "Mown grass", surface: "short-grass" };
   const PAVING: Ground = { finish: "obstacleBlock", label: "Paving" };
 
@@ -2430,13 +2513,10 @@ export function buildLongeronCrossingBlockout() {
   });
 
   // ------------------------------------------------------------- the orchard
-  // Grass between rows of fruit trees, north of the green, and its northern
-  // piece by Market Lane, which the lane cuts through on its way east, and
-  // its southern piece. Each tree is turned its own way, so no two look the
-  // same, and brings its own trunk to run into.
-  [...ORCHARD, ...ORCHARD_SOUTH].flatMap((patch) => cut(patch, [LANE_ON]))
-    .flatMap(split)
-    .forEach((patch, index) => lay(`orchard-grass-${index + 1}`, GRASS, patch));
+  // Rows of fruit trees in the orchard's own grass, north of the green, and
+  // its northern piece by Market Lane, which the lane cuts through on its
+  // way east, and its southern piece. Each tree is turned its own way, so no
+  // two look the same, and brings its own trunk to run into.
   const tree = (id: string, at: Point, yaw: number) => park(id, "apple-tree", at, yaw);
   for (let column = 0; column < 10; column += 1) {
     for (let row = 0; row < 6; row += 1) {
@@ -2453,6 +2533,12 @@ export function buildLongeronCrossingBlockout() {
   ).forEach(([x, z], index) => {
     tree(`orchard-tree-lane-${index + 1}`, { x, z }, (index * 131 + 29) % 360);
   });
+  // North of the home straight, a row of four trees 4 m off its edge, set
+  // between the orchard's own rows beyond; it stops short of beat 8's exit,
+  // where a kart run wide carries out over the grass (to z -5.7 near x 136).
+  for (let k = 0; k < 4; k += 1) {
+    tree(`orchard-lane-north-tree-${k + 1}`, { x: 99.9 + 8 * k, z: -6.5 }, (k * 97 + 41) % 360);
+  }
   // The southern piece: two staggered rows of trees 9 m apart, from x 76 to
   // the lane, 2.5 m or more clear of the hedge, the lane, and the ground's
   // edge; and three behind the row, as clear of its wall and the yards'

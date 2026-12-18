@@ -10,6 +10,8 @@ import {
   COURSE_LAWN_COLOR,
   COURSE_SAND_SPRAY_COLOR,
   COURSE_TURF_COLOR,
+  COURSE_VILLAGE_GRASS_DEPTH_BIAS,
+  COURSE_VILLAGE_GRASS_SLOPE_DEPTH_BIAS,
   getCourseSurfaceLayerDepthBias,
   getCourseSurfaceLayerSlopeDepthBias,
   type CourseBrickWear,
@@ -1567,6 +1569,13 @@ export function createCourseSurfaceMaterials(
     if (scanned) scannedMaterials.push([material, scanned]);
     return material;
   };
+  // Drawn beneath the base ground (a village's grass under its paving).
+  const underlay = (material: pc.StandardMaterial) => {
+    material.depthBias = COURSE_VILLAGE_GRASS_DEPTH_BIAS;
+    material.slopeDepthBias = COURSE_VILLAGE_GRASS_SLOPE_DEPTH_BIAS;
+    material.update();
+    return material;
+  };
   // Pavers start with no worn line; wearBricks lays the course's.
   const unworn = (material: pc.StandardMaterial) => {
     material.setParameter("courseBrickWear", [0, 0, 0, 0]);
@@ -1692,8 +1701,9 @@ export function createCourseSurfaceMaterials(
     ground: finish(turf(), 0.08, [0.45, 0.3, 0.035], "ground", "turf"),
     lawn: finish(lawn(), 0.05, [0.55, 0.42, 0], "lawn", "lawn"),
     // A village orchard's grass: the lawn's scan, left long, so paler and
-    // drier, in broader patches (ORCHARD.grass in habitat-land.ts).
-    orchardGrass: finish(hex("#66704f"), 0.05, [0.65, 0.45, 0], undefined, "lawn"),
+    // drier, in broader patches (ORCHARD.grass in habitat-land.ts). It is
+    // the village's own grass too, under its paving.
+    orchardGrass: underlay(finish(hex("#66704f"), 0.05, [0.65, 0.45, 0], undefined, "lawn")),
     verge: finish(turf(), 0.08, [0.45, 0.3, 0.035], "verge", "turf"),
     line: finish(hex("#e8e3d7"), 0.27, [0.12, 0.04, 0], "line", "paint"),
     hazard: finish(hex("#ffbd59"), 0.27, [0.12, 0.04, 0], "line", "paint"),

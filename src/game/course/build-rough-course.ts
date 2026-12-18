@@ -16,9 +16,11 @@ import {
 } from "./course-arc";
 import {
   COURSE_CLEARING_SURFACE,
+  COURSE_VILLAGE_GRASS_SURFACE,
   COURSE_FENCE_MESH,
   type CourseClearingGeometry,
   getCourseClearingFence,
+  getCourseClearingPieceSurface,
   getCourseClearingGround,
   getCourseFenceMeshCoverage,
 } from "./course-clearing";
@@ -782,7 +784,7 @@ export function addCourseClearing(
     timber: pc.Material;
   },
 ) {
-  const ground = getCourseClearingGround(document.enclosure);
+  const ground = getCourseClearingGround(document.enclosure, document.objects);
   const fence = getCourseClearingFence(document.enclosure);
   const lane = getCourseOrchardLane(document.enclosure);
   if (!ground || !fence) return null;
@@ -882,12 +884,12 @@ export function addCourseClearing(
     addMesh("course-clearing-fence-mesh", fence.panels, meshMaterial);
 
     const zero = { x: 0, y: 0, z: 0 };
-    // Every slab resolves to the one lawn surface; no authored layer lies
-    // on the clearing.
-    const surface = {
+    // Every slab resolves to the clearing's lawn, or inside a village's
+    // footprint to its short grass; no authored layer lies on the clearing.
+    const surfaceOf = (physics: typeof COURSE_CLEARING_SURFACE | typeof COURSE_VILLAGE_GRASS_SURFACE) => ({
       center: zero,
       collision: {
-        ...COURSE_CLEARING_SURFACE,
+        ...physics,
         halfExtents: zero,
         offset: { position: zero, rotation: zero },
         role: "drivable-surface",
@@ -897,12 +899,14 @@ export function addCourseClearing(
       name: "course-clearing",
       normal: { x: 0, y: 1, z: 0 },
       right: { x: 1, y: 0, z: 0 },
-    } as const;
+    }) as const;
+    const surfaces = { clearing: surfaceOf(COURSE_CLEARING_SURFACE), village: surfaceOf(COURSE_VILLAGE_GRASS_SURFACE) };
     const addGround = (index: number) => {
       const piece = ground.pieces[index]!;
       const name = `course-clearing-ground-${index + 1}`;
+      const physics = getCourseClearingPieceSurface(piece);
       const entity = addSlab(name, piece, {
-        ...COURSE_CLEARING_SURFACE,
+        ...physics,
         group: PHYSICS_GROUP.drivableSurface,
         mask: PHYSICS_MASK.drivableSurface,
         tag: "drivable-surface",
@@ -913,12 +917,12 @@ export function addCourseClearing(
         linearOffset: zero,
         shape: "box",
       });
-      surfaceResolver.addStandaloneSurface(name, surface);
+      surfaceResolver.addStandaloneSurface(name, physics === COURSE_VILLAGE_GRASS_SURFACE ? surfaces.village : surfaces.clearing);
     };
-    // A village's finely cut verge has many slabs; they grow after the
-    // first frame, with its orchard, and stand before the race is ready
-    // (all of them outside the footprint, where no kart starts). A park's
-    // stand at once.
+    // A village's finely cut verge, and its grass over the footprint, have
+    // many slabs; they grow after the first frame, with its orchard, and
+    // all stand before the race is ready (no kart starts on grass). A
+    // park's stand at once.
     const village = document.enclosure.clearing?.setting === "village";
     let grown = village ? 0 : ground.pieces.length;
     for (let index = 0; index < grown; index++) addGround(index);

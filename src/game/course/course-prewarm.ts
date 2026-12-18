@@ -56,7 +56,7 @@ export function prewarmCourseScene(document: CourseDocument) {
     // slice a step.
     () => growCourseParkGeometry(document, PARK_SLICE_MS) !== null,
     () => growCourseHedgeGeometry(document, PARK_SLICE_MS) !== null,
-    () => getCourseClearingGround(document.enclosure),
+    () => getCourseClearingGround(document.enclosure, document.objects),
     ...(document.objects.some((object) => object.sign !== undefined)
       ? [getCourseSignGlyphs]
       : []),

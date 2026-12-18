@@ -24,6 +24,7 @@ import {
   buildTurret,
   buildWorkshop,
   buildYardWall,
+  getWorkshopBackBays,
   KIT_AWNINGS,
   planHall,
   planLeanTo,
@@ -146,6 +147,77 @@ function getWorkshopRunOns(objects: CourseDocument["objects"]) {
     }
   }
   return runOns;
+}
+
+/**
+ * Under each workshop's back lamps (getWorkshopBackBays): the highest top
+ * of any drivable box a vertical line meets across the lamp's reach (0.14 m
+ * either side of the bay's centre, out to 0.45 m from the wall), above the
+ * workshop's foot, however high (a deck climbing past a lamp blocks it as
+ * surely as one below it); null where there is none. A
+ * scaffold deck along a back wall keeps its lamps up out of a chase
+ * camera's way (planWorkshop).
+ */
+export function getWorkshopBackDecks(objects: CourseDocument["objects"]) {
+  type Deck = { centre: { x: number; y: number; z: number }; axes: Array<{ x: number; y: number; z: number }>; half: [number, number, number] };
+  const found = new Map<string, Array<number | null>>();
+  if (!objects.some((object) => object.kit === "workshop")) return found;
+  const decks: Deck[] = [];
+  for (const object of objects) {
+    const collision = object.collision;
+    if (collision?.role !== "drivable-surface" || collision.shape !== "box") continue;
+    if (Object.values(collision.offset.rotation).some((angle) => angle !== 0)) continue;
+    const { rotation, position } = object.transform;
+    const axes = [{ x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 1 }].map((axis) => rotateByEulerAngles(rotation, axis));
+    const offset = rotateByEulerAngles(rotation, collision.offset.position);
+    const { x, y, z } = collision.halfExtents;
+    decks.push({ centre: { x: position.x + offset.x, y: position.y + offset.y, z: position.z + offset.z }, axes, half: [x, y, z] });
+  }
+  // Where a vertical line through (x, z) first meets a deck, from above.
+  const topAt = (deck: Deck, x: number, z: number) => {
+    const from = { x: x - deck.centre.x, y: 1e3 - deck.centre.y, z: z - deck.centre.z };
+    let near = -Infinity;
+    let far = Infinity;
+    for (let i = 0; i < 3; i++) {
+      const axis = deck.axes[i]!;
+      const o = from.x * axis.x + from.y * axis.y + from.z * axis.z;
+      const d = -axis.y;
+      const h = deck.half[i]!;
+      if (Math.abs(d) < 1e-12) {
+        if (Math.abs(o) > h) return null;
+        continue;
+      }
+      const t0 = (-h - o) / d;
+      const t1 = (h - o) / d;
+      near = Math.max(near, Math.min(t0, t1));
+      far = Math.min(far, Math.max(t0, t1));
+    }
+    return near <= far && far >= 0 ? 1e3 - near : null;
+  };
+  for (const object of objects) {
+    if (object.kit !== "workshop" || object.visual.shape !== "box") continue;
+    const size = object.visual.scale;
+    const foot = object.transform.position.y - size.y / 2;
+    const at = (u: number, out: number) => {
+      const p = rotateByEulerAngles(object.transform.rotation, { x: size.x / 2 - u, y: 0, z: -size.z / 2 - out });
+      return { x: p.x + object.transform.position.x, z: p.z + object.transform.position.z };
+    };
+    const tops = getWorkshopBackBays(size).map((u) => {
+      let top: number | null = null;
+      for (const du of [-0.14, 0, 0.14]) {
+        for (const out of [0.02, 0.22, 0.45]) {
+          const { x, z } = at(u + du, out);
+          for (const deck of decks) {
+            const y = topAt(deck, x, z);
+            if (y !== null && (top === null || y > top)) top = y;
+          }
+        }
+      }
+      return top === null ? null : Math.round((top - foot) * 1e4) / 1e4;
+    });
+    if (tops.some((top) => top !== null)) found.set(object.id, tops);
+  }
+  return found;
 }
 
 type CourseObject = CourseDocument["objects"][number];
@@ -291,7 +363,8 @@ export function growCourseKitGeometry(document: CourseDocument, budgetMs: number
   if (cached?.document !== document) {
     const objects = document.objects.filter(isDrawnByCourseKit);
     const { mirrorAngle } = document.enclosure;
-    const key = JSON.stringify([mirrorAngle, objects]);
+    const backDecks = getWorkshopBackDecks(document.objects);
+    const key = JSON.stringify([mirrorAngle, objects, [...backDecks]]);
     if (cached?.key === key) {
       cached.document = document;
     } else {
@@ -340,7 +413,7 @@ export function growCourseKitGeometry(document: CourseDocument, budgetMs: number
             break;
           }
           case "workshop":
-            piece(() => buildWorkshop(planWorkshop(size, object.id), runOns.get(object.id)));
+            piece(() => buildWorkshop(planWorkshop(size, object.id, backDecks.get(object.id)), runOns.get(object.id)));
             break;
           case "hall":
             piece(() => buildHall(planHall(size, object.id)));

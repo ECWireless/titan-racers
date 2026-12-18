@@ -4,11 +4,12 @@ import { getHabitatLight } from "../enclosure/habitat-light";
 import { PHYSICS_GROUP, PHYSICS_MASK } from "../physics/collision-groups";
 import { decodeImage } from "../render/decode-image";
 import { projectCourseLighting } from "./build-course-lighting";
-import { getClearingFloor, getCourseClearingLane } from "./course-clearing";
+import { getClearingFloor, getClearingGround, getCourseClearingLane } from "./course-clearing";
 import type { CourseDocument } from "./course-document";
 import { courseLampLux } from "./course-lamps";
 import {
   COURSE_ORCHARD_SHADE_SIZE,
+  COURSE_ORCHARD_TRUNK,
   getCourseOrchardCards,
   getCourseOrchardShade,
   getCourseOrchardTrees,
@@ -18,11 +19,8 @@ import { createLeafTexture } from "./course-trees";
 import appleColour from "./tree-textures/apple-tree-colour.jpg";
 import appleShape from "./tree-textures/apple-tree-shape.png";
 
-/**
- * The trunk every orchard tree inside the fence collides as: a cylinder from
- * the grass up past its fork, as thick as a grown trunk at its foot.
- */
-export const COURSE_ORCHARD_TRUNK = { height: 1.2, radius: 0.14 } as const;
+/** The orchard's trunk solids (course-orchard.ts, whose spacing allows for them). */
+export { COURSE_ORCHARD_TRUNK };
 
 /** The few Ammo calls the trunks make. */
 type AmmoVector3 = object;
@@ -183,7 +181,7 @@ export function addCourseOrchard(
   };
   const steps = [
     () => {
-      trees = getCourseOrchardTrees(document.enclosure);
+      trees = getCourseOrchardTrees(document.enclosure, document.objects);
       app.root.addChild(root);
     },
     () => {
@@ -253,7 +251,9 @@ export function addCourseOrchard(
       // one cylinder, upright on the floor. Named as the course's trees are,
       // so a hit sounds as wood, and untagged, so the camera looks past.
       if (!images || !ammo || !app.systems.rigidbody) return;
-      const { floor, up } = getClearingFloor(document.enclosure);
+      // Upright on the floor's up, standing on the ground (the cards' own).
+      const { up } = getClearingFloor(document.enclosure);
+      const { ground: floor } = getClearingGround(document.enclosure);
       const { height, radius } = COURSE_ORCHARD_TRUNK;
       const entity = new pc.Entity("course-tree-collider-orchard");
       entity.addComponent("collision", { type: "compound" });

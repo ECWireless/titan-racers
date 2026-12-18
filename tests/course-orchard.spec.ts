@@ -8,6 +8,7 @@ import {
   COURSE_CLEARING_GATE,
   getClearingFloor,
   getClearingFootprint,
+  getClearingGround,
   getCourseClearingFence,
   getCourseClearingLane,
 } from "../src/game/course/course-clearing";
@@ -19,6 +20,7 @@ import {
 } from "../src/game/course/course-document";
 import {
   COURSE_ORCHARD,
+  COURSE_ORCHARD_TRUNK,
   getCourseOrchardCards,
   getCourseOrchardLane,
   getCourseOrchardTrees,
@@ -29,11 +31,12 @@ import { CLEARING_RADIUS, ORCHARD, ORCHARD_LANE_ASPHALT } from "../src/game/encl
 import { COURSE_ASPHALT_COLOR } from "../src/game/course/course-visual-policy";
 import { getHabitatLight } from "../src/game/enclosure/habitat-light";
 import { getEnclosureFrame } from "../src/game/enclosure/island-three";
+import appleTree from "../src/game/course/tree-textures/apple-tree.json";
 
 const village = LONGERON_CROSSING_DOCUMENT;
 const enclosure = village.enclosure;
 const lane = getCourseClearingLane(enclosure)!;
-const trees = getCourseOrchardTrees(enclosure);
+const trees = getCourseOrchardTrees(enclosure, village.objects);
 const sha = (data: ArrayBufferView | string) =>
   createHash("sha256")
     .update(typeof data === "string" ? data : Buffer.from(data.buffer, data.byteOffset, data.byteLength))
@@ -78,10 +81,49 @@ test("plants a village's orchard in straight rows along its lane, on its spacing
   expect(looks.size).toBe(4);
 });
 
-test("keeps the orchard clear of the village, its lane, its headland, and the fence", () => {
+/**
+ * How near a village's orchard trees, near and inside its footprint, stand
+ * to what it has built (bark to plan box) and to its own trees (centres),
+ * measured where the trees are drawn: the clearing frame's floor at each
+ * tree's (a, s), whatever the course's heading.
+ */
+function orchardClearance(document: typeof village) {
+  const footprint = getClearingFootprint(document.enclosure)!;
+  const { footprintMargin } = COURSE_ORCHARD;
+  const { floor } = getClearingFloor(document.enclosure);
+  const outdoors = document.objects.filter((object) => !object.indoors);
+  const built = outdoors.filter((object) => !object.park);
+  const own = outdoors.filter((object) => object.park);
+  // The plan distance from a point to an object's box, turned with it.
+  const toBox = (object: (typeof built)[number], x: number, z: number) => {
+    const { position, rotation } = object.transform;
+    const [hx, hz] = "scale" in object.visual
+      ? [object.visual.scale.x / 2, object.visual.scale.z / 2]
+      : [object.visual.arc.innerRadius + object.visual.arc.width, object.visual.arc.innerRadius + object.visual.arc.width];
+    const turn = (rotation.y * Math.PI) / 180;
+    const dx = x - position.x;
+    const dz = z - position.z;
+    const lx = dx * Math.cos(turn) - dz * Math.sin(turn);
+    const lz = dx * Math.sin(turn) + dz * Math.cos(turn);
+    return Math.hypot(Math.max(Math.abs(lx) - hx, 0), Math.max(Math.abs(lz) - hz, 0));
+  };
+  let nearBark = Infinity;
+  let nearOwn = Infinity;
+  let near = 0;
+  for (const tree of getCourseOrchardTrees(document.enclosure, document.objects)) {
+    const outside = Math.max(footprint.a[0] - tree.a, tree.a - footprint.a[1], footprint.s[0] - tree.s, tree.s - footprint.s[1]);
+    if (outside >= footprintMargin) continue;
+    near++;
+    const { x, z } = floor(tree.a, tree.s);
+    for (const object of built) nearBark = Math.min(nearBark, toBox(object, x, z) - COURSE_ORCHARD_TRUNK.radius);
+    for (const object of own) nearOwn = Math.min(nearOwn, Math.hypot(x - object.transform.position.x, z - object.transform.position.z));
+  }
+  return { near, nearBark, nearOwn };
+}
+
+test("keeps the orchard clear of what the village has built and laid, its own trees, its lane, its headland, and the fence", () => {
   const footprint = getClearingFootprint(enclosure)!;
-  const { beyondFence, footprintMargin, headland } = COURSE_ORCHARD;
-  let nearest = Infinity;
+  const { beyondFence, footprintMargin, headland, keepClear, parkClear } = COURSE_ORCHARD;
   let inHeadland = 0;
   let farthest = 0;
   let nearestRow = Infinity;
@@ -92,19 +134,36 @@ test("keeps the orchard clear of the village, its lane, its headland, and the fe
       footprint.s[0] - tree.s,
       tree.s - footprint.s[1],
     );
-    nearest = Math.min(nearest, outside);
+    expect(Number.isFinite(outside)).toBe(true);
     const r = Math.hypot(tree.a, tree.s);
     if (r > COURSE_CLEARING_FENCE.radius - headland && r < beyondFence) inHeadland++;
     farthest = Math.max(farthest, r);
     nearestRow = Math.min(nearestRow, Math.abs(tree.row));
   }
-  expect(nearest).toBeGreaterThanOrEqual(footprintMargin);
+  // Nearer the footprint than the rows' margin, and inside it, a tree's
+  // bark keeps clear of everything built or laid, and its centre of the
+  // course's trees.
+  const { near, nearBark, nearOwn } = orchardClearance(village);
+  expect(near).toBe(267);
+  expect(nearBark).toBeGreaterThanOrEqual(keepClear);
+  expect(nearOwn).toBeGreaterThanOrEqual(parkClear);
   expect(inHeadland).toBe(0);
   expect(farthest).toBeLessThanOrEqual(ORCHARD.outer);
   // No row on the lane: trunks stand at least 2.5 m off its edge.
   expect(nearestRow).toBeGreaterThanOrEqual(lane.width / 2 + 2.5);
   // Those inside the fence have trunks that stop a kart.
-  expect(getCourseOrchardTrunks(trees)).toHaveLength(2495);
+  expect(getCourseOrchardTrunks(trees)).toHaveLength(2762);
+  // The rows past the margin are exactly as they were before the orchard
+  // came in over the footprint.
+  const far = trees.filter(
+    (tree) =>
+      Math.max(footprint.a[0] - tree.a, tree.a - footprint.a[1], footprint.s[0] - tree.s, tree.s - footprint.s[1]) >=
+      footprintMargin,
+  );
+  expect(far).toHaveLength(3912);
+  expect(sha(new Float64Array(far.flatMap((tree) => [tree.a, tree.s, tree.row, tree.along, tree.scale, tree.yaw, tree.kind, tree.mirror ? 1 : 0])))).toBe(
+    "71117c5ab408ee4c",
+  );
   // The course's own trees, and everything else of it, stand in the
   // footprint, so the margin clears them all.
   const { frame } = getClearingFloor(enclosure);
@@ -116,10 +175,49 @@ test("keeps the orchard clear of the village, its lane, its headland, and the fe
   expect(outside.map(({ id }) => id)).toEqual([]);
 });
 
-test("draws every tree as three crossed cards, a little over 23k triangles", () => {
+for (const heading of [0, 90, 180, -90]) {
+  test(`keeps the orchard clear of what the village has built, turned to heading ${heading}`, () => {
+    const turned = { ...village, enclosure: { ...enclosure, placement: { ...enclosure.placement, heading } } };
+    const { near, nearBark, nearOwn } = orchardClearance(turned);
+    expect(near).toBeGreaterThan(100);
+    expect(nearBark).toBeGreaterThanOrEqual(COURSE_ORCHARD.keepClear);
+    expect(nearOwn).toBeGreaterThanOrEqual(COURSE_ORCHARD.parkClear);
+  });
+}
+
+test("keeps the orchard's lookup to the footprint, however large a box", () => {
+  const vast = { ...village.objects.find(({ id }) => id === "playground-sandpit")!, id: "vast" };
+  const huge = { ...vast, visual: { ...vast.visual, scale: { x: 10_000, y: 0.1, z: 10_000 } } as typeof vast.visual };
+  const started = performance.now();
+  const covered = getCourseOrchardTrees(enclosure, [...village.objects, huge]);
+  expect(performance.now() - started).toBeLessThan(2_000);
+  // Nothing stands near the footprint under it; the rows past the margin do.
+  expect(covered.length).toBe(trees.length - orchardClearance(village).near);
+});
+
+test("draws every tree as three crossed cards, a little over 25k triangles, each standing on the ground", () => {
   const cards = getCourseOrchardCards(enclosure, trees);
   expect(cards.indices.length / 3).toBe(trees.length * 6);
-  expect(cards.indices.length / 3).toBeLessThan(25_000);
+  expect(cards.indices.length / 3).toBeLessThan(26_000);
+  // A card's foot stands on the ground beneath its tree: over the verge and
+  // the footprint, the grass graded to the course's level.
+  const { ground: groundAt } = getClearingGround(enclosure);
+  const { up } = getClearingFloor(enclosure);
+  const { foot, span } = appleTree;
+  let off = 0;
+  trees.forEach((tree, index) => {
+    const base = groundAt(tree.a, tree.s);
+    const u = up(tree.a, tree.s);
+    const lift = -foot * span * tree.scale;
+    // The card's first corner sits `lift` along the up from its base, half
+    // its width along the card; its midpoint with the second corner is on
+    // the trunk's line.
+    const v = index * 3 * 4 * 3;
+    const mid = [0, 1, 2].map((k) => (cards.positions[v + k]! + cards.positions[v + 3 + k]!) / 2);
+    const expected = [base.x + u.x * lift, base.y + u.y * lift, base.z + u.z * lift];
+    off = Math.max(off, ...mid.map((value, k) => Math.abs(value - expected[k]!)));
+  });
+  expect(off).toBeLessThan(1e-3);
   // Each triangle winds counter-clockwise seen from its vertex normal, the
   // engine's front face, so the cards' shader lights the side facing the
   // viewer; and colours stay within the 0-1 the engine clamps them to.
@@ -258,7 +356,7 @@ const PARKS = [
 test("leaves a park's light and trees exactly as they were", () => {
   for (const park of PARKS) {
     const parkEnclosure = park.document.enclosure;
-    expect(getCourseOrchardTrees(parkEnclosure)).toEqual([]);
+    expect(getCourseOrchardTrees(parkEnclosure, park.document.objects)).toEqual([]);
     expect(getCourseOrchardLane(parkEnclosure)).toBeNull();
     const light = getHabitatLight(parkEnclosure);
     expect(sha(light.atlasPixels())).toBe(park.atlas);

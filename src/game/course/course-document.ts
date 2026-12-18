@@ -319,8 +319,10 @@ export function estimateCourseBuildingKitTriangles(
       return houses + 68 * pipes + 64 * (plan.houses.length - 1) + 124 + 8 * houseRowRoof(size.z).rows + 24 * gableWindows;
     }
     case "workshop":
-      // Its bays, and a window in each end wall.
-      return 280 + 140 * Math.ceil(size.x / 2.4);
+      // Its bays, a window in each end wall, and its front's lamp and its
+      // back's two (at most). Its worst case comes within a few triangles of
+      // 380 at three bays, so it allows 40 more to stay a bound.
+      return 420 + 140 * Math.ceil(size.x / 2.4);
     case "hall":
       // Its beams, and three knee braces at each post of its long sides.
       return 60 + 80 * Math.ceil(size.x / 2.4) + 8 * Math.ceil(size.z / 2.4);
