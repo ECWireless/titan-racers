@@ -48,6 +48,7 @@ import { fetchRaceGhost, fetchRacerGhost } from "@/game/ghost/board-ghost";
 import {
   type BoardGhost,
   type DeviceGhost,
+  type GhostChoice,
   type GhostSetting,
   type RacerGhostSource,
   readGhostSetting,
@@ -142,6 +143,9 @@ function raceCourseId(chosen: RaceCourseId) {
   return sandboxCourseForced() ? SANDBOX_COURSE_ID : chosen;
 }
 
+/** A course a race runs on: one offered, or the sandbox. */
+type RacedCourseId = ReturnType<typeof raceCourseId>;
+
 // Without the list (as in a database outage), the first course alone, so a
 // race can still start from its bundled seed.
 const FALLBACK_COURSES: OfferedCourse[] = [
@@ -168,6 +172,61 @@ async function loadPublishedCourse(courseId: string): Promise<RaceCourse> {
     await response.json(),
   );
   return { document, revision };
+}
+
+// A course loaded when it was chosen is raced from that load for this long
+// after it arrived; a tap after that asks again. A player picks a kart within
+// seconds of a course, so this costs them nothing, while a page left open
+// does not race a revision published over since: the board checks every run
+// against the revision it names, so a stale course's runs would not count.
+const EARLY_COURSE_FRESH_MS = 3 * 60_000;
+
+/**
+ * What a race's board ghost is asked for with: the Ghost setting as it is
+ * fetched ("off" races the course best hidden), a ghost link's racer and the
+ * request for their best, and the ramp test, which races no ghost.
+ */
+type GhostInputs = {
+  choice: GhostChoice;
+  linkedRacer: RacerLink | null;
+  linkedRequest: ReturnType<typeof fetchRacerGhost> | null;
+  rampHeight: number | null;
+};
+
+function sameGhostInputs(a: GhostInputs, b: GhostInputs) {
+  return (
+    a.choice === b.choice &&
+    a.linkedRacer === b.linkedRacer &&
+    a.linkedRequest === b.linkedRequest &&
+    a.rampHeight === b.rampHeight
+  );
+}
+
+/**
+ * The published course asked for when a course is chosen on home, and its
+ * board ghost once its revision is known, for the tap that races it.
+ */
+type EarlyCourse = {
+  courseId: RacedCourseId;
+  /** Rejects when the load fails; the tap then asks again. */
+  course: Promise<RaceCourse>;
+  failed: boolean;
+  ghost: { inputs: GhostInputs; promise: Promise<BoardGhost | null> } | null;
+  /** When the course arrived, once it has. */
+  loadedAt: number | null;
+};
+
+function earlyCourseUsable(
+  early: EarlyCourse | null,
+  courseId: RacedCourseId,
+): early is EarlyCourse {
+  return (
+    early !== null &&
+    early.courseId === courseId &&
+    !early.failed &&
+    (early.loadedAt === null ||
+      performance.now() - early.loadedAt < EARLY_COURSE_FRESH_MS)
+  );
 }
 
 /**
@@ -289,7 +348,16 @@ export function PlayHome() {
   );
   const [loadTimings, setLoadTimings] = useState<CourseLoadTimings>();
   const courseLoadingStartRef = useRef<number | null>(null);
-  const stopPrewarmRef = useRef<(() => void) | null>(null);
+  // The chosen course's warm-up: what it is for, a stop, and a switch to the
+  // document that will be raced.
+  const prewarmRef = useRef<{
+    courseId: RacedCourseId;
+    raceDocument: (document: CourseDocument) => void;
+    stop: () => void;
+  } | null>(null);
+  const earlyCourseRef = useRef<EarlyCourse | null>(null);
+  // A ghost link's racer, while the course step is skipped for them.
+  const linkedRacerRef = useRef<RacerLink | null>(null);
   const coverPaintedRef = useRef<(() => void) | null>(null);
   const revealTimerRef = useRef<number | null>(null);
   const raceExitRef = useRef<(() => void) | null>(null);
@@ -610,14 +678,82 @@ export function PlayHome() {
 
   // Build the course's lighting and planting ahead too, the first course's
   // (or a ghost link's) until another is chosen; a race stops whatever is
-  // left, so it never competes with the race's own setup.
+  // left, so it never competes with the race's own setup. It starts on the
+  // bundled seed at once, and moves to the published course when that
+  // arrives with different content. Every cache it fills is keyed by
+  // content, so what the two share stays built, and only what differs is
+  // built again.
   useEffect(() => {
-    const stopPrewarm = prewarmCourseScene(
-      BUNDLED_COURSE_DOCUMENTS[raceCourseId(chosenCourseId)],
-    );
-    stopPrewarmRef.current = stopPrewarm;
-    return stopPrewarm;
+    const courseId = raceCourseId(chosenCourseId);
+    const bundled = BUNDLED_COURSE_DOCUMENTS[courseId];
+    let stopCurrent = prewarmCourseScene(bundled);
+    let stopped = false;
+    const stop = () => {
+      stopped = true;
+      stopCurrent();
+    };
+    // Written out once, however often a published course arrives.
+    let bundledText: string | undefined;
+    prewarmRef.current = {
+      courseId,
+      raceDocument: (document) => {
+        if (stopped) return;
+        bundledText ??= JSON.stringify(bundled);
+        if (JSON.stringify(document) === bundledText) return;
+        stopCurrent();
+        stopCurrent = prewarmCourseScene(document);
+      },
+      stop,
+    };
+    return stop;
   }, [chosenCourseId]);
+
+  useEffect(() => {
+    linkedRacerRef.current = courseSkipped ? racerGhost : null;
+  });
+
+  // The chosen course's published revision, and then the ghost its race
+  // would ask for, loaded as soon as the course is chosen rather than at
+  // the tap. A course is chosen once the karts are on offer: the first
+  // course stands chosen from the moment home opens, and asking for it
+  // then would take the connection from a player who races another. It
+  // waits for home's own loads too (the offered courses, which may change
+  // the course chosen, and the karts), so it never holds the screen up.
+  const courseChosen = step === "kart" && !coursesPending && !rosterPending;
+  useEffect(() => {
+    if (!courseChosen) return;
+    const courseId = raceCourseId(chosenCourseId);
+    // Kept while it serves (the kart step left and come back to).
+    if (earlyCourseUsable(earlyCourseRef.current, courseId)) return;
+    const early: EarlyCourse = {
+      courseId,
+      course: loadPublishedCourse(courseId),
+      failed: false,
+      ghost: null,
+      loadedAt: null,
+    };
+    earlyCourseRef.current = early;
+    early.course.then(
+      (course) => {
+        early.loadedAt = performance.now();
+        // Another course was chosen, or a tap took this one.
+        if (earlyCourseRef.current !== early) return;
+        if (prewarmRef.current?.courseId === courseId) {
+          prewarmRef.current.raceDocument(course.document);
+        }
+        const inputs = ghostInputs(linkedRacerRef.current);
+        early.ghost = {
+          inputs,
+          promise: requestBoardGhost(courseId, early.course, inputs),
+        };
+        // A tap that does not use it sees no failure from it.
+        early.ghost.promise.catch(() => undefined);
+      },
+      () => {
+        early.failed = true;
+      },
+    );
+  }, [chosenCourseId, courseChosen]);
 
   // The racer's best on the link's course, asked for while the offered
   // courses load; a course not listed is never asked about.
@@ -703,6 +839,8 @@ export function PlayHome() {
       return;
     }
     setToast(null);
+    // A course loaded ahead may hold the account's own ghost.
+    earlyCourseRef.current = null;
     setSignedIn(false);
     setAdmin(false);
     setOnlyThisBrowser(false);
@@ -748,6 +886,64 @@ export function PlayHome() {
     [],
   );
 
+  /** The board ghost's inputs as they stand, for a race with this racer. */
+  function ghostInputs(linkedRacer: RacerLink | null): GhostInputs {
+    const setting = readGhostSetting();
+    return {
+      // Off races the course best hidden, for the pause menu to show.
+      choice: setting === "off" ? "course_best" : setting,
+      linkedRacer,
+      linkedRequest: linkedRacer ? racerGhostRequestRef.current : null,
+      rampHeight: axisRampStartHeight(),
+    };
+  }
+
+  /**
+   * The board ghost a race on this course races, once its revision is
+   * known: a ghost link's racer's best on that board, or the Ghost setting's.
+   * The ramp test changes the course, so it races no board's ghost.
+   */
+  function requestBoardGhost(
+    courseId: RacedCourseId,
+    coursePromise: Promise<RaceCourse>,
+    inputs: GhostInputs,
+  ): Promise<BoardGhost | null> {
+    if (inputs.rampHeight !== null) return Promise.resolve(null);
+    const { linkedRacer } = inputs;
+    return coursePromise.then(async (course): Promise<BoardGhost | null> => {
+      // A linked racer's best counts only on the board being raced.
+      const onBoard = (
+        linked: Awaited<ReturnType<typeof fetchRacerGhost>> | null,
+      ): linked is DeviceGhost =>
+        typeof linked === "object" &&
+        linked?.courseId === courseId &&
+        linked.courseRevision === course.revision;
+      let linked = linkedRacer ? await inputs.linkedRequest : null;
+      if (linkedRacer && typeof linked === "object" && !onBoard(linked)) {
+        // The course was published again since home opened: their best on
+        // the new board, if they have one, kept for later races too, and
+        // home says if they have none.
+        const refreshed = fetchRacerGhost(courseId, linkedRacer.username);
+        racerGhostRequestRef.current = refreshed;
+        // Asked with the new request, so a tap that finds it there uses
+        // this ghost.
+        inputs.linkedRequest = refreshed;
+        linked = await refreshed;
+        setRacerGhostFound(
+          onBoard(linked)
+            ? linked
+            : typeof linked === "string"
+              ? linked
+              : "none",
+        );
+      }
+      if (linkedRacer && onBoard(linked)) {
+        return { ghost: linked, kind: linkedRacer.source };
+      }
+      return fetchRaceGhost(courseId, course.revision, inputs.choice);
+    });
+  }
+
   // Choosing a kart starts the race on the course chosen.
   async function startSoloTimeTrial(selectedKart: PlayableOfficialKart) {
     // Nothing is chosen twice while a race prepares, and no race starts
@@ -767,9 +963,17 @@ export function PlayHome() {
     setSelectedKartId(selectedKart.document.kartId);
     setUtilityMenuOpen(false);
     setSoloPending(true);
-    stopPrewarmRef.current?.();
+    prewarmRef.current?.stop();
     const courseId = raceCourseId(chosenCourseId);
-    const nextCoursePromise = loadPublishedCourse(courseId).catch(
+    // What was loaded when the course was chosen, if it still serves; a
+    // tap takes it, so a later race asks again. A load that failed then is
+    // asked again now.
+    const early = earlyCourseRef.current;
+    earlyCourseRef.current = null;
+    const earlyUsable = earlyCourseUsable(early, courseId);
+    const nextCoursePromise = (
+      earlyUsable ? early.course : loadPublishedCourse(courseId)
+    ).catch(
       (): RaceCourse => ({
         document: BUNDLED_COURSE_DOCUMENTS[courseId],
         revision: null,
@@ -798,49 +1002,14 @@ export function PlayHome() {
         leaving: false,
       });
     }
-    // The ramp test changes the course, so it races no board's ghost. The
-    // ghost loads once the revision is known, alongside the rest.
+    // The ghost asked for at the choice serves while what it was asked
+    // with stands; otherwise it loads once the revision is known.
     const rampHeight = axisRampStartHeight();
-    const linkedRacer = courseSkipped ? racerGhost : null;
-    const linkedRequest = racerGhostRequestRef.current;
+    const inputs = ghostInputs(courseSkipped ? racerGhost : null);
     const nextBoardGhostPromise =
-      rampHeight === null
-        ? nextCoursePromise.then(async (course): Promise<BoardGhost | null> => {
-            // A linked racer's best counts only on the board being raced.
-            const onBoard = (
-              linked: Awaited<ReturnType<typeof fetchRacerGhost>> | null,
-            ): linked is DeviceGhost =>
-              typeof linked === "object" &&
-              linked?.courseId === courseId &&
-              linked.courseRevision === course.revision;
-            let linked = linkedRacer ? await linkedRequest : null;
-            if (linkedRacer && typeof linked === "object" && !onBoard(linked)) {
-              // The course was published again since home opened: their
-              // best on the new board, if they have one, kept for later
-              // races too, and home says if they have none.
-              const refreshed = fetchRacerGhost(courseId, linkedRacer.username);
-              racerGhostRequestRef.current = refreshed;
-              linked = await refreshed;
-              setRacerGhostFound(
-                onBoard(linked)
-                  ? linked
-                  : typeof linked === "string"
-                    ? linked
-                    : "none",
-              );
-            }
-            if (linkedRacer && onBoard(linked)) {
-              return { ghost: linked, kind: linkedRacer.source };
-            }
-            // Off races the course best hidden, for the pause menu to show.
-            const setting = readGhostSetting();
-            return fetchRaceGhost(
-              courseId,
-              course.revision,
-              setting === "off" ? "course_best" : setting,
-            );
-          })
-        : Promise.resolve(null);
+      earlyUsable && early.ghost && sameGhostInputs(early.ghost.inputs, inputs)
+        ? early.ghost.promise
+        : requestBoardGhost(courseId, nextCoursePromise, inputs);
     const [, nextCourse, , nextBoardGhost] = await Promise.all([
       thumbnailPause.ready,
       nextCoursePromise,

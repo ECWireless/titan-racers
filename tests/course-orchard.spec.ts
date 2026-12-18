@@ -21,8 +21,10 @@ import {
 import {
   COURSE_ORCHARD,
   COURSE_ORCHARD_TRUNK,
+  getCourseOrchard,
   getCourseOrchardCards,
   getCourseOrchardLane,
+  getCourseOrchardShade,
   getCourseOrchardTrees,
   getCourseOrchardTrunks,
 } from "../src/game/course/course-orchard";
@@ -411,4 +413,22 @@ test("a shell shader carries only its courses' clearings", async () => {
       );
     }
   }
+});
+
+test("keeps an orchard worked out once for an equal course, and afresh for a changed one", () => {
+  const warm = getCourseOrchard(enclosure, village.objects);
+  const ahead = { cards: warm.cards(), shade: warm.shade(), trees: warm.trees() };
+  expect(ahead.trees).toEqual(trees);
+  expect(ahead.shade).toEqual(getCourseOrchardShade(enclosure, trees));
+  expect(ahead.cards).toEqual(getCourseOrchardCards(enclosure, trees));
+  // The race's copy of the course, equal in content, finds the same.
+  const copy = structuredClone(village);
+  const race = getCourseOrchard(copy.enclosure, copy.objects);
+  expect(race.trees()).toBe(ahead.trees);
+  expect(race.shade()).toBe(ahead.shade);
+  expect(race.cards()).toBe(ahead.cards);
+  // A course changed anywhere is worked out again.
+  const moved = structuredClone(village);
+  moved.objects[0]!.transform.position.x += 1;
+  expect(getCourseOrchard(moved.enclosure, moved.objects).trees()).not.toBe(ahead.trees);
 });

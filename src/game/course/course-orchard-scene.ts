@@ -10,9 +10,7 @@ import { courseLampLux } from "./course-lamps";
 import {
   COURSE_ORCHARD_SHADE_SIZE,
   COURSE_ORCHARD_TRUNK,
-  getCourseOrchardCards,
-  getCourseOrchardShade,
-  getCourseOrchardTrees,
+  getCourseOrchard,
   getCourseOrchardTrunks,
 } from "./course-orchard";
 import { createLeafTexture } from "./course-trees";
@@ -146,7 +144,10 @@ export function addCourseOrchard(
   const materials: pc.Material[] = [];
   const ammo = (globalThis as typeof globalThis & { Ammo?: AmmoApi }).Ammo;
   let trunk: object | null = null;
-  let trees: ReturnType<typeof getCourseOrchardTrees> | null = null;
+  // Its trees, shade, and cards, ready if home worked them out ahead;
+  // found in its first step, so a race behind a loading screen looks after
+  // its first frame.
+  let orchard: ReturnType<typeof getCourseOrchard>;
   // The grass takes its shade image from the start, blank until it grows,
   // so its material compiles once.
   const size = COURSE_ORCHARD_SHADE_SIZE;
@@ -181,12 +182,13 @@ export function addCourseOrchard(
   };
   const steps = [
     () => {
-      trees = getCourseOrchardTrees(document.enclosure, document.objects);
+      orchard = getCourseOrchard(document.enclosure, document.objects);
+      orchard.trees();
       app.root.addChild(root);
     },
     () => {
       if (!shade) return;
-      (shade.lock() as Uint8Array).set(getCourseOrchardShade(document.enclosure, trees!));
+      (shade.lock() as Uint8Array).set(orchard.shade());
       shade.unlock();
     },
     () => {
@@ -228,7 +230,7 @@ export function addCourseOrchard(
       material.update();
       materials.push(material);
 
-      const cards = getCourseOrchardCards(document.enclosure, trees!);
+      const cards = orchard.cards();
       const mesh = new pc.Mesh(device);
       mesh.setPositions(cards.positions);
       mesh.setNormals(cards.normals);
@@ -274,7 +276,7 @@ export function addCourseOrchard(
       const transform = new ammo.btTransform();
       const origin = new ammo.btVector3(0, 0, 0);
       const rotation = new ammo.btQuaternion(0, 0, 0, 1);
-      for (const tree of getCourseOrchardTrunks(trees!)) {
+      for (const tree of getCourseOrchardTrunks(orchard.trees())) {
         const base = floor(tree.a, tree.s);
         const u = up(tree.a, tree.s);
         transform.setIdentity();

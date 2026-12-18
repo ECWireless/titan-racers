@@ -201,6 +201,46 @@ export function getCourseOrchardTrees(
   return trees;
 }
 
+let cachedOrchard:
+  | {
+      enclosure: CourseDocument["enclosure"];
+      objects: CourseDocument["objects"];
+      key: string;
+      trees: CourseOrchardTree[] | null;
+      shade: Uint8Array | null;
+      cards: CourseOrchardCards | null;
+    }
+  | undefined;
+
+/**
+ * A course's orchard, its trees, their shade, and their cards, each worked
+ * out once per page when first asked for, and kept for the last course
+ * asked about: home's warm-up fills them while a kart is chosen, and the
+ * race finds them ready, or works out what is left. Keyed by content, so
+ * an equal course from elsewhere shares them; callers never change them.
+ */
+export function getCourseOrchard(
+  enclosure: CourseDocument["enclosure"],
+  objects: CourseDocument["objects"],
+) {
+  if (cachedOrchard?.enclosure !== enclosure || cachedOrchard.objects !== objects) {
+    const key = `${JSON.stringify(enclosure)}|${JSON.stringify(objects)}`;
+    if (cachedOrchard?.key === key) {
+      cachedOrchard.enclosure = enclosure;
+      cachedOrchard.objects = objects;
+    } else {
+      cachedOrchard = { cards: null, enclosure, key, objects, shade: null, trees: null };
+    }
+  }
+  const entry = cachedOrchard;
+  const trees = () => (entry.trees ??= getCourseOrchardTrees(enclosure, objects));
+  return {
+    cards: () => (entry.cards ??= getCourseOrchardCards(enclosure, trees())),
+    shade: () => (entry.shade ??= getCourseOrchardShade(enclosure, trees())),
+    trees,
+  };
+}
+
 /** The orchard's trees inside the fence, whose trunks stop a kart. */
 export function getCourseOrchardTrunks(trees: readonly CourseOrchardTree[]) {
   return trees.filter((tree) => Math.hypot(tree.a, tree.s) < COURSE_CLEARING_FENCE.radius);
