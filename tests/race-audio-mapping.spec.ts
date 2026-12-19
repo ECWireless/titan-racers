@@ -163,6 +163,7 @@ test.describe("race audio mapping", () => {
       "concrete",
     );
     expect(getAudioSurface("surface.lawn-grass", "lawn", false)).toBe("grass");
+    expect(getAudioSurface("surface.meadow-grass", "meadow", false)).toBe("grass");
     expect(getAudioSurface("surface.standard-course", "mulch", false)).toBe(
       "gravel",
     );
@@ -199,6 +200,7 @@ test.describe("race audio mapping", () => {
     expect(getImpactMaterial("flagstone")).toBe("concrete");
     expect(getImpactMaterial("brick")).toBe("concrete");
     expect(hit("course-tree-collider-12")).toBe("wood");
+    expect(hit("course-clearing-gate-post-1")).toBe("wood");
     expect(hit("course-bicycle-collider-2")).toBe("metal");
     expect(hit("course-clearing-fence-4")).toBe("metal");
     // Drivable ground, including a deck the chassis bottoms out on.

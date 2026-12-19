@@ -1,11 +1,16 @@
 import {
+  BELT,
   CANOPY_HEIGHT,
+  CLEARING_RADIUS,
+  FLAT_AROUND_COURSE,
   FALLS_LAKE,
   HILL_HEIGHT,
   HUB_RADIUS,
   PARK,
   ROOF_ALBEDOS,
   TERRACE_REACH,
+  TREES,
+  VALE_BETWEEN_COURSES,
 } from "./habitat-land";
 import { SUN_ANGULAR_RADIUS, WARM_WHITE } from "./island-three";
 
@@ -85,19 +90,86 @@ float lattice(float x, float w, float s, float f) {
 }
 `;
 
+// Cylinder coordinates, shared by the enclosure view's vertex and fragment
+// shaders and the back road's grass (course-back-road-scene.ts). Lengths
+// are metres; azimuth is degrees, spinward.
+export const CYLINDER_GLSL = /* glsl */ `
+uniform vec3 uAxisMid;
+uniform vec3 uSunward;
+uniform vec3 uOutward0;
+uniform vec3 uOutward90;
+
+vec3 cylinderCoordinates(vec3 position) {
+  vec3 fromAxis = position - uAxisMid;
+  float axial = dot(fromAxis, uSunward);
+  vec3 radial = fromAxis - axial * uSunward;
+  float azimuth = degrees(atan(dot(radial, uOutward90), dot(radial, uOutward0)));
+  return vec3(axial, azimuth, length(radial));
+}
+
+vec3 outwardAt(float azimuth) {
+  return cos(radians(azimuth)) * uOutward0 + sin(radians(azimuth)) * uOutward90;
+}
+`;
+
+/**
+ * Open country's paint, the part of the land's that the back road's grass
+ * shares (course-back-road-scene.ts): its grasses and woods, the valley's
+ * half-width and its road's line, and parkland. Needs the pattern chunk and
+ * the RADIUS and VALLEY_SPACING defines.
+ */
+export const HABITAT_PARKLAND_GLSL = /* glsl */ `
+const vec3 FOREST = vec3(0.028, 0.042, 0.02);
+const vec3 GRASS = vec3(0.07, 0.1, 0.04);
+const vec3 MEADOW = vec3(0.11, 0.115, 0.05);
+const vec3 PATH = vec3(0.2, 0.18, 0.14);
+const float VALLEY_HALF_WIDTH = 0.25 * VALLEY_SPACING * 0.017453293 * RADIUS;
+
+// Distance across the valley of its road.
+float roadAcross(float axial, float seed) {
+  return 500.0 * sin(axial / 4100.0 + 2.0 * seed) + 180.0 * sin(axial / 1300.0 + seed);
+}
+
+// Open country's albedo, before anything built or wet: grass and meadow,
+// woods, single trees, and footpaths. q is (axial, across) in metres, f its
+// footprint; fine and wood as Land holds them. The back road's grass
+// (course-back-road-scene.ts) is painted by it too, so the two agree.
+vec3 parkland(vec2 q, vec2 f, float seed, float fine, float wood) {
+  float pixel = max(f.x, f.y);
+
+  // Grass and meadow in broad, soft patches.
+  float broad = valueNoise(q / 700.0 + seed * 7.0);
+  vec3 color = mix(GRASS, MEADOW, smoothstep(0.35, 0.75, broad)) * (0.85 + 0.3 * fine);
+
+  // Woods in large, ragged stands, their crowns mottled up close.
+  float crowns = pixel < 10.0
+    ? mix(valueNoise(q / 7.0), 0.5, smoothstep(3.0, 10.0, pixel)) : 0.5;
+  color = mix(color, FOREST * (0.7 + 0.6 * crowns), smoothstep(0.9, 0.95, wood));
+
+  // Single trees across the parkland, thickening toward the woods.
+  vec2 treeCell = floor(q / 30.0);
+  vec2 treeAt = (treeCell + 0.25 + 0.5 * vec2(hash(treeCell + seed), hash(treeCell + 7.0))) * 30.0;
+  float treeChance = 0.08 + 0.5 * smoothstep(0.7, 0.9, wood);
+  float tree = step(hash(treeCell + 3.0), treeChance)
+    * inside(length(q - treeAt) - 5.0, pixel);
+  // Once the cells are sub-pixel, the trees blend to their mean cover.
+  color = mix(color, FOREST, mix(tree, treeChance * 0.087, smoothstep(9.0, 30.0, pixel)));
+
+  // Footpaths wind along the land's contours.
+  float contour = (valueNoise(q / 650.0 + seed * 3.0) - 0.5) * 650.0;
+  return mix(color, PATH, band(contour, 1.5, pixel));
+}
+`;
+
 /**
  * Valley land and end caps: parkland, woods, water, villages, and towns, as
  * the habitat-land-use research note describes, and the land's relief.
  * Needs the pattern chunk and the RADIUS, HALF_LENGTH, and VALLEY_SPACING
  * defines. habitat-land.ts mirrors the layout on the CPU.
  */
-export const HABITAT_LAND_GLSL = /* glsl */ `
-const vec3 FOREST = vec3(0.028, 0.042, 0.02);
-const vec3 GRASS = vec3(0.07, 0.1, 0.04);
-const vec3 MEADOW = vec3(0.11, 0.115, 0.05);
+export const HABITAT_LAND_GLSL = /* glsl */ `${HABITAT_PARKLAND_GLSL}
 const vec3 LAWN = vec3(0.093, 0.127, 0.071);
 const vec3 GARDEN = vec3(0.075, 0.105, 0.05);
-const vec3 PATH = vec3(0.2, 0.18, 0.14);
 const vec3 ROAD = vec3(0.17, 0.17, 0.16);
 const vec3 PAVING = vec3(0.2, 0.19, 0.17);
 const vec3 WATER = vec3(0.02, 0.04, 0.055);
@@ -125,18 +197,15 @@ const float HILL_HEIGHT = ${glslFloat(HILL_HEIGHT)};
 const float CANOPY_HEIGHT = ${glslFloat(CANOPY_HEIGHT)};
 const float TERRACE_REACH = ${glslFloat(TERRACE_REACH)};
 const float HUB_RADIUS = ${glslFloat(HUB_RADIUS)};
-const float VALLEY_HALF_WIDTH = 0.25 * VALLEY_SPACING * 0.017453293 * RADIUS;
 
-// Distance across the valley of its river and of its road.
+// Distance across the valley of its river (its road's, roadAcross, is in
+// the parkland chunk).
 float riverAcross(float axial, float seed) {
   return 600.0 * sin(axial / 2900.0 + seed) + 260.0 * sin(axial / 1100.0 + 2.0 * seed);
 }
 float riverSlope(float axial, float seed) {
   return 600.0 / 2900.0 * cos(axial / 2900.0 + seed)
     + 260.0 / 1100.0 * cos(axial / 1100.0 + 2.0 * seed);
-}
-float roadAcross(float axial, float seed) {
-  return 500.0 * sin(axial / 4100.0 + 2.0 * seed) + 180.0 * sin(axial / 1300.0 + seed);
 }
 
 // The settlement, if any, in q's cell of a row along the valley, as
@@ -276,29 +345,7 @@ Land landAt(vec2 q, float seed) {
 // Valley land's albedo: q is (axial, across) in metres, f its footprint.
 vec3 landColor(Land l, vec2 q, vec2 f, float seed) {
   float pixel = max(f.x, f.y);
-
-  // Grass and meadow in broad, soft patches.
-  float broad = valueNoise(q / 700.0 + seed * 7.0);
-  vec3 color = mix(GRASS, MEADOW, smoothstep(0.35, 0.75, broad)) * (0.85 + 0.3 * l.fine);
-
-  // Woods in large, ragged stands, their crowns mottled up close.
-  float wood = l.wood.x;
-  float crowns = pixel < 10.0
-    ? mix(valueNoise(q / 7.0), 0.5, smoothstep(3.0, 10.0, pixel)) : 0.5;
-  color = mix(color, FOREST * (0.7 + 0.6 * crowns), smoothstep(0.9, 0.95, wood));
-
-  // Single trees across the parkland, thickening toward the woods.
-  vec2 treeCell = floor(q / 30.0);
-  vec2 treeAt = (treeCell + 0.25 + 0.5 * vec2(hash(treeCell + seed), hash(treeCell + 7.0))) * 30.0;
-  float treeChance = 0.08 + 0.5 * smoothstep(0.7, 0.9, wood);
-  float tree = step(hash(treeCell + 3.0), treeChance)
-    * inside(length(q - treeAt) - 5.0, pixel);
-  // Once the cells are sub-pixel, the trees blend to their mean cover.
-  color = mix(color, FOREST, mix(tree, treeChance * 0.087, smoothstep(9.0, 30.0, pixel)));
-
-  // Footpaths wind along the land's contours.
-  float contour = (valueNoise(q / 650.0 + seed * 3.0) - 0.5) * 650.0;
-  color = mix(color, PATH, band(contour, 1.5, pixel));
+  vec3 color = parkland(q, f, seed, l.fine, l.wood.x);
 
   float built = inside(l.place.x, pixel);
   if (built > 0.0) {
@@ -489,5 +536,83 @@ float sunlit(vec3 position, vec3 normal, float pixel) {
       * clamp(edge / softness + 0.5, 0.0, 1.0);
   }
   return light;
+}
+`;
+
+// The course's surroundings: its mown clearing, the belt of trees around
+// it, flat land beyond, and real trees in place of the woods' canopy relief.
+// habitat-land.ts mirrors the belt for placing its trees, and course-hill.ts
+// the hills' keep. Needs the land chunk and the RADIUS define. The other course
+// of its valley (course-sites.ts) keeps its own clearing's flat ground too.
+export const HABITAT_COURSE_GLSL = /* glsl */ `
+uniform vec2 uClearing;
+#ifdef OTHER_COURSE
+// The valley's other course from this one: (axial, across).
+uniform vec2 uOtherSpan;
+#endif
+const float CLEARING_RADIUS = ${glslFloat(CLEARING_RADIUS)};
+const float BELT_INSET = ${glslFloat(BELT.inset)};
+const float BELT_DEPTH = ${glslFloat(BELT.depth)};
+const float VISTA_OUTER = ${Math.cos(((BELT.vistaDegrees + 4) * Math.PI) / 180)};
+const float VISTA_INNER = ${Math.cos(((BELT.vistaDegrees - 4) * Math.PI) / 180)};
+const float FLAT_FROM = ${glslFloat(FLAT_AROUND_COURSE.from)};
+const float FLAT_TO = ${glslFloat(FLAT_AROUND_COURSE.to)};
+const float VALE_KEEP = ${glslFloat(VALE_BETWEEN_COURSES.keep)};
+const float VALE_FROM = ${glslFloat(VALE_BETWEEN_COURSES.from)};
+const float VALE_TO = ${glslFloat(VALE_BETWEEN_COURSES.to)};
+
+// Offset of a valley point from the clearing's centre: (axial, across).
+vec2 fromClearing(float axial, float azimuth) {
+  float turn = mod(azimuth - uClearing.y + 180.0, 360.0) - 180.0;
+  return vec2(axial - uClearing.x, radians(turn) * RADIUS);
+}
+
+// How much the hills keep of their height within a range of a place, with
+// its gradient: the fraction low of it out to from, all of it beyond to.
+vec3 keepAround(vec2 offset, float low, float from, float to) {
+  float r = max(length(offset), 1.0);
+  vec2 keep = (1.0 - low) * ramp(from, to, r);
+  return vec3(low + keep.x, keep.y * offset / r);
+}
+
+// The hills' keep around the course: flat through its clearing and belt.
+// With another course in its valley (OTHER_COURSE), flat around that one
+// too, and low along the vale between them, so each sees the other over
+// it. Their flat ground never overlaps (getOtherCourseSite), so it is the
+// smallest of the three.
+vec3 coursesKeep(float axial, float azimuth) {
+  vec2 own = fromClearing(axial, azimuth);
+  vec3 keep = keepAround(own, 0.0, FLAT_FROM, FLAT_TO);
+#ifdef OTHER_COURSE
+  vec3 other = keepAround(own - uOtherSpan, 0.0, FLAT_FROM, FLAT_TO);
+  if (other.x < keep.x) keep = other;
+  float along = clamp(dot(own, uOtherSpan) / dot(uOtherSpan, uOtherSpan), 0.0, 1.0);
+  vec3 vale = keepAround(own - along * uOtherSpan, VALE_KEEP, VALE_FROM, VALE_TO);
+  if (vale.x < keep.x) keep = vale;
+#endif
+  return keep;
+}
+
+// The woods' canopy rises as relief only beyond the real trees, and clear
+// of the other course's clearing and its belt.
+float canopyKeep(float axial, float azimuth) {
+  vec2 own = fromClearing(axial, azimuth);
+  float keep = smoothstep(${glslFloat(TREES.canopyFrom)}, ${glslFloat(TREES.radius)}, length(own));
+#ifdef OTHER_COURSE
+  keep *= smoothstep(CLEARING_RADIUS + BELT_INSET + BELT_DEPTH, FLAT_FROM, length(own - uOtherSpan));
+#endif
+  return keep;
+}
+
+// Coverage of the belt of trees ringing the clearing, in clumps, open
+// toward the sunward cap, for a pixel footprint.
+float beltCover(vec2 offset, float pixel) {
+  float r = length(offset);
+  float outer = CLEARING_RADIUS + BELT_INSET
+    + BELT_DEPTH * (0.3 + 0.7 * valueNoise(offset / 45.0 + 17.0));
+  float clump = smoothstep(0.3, 0.4, valueNoise(offset / 80.0 + 31.0));
+  float vista = 1.0 - smoothstep(VISTA_OUTER, VISTA_INNER, offset.x / max(r, 1.0));
+  return inside(CLEARING_RADIUS + BELT_INSET - r, pixel) * inside(r - outer, pixel)
+    * clump * vista;
 }
 `;

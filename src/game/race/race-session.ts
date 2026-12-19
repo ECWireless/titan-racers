@@ -61,6 +61,11 @@ export type RaceSessionSnapshot = {
   currentLap: number;
   elapsedRaceMicroseconds: number;
   expectedTargetId: string | null;
+  /**
+   * The race was left for a free drive (a solo race's back road): the kart
+   * drives on, but no gate counts and no result can come.
+   */
+  freeDrive: boolean;
   lapCount: number;
   recoveryRemainingMicroseconds: number;
   recoveryCandidates: Array<{ id: string; transform: RaceTransform }>;
@@ -115,6 +120,7 @@ export class RaceSession {
   private activeRecovery: { id: string; transform: RaceTransform };
   private recoveryCandidates: Array<{ id: string; transform: RaceTransform }>;
   private subMicrosecondRemainder = 0;
+  private freeDrive = false;
   private readonly recoveryDurationMicroseconds: number;
 
   constructor(private readonly config: RaceSessionConfig) {
@@ -157,6 +163,7 @@ export class RaceSession {
       currentLap: this.currentLap,
       elapsedRaceMicroseconds: this.elapsedRaceMicroseconds,
       expectedTargetId: this.expectedTargetId,
+      freeDrive: this.freeDrive,
       lapCount: this.config.lapCount,
       recoveryRemainingMicroseconds: this.recoveryRemainingMicroseconds,
       recoveryCandidates: this.recoveryCandidates.map(({ id, transform }) => ({
@@ -182,6 +189,26 @@ export class RaceSession {
 
   get acceptsDriving() {
     return this.state === "racing";
+  }
+
+  /** Whether the race was left for a free drive. */
+  get isFreeDrive() {
+    return this.freeDrive;
+  }
+
+  /**
+   * Leaves a race under way for a free drive: driving, pausing, recovery
+   * and restart go on as before, but from now no gate counts, so the race
+   * can neither finish nor post a time. Only a racing kart can leave, and
+   * only once; a restart races again.
+   */
+  enterFreeDrive() {
+    if (this.state !== "racing" || this.freeDrive) {
+      return false;
+    }
+
+    this.freeDrive = true;
+    return true;
   }
 
   markReady() {
@@ -264,6 +291,7 @@ export class RaceSession {
     };
     this.recoveryCandidates = [this.activeRecovery];
     this.subMicrosecondRemainder = 0;
+    this.freeDrive = false;
     return true;
   }
 
@@ -444,6 +472,11 @@ export class RaceSession {
   ): RaceProgressionResult {
     if (this.state !== "racing") {
       return { kind: "rejected", reason: "lifecycle-inactive" };
+    }
+    // A free drive crosses the course's lines without starting or counting
+    // anything.
+    if (this.freeDrive) {
+      return { kind: "none" };
     }
 
     const expectedGate = this.expectedGate;

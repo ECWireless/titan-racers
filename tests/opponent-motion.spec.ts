@@ -334,3 +334,20 @@ test.describe("opponent motion", () => {
     expect(tracks.stats()).toEqual(raced);
   });
 });
+
+test("says where a kart was coming from at a time it reported around, and nothing for a time it never saw", () => {
+  const motion = new OpponentMotion();
+  // Driving along +x at 10 m/s from 0 to 1 s.
+  for (let tMs = 0; tMs <= 1_000; tMs += STATE_MS) motion.add(state(tMs), null);
+  // At 0.5 s it is at x 5 and came from behind that, even though its
+  // newest state is 5 m further on.
+  const from = motion.cameFrom(500_000)!;
+  expect(from.x).toBeLessThan(5 - 4);
+  expect(from.x).toBeGreaterThan(5 - 6);
+  expect(from.z).toBe(0);
+  // Just past its newest state it still answers from that state.
+  expect(motion.cameFrom(1_200_000)!.x).toBeCloseTo(10 - 5, 0);
+  // Long after, or with nothing heard, there is no word of it.
+  expect(motion.cameFrom(1_000_000 + OPPONENT_MOTION.cameFromUs + 100_000)).toBeNull();
+  expect(new OpponentMotion().cameFrom(0)).toBeNull();
+});

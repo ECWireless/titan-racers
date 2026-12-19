@@ -217,7 +217,7 @@ test.describe("room courses", () => {
     const document = LONGERON_CROSSING_DOCUMENT;
     const { things } = createRoomCourse(document);
     // One per body, however many parts it has: a chair is one.
-    expect(things).toHaveLength(53);
+    expect(things).toHaveLength(64);
     const mm = (value: number) => Math.round(value * 1e3) / 1e3;
     getCourseLooseBodies(document).forEach(({ id }, index) => {
       const { x, y, z } = document.objects.find(

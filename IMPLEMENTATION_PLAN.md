@@ -914,15 +914,97 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
   - **Rollout:** deploy only. The course format stays 16 and stored
     courses load as they were. PR 8.10 publishes Longeron Crossing.
 - [ ] PR 8.9: The back road. An easter egg, built before the course is
-      published: knock the orchard's gate open and drive the lane and a
-      back road from Longeron Crossing to Falls View Park. The courses
-      stand 1.7 km apart, so the road is about 2.2 km, three to four
-      minutes in a kart. It needs ground to drive on beyond a clearing's
-      fence, real verges where the land beside the road is only painted,
-      a gate that swings when hit, and the far course's objects loaded on
-      the way, all inside the phone budget. Until then the lane inside
-      the fence drives as grass, and the gate sounds as the steel fence
-      behind it.
+      published: knock the orchard's gate open and drive a back road
+      between Longeron Crossing and Falls View Park, either way. The
+      courses stand 1.7 km apart; the road is about 2.15 km, three to
+      four minutes in a kart. Debriefed 2026-12-18; built as PRs 8.9.1 to
+      8.9.3 after a throwaway test of the swap. Until 8.9.1 the lane
+      inside the fence drives as grass, and the gate sounds as the steel
+      fence behind it.
+  - **The feeling:** I found this; I can travel far; can I reach the
+    other course; I can.
+  - **Two worlds, one swap.** The game holds one course at a time. Each
+    course's world also holds its half of the road, and the two meet in a
+    dark drain pipe under the valley road, 940 m from the village and
+    1,157 m from the park, where neither course shows detail. In the pipe
+    the game drops one course and builds the other, carrying the kart's
+    place, speed, and sound across. The time of day stays that of the
+    course first chosen. The pipe's grate stays shut whenever the other
+    course cannot be loaded, as in production until PR 8.10 publishes
+    Longeron Crossing.
+  - **The race.** A line 62 m past the gate, at the orchard's edge where
+    the asphalt ends, ends a solo race quietly into a free drive: no clock, gates, ghost, result, or posted
+    time, recorded as a race the player left. Reset returns to the last
+    road marker, about every 120 m; Restart starts the first-chosen race
+    again. Arriving is a plain free drive: crossing the other course's
+    start line starts nothing.
+  - **Rooms.** A kart on the road is a racer who has not finished, so a
+    room race ends as it does today (all finished, 30 s after the first
+    finisher, or 10 minutes after the start) and everyone returns to the
+    lobby. No room server or protocol change. The gate opens for
+    everyone; positions stay in the room course's frame and each player
+    converts them across the swap. The other course's door and loose
+    things are each player's own.
+  - **The road, from the village:** the orchard lane, two wheel tracks
+    with a grass strip beyond the orchard, over a hill 38 m high (up to
+    17% up and 22% down); a small halt where fruit is loaded onto the
+    valley's way for bikes and automated carriers, which runs on a low
+    bank; the drain pipe under the bank, the only way on for a kart; a
+    river walk along the flat bank, through a wood; a small rust-red
+    humpback footbridge 300 to 500 m from the park; a service path
+    through the park's ring of trees to an open gateway in its fence;
+    the lawn, the chute, and the storm drain. The habitat has no cars.
+    No race kit and no chalk marks anywhere on the road: the kids never
+    meant anyone to drive there. The falls bridge stays the landmark.
+  - **The gate** is turned square across the lane and becomes a pair of
+    timber half-leaves of honest weight, each hinged at its own post and
+    meeting in the middle, with a worn latch that gives to a moderate
+    hit. They swing both ways, stay open, and sound as timber; nobody
+    should miss that they opened. (One long leaf, as first built, carried
+    a kart round to its hinge and pinned it there.) The lane inside the
+    fence becomes asphalt.
+  - **Ground and edges.** The format stays 16: the road is worked out
+    from the habitat, as the clearing is, and is in no course document.
+    Real ground lies in short pieces along it, shaped by a code copy of
+    the land's hill height that a test holds equal to the drawn one, with
+    a band of finely shaped land about 15 m each side matched to the
+    paint. A mown strip, then tall meadow grass that bogs a kart down,
+    is the edge: no fences and no unseen walls. Things beyond a hill are
+    hidden by an unseen copy of it. The chase camera, fall recovery,
+    recovery placement, and the kart's ground shadow stop assuming that
+    up is straight up, and the camera sees farther than 1,000 m.
+  - **Loading and budget.** Nothing of the road is built before the race
+    is ready; it is built in small slices once the gate's latch gives,
+    nearest first, and its models load then. The 280,000 triangle count
+    covers only a course document, so the road has its own allowance,
+    set from the blockout (estimated at about 35,000 triangles across
+    both worlds, 10,000 in view, and 20 added draws). Tall grass is
+    drawn only near the kart; small things on a far course are not
+    drawn. The whole of a course in one view, from the hill's crest or
+    the footbridge, is measured before dressing.
+  - **Checks on a phone:** the swap test, then near the end a warm race
+    on `main`, the same on the branch, and one drive of the road.
+  - [x] Swap test (2026-12-18, not committed): a switch dropped one
+        course's world and built the other's with no cover. On the phone,
+        from Falls View Park into Longeron Crossing, the heavier way: the
+        first frame after 397 ms, ready after 601 ms, the longest freeze
+        256 ms, and the old course gone in 32 ms; preparing the other
+        course while racing took 1,175 ms with a longest frame of 43 ms.
+        A desktop with a weak graphics card froze for 2.1 to 2.3 s. The
+        test found that a course change does not reset the ghost, the
+        run's ticket and telemetry, the pause state, or the scene's
+        status, and that Safari prepares a course only between touches:
+        PR 8.9.3 deals with each.
+  - [ ] PR 8.9.1: The gate and the lane. The gate, the free drive, the
+        hill-height copy, the fixes for up, the camera's range, and the
+        village's half of the road to the halt and a barred pipe.
+  - [ ] PR 8.9.2: The river road. The park's gateway, the path through
+        the trees, the footbridge, the river walk, and the banks and
+        water, to the same pipe from the other end.
+  - [ ] PR 8.9.3: The pipe. The swap both ways, the other course fetched
+        on the way, rooms across the swap, the light fixes each course
+        needs at the other's time of day (the orchard glows at dusk; the
+        park's start tunnel is dark by day), and the far-course tricks.
 - [ ] PR 8.10: Publish and close. Thumbnail, publication, leaderboard, and
       the phase's integration review. Before publication, one warm
       two-player iPhone room race on Longeron Crossing with `?perf=1`

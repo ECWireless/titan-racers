@@ -21,18 +21,18 @@ function due(
 
 test("another page's opening waits until its opener is shown reaching the door", () => {
   expect(due(OPENING.t - 120_000)).toEqual([]);
-  expect(due(OPENING.t)).toEqual([{ door: OPENING.door, swing: 3.2 }]);
+  expect(due(OPENING.t)).toEqual([{ by: "p2", door: OPENING.door, swing: 3.2, t: OPENING.t }]);
   // Once applied, never again.
   expect(due(OPENING.t, undefined, [OPENING.door])).toEqual([]);
 });
 
 test("an opening long past, or whose opener isn't drawn, is applied at rest", () => {
   const late = OPENING.t + ROOM_DOOR_AT_REST_US + 1;
-  expect(due(late, late)).toEqual([{ door: OPENING.door, swing: null }]);
+  expect(due(late, late)).toEqual([{ by: "p2", door: OPENING.door, swing: null, t: OPENING.t }]);
   expect(due(null)).toEqual([]);
-  expect(due(null, late)).toEqual([{ door: OPENING.door, swing: null }]);
+  expect(due(null, late)).toEqual([{ by: "p2", door: OPENING.door, swing: null, t: OPENING.t }]);
   expect(due(OPENING.t - 1_000_000, late)).toEqual([
-    { door: OPENING.door, swing: null },
+    { by: "p2", door: OPENING.door, swing: null, t: OPENING.t },
   ]);
 });
 

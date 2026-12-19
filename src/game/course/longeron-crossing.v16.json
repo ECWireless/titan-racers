@@ -70020,6 +70020,134 @@
         },
         "shape": "box"
       }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.8975,
+          "y": 0.57,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "door": {
+        "hinge": "left",
+        "opens": "front",
+        "stop": 90,
+        "type": {
+          "id": "door.field-gate",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "orchard-gate-west",
+      "label": "Orchard field gate, west leaf",
+      "transform": {
+        "position": {
+          "x": 154.9875,
+          "y": 3.199286,
+          "z": 147.997939
+        },
+        "rotation": {
+          "x": -2.120646,
+          "y": 0.018502,
+          "z": 0.499658
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 1.795,
+          "y": 1.14,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
+    },
+    {
+      "availability": "standard",
+      "category": "obstacle",
+      "collision": {
+        "friction": 0.7,
+        "halfExtents": {
+          "x": 0.8975,
+          "y": 0.57,
+          "z": 0.05
+        },
+        "offset": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "restitution": 0,
+        "role": "solid-obstacle",
+        "shape": "box",
+        "surfaceMaterial": {
+          "id": "surface.standard-course",
+          "version": 1
+        }
+      },
+      "door": {
+        "hinge": "right",
+        "opens": "front",
+        "stop": 90,
+        "type": {
+          "id": "door.field-gate",
+          "version": 1
+        }
+      },
+      "editable": true,
+      "id": "orchard-gate-east",
+      "label": "Orchard field gate, east leaf",
+      "transform": {
+        "position": {
+          "x": 156.8125,
+          "y": 3.199286,
+          "z": 147.997939
+        },
+        "rotation": {
+          "x": -2.120646,
+          "y": -0.018502,
+          "z": -0.499658
+        }
+      },
+      "visual": {
+        "material": "timber",
+        "scale": {
+          "x": 1.795,
+          "y": 1.14,
+          "z": 0.1
+        },
+        "shape": "box"
+      }
     }
   ],
   "schemaVersion": 16,

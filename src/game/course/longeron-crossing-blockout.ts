@@ -19,6 +19,7 @@
  * north through the neighbors' back yards, and home west along Market Lane.
  */
 import { ORCHARD_LANE_WIDTH } from "../enclosure/habitat-land";
+import { COURSE_CLEARING_GATE_DOOR, getCourseClearingGateLeaves } from "./course-clearing";
 import { getCottageLayout, KIT_OPEN_COTTAGE, type CottageKind } from "./course-building-kit-cottage";
 import { KIT_PASSAGE } from "./course-building-kit-passage";
 import { COURSE_PARK_SIZES } from "./course-document";
@@ -4354,6 +4355,18 @@ export function buildLongeronCrossingBlockout() {
       rotation: vector(0, KART_YAW.west, 0),
     },
   ];
+
+  // The orchard's field gate, where the lane leaves the clearing for the
+  // valley road: a pair of half gates meeting on the lane's middle, each
+  // leaf hung as a door on its own post, as the habitat stands them on the
+  // fence (course-clearing.ts), and swinging either way. Timber: they sound
+  // as wood. The clearing draws their laths in the boxes' places.
+  for (const leaf of getCourseClearingGateLeaves(ENCLOSURE)) {
+    placed(leaf.id, "timber", leaf.position, leaf.size, leaf.rotation, {
+      door: { hinge: leaf.hinge, opens: "front", stop: COURSE_CLEARING_GATE_DOOR.stop, type: { ...COURSE_CLEARING_GATE_DOOR.type } },
+      label: `Orchard field gate, ${leaf.hinge === "right" ? "east" : "west"} leaf`,
+    });
+  }
 
   return {
     checkpoints,

@@ -30,6 +30,7 @@ function snapshot(
     currentLap: 1,
     elapsedRaceMicroseconds: 0,
     expectedTargetId: "checkpoint-1",
+    freeDrive: false,
     lapCount: 2,
     recoveryCandidates: [],
     recoveryRemainingMicroseconds: 0,
@@ -72,6 +73,7 @@ test.describe("race presentation", () => {
       currentLap: 1,
       elapsedTime: "0:00.0",
       fastestLap: null,
+      freeDrive: false,
       lapCount: 1,
       lapTimes: [],
       state: "loading",
@@ -188,6 +190,33 @@ test.describe("race presentation", () => {
         snapshot({ ...resumed, elapsedRaceMicroseconds: 22_000_000 }),
       ).cue,
     ).toBeNull();
+  });
+
+  test("shows a free drive no clock and no lap cue, and stops redrawing it as the clock runs", () => {
+    const freeDrive = {
+      countdownRemainingMicroseconds: 0,
+      currentLap: 2,
+      completedLapMicroseconds: [30_000_000],
+      freeDrive: true,
+      state: "racing" as const,
+    };
+    const shown = createRacePresentationSnapshot(
+      snapshot({ ...freeDrive, elapsedRaceMicroseconds: 30_500_000 }),
+    );
+    expect(shown).toMatchObject({
+      announcement: "",
+      cue: null,
+      elapsedTime: "",
+      freeDrive: true,
+    });
+    expect(
+      racePresentationSnapshotsEqual(
+        shown,
+        createRacePresentationSnapshot(
+          snapshot({ ...freeDrive, elapsedRaceMicroseconds: 95_000_000 }),
+        ),
+      ),
+    ).toBe(true);
   });
 
   test("announces a lap that skipped part of the route", () => {

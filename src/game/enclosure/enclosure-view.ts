@@ -13,24 +13,18 @@ import {
   steps,
 } from "./enclosure-structures";
 import {
+  CYLINDER_GLSL,
   glslFloat,
   glslVec3,
+  HABITAT_COURSE_GLSL,
   HABITAT_LAND_GLSL,
   HABITAT_MIRROR_GLSL,
   HABITAT_PATTERN_GLSL,
 } from "./habitat-glsl";
 import {
-  BELT,
-  CLEARING_RADIUS,
-  FLAT_AROUND_COURSE,
-  ORCHARD,
-  ORCHARD_LANE_ASPHALT,
-  ORCHARD_LANE_WIDTH,
   PARK,
   RENDER_ALBEDO,
   roadAcross,
-  TREES,
-  VALE_BETWEEN_COURSES,
 } from "./habitat-land";
 import {
   AEROSOL_EXTINCTION,
@@ -53,6 +47,8 @@ import {
 } from "./tree-billboards";
 import { loadTreeImages, type TreeImages } from "./tree-images";
 import { createDistantLights } from "./distant-lights";
+import { getCourseLand, getCourseReliefGrid } from "./course-hill";
+import { ORCHARD_GLSL } from "./orchard-glsl";
 
 // The falls are floodlit at dusk like a landmark, to about this many lux.
 const FALLS_FLOODLIGHT_LUX = 300;
@@ -82,110 +78,8 @@ const FRAME = { depth: 40, width: 30 };
 // Frame steel's grey: a channel's sides, and its face toward the habitat.
 const FRAME_SHADE = { inner: 90, side: 65 };
 const SILL = { depth: 60, width: 60 };
-// The course valley's relief mesh: rows close together near the course,
-// spreading with distance, and columns as wide as the shell's.
-const RELIEF_ROW = { flat: 100, nearest: 25, spread: 0.035 };
-const RELIEF_SEGMENT_DEGREES = 0.75;
 
 type Vector3 = { x: number; y: number; z: number };
-
-// Cylinder coordinates, shared by vertex and fragment shaders. Lengths are
-// metres; azimuth is degrees, spinward.
-const CYLINDER_GLSL = /* glsl */ `
-uniform vec3 uAxisMid;
-uniform vec3 uSunward;
-uniform vec3 uOutward0;
-uniform vec3 uOutward90;
-
-vec3 cylinderCoordinates(vec3 position) {
-  vec3 fromAxis = position - uAxisMid;
-  float axial = dot(fromAxis, uSunward);
-  vec3 radial = fromAxis - axial * uSunward;
-  float azimuth = degrees(atan(dot(radial, uOutward90), dot(radial, uOutward0)));
-  return vec3(axial, azimuth, length(radial));
-}
-
-vec3 outwardAt(float azimuth) {
-  return cos(radians(azimuth)) * uOutward0 + sin(radians(azimuth)) * uOutward90;
-}
-`;
-
-// The course's surroundings: its mown clearing, the belt of trees around
-// it, flat land beyond, and real trees in place of the woods' canopy relief.
-// habitat-land.ts mirrors the belt for placing its trees. The other course
-// of its valley (course-sites.ts) keeps its own clearing's flat ground too.
-const COURSE_GLSL = /* glsl */ `
-uniform vec2 uClearing;
-#ifdef OTHER_COURSE
-// The valley's other course from this one: (axial, across).
-uniform vec2 uOtherSpan;
-#endif
-const float CLEARING_RADIUS = ${glslFloat(CLEARING_RADIUS)};
-const float BELT_INSET = ${glslFloat(BELT.inset)};
-const float BELT_DEPTH = ${glslFloat(BELT.depth)};
-const float VISTA_OUTER = ${Math.cos(((BELT.vistaDegrees + 4) * Math.PI) / 180)};
-const float VISTA_INNER = ${Math.cos(((BELT.vistaDegrees - 4) * Math.PI) / 180)};
-const float FLAT_FROM = ${glslFloat(FLAT_AROUND_COURSE.from)};
-const float FLAT_TO = ${glslFloat(FLAT_AROUND_COURSE.to)};
-const float VALE_KEEP = ${glslFloat(VALE_BETWEEN_COURSES.keep)};
-const float VALE_FROM = ${glslFloat(VALE_BETWEEN_COURSES.from)};
-const float VALE_TO = ${glslFloat(VALE_BETWEEN_COURSES.to)};
-
-// Offset of a valley point from the clearing's centre: (axial, across).
-vec2 fromClearing(float axial, float azimuth) {
-  float turn = mod(azimuth - uClearing.y + 180.0, 360.0) - 180.0;
-  return vec2(axial - uClearing.x, radians(turn) * RADIUS);
-}
-
-// How much the hills keep of their height within a range of a place, with
-// its gradient: the fraction low of it out to from, all of it beyond to.
-vec3 keepAround(vec2 offset, float low, float from, float to) {
-  float r = max(length(offset), 1.0);
-  vec2 keep = (1.0 - low) * ramp(from, to, r);
-  return vec3(low + keep.x, keep.y * offset / r);
-}
-
-// The hills' keep around the course: flat through its clearing and belt.
-// With another course in its valley (OTHER_COURSE), flat around that one
-// too, and low along the vale between them, so each sees the other over
-// it. Their flat ground never overlaps (getOtherCourseSite), so it is the
-// smallest of the three.
-vec3 coursesKeep(float axial, float azimuth) {
-  vec2 own = fromClearing(axial, azimuth);
-  vec3 keep = keepAround(own, 0.0, FLAT_FROM, FLAT_TO);
-#ifdef OTHER_COURSE
-  vec3 other = keepAround(own - uOtherSpan, 0.0, FLAT_FROM, FLAT_TO);
-  if (other.x < keep.x) keep = other;
-  float along = clamp(dot(own, uOtherSpan) / dot(uOtherSpan, uOtherSpan), 0.0, 1.0);
-  vec3 vale = keepAround(own - along * uOtherSpan, VALE_KEEP, VALE_FROM, VALE_TO);
-  if (vale.x < keep.x) keep = vale;
-#endif
-  return keep;
-}
-
-// The woods' canopy rises as relief only beyond the real trees, and clear
-// of the other course's clearing and its belt.
-float canopyKeep(float axial, float azimuth) {
-  vec2 own = fromClearing(axial, azimuth);
-  float keep = smoothstep(${glslFloat(TREES.canopyFrom)}, ${glslFloat(TREES.radius)}, length(own));
-#ifdef OTHER_COURSE
-  keep *= smoothstep(CLEARING_RADIUS + BELT_INSET + BELT_DEPTH, FLAT_FROM, length(own - uOtherSpan));
-#endif
-  return keep;
-}
-
-// Coverage of the belt of trees ringing the clearing, in clumps, open
-// toward the sunward cap, for a pixel footprint.
-float beltCover(vec2 offset, float pixel) {
-  float r = length(offset);
-  float outer = CLEARING_RADIUS + BELT_INSET
-    + BELT_DEPTH * (0.3 + 0.7 * valueNoise(offset / 45.0 + 17.0));
-  float clump = smoothstep(0.3, 0.4, valueNoise(offset / 80.0 + 31.0));
-  float vista = 1.0 - smoothstep(VISTA_OUTER, VISTA_INNER, offset.x / max(r, 1.0));
-  return inside(CLEARING_RADIUS + BELT_INSET - r, pixel) * inside(r - outer, pixel)
-    * clump * vista;
-}
-`;
 
 // The shell, glass, and frames. The course valley's relief vertices rise by
 // the land's height; the convex rest of the shell, and the glass, pin to the
@@ -207,7 +101,7 @@ attribute float vertex_relief;
 ${CYLINDER_GLSL}
 ${HABITAT_PATTERN_GLSL}
 ${HABITAT_LAND_GLSL}
-${COURSE_GLSL}
+${HABITAT_COURSE_GLSL}
 #endif
 void main(void) {
   vec4 world = matrix_model * vec4(vertex_position, 1.0);
@@ -253,7 +147,7 @@ varying vec3 vAlbedo;
 ${CYLINDER_GLSL}
 ${HABITAT_PATTERN_GLSL}
 ${HABITAT_LAND_GLSL}
-${COURSE_GLSL}
+${HABITAT_COURSE_GLSL}
 const vec3 RENDER = ${glslVec3(RENDER_ALBEDO)};
 
 void main(void) {
@@ -297,7 +191,7 @@ varying vec4 vLight;
 ${CYLINDER_GLSL}
 ${HABITAT_PATTERN_GLSL}
 ${HABITAT_LAND_GLSL}
-${COURSE_GLSL}
+${HABITAT_COURSE_GLSL}
 const float LAMP_RADIUS = 0.3;
 
 void main(void) {
@@ -362,7 +256,7 @@ varying vec2 vTree;
 ${CYLINDER_GLSL}
 ${HABITAT_PATTERN_GLSL}
 ${HABITAT_LAND_GLSL}
-${COURSE_GLSL}
+${HABITAT_COURSE_GLSL}
 const float VIEWS = ${glslFloat(TREE_VIEWS)};
 const float SPECIES = ${glslFloat(TREE_SPECIES.length)};
 const float CONIFER = ${glslFloat(CONIFER_SPECIES)};
@@ -481,48 +375,6 @@ vec3 parkClearing(vec3 albedo, vec2 offset, float pixel, Land l, vec2 q, float s
 }
 `;
 
-// A village's clearing is an orchard (ORCHARD in habitat-land.ts): long
-// grass out to its edge, rows of crowns along its lane beyond the clearing,
-// where its course's own trees stand on them and they read as their shade,
-// and the lane on to the valley road. The race draws the clearing itself.
-// The lane is its start and direction in clearing coordinates; laneRoad,
-// which side of the valley road it starts on.
-const ORCHARD_GLSL = /* glsl */ `
-const vec3 ORCHARD_GRASS = ${glslVec3(ORCHARD.grass)};
-const vec3 ORCHARD_CROWN = ${glslVec3(ORCHARD.crown)};
-const float ORCHARD_OUTER = ${glslFloat(ORCHARD.outer)};
-const float ORCHARD_COVER = ${glslFloat(ORCHARD.cover)};
-const vec2 ORCHARD_SPACING = vec2(${glslFloat(ORCHARD.rowSpacing)}, ${glslFloat(ORCHARD.treeSpacing)});
-const float LANE_HALF = ${glslFloat(ORCHARD_LANE_WIDTH / 2)};
-const vec3 LANE_ASPHALT = ${glslVec3(ORCHARD_LANE_ASPHALT)};
-
-vec3 orchard(vec3 albedo, vec2 offset, float pixel, float road, vec4 lane, float laneRoad) {
-  float r = length(offset);
-  vec2 rel = offset - lane.xy;
-  float across = dot(rel, vec2(-lane.w, lane.z));
-  // Beyond its trees only its lane is left to paint.
-  if (r > ORCHARD_OUTER + 10.0 + pixel && abs(across) > LANE_HALF + pixel) return albedo;
-  albedo = mix(albedo, ORCHARD_GRASS, inside(r - ORCHARD_OUTER - 4.0, pixel + 10.0));
-  float along = dot(rel, lane.zw);
-  // Trees stand midway between whole steps across and along the rows.
-  vec2 local = (fract(vec2(across, along) / ORCHARD_SPACING) - 0.5) * ORCHARD_SPACING;
-  float crown = inside(length(local) - 2.3, pixel);
-  // Once rows are a few pixels apart they blend to their mean cover, so
-  // they never shimmer.
-  float cover = mix(crown, ORCHARD_COVER, smoothstep(1.0, 3.0, pixel));
-  float planted = inside(CLEARING_RADIUS + 1.0 - r, pixel) * inside(r - ORCHARD_OUTER, pixel);
-  albedo = mix(albedo, ORCHARD_CROWN, cover * planted);
-  // The lane ends at its own valley's road: other valleys have their own.
-  float lanePaint = band(across, LANE_HALF, pixel) * step(0.0, along)
-    * step(CLEARING_RADIUS - 6.0, r) * smoothstep(2.0, 6.0, road * laneRoad)
-    * step(abs(offset.y), 2.0 * VALLEY_HALF_WIDTH);
-  // The race's asphalt where it hands the lane on at the clearing's edge,
-  // easing to the valley's roads by the time it meets them.
-  vec3 asphalt = mix(LANE_ASPHALT, ROAD, smoothstep(CLEARING_RADIUS, CLEARING_RADIUS + 300.0, r));
-  return mix(albedo, asphalt, lanePaint);
-}
-`;
-
 type ClearingSetting = "park" | "village";
 
 /**
@@ -540,7 +392,7 @@ export function getEnclosureShellPS(own: ClearingSetting, other: ClearingSetting
       : `    albedo = orchard(albedo, ${offset}, pixel, l.road, ${lane}, ${lane}Road);\n`;
   return /* glsl */ `
 ${other ? "#define OTHER_COURSE\n" : ""}${HABITAT_LAND_GLSL}
-${COURSE_GLSL}
+${HABITAT_COURSE_GLSL}
 ${uses("park") ? PARK_CLEARING_GLSL : ""}${uses("village") ? ORCHARD_GLSL : ""}${
     own === "village" ? "uniform vec4 uLane;\nuniform float uLaneRoad;\n" : ""
   }${other === "village" ? "uniform vec4 uOtherLane;\nuniform float uOtherLaneRoad;\n" : ""}
@@ -893,26 +745,7 @@ export function createEnclosureView(
   // The course valley's floor rises with its relief. Its rows crowd near
   // the course, and its rims meet the caps' sectors point for point, so no
   // cracks open between them.
-  const reliefAzimuths = steps(
-    courseValleyCentre - stripWidth / 2,
-    courseValleyCentre + stripWidth / 2,
-    RELIEF_SEGMENT_DEGREES,
-  );
-  const reliefRows = (direction: number) => {
-    const rows: number[] = [];
-    const end = direction > 0 ? halfLength - axial : halfLength + axial;
-    let distance = 0;
-    while (distance < end) {
-      rows.push(axial + direction * distance);
-      distance +=
-        distance < FLAT_AROUND_COURSE.from - RELIEF_ROW.flat
-          ? RELIEF_ROW.flat
-          : Math.max(RELIEF_ROW.nearest, RELIEF_ROW.spread * distance);
-    }
-    rows.push(direction * halfLength);
-    return rows;
-  };
-  const reliefAxials = [...reliefRows(-1).reverse(), ...reliefRows(1).slice(1)];
+  const { axials: reliefAxials, azimuths: reliefAzimuths } = getCourseReliefGrid(enclosure);
   shell.grid(
     reliefAxials.length - 1,
     reliefAzimuths.length - 1,
@@ -1013,6 +846,7 @@ export function createEnclosureView(
   const otherLane = other && getVillageLane(other.enclosure);
   const otherSetting = other ? (otherLane ? "village" : "park") : null;
   const otherPlace = other && getValleyPlace(other.enclosure);
+  const { otherSpan } = getCourseLand(course);
   // Shaders that stand things on the land know of the other course's ground.
   const otherDefines = other ? ["OTHER_COURSE"] : [];
   const seesOther = other ? "-sees-other" : "";
@@ -1123,9 +957,8 @@ export function createEnclosureView(
     material.setParameter("uMirrorToSun[0]", mirrorArray("toSun"));
     material.setParameter("uMirrorSize", [mirrorLength, halfWidth]);
     material.setParameter("uClearing", [axial, azimuth]);
-    if (otherPlace) {
-      material.setParameter("uOtherSpan", [otherPlace.axial - axial, otherPlace.across - clearing.across]);
-    }
+    // The CPU's copy of the hills (course-hill.ts) takes the same span.
+    if (otherSpan) material.setParameter("uOtherSpan", otherSpan);
   });
   instancedMaterial.setParameter("uValley", [courseValleyCentre, courseSeed]);
   treeMaterial.setParameter("uValley", [courseValleyCentre, courseSeed]);

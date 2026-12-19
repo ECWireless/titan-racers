@@ -9,6 +9,23 @@ export type CourseDoorType = {
   latchImpulse: number | null;
   /** The leaf's mass, kg. */
   mass: number;
+  /**
+   * It swings both ways from shut, to its stop either side, as a field gate
+   * does; otherwise only toward its document's opening face, from its frame.
+   * A course document names one opening face, so this belongs to the type.
+   */
+  bothWays?: true;
+  /**
+   * How much of the leaf's swing its stops send back, 0 to 1 (the hinge
+   * limit's relaxation, which Bullet applies as a bounce); otherwise 1.
+   */
+  stopBounce?: number;
+  /**
+   * It takes the habitat's gravity where it hangs, so a leaf hung with its
+   * hinge leaning from plumb (its document's tilt) falls open or shut by its
+   * own weight; otherwise it is hung plumb and gravity turns nothing.
+   */
+  weighted?: true;
 };
 
 type CourseDoorTypeReference = { id: string; version: number };
@@ -39,6 +56,24 @@ const COURSE_DOOR_TYPES: Readonly<
   // hinge, and at 6 m/s turned under 30°.
   "door.wicket-gate": {
     1: { hingeFriction: 0.3, latchImpulse: null, mass: 3 },
+  },
+  // One leaf of a pair of cedar lath hurdle gates, 1.795 × 1.14 m, of the
+  // wicket gates' make and as light for the same 1.9 kg karts: two stiles
+  // 45 × 35 mm, 1.14 m long (0.00359 m³), five laths 55 × 12 mm across the
+  // whole 1.795 m (0.00592 m³), and a brace of the same lath, 1.95 m from
+  // the heel's foot to the head's top (0.00129 m³): 0.0108 m³ of cedar at
+  // 370 kg/m³, 4.0 kg. It swings both ways on greased pins either side of
+  // its middle. A real pair has a drop bolt on one leaf and a latch between
+  // the two; here each leaf's own worn latch holds its meeting end where it
+  // is, and that is enough. At 3.6 it holds a kart that meets the pair at
+  // 2 m/s and shoves on (only the Speed kart, outward near the middle, gets
+  // through), and gives to one at 3.5 m/s on either leaf's meeting half;
+  // straight on the middle, the two latches share the hit, so it takes a
+  // harder one. Its pins' friction is light and its stops are dead (a leaf
+  // flung onto one at speed would otherwise bounce back across the lane),
+  // so a leaf swung open rests on its stop either way.
+  "door.field-gate": {
+    1: { bothWays: true, hingeFriction: 0.1, latchImpulse: 3.6, mass: 4, stopBounce: 0.2, weighted: true },
   },
 };
 

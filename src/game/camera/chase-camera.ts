@@ -78,6 +78,12 @@ export type ChaseCameraSnapshot = {
   supportCount: number;
   /** Habitat up at the kart. */
   up: pc.Vec3;
+  /**
+   * The up its headings turn about: course +Y on a course, as courses have
+   * always been raced, and the floor's own up out on the back road
+   * (getRaceUp). Course +Y when absent.
+   */
+  level?: pc.Vec3;
 };
 
 export type ChaseCameraObstruction = {
@@ -268,6 +274,12 @@ export class ChaseCamera {
   private angularSpeed = 0;
   private uprightness = 1;
   private readonly up = new pc.Vec3(0, 1, 0);
+  // The ground plane headings lie in: its two axes, exactly course x and z
+  // while the level is course +Y, so a course's shots are as they were.
+  private readonly level = new pc.Vec3(0, 1, 0);
+  private readonly east = new pc.Vec3(1, 0, 0);
+  private readonly north = new pc.Vec3(0, 0, 1);
+  private readonly planarScratch = new pc.Vec3();
 
   constructor(
     private readonly camera: pc.Entity,
@@ -473,26 +485,71 @@ export class ChaseCamera {
     };
   }
 
+  /**
+   * Sets the ground plane from the snapshot's level: its axes the course's
+   * x and z turned by the shortest rotation from +Y to the level, exactly
+   * x and z while the level is +Y.
+   */
+  private updateLevel(snapshot: ChaseCameraSnapshot) {
+    const level = snapshot.level ?? pc.Vec3.UP;
+    if (level.x === this.level.x && level.y === this.level.y && level.z === this.level.z) return;
+    this.level.copy(level);
+    if (level.x === 0 && level.z === 0 && level.y > 0) {
+      this.east.set(1, 0, 0);
+      this.north.set(0, 0, 1);
+      return;
+    }
+    // R = I + [k]x + [k]x² / (1 + c), k = Y × level, c = Y · level.
+    const { x, y, z } = level;
+    const turn = (vx: number, vy: number, vz: number, out: pc.Vec3) => {
+      const kx = z;
+      const kz = -x;
+      // k × v, and k × (k × v), with k = (z, 0, -x).
+      const cx = 0 * vz - kz * vy;
+      const cy = kz * vx - kx * vz;
+      const cz = kx * vy - 0 * vx;
+      const ccx = 0 * cz - kz * cy;
+      const ccy = kz * cx - kx * cz;
+      const ccz = kx * cy - 0 * cx;
+      const scale = 1 / (1 + y);
+      out.set(vx + cx + ccx * scale, vy + cy + ccy * scale, vz + cz + ccz * scale).normalize();
+    };
+    turn(1, 0, 0, this.east);
+    turn(0, 0, 1, this.north);
+  }
+
+  /** A vector's components along the ground plane's axes, as (x, 0, z). */
+  private planar(vector: pc.Vec3, out: pc.Vec3) {
+    return out.set(vector.dot(this.east), 0, vector.dot(this.north));
+  }
+
+  /** The vector of ground-plane components (x, z), in the course. */
+  private fromPlanar(x: number, z: number, out: pc.Vec3) {
+    return out.set(
+      this.east.x * x + this.north.x * z,
+      this.east.y * x + this.north.y * z,
+      this.east.z * x + this.north.z * z,
+    );
+  }
+
   private updateMotionState(snapshot: ChaseCameraSnapshot) {
+    this.updateLevel(snapshot);
     snapshot.rotation.transformVector(pc.Vec3.FORWARD, this.kartForward);
     this.up.copy(snapshot.up);
     snapshot.rotation.transformVector(pc.Vec3.UP, this.kartUp);
     this.uprightness = clamp(this.kartUp.dot(this.up), -1, 1);
     this.angularSpeed = snapshot.angularVelocity.length();
 
-    this.kartForward.y = 0;
+    this.planar(this.kartForward, this.planarScratch);
+    this.fromPlanar(this.planarScratch.x, this.planarScratch.z, this.kartForward);
     if (this.kartForward.lengthSq() > Number.EPSILON) {
       this.kartForward.normalize();
     }
 
-    this.planarSpeed = Math.hypot(
-      this.smoothedVelocity.x,
-      this.smoothedVelocity.z,
-    );
+    const velocity = this.planar(this.smoothedVelocity, this.planarScratch);
+    this.planarSpeed = Math.hypot(velocity.x, velocity.z);
     if (this.planarSpeed >= MOTION_HEADING_MINIMUM_SPEED) {
-      this.velocityHeading
-        .set(this.smoothedVelocity.x, 0, this.smoothedVelocity.z)
-        .normalize();
+      this.fromPlanar(velocity.x, velocity.z, this.velocityHeading).normalize();
     }
   }
 
@@ -502,7 +559,7 @@ export class ChaseCamera {
     } else if (this.planarSpeed >= MOTION_HEADING_MINIMUM_SPEED) {
       this.chaseHeading.copy(this.velocityHeading);
     } else {
-      this.chaseHeading.set(0, 0, -1);
+      this.fromPlanar(0, -1, this.chaseHeading);
     }
 
     this.updateDesiredHeading();
@@ -535,12 +592,13 @@ export class ChaseCamera {
         ? this.velocityHeading
         : this.chaseHeading,
     );
-    blendPlanarHeadings(
-      this.desiredChaseHeading,
-      this.stabilizedHeading,
+    const blended = blendPlanarHeadings(
+      this.planar(this.desiredChaseHeading, new pc.Vec3()),
+      this.planar(this.stabilizedHeading, this.planarScratch),
       this.stabilizationBlend,
-      this.desiredChaseHeading,
+      this.planarScratch,
     );
+    this.fromPlanar(blended.x, blended.z, this.desiredChaseHeading);
   }
 
   private updateDesiredState(
@@ -556,19 +614,22 @@ export class ChaseCamera {
         STABILIZED_HEADING_SLEW_RADIANS_PER_SECOND,
         this.stabilizationBlend,
       ) * frameSeconds;
+    const chase = this.planar(this.chaseHeading, new pc.Vec3());
     const headingStep = calculatePlanarHeadingStep(
-      this.chaseHeading,
-      this.desiredChaseHeading,
+      chase,
+      this.planar(this.desiredChaseHeading, this.planarScratch),
       maximumHeadingStep,
     );
-    const nextYaw = Math.atan2(this.chaseHeading.x, -this.chaseHeading.z) +
-      headingStep;
-    this.chaseHeading.set(Math.sin(nextYaw), 0, -Math.cos(nextYaw));
+    const nextYaw = Math.atan2(chase.x, -chase.z) + headingStep;
+    this.fromPlanar(Math.sin(nextYaw), -Math.cos(nextYaw), this.chaseHeading);
     this.forwardSpeed = this.smoothedVelocity.dot(this.chaseHeading);
 
-    this.kartRight.cross(pc.Vec3.UP, this.chaseHeading).normalize();
+    this.kartRight.cross(this.level, this.chaseHeading).normalize();
     this.signedSlipDegrees = clamp(
-      calculateSignedSlipDegrees(this.kartForward, this.smoothedVelocity),
+      calculateSignedSlipDegrees(
+        this.planar(this.kartForward, new pc.Vec3()),
+        this.planar(this.smoothedVelocity, this.planarScratch),
+      ),
       -MAXIMUM_SLIP_DEGREES,
       MAXIMUM_SLIP_DEGREES,
     );
@@ -683,12 +744,12 @@ export class ChaseCamera {
   }
 
   private calculateTrailingDistance() {
-    return (
-      (this.trackedPosition.x - this.smoothedPosition.x) *
-        this.chaseHeading.x +
-      (this.trackedPosition.z - this.smoothedPosition.z) *
-        this.chaseHeading.z
+    const trailing = this.planar(
+      this.planarScratch.copy(this.trackedPosition).sub(this.smoothedPosition),
+      new pc.Vec3(),
     );
+    const heading = this.planar(this.chaseHeading, this.planarScratch);
+    return trailing.x * heading.x + trailing.z * heading.z;
   }
 
   private enforceReverseFraming(settings: CameraSettings) {
@@ -724,11 +785,11 @@ export class ChaseCamera {
       return;
     }
 
-    this.desiredImpactOffset.set(
-      impact.normal.x,
-      Math.max(impact.normal.y, 0) * 0.3,
-      impact.normal.z,
-    );
+    const normal = this.planarScratch.set(impact.normal.x, impact.normal.y, impact.normal.z);
+    const rise = Math.max(normal.dot(this.level), 0) * 0.3;
+    this.planar(normal, normal);
+    this.fromPlanar(normal.x, normal.z, this.desiredImpactOffset);
+    this.desiredImpactOffset.add(this.planarScratch.copy(this.level).mulScalar(rise));
     if (this.desiredImpactOffset.lengthSq() > Number.EPSILON) {
       this.desiredImpactOffset
         .normalize()
@@ -782,5 +843,5 @@ function blendPlanarHeadings(
   const delta = calculatePlanarHeadingStep(start, end, Math.PI);
   const yaw = startYaw + delta * clamp(amount, 0, 1);
 
-  result.set(Math.sin(yaw), 0, -Math.cos(yaw));
+  return result.set(Math.sin(yaw), 0, -Math.cos(yaw));
 }

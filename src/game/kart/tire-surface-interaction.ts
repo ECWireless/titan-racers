@@ -42,6 +42,8 @@ export type TireSurfaceInteractionProfile = {
   rollingResistanceCoefficient: number;
   slidingGripCoefficient: number;
   slidingSlipAngleDegrees: number;
+  /** Standing stems' drag on a wheel's travel, s/m (none on mown ground). */
+  stemDragCoefficient?: number;
 };
 
 const defaultInteraction = getApprovedTireSurfaceInteraction({

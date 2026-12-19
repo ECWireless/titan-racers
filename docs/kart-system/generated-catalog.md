@@ -3212,6 +3212,19 @@ Dry, loose play sand a wheel sinks into.
 }
 ```
 
+### Meadow grass — `surface.meadow-grass@1`
+
+Uncut meadow grass taller than a kart, over firm soil.
+
+```json
+{
+  "id": "surface.meadow-grass",
+  "label": "Meadow grass",
+  "summary": "Uncut meadow grass taller than a kart, over firm soil.",
+  "version": 1
+}
+```
+
 ## Tire And Surface Interactions
 
 ```json
@@ -3282,6 +3295,23 @@ Dry, loose play sand a wheel sinks into.
   },
   {
     "derivationVersion": 1,
+    "peakGripCoefficient": 0.85,
+    "peakSlipAngleDegrees": 8,
+    "rollingResistanceCoefficient": 0.12,
+    "slidingGripCoefficient": 0.65,
+    "slidingSlipAngleDegrees": 24,
+    "stemDragCoefficient": 0.19,
+    "surfaceMaterial": {
+      "id": "surface.meadow-grass",
+      "version": 1
+    },
+    "tireCompound": {
+      "id": "tire-compound.standard-rubber",
+      "version": 1
+    }
+  },
+  {
+    "derivationVersion": 1,
     "peakGripCoefficient": 1.85,
     "peakSlipAngleDegrees": 5,
     "rollingResistanceCoefficient": 0.05,
@@ -3337,6 +3367,23 @@ Dry, loose play sand a wheel sinks into.
     "slidingSlipAngleDegrees": 28,
     "surfaceMaterial": {
       "id": "surface.sand",
+      "version": 1
+    },
+    "tireCompound": {
+      "id": "tire-compound.soft-rubber",
+      "version": 1
+    }
+  },
+  {
+    "derivationVersion": 1,
+    "peakGripCoefficient": 0.85,
+    "peakSlipAngleDegrees": 8,
+    "rollingResistanceCoefficient": 0.12,
+    "slidingGripCoefficient": 0.65,
+    "slidingSlipAngleDegrees": 24,
+    "stemDragCoefficient": 0.19,
+    "surfaceMaterial": {
+      "id": "surface.meadow-grass",
       "version": 1
     },
     "tireCompound": {

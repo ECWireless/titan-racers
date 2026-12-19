@@ -124,8 +124,12 @@ export class KartContactShadow {
     app.root.addChild(this.entity);
   }
 
-  /** Lays the shadow on the ground beneath the kart's presented pose. */
-  update(kartVisual: pc.GraphNode, findGround: KartContactShadowGround) {
+  /**
+   * Lays the shadow on the ground beneath the kart's presented pose, looking
+   * down along `up` (course +Y on a course; the floor's own up out on the
+   * back road, getRaceUp).
+   */
+  update(kartVisual: pc.GraphNode, findGround: KartContactShadowGround, up: { x: number; y: number; z: number } = pc.Vec3.UP) {
     const transform = kartVisual.getWorldTransform();
     transform.transformPoint(
       this.contact.set(
@@ -135,15 +139,20 @@ export class KartContactShadow {
       ),
       this.center,
     );
-    this.rayFrom.set(this.center.x, this.center.y + 0.5, this.center.z);
-    this.rayTo.set(this.center.x, this.center.y - FADE_HEIGHT - 1, this.center.z);
+    const { x, y, z } = up;
+    const below = FADE_HEIGHT + 1;
+    this.rayFrom.set(this.center.x + x * 0.5, this.center.y + 0.5 * y, this.center.z + z * 0.5);
+    this.rayTo.set(this.center.x - x * below, this.center.y - below * y, this.center.z - z * below);
     const found = findGround(this.rayFrom, this.rayTo);
+    // How far a point stands above the contact plane, along up.
+    const rise = (point: pc.Vec3) =>
+      (point.x - this.center.x) * x + (point.y - this.center.y) * y + (point.z - this.center.z) * z;
     // A surface above the contact plane is something the kart is under.
     const ground =
-      found && found.point.y <= this.center.y + MAX_GROUND_ABOVE_CONTACT
+      found && rise(found.point) <= MAX_GROUND_ABOVE_CONTACT
         ? found
         : null;
-    const gap = ground ? Math.max(0, this.center.y - ground.point.y) : Infinity;
+    const gap = ground ? Math.max(0, -rise(ground.point)) : Infinity;
     const opacity = MAX_OPACITY * pc.math.clamp(1 - gap / FADE_HEIGHT, 0, 1);
 
     this.entity.enabled = opacity > 0;

@@ -116,9 +116,12 @@ export function getCourseDoorFrame(
   const { x: width, z: thickness } = visual.scale;
   const { x, y, z } =
     collision?.shape === "box" ? collision.offset.position : { x: 0, y: 0, z: 0 };
+  // A leaf that swings both ways turns about pins through its middle, as a
+  // field gate's hangs on its post, so neither face swings into the post.
+  const pin = getCourseDoorType(door.type)?.bothWays ? 0 : (face * thickness) / 2;
   return {
     axis: side === face ? 1 : -1,
-    hinge: { x: (side * width) / 2 - x, y: -y, z: (face * thickness) / 2 - z },
+    hinge: { x: (side * width) / 2 - x, y: -y, z: pin - z },
     latch: { x: -side * (width / 2 - LATCH_INSET) - x, y: -y, z: -z },
     stop: (door.stop * Math.PI) / 180,
     width,
@@ -200,7 +203,8 @@ export class CourseDoorJoint {
     this.anchor = [anchor, motionState, shape];
     this.hinge = new ammo.btHingeConstraint(body, anchor, frames[0], frames[1], false);
     frames.forEach((allocation) => ammo.destroy(allocation));
-    this.hinge.setLimit(0, frame.stop, LIMIT.softness, LIMIT.bias, LIMIT.relaxation);
+    // A leaf that swings both ways has a stop either side and no frame.
+    this.hinge.setLimit(type.bothWays ? -frame.stop : 0, frame.stop, LIMIT.softness, LIMIT.bias, type.stopBounce ?? LIMIT.relaxation);
     world.addConstraint(this.hinge, true);
     this.setSubstepSeconds(1 / 120);
     this.addLatch();
@@ -211,9 +215,22 @@ export class CourseDoorJoint {
     return this.isOpen;
   }
 
-  /** The opening angle, radians: 0 closed. */
+  /**
+   * The opening angle, radians: 0 closed, positive toward the document's
+   * opening face, and negative the other way for a leaf that swings both ways.
+   */
   get openAngle() {
     return this.angle;
+  }
+
+  /**
+   * A weighted door's gravity where it hangs (the habitat's, which the
+   * world's, following the kart, is not); others take none.
+   */
+  setGravity(gravity: Vec3) {
+    if (!this.type.weighted) return;
+    this.withVector(gravity.x, gravity.y, gravity.z, (vector) => this.body.setGravity(vector));
+    this.body.activate();
   }
 
   /**
@@ -231,20 +248,27 @@ export class CourseDoorJoint {
     const speed = (Math.abs(this.angle - previous) / stepSeconds) * this.frame.width;
     let event: CourseDoorEvent | null = this.pending;
     this.pending = null;
-    if (!this.isOpen && this.angle > OPENED_ANGLE) {
+    const bothWays = this.type.bothWays === true;
+    const opening = bothWays ? Math.abs(this.angle) : this.angle;
+    if (!this.isOpen && opening > OPENED_ANGLE) {
       this.isOpen = true;
       // A broken constraint can't be re-enabled here; it is replaced on reset.
       this.removeLatch();
       event = { kind: "opened", speed, latch: this.hasLatch };
     }
     // Only a latch keeps the leaf off its closed stop, so a door without one
-    // can meet its frame before it has ever opened.
+    // can meet its frame before it has ever opened. A leaf that swings both
+    // ways has no frame: it swings through shut.
     const onStop =
-      this.angle > this.frame.stop - STOP_ZONE ||
-      ((this.isOpen || !this.hasLatch) && this.angle < STOP_ZONE);
+      opening > this.frame.stop - STOP_ZONE ||
+      (!bothWays && (this.isOpen || !this.hasLatch) && this.angle < STOP_ZONE);
     if (onStop && !this.atStop && this.speed >= STOP_SOUND_SPEED) {
       event ??= { kind: "stopped", speed: this.speed };
     }
+    // A weighted leaf swinging slowly on by its weight would fall asleep
+    // (Bullet sleeps a body this slow after two seconds) and hang where it
+    // was: it stays awake until it rests on a stop.
+    if (this.type.weighted && this.isOpen && !onStop) this.body.activate();
     this.atStop = onStop;
     this.speed = speed;
     return event;
@@ -253,18 +277,21 @@ export class CourseDoorJoint {
   /**
    * Opens the door as another page's kart did: any latch gone, and its leaf
    * swinging open with its free edge at `swing` m/s, or at rest on its stop
-   * (null). A shut door only; a swing reports its opening next step.
+   * (null). A shut door only; a swing reports its opening next step. A leaf
+   * that swings both ways opens toward its document's opening face (`way`
+   * 1) or the other (−1); any other opens toward its face.
    */
-  open(swing: number | null) {
+  open(swing: number | null, way: 1 | -1 = 1) {
     if (this.isOpen) return;
     this.isOpen = true;
     this.removeLatch();
+    const sign = this.type.bothWays ? way : 1;
     const origin = this.closed.getOrigin();
     const turn = this.closed.getRotation();
     const closed = { w: turn.w(), x: turn.x(), y: turn.y(), z: turn.z() };
     const at = { x: origin.x(), y: origin.y(), z: origin.z() };
     // Opening turns the leaf positively about this world axis, at its pin.
-    const axis = rotate(closed, { x: 0, y: this.frame.axis, z: 0 });
+    const axis = rotate(closed, { x: 0, y: this.frame.axis * sign, z: 0 });
     const offset = rotate(closed, this.frame.hinge);
     const pin = { x: at.x + offset.x, y: at.y + offset.y, z: at.z + offset.z };
     const arm = { x: at.x - pin.x, y: at.y - pin.y, z: at.z - pin.z };
@@ -289,7 +316,7 @@ export class CourseDoorJoint {
         body.setInterpolationLinearVelocity(zero);
         body.setInterpolationAngularVelocity(zero);
       });
-      this.angle = this.frame.stop;
+      this.angle = sign * this.frame.stop;
       this.atStop = true;
       this.speed = 0;
     } else {
@@ -378,8 +405,15 @@ export class CourseDoorJoint {
 type CourseDoorStep = CourseDoorEvent & { id: string; position: Vec3 };
 
 type CourseDoors = {
+  /** Before each fixed step: a weighted door's gravity, once the habitat's is known. */
+  beforeStep(): void;
   /** Each door's state, for tests. */
   describe(): Array<{ id: string; lampLit: boolean; opened: boolean; openAngle: number }>;
+  /**
+   * Draws a door's leaf as `entity`, built in place shut, in place of its
+   * box: the door's body carries it.
+   */
+  dress(id: string, entity: pc.Entity): void;
   /** Doors, their parts, and their lamps: drawn apart from the static batch. */
   movingIds: ReadonlySet<string>;
   setSubstepSeconds(seconds: number): void;
@@ -387,9 +421,11 @@ type CourseDoors = {
   step(stepSeconds: number): CourseDoorStep[];
   /**
    * Opens a shut door as another page's kart did, swinging (free edge,
-   * m/s) or at rest on its stop (null), and lights its lamp.
+   * m/s) or at rest on its stop (null), and lights its lamp. A door that
+   * swings both ways swings away from `from`, where its opener was, if
+   * given; otherwise toward its opening face.
    */
-  open(id: string, swing: number | null): void;
+  open(id: string, swing: number | null, from?: Vec3): void;
   /** Every door closed at rest, any latch held, its lamp dark: a race's start. */
   reset(): void;
   destroy(): void;
@@ -400,10 +436,25 @@ type CourseDoors = {
  * becomes the leaf of a dynamic body named for it, carrying its parts, that
  * only karts touch. Each door's lamp lights once it opens. Null without doors.
  */
+/**
+ * Which way another page's opener swung a leaf that swings both ways: it
+ * pushed from one face, and the leaf swings toward the other. Toward its
+ * opening face (1), which looks along `face` from the leaf at `at`, unless
+ * the opener came `from` the side that face looks to (−1); toward its face
+ * with no word of where the opener came from.
+ */
+export function getDoorSwingWay(at: Vec3, face: Vec3, from: Vec3 | undefined): 1 | -1 {
+  if (!from) return 1;
+  const side = (from.x - at.x) * face.x + (from.y - at.y) * face.y + (from.z - at.z) * face.z;
+  return side > 0 ? -1 : 1;
+}
+
 export function addCourseDoors(
   app: pc.AppBase,
   document: CourseDocument,
   entities: ReadonlyMap<string, pc.Entity>,
+  /** The habitat's gravity, for a weighted door: null until it is known. */
+  field: () => { gravity(position: Vec3): Vec3 } | null = () => null,
 ): CourseDoors | null {
   const doors = document.objects.filter((object) => object.door);
   if (doors.length === 0) return null;
@@ -479,10 +530,29 @@ export function addCourseDoors(
       : [];
     const light = (on: boolean) => glow.forEach((entity) => (entity.enabled = on));
     light(false);
-    return [{ body, glow, id: object.id, joint, light }];
+    return [{ body, glow, id: object.id, joint, leaf, light, opens: door.opens, weighted: type.weighted === true }];
   });
+  let gravitySet = false;
 
   return {
+    beforeStep() {
+      if (gravitySet) return;
+      const habitat = field();
+      if (!habitat) return;
+      gravitySet = true;
+      hung.forEach(({ body, joint, weighted }) => {
+        if (!weighted) return;
+        const { x, y, z } = body.getPosition();
+        joint.setGravity(habitat.gravity({ x, y, z }));
+      });
+    },
+    dress(id, entity) {
+      const door = hung.find((candidate) => candidate.id === id);
+      if (!door) return;
+      const visual = door.leaf.render ?? door.leaf.model;
+      if (visual) visual.enabled = false;
+      carry(door.body, entity);
+    },
     describe() {
       return hung.map(({ glow, id, joint }) => ({
         id,
@@ -504,10 +574,11 @@ export function addCourseDoors(
         return [{ ...event, id, position: { x, y, z } }];
       });
     },
-    open(id, swing) {
+    open(id, swing, from) {
       const door = hung.find((candidate) => candidate.id === id);
       if (!door || door.joint.opened) return;
-      door.joint.open(swing);
+      const face = door.body.getRotation().transformVector(new pc.Vec3(0, 0, door.opens === "front" ? 1 : -1));
+      door.joint.open(swing, getDoorSwingWay(door.body.getPosition(), face, from));
       door.light(true);
     },
     reset() {

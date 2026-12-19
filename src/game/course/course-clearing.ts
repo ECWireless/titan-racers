@@ -43,11 +43,22 @@ export const COURSE_VILLAGE_GRASS_SURFACE = {
 } as const;
 
 /**
- * What a clearing slab is driven on: inside a village's footprint its short
- * grass (COURSE_VILLAGE_GRASS_SURFACE), elsewhere the clearing's lawn.
+ * A village's lane, from its footprint's edge out through the gate to the
+ * clearing's edge, is asphalt, driven as the village's own Market Lane is.
  */
-export function getCourseClearingPieceSurface(piece: { inFootprint?: true }) {
-  return piece.inFootprint ? COURSE_VILLAGE_GRASS_SURFACE : COURSE_CLEARING_SURFACE;
+export const COURSE_CLEARING_LANE_SURFACE = {
+  friction: 0.7,
+  restitution: 0,
+  surfaceMaterial: { id: "surface.standard-course", version: 1 },
+} as const;
+
+/**
+ * What a clearing slab is driven on: inside a village's footprint its short
+ * grass (COURSE_VILLAGE_GRASS_SURFACE), under its lane asphalt
+ * (COURSE_CLEARING_LANE_SURFACE), elsewhere the clearing's lawn.
+ */
+export function getCourseClearingPieceSurface(piece: { inFootprint?: true; lane?: true }) {
+  return piece.inFootprint ? COURSE_VILLAGE_GRASS_SURFACE : piece.lane ? COURSE_CLEARING_LANE_SURFACE : COURSE_CLEARING_SURFACE;
 }
 
 /**
@@ -72,6 +83,8 @@ type CourseClearingPiece = {
   halfExtents: Vector3;
   /** A village's grass inside its footprint: short grass (COURSE_VILLAGE_GRASS_SURFACE). */
   inFootprint?: true;
+  /** Under a village's lane, outside its footprint: asphalt (COURSE_CLEARING_LANE_SURFACE). */
+  lane?: true;
   right: Vector3;
   up: Vector3;
 };
@@ -203,29 +216,84 @@ export function getCourseClearingLane(enclosure: CourseDocument["enclosure"]) {
 }
 
 /**
- * The field gate where a village's lane passes its fence: a five-bar timber
- * gate, closed, 3.66 m wide between square posts 3.9 m apart, its bottom
- * rail a few centimetres off the lane so it plainly bars a kart's way.
+ * The field gate where a village's lane passes its fence: a pair of cedar
+ * lath hurdle gates, of the market hall's wicket gates' make, closed, 3.66 m
+ * wide between square posts 3.9 m apart, the bottom lath a few centimetres
+ * off the lane so it plainly bars a kart's way. Each leaf is two stiles,
+ * `stile` metres across the leaf by through it, and five laths and a brace,
+ * each `lath` tall by thick.
  */
 export const COURSE_CLEARING_GATE = {
   bottom: 0.04,
+  lath: [0.055, 0.012],
   post: 0.2,
   postHeight: 1.4,
   postSpacing: 3.9,
-  rail: [0.09, 0.035],
-  stile: [0.1, 0.07],
+  stile: [0.045, 0.035],
   top: 1.18,
-  topRail: [0.1, 0.07],
 } as const;
 
-/** The gate's angular span on the fence, in radians about the centre. */
-function getGateSpan(enclosure: CourseDocument["enclosure"]) {
+/**
+ * The field gate hung as doors, as a course's document may place them (from
+ * Longeron Crossing's PR 8.9 revision): a pair of cedar lath half gates
+ * (door.field-gate), each leaf the door of its `id`, hung on its own post
+ * (`side`: -1 the post toward -x, west; 1 toward +x, east, the falls), the
+ * two meeting `gap` apart on the lane's centre line. Each swings both ways
+ * to a stop at `stop` degrees, lying along its own side of the lane. They
+ * are hung to fall open, as old field gates are: each hinge line leans
+ * `lean` degrees from plumb, its top away from its leaf's meeting end, so
+ * shut is the leaf's high point and, once its latch gives, it swings on
+ * open by its own weight and rests on its stop. Open square, a meeting end
+ * has dropped 1.8 m × sin(lean), about 16 mm, so the leaves hang `rise`
+ * metres higher than the drawn shut gate's and keep clear of the lane
+ * through their whole swing. Each leaf's solid is `thickness` deep, as thin
+ * as a solid may be, centred on its laths, which it swings either way.
+ */
+export const COURSE_CLEARING_GATE_DOOR = {
+  gap: 0.03,
+  leaves: [
+    { id: "orchard-gate-west", side: -1 },
+    { id: "orchard-gate-east", side: 1 },
+  ],
+  lean: 0.5,
+  rise: 0.01,
+  stop: 90,
+  thickness: 0.1,
+  type: { id: "door.field-gate", version: 1 },
+} as const;
+
+/** Whether `id` is one of a clearing's gate leaves hung as doors. */
+export function isCourseClearingGateDoor(id: string) {
+  return COURSE_CLEARING_GATE_DOOR.leaves.some((leaf) => leaf.id === id);
+}
+
+/** Whether a course's objects hang its clearing's gate as doors: both leaves. */
+export function hasCourseClearingGateDoor(objects: readonly Pick<CourseDocument["objects"][number], "door" | "id">[] | undefined) {
+  return COURSE_CLEARING_GATE_DOOR.leaves.every(
+    (leaf) =>
+      objects?.some((object) => object.id === leaf.id && object.door?.type.id === COURSE_CLEARING_GATE_DOOR.type.id) ?? false,
+  );
+}
+
+/**
+ * Where a village's lane passes its fence, in clearing coordinates (a, s):
+ * the gate's `middle`, where the lane's centre line crosses the fence's
+ * circle; `out`, along the lane away from the village; `across`, square
+ * across the lane to its left looking out (toward the falls, +x, at
+ * Longeron Crossing); and its two posts' middles, the `hinge` post to the
+ * left and the `latch` post to the right, `postSpacing` apart. A grower
+ * hangs a gate square across the lane and brings the fence to it. Null for
+ * a clearing without a lane.
+ */
+function getGateLayout(enclosure: CourseDocument["enclosure"]) {
   const lane = getCourseClearingLane(enclosure);
   if (!lane) return null;
-  const crossing = lane.at(lane.toFence);
-  const centre = Math.atan2(crossing.s, crossing.a);
-  const half = COURSE_CLEARING_GATE.postSpacing / 2 / COURSE_CLEARING_FENCE.radius;
-  return { centre, from: centre - half, to: centre + half };
+  const middle = lane.at(lane.toFence);
+  const out = lane.direction;
+  const across = { a: -out.s, s: out.a };
+  const half = COURSE_CLEARING_GATE.postSpacing / 2;
+  const post = (sign: number) => ({ a: middle.a + across.a * half * sign, s: middle.s + across.s * half * sign });
+  return { across, hinge: post(1), latch: post(-1), middle, out };
 }
 
 let cachedGround: { key: string; ground: ReturnType<typeof buildClearingGround> } | undefined;
@@ -320,6 +388,26 @@ function getFootprintGround(enclosure: CourseDocument["enclosure"], objects: Cou
     else if (square) level.push(bounds);
   }
   return { level, sunk };
+}
+
+/**
+ * A village's lane outside its footprint, in clearing coordinates: as wide
+ * as the lane, from the footprint's edge to well past the clearing's edge;
+ * `alongS` when it runs around the floor, across the axis. Null without one.
+ */
+function getClearingLaneRect(enclosure: CourseDocument["enclosure"]) {
+  const lane = getCourseClearingLane(enclosure);
+  if (!lane) return null;
+  const { direction, start, width } = lane;
+  // Strips run on past the clearing's edge, so the lane does too.
+  const end = lane.at(lane.toEdge + CLEARING_RADIUS);
+  const alongS = Math.abs(direction.a) < 1e-9;
+  const span = (from: number, to: number): [number, number] => [Math.min(from, to), Math.max(from, to)];
+  return {
+    a: alongS ? span(start.a - width / 2, start.a + width / 2) : span(start.a, end.a),
+    alongS,
+    s: alongS ? span(start.s, end.s) : span(start.s - width / 2, start.s + width / 2),
+  };
 }
 
 /** Whether `rects` together cover `cell` wholly. */
@@ -450,9 +538,16 @@ function buildClearingGround(
   const { width } = verge;
   const edge = CLEARING_RADIUS;
   const reach = (s: number) => Math.sqrt(Math.max(edge * edge - s * s, 0));
-  const acrossBreaks = breaks(-edge, edge, stripWidth, [s0, s1, ...(village ? [s0 - width, s1 + width] : [])]);
+  // A village's lane is cut out of the floor along its edges, so the slabs
+  // beneath it drive as asphalt.
+  const lane = village ? getClearingLaneRect(enclosure) : null;
+  const acrossBreaks = breaks(-edge, edge, stripWidth, [
+    s0, s1, ...(village ? [s0 - width, s1 + width] : []), ...(lane && !lane.alongS ? lane.s : []),
+  ]);
   // Shared along-axis breaks, so neighbouring strips meet vertex to vertex.
-  const alongBreaks = breaks(-edge, edge, pieceLength, [a0, a1, ...(village ? [a0 - width, a1 + width] : [])]);
+  const alongBreaks = breaks(-edge, edge, pieceLength, [
+    a0, a1, ...(village ? [a0 - width, a1 + width] : []), ...(lane?.alongS ? lane.a : []),
+  ]);
   // A village's verge is cut finely: across the axis in its east and west
   // verges, in every strip beside the footprint; and its pieces beside the
   // footprint are cut into narrower strips (below). Where a cut piece meets
@@ -471,6 +566,10 @@ function buildClearingGround(
   const tolerance = 1e-6;
 
   const addPiece = (aFrom: number, aTo: number, sFrom: number, sTo: number) => {
+    const underLane =
+      lane !== null &&
+      aFrom >= lane.a[0] - tolerance && aTo <= lane.a[1] + tolerance &&
+      sFrom >= lane.s[0] - tolerance && sTo <= lane.s[1] + tolerance;
     const p00 = floor(aFrom, sFrom);
     const p10 = floor(aTo, sFrom);
     const p01 = floor(aFrom, sTo);
@@ -505,6 +604,7 @@ function buildClearingGround(
           y: depth / 2,
           z: length(add(sub(p01, p00), sub(p11, p10))) / 4,
         },
+        ...(underLane ? { lane: true as const } : {}),
         right: slabRight,
         up: normal,
       });
@@ -685,6 +785,11 @@ function buildClearingGround(
 export const COURSE_CLEARING_FENCE = {
   colliderPanels: 2,
   colliderThickness: 0.1,
+  // Beside a gate, steel posts stand at least `gateClear` beyond its timber
+  // posts across the lane, and a straight run of mesh to a timber post
+  // longer than `gateRun` has a steel post in it.
+  gateClear: 0.3,
+  gateRun: 3.5,
   // Panels stand clear of the grass.
   panelBottom: 0.05,
   panelTop: 1.2,
@@ -741,9 +846,19 @@ function addQuad(
 /**
  * A course's clearing fence, from the habitat model: its posts' and mesh
  * panels' geometry, in course coordinates, and its colliders. Null for a
- * course without a clearing.
+ * course without a clearing. A village's gate stands square across its
+ * lane (getGateLayout); the steel posts that would stand within its reach
+ * are left out, and the mesh comes to the gate's posts from the nearest
+ * steel posts clear of them in straight runs, a steel post in any run
+ * longer than `gateRun`. Where a course's `objects` hang the gate as a door
+ * (hasCourseClearingGateDoor), its leaf is drawn apart, to swing with the
+ * door, and its posts are solids; otherwise the gate is drawn shut and one
+ * collider closes it from post to post.
  */
-export function getCourseClearingFence(enclosure: CourseDocument["enclosure"]) {
+export function getCourseClearingFence(
+  enclosure: CourseDocument["enclosure"],
+  objects?: readonly Pick<CourseDocument["objects"][number], "door" | "id">[],
+) {
   if (!enclosure.clearing) return null;
   const { floor, up } = getClearingFloor(enclosure);
   const fence = COURSE_CLEARING_FENCE;
@@ -751,31 +866,76 @@ export function getCourseClearingFence(enclosure: CourseDocument["enclosure"]) {
   const count =
     fence.colliderPanels *
     Math.round((2 * Math.PI * fence.radius) / fence.postSpacing / fence.colliderPanels);
-  const stations = Array.from({ length: count }, (_, index) => {
-    const angle = (2 * Math.PI * index) / count;
-    const a = fence.radius * Math.cos(angle);
-    const s = fence.radius * Math.sin(angle);
-    return { base: floor(a, s), up: up(a, s) };
-  });
-  const station = (index: number) => stations[index % count]!;
-  const at = (point: Vector3, direction: Vector3, distance: number) =>
-    add(point, scaled(direction, distance));
+  const step = (2 * Math.PI) / count;
+  const point = (angle: number) => ({ a: fence.radius * Math.cos(angle), s: fence.radius * Math.sin(angle) });
+  const ground = (p: { a: number; s: number }) => ({ base: floor(p.a, p.s), up: up(p.a, p.s) });
+  const stations = Array.from({ length: count }, (_, index) => ground(point((2 * Math.PI * index) / count)));
+  const wrap = (index: number) => ((index % count) + count) % count;
+  const station = (index: number) => stations[wrap(index)]!;
+  const at = (p: Vector3, direction: Vector3, distance: number) => add(p, scaled(direction, distance));
 
   const posts = geometry();
   const panels = geometry();
   const colliders: CourseClearingPiece[] = [];
-  // A village's lane passes through a gate: no mesh or posts across it,
-  // though its colliders stay whole, as the gate is shut.
-  const gate = getGateSpan(enclosure);
-  const turn = (angle: number) => {
-    const offset = (angle - (gate?.centre ?? 0)) % (2 * Math.PI);
-    return offset > Math.PI ? offset - 2 * Math.PI : offset <= -Math.PI ? offset + 2 * Math.PI : offset;
-  };
-  const gateHalf = gate ? gate.to - gate.centre : 0;
-  const onFence = (angle: number) => {
-    const a = fence.radius * Math.cos(angle);
-    const s = fence.radius * Math.sin(angle);
-    return { base: floor(a, s), up: up(a, s) };
+  const gate = getGateLayout(enclosure);
+  const hung = gate !== null && hasCourseClearingGateDoor(objects);
+  // The steel posts left out for the gate lie strictly between `skipFrom`,
+  // the last kept on its latch side, and `skipTo`, the first kept on its
+  // hinge side: kept posts stand beyond its timber posts across the lane,
+  // clear of the lane and of the leaf's swing either way.
+  let skipFrom = 0;
+  let skipTo = 0;
+  if (gate) {
+    const g = COURSE_CLEARING_GATE;
+    const reach = g.postSpacing / 2 + g.post / 2 + fence.gateClear;
+    const near = (index: number) => {
+      const p = point((2 * Math.PI * index) / count);
+      const d = { a: p.a - gate.middle.a, s: p.s - gate.middle.s };
+      const u = d.a * gate.across.a + d.s * gate.across.s;
+      const v = d.a * gate.out.a + d.s * gate.out.s;
+      return Math.abs(u) < reach && Math.abs(v) < 2 * reach;
+    };
+    skipTo = Math.ceil(Math.atan2(gate.middle.s, gate.middle.a) / step);
+    while (near(skipTo)) skipTo++;
+    skipFrom = skipTo - 1;
+    while (near(skipFrom)) skipFrom--;
+  }
+  const fromGate = (index: number) => wrap(index - skipFrom);
+  const skipped = (index: number) => gate !== null && fromGate(index) > 0 && fromGate(index) < skipTo - skipFrom;
+  // The panel from a post to the next is left out across the gate.
+  const panelSkipped = (index: number) => gate !== null && fromGate(index) < skipTo - skipFrom;
+
+  const steelPost = (base: Vector3, postUp: Vector3, along: Vector3) => {
+    // A square post, its faces along and across the fence.
+    const tangent = scaled(along, 1 / length(along));
+    const across = cross(tangent, postUp);
+    const half = fence.post / 2;
+    const corner = (x: number, z: number, height: number) => at(at(at(base, tangent, x), across, z), postUp, height);
+    const sides: [number, number][] = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+    sides.forEach(([x0, z0], side) => {
+      const [x1, z1] = sides[(side + 1) % 4]!;
+      const normal = scaled(add(scaled(tangent, x0 + x1), scaled(across, z0 + z1)), 0.5);
+      addQuad(
+        posts,
+        [
+          corner(x0 * half, z0 * half, 0),
+          corner(x1 * half, z1 * half, 0),
+          corner(x1 * half, z1 * half, fence.postHeight),
+          corner(x0 * half, z0 * half, fence.postHeight),
+        ],
+        normal,
+      );
+    });
+    addQuad(
+      posts,
+      [
+        corner(-half, -half, fence.postHeight),
+        corner(half, -half, fence.postHeight),
+        corner(half, half, fence.postHeight),
+        corner(-half, half, fence.postHeight),
+      ],
+      postUp,
+    );
   };
   const repeat = COURSE_FENCE_MESH.size;
   const panel = (from: { base: Vector3; up: Vector3 }, to: { base: Vector3; up: Vector3 }, offset = 0) => {
@@ -801,104 +961,143 @@ export function getCourseClearingFence(enclosure: CourseDocument["enclosure"]) {
       ],
     );
   };
-  const step = (2 * Math.PI) / count;
+  const collider = (from: { base: Vector3; up: Vector3 }, to: { base: Vector3; up: Vector3 }) => {
+    const chord = sub(to.base, from.base);
+    const right = scaled(chord, 1 / length(chord));
+    const middleUp = add(from.up, to.up);
+    const colliderUp = sub(middleUp, scaled(right, dot(middleUp, right)));
+    const unitUp = scaled(colliderUp, 1 / length(colliderUp));
+    colliders.push({
+      center: at(at(from.base, chord, 0.5), unitUp, fence.postHeight / 2),
+      forward: cross(right, unitUp),
+      halfExtents: {
+        x: length(chord) / 2,
+        y: fence.postHeight / 2,
+        z: fence.colliderThickness / 2,
+      },
+      right,
+      up: unitUp,
+    });
+  };
+
   stations.forEach(({ base, up: postUp }, index) => {
-    const next = station(index + 1);
-    const angle = turn(index * step);
-    const inGate = gate !== null && Math.abs(angle) < gateHalf;
-    if (!inGate) {
-      // A square post, its faces along and across the fence.
-      const along = sub(next.base, station(index + count - 1).base);
-      const tangent = scaled(along, 1 / length(along));
-      const across = cross(tangent, postUp);
-      const half = fence.post / 2;
-      const corner = (x: number, z: number, height: number) =>
-        at(at(at(base, tangent, x), across, z), postUp, height);
-      const sides: [number, number][] = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
-      sides.forEach(([x0, z0], side) => {
-        const [x1, z1] = sides[(side + 1) % 4]!;
-        const normal = scaled(add(scaled(tangent, x0 + x1), scaled(across, z0 + z1)), 0.5);
-        addQuad(
-          posts,
-          [
-            corner(x0 * half, z0 * half, 0),
-            corner(x1 * half, z1 * half, 0),
-            corner(x1 * half, z1 * half, fence.postHeight),
-            corner(x0 * half, z0 * half, fence.postHeight),
-          ],
-          normal,
-        );
-      });
-      addQuad(
-        posts,
-        [
-          corner(-half, -half, fence.postHeight),
-          corner(half, -half, fence.postHeight),
-          corner(half, half, fence.postHeight),
-          corner(-half, half, fence.postHeight),
-        ],
-        postUp,
-      );
-    }
-
-    // The panel to the next post, or what of it lies either side of the
-    // gate: mesh from a steel post to the gate's own.
-    const end = angle + step;
-    if (!gate || end <= -gateHalf || angle >= gateHalf) {
-      panel({ base, up: postUp }, next);
-    } else {
-      if (angle < -gateHalf) panel({ base, up: postUp }, onFence(gate.from));
-      if (end > gateHalf) {
-        const from = onFence(gate.to);
-        panel(from, next, length(sub(from.base, base)));
-      }
-    }
-
     if (index % fence.colliderPanels === 0) {
-      const end = station(index + fence.colliderPanels);
-      const chord = sub(end.base, base);
-      const right = scaled(chord, 1 / length(chord));
-      const middleUp = add(postUp, end.up);
-      const colliderUp = sub(middleUp, scaled(right, dot(middleUp, right)));
-      const unitUp = scaled(colliderUp, 1 / length(colliderUp));
-      colliders.push({
-        center: at(at(base, chord, 0.5), unitUp, fence.postHeight / 2),
-        forward: cross(right, unitUp),
-        halfExtents: {
-          x: length(chord) / 2,
-          y: fence.postHeight / 2,
-          z: fence.colliderThickness / 2,
-        },
-        right,
-        up: unitUp,
-      });
+      // A collider spans `colliderPanels` panels, or beside the gate each
+      // panel that stands: also where the span's first post is left out
+      // and a panel after it stands.
+      const spans = Array.from({ length: fence.colliderPanels }, (_, k) => index + k);
+      if (spans.every((k) => !panelSkipped(k))) collider({ base, up: postUp }, station(index + fence.colliderPanels));
+      else spans.filter((k) => !panelSkipped(k)).forEach((k) => collider(station(k), station(k + 1)));
     }
+    if (skipped(index)) return;
+    const next = station(index + 1);
+    steelPost(base, postUp, sub(next.base, station(index - 1).base));
+    if (!panelSkipped(index)) panel({ base, up: postUp }, next);
   });
-  return { colliders, gate: gate ? getGateGeometry(onFence, gate) : null, panels, posts };
+
+  if (gate) {
+    // Straight runs of mesh from the kept steel posts to the gate's posts,
+    // with a steel post in any run longer than `gateRun`.
+    const run = (from: { a: number; s: number }, to: { a: number; s: number }) => {
+      const pieces = Math.ceil(Math.hypot(to.a - from.a, to.s - from.s) / fence.gateRun - 1e-9);
+      const stops = Array.from({ length: pieces + 1 }, (_, k) =>
+        ground({ a: from.a + ((to.a - from.a) * k) / pieces, s: from.s + ((to.s - from.s) * k) / pieces }),
+      );
+      let offset = 0;
+      for (let k = 0; k < pieces; k++) {
+        if (k > 0) steelPost(stops[k]!.base, stops[k]!.up, sub(stops[k + 1]!.base, stops[k - 1]!.base));
+        panel(stops[k]!, stops[k + 1]!, offset);
+        collider(stops[k]!, stops[k + 1]!);
+        offset += length(sub(stops[k + 1]!.base, stops[k]!.base));
+      }
+    };
+    run(point((2 * Math.PI * skipFrom) / count), gate.latch);
+    run(gate.hinge, point((2 * Math.PI * skipTo) / count));
+    // A gate only drawn, shut, is closed by one solid from post to post.
+    if (!hung) collider(ground(gate.latch), ground(gate.hinge));
+  }
+  const timber = gate ? getGateGeometry(getGateFrame(enclosure, gate), hung) : null;
+  return {
+    colliders,
+    gate: timber?.timber ?? null,
+    /** A hung gate's leaves, shut, each to swing with its door; none if not hung. */
+    gateLeaves: timber?.leaves ?? [],
+    /** A hung gate's posts' solids; none if not hung. */
+    gatePosts: timber?.posts ?? [],
+    panels,
+    posts,
+  };
+}
+
+/**
+ * The gate's frame: its middle on the floor, its up, `tangent` along it
+ * from its latch post toward its hinge post, level, and `across` it, out
+ * along the lane; `local` places a point given along, up, and across.
+ */
+function getGateFrame(
+  enclosure: CourseDocument["enclosure"],
+  gate: NonNullable<ReturnType<typeof getGateLayout>>,
+) {
+  const { floor, up: upAt } = getClearingFloor(enclosure);
+  const base = floor(gate.middle.a, gate.middle.s);
+  const up = upAt(gate.middle.a, gate.middle.s);
+  const towards = sub(floor(gate.hinge.a, gate.hinge.s), floor(gate.latch.a, gate.latch.s));
+  const level = sub(towards, scaled(up, dot(towards, up)));
+  const tangent = scaled(level, 1 / length(level));
+  const across = cross(tangent, up);
+  const local = (x: number, y: number, z: number) =>
+    add(add(add(base, scaled(tangent, x)), scaled(up, y)), scaled(across, z));
+  return { across, base, local, tangent, up };
+}
+
+/**
+ * The field gate's two leaves, shut, in the gate's frame, west then east:
+ * each's heel (hinge) and head (meeting) stiles' middles along it, its
+ * `middle`, `width` wide over both stiles, `bottom` to `top` up. Each hangs
+ * a little clear of its post, and the two meet `gap` apart on the lane's
+ * centre line. Hung leaves (COURSE_CLEARING_GATE_DOOR) hang higher by their
+ * rise.
+ */
+function getGateLeaves(hung: boolean) {
+  const g = COURSE_CLEARING_GATE;
+  const lift = hung ? COURSE_CLEARING_GATE_DOOR.rise : 0;
+  return COURSE_CLEARING_GATE_DOOR.leaves.map(({ id, side }) => {
+    // The leaf's outer edges: 4 cm clear of its post, and half the gap from
+    // the lane's centre line.
+    const outer = side * (g.postSpacing / 2 - g.post / 2 - 0.04);
+    const inner = side * (COURSE_CLEARING_GATE_DOOR.gap / 2);
+    const heel = outer - (side * g.stile[0]) / 2;
+    const head = inner + (side * g.stile[0]) / 2;
+    return {
+      bottom: g.bottom + lift,
+      head,
+      heel,
+      id,
+      middle: (outer + inner) / 2,
+      side,
+      top: g.top + lift,
+      width: Math.abs(outer - inner),
+    };
+  });
 }
 
 /**
  * The field gate's timber, in course coordinates: its two posts, and its
- * leaf of five rails between a heel and a head stile, braced from the foot
- * of the heel to the head of the latch end. UVs are metres, u along each
- * piece's grain.
+ * pair of half gates, each of five laths across a heel and a head stile,
+ * braced from the foot of its heel to the top of its head, so the two
+ * braces rise toward the middle. UVs are metres, u along each piece's
+ * grain. A gate only drawn is one mesh, the pair shut. A gate hung as doors
+ * (COURSE_CLEARING_GATE_DOOR) draws each leaf apart, and its posts are
+ * solids.
  */
-function getGateGeometry(
-  onFence: (angle: number) => { base: Vector3; up: Vector3 },
-  gate: { centre: number; from: number; to: number },
-) {
+function getGateGeometry(frame: ReturnType<typeof getGateFrame>, hung: boolean) {
   const g = COURSE_CLEARING_GATE;
-  const { base, up } = onFence(gate.centre);
-  const towards = sub(onFence(gate.to).base, onFence(gate.from).base);
-  const tangent = scaled(towards, 1 / length(towards));
-  const across = cross(tangent, up);
-  const local = (x: number, y: number, z: number) =>
-    add(add(add(base, scaled(tangent, x)), scaled(up, y)), scaled(across, z));
+  const { across, local, tangent, up } = frame;
   const timber = geometry();
   // A beam centred at (x, y, z) about the gate's middle, `long` along its
   // grain at `angle` from level, `tall` across it in the gate's plane, and
   // `deep` through it.
-  const beam = (x: number, y: number, angle: number, long: number, tall: number, deep: number, z = 0) => {
+  const beam = (target: CourseClearingGeometry, x: number, y: number, angle: number, long: number, tall: number, deep: number, z = 0) => {
     const u = [Math.cos(angle), Math.sin(angle)];
     const v = [-Math.sin(angle), Math.cos(angle)];
     const point = (along: number, upward: number, through: number) =>
@@ -907,7 +1106,7 @@ function getGateGeometry(
       add(add(scaled(tangent, u[0]! * along + v[0]! * upward), scaled(up, u[1]! * along + v[1]! * upward)), scaled(across, through));
     const [l, t, d] = [long / 2, tall / 2, deep / 2];
     const side = (normal: Vector3, corners: [Vector3, Vector3, Vector3, Vector3], width: number, height: number) =>
-      addQuad(timber, corners, normal, [[0, 0], [width, 0], [width, height], [0, height]]);
+      addQuad(target, corners, normal, [[0, 0], [width, 0], [width, height], [0, height]]);
     // Faces along the grain: front, back, top, and bottom.
     side(direction(0, 0, 1), [point(-l, -t, d), point(l, -t, d), point(l, t, d), point(-l, t, d)], long, tall);
     side(direction(0, 0, -1), [point(-l, -t, -d), point(l, -t, -d), point(l, t, -d), point(-l, t, -d)], long, tall);
@@ -920,24 +1119,77 @@ function getGateGeometry(
   const half = g.postSpacing / 2;
   const upright = Math.PI / 2;
   // Posts, set into the ground.
-  for (const x of [-half, half]) beam(x, g.postHeight / 2 - 0.05, upright, g.postHeight + 0.1, g.post, g.post);
-  // The leaf hangs a little clear of each post.
-  const heel = -half + g.post / 2 + 0.04 + g.stile[0] / 2;
-  const head = half - g.post / 2 - 0.04 - g.stile[0] / 2;
-  const stileLength = g.top - g.bottom;
-  for (const x of [heel, head]) beam(x, (g.top + g.bottom) / 2, upright, stileLength, g.stile[0], g.stile[1]);
-  const railLength = head - heel + g.stile[0];
-  // Five rails evenly spaced: the bottom, three between, and the top.
-  const low = g.bottom + g.rail[0] / 2;
-  const high = g.top - g.topRail[0] / 2;
-  for (let k = 0; k < 4; k++) {
-    beam((heel + head) / 2, low + ((high - low) * k) / 4, 0, railLength, g.rail[0], g.rail[1]);
-  }
-  beam((heel + head) / 2, high, 0, railLength, g.topRail[0], g.topRail[1]);
-  // The brace, in compression, from the heel's foot to the head's top,
-  // bolted across the rails' inner face.
-  const rise = g.top - g.bottom - 0.2;
-  const run = head - heel - g.stile[0];
-  beam((heel + head) / 2, (g.top + g.bottom) / 2, Math.atan2(rise, run), Math.hypot(rise, run), g.rail[0], g.rail[1], -g.rail[1]);
-  return timber;
+  for (const x of [-half, half]) beam(timber, x, g.postHeight / 2 - 0.05, upright, g.postHeight + 0.1, g.post, g.post);
+  const leaves = getGateLeaves(hung).map((span) => {
+    const leaf = hung ? geometry() : timber;
+    const { head, heel, middle, width } = span;
+    const stileLength = span.top - span.bottom;
+    for (const x of [heel, head]) beam(leaf, x, (span.top + span.bottom) / 2, upright, stileLength, g.stile[0], g.stile[1]);
+    // Five laths evenly spaced, the bottom one to the top one, nailed
+    // across the stiles' fronts.
+    const low = span.bottom + g.lath[0] / 2;
+    const high = span.top - g.lath[0] / 2;
+    for (let k = 0; k < 5; k++) beam(leaf, middle, low + ((high - low) * k) / 4, 0, width, g.lath[0], g.lath[1], (g.stile[1] + g.lath[1]) / 2);
+    // The brace, from the heel's foot up to the head's top, nailed across
+    // the stiles' backs.
+    const rise = span.top - span.bottom - 0.2;
+    const run = Math.abs(head - heel) - g.stile[0];
+    const brace = Math.atan2(rise, run) * (heel > head ? -1 : 1);
+    beam(leaf, middle, (span.top + span.bottom) / 2, brace, Math.hypot(rise, run), g.lath[0], g.lath[1], -(g.stile[1] + g.lath[1]) / 2);
+    return { geometry: leaf, id: span.id };
+  });
+
+  // A hung gate's posts are square solids from the floor to their tops.
+  const posts: CourseClearingPiece[] = hung
+    ? [-half, half].map((x) => ({
+        center: local(x, g.postHeight / 2, 0),
+        forward: across,
+        halfExtents: { x: g.post / 2, y: g.postHeight / 2, z: g.post / 2 },
+        right: tangent,
+        up,
+      }))
+    : [];
+  return { leaves: hung ? leaves : [], posts, timber };
+}
+
+/**
+ * Turns about the course's axes as Euler angles, in degrees, as course
+ * documents and PlayCanvas give them, from a turned frame's unit axes.
+ */
+function eulerFromAxes(x: Vector3, y: Vector3, z: Vector3) {
+  const degrees = 180 / Math.PI;
+  return {
+    x: Math.atan2(y.z, z.z) * degrees,
+    y: Math.asin(Math.max(-1, Math.min(1, -x.z))) * degrees,
+    z: Math.atan2(x.y, x.x) * degrees,
+  };
+}
+
+/**
+ * Where a course's document hangs its clearing's gate as doors
+ * (COURSE_CLEARING_GATE_DOOR), west leaf then east: each leaf's box, the
+ * size of the leaf's outline (its solid, as thick as a solid must be),
+ * centred on the shut leaf, in course coordinates, turned as the habitat
+ * stands it there, plumb to the floor and square across the lane, then
+ * leaned in its own plane, its top toward its hinge. Local +x runs east, so
+ * the east leaf hangs on its local +x edge (hinge "right") and the west on
+ * its local -x edge (hinge "left"); its front, local +z, faces out along the
+ * lane. Empty for a clearing without a gate.
+ */
+export function getCourseClearingGateLeaves(enclosure: CourseDocument["enclosure"]) {
+  const gate = getGateLayout(enclosure);
+  if (!gate) return [];
+  const frame = getGateFrame(enclosure, gate);
+  return getGateLeaves(true).map((span) => {
+    const lean = (span.side * COURSE_CLEARING_GATE_DOOR.lean * Math.PI) / 180;
+    const x = add(scaled(frame.tangent, Math.cos(lean)), scaled(frame.up, -Math.sin(lean)));
+    const y = add(scaled(frame.up, Math.cos(lean)), scaled(frame.tangent, Math.sin(lean)));
+    return {
+      hinge: span.side > 0 ? ("right" as const) : ("left" as const),
+      id: span.id,
+      position: frame.local(span.middle, (span.bottom + span.top) / 2, 0),
+      rotation: eulerFromAxes(x, y, frame.across),
+      size: { x: span.width, y: span.top - span.bottom, z: COURSE_CLEARING_GATE_DOOR.thickness },
+    };
+  });
 }

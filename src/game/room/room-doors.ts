@@ -33,14 +33,14 @@ export function dueRoomDoorOpenings(
      */
     shownUs(id: string): number | null | undefined;
   },
-): Array<{ door: string; swing: number | null }> {
+): Array<{ by: string; door: string; swing: number | null; t: number }> {
   return openings.flatMap(({ by, door, t, w }) => {
     if (applied.has(door)) return [];
     const shown = shownUs(by);
     if (shown === undefined) return [];
     if (shown !== null && shown >= t) {
-      return [{ door, swing: shown - t > ROOM_DOOR_AT_REST_US ? null : w }];
+      return [{ by, door, swing: shown - t > ROOM_DOOR_AT_REST_US ? null : w, t }];
     }
-    return nowUs - t > ROOM_DOOR_AT_REST_US ? [{ door, swing: null }] : [];
+    return nowUs - t > ROOM_DOOR_AT_REST_US ? [{ by, door, swing: null, t }] : [];
   });
 }

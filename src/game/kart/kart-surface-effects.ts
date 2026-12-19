@@ -68,6 +68,8 @@ const SAND_SURFACE_ID = "surface.sand";
 /** What wheels throw up, by surface: cut grass, or sand. */
 const SPRAY_COLORS: Readonly<Record<string, string>> = {
   "surface.lawn-grass": COURSE_LAWN_CLIPPING_COLOR,
+  // The back road's uncut meadow throws its own long grass as turf does.
+  "surface.meadow-grass": COURSE_TURF_CLIPPING_COLOR,
   [SAND_SURFACE_ID]: COURSE_SAND_SPRAY_COLOR,
   "surface.short-grass": COURSE_TURF_CLIPPING_COLOR,
 };

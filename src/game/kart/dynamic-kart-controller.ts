@@ -8,6 +8,7 @@ import type {
 import type { WorldEnvironment } from "../physics/world-environment";
 import {
   createHabitatField,
+  hasFallenOut,
   getLevelRotation,
   type HabitatField,
 } from "../physics/rotating-habitat";
@@ -310,7 +311,9 @@ export class DynamicKartController implements KartController {
     const rigidBody = requireRigidBody(kart);
     const bodyPosition = kart.getPosition();
 
-    if (bodyPosition.y <= this.options.fallResetY) {
+    if (
+      hasFallenOut(this.habitatField, bodyPosition, this.options.fallResetY)
+    ) {
       this.options.onFallReset();
       return;
     }
@@ -625,6 +628,16 @@ export class DynamicKartController implements KartController {
         this.options.mass / this.options.wheels.length,
         lateralGravityPull,
       );
+
+      // Standing stems drag the wheel's travel over the ground, whatever
+      // its tire's grip (surface.meadow-grass).
+      const stemDrag = interaction.stemDragCoefficient ?? 0;
+      if (stemDrag > 0) {
+        const travel = pointVelocity
+          .clone()
+          .sub(contactNormal.clone().mulScalar(pointVelocity.dot(contactNormal)));
+        rigidBody.applyForce(travel.mulScalar(-stemDrag * suspensionLoad), relativePoint);
+      }
 
       supportedWheelForceStates.push({
         handbrakeForce,

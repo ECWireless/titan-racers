@@ -153,6 +153,7 @@ export type RaceCue =
 
 const GRASS_SURFACE_IDS = new Set([
   "surface.lawn-grass",
+  "surface.meadow-grass",
   "surface.short-grass",
 ]);
 const SAND_SURFACE_ID = "surface.sand";
@@ -632,9 +633,10 @@ export function getContactObjectId(entityName: string) {
 
 /**
  * The material of whatever a chassis contact names: a solid course object, a
- * tree, a parked bicycle, or the clearing's steel fence. Null for anything
- * else, such as drivable ground: an upright chassis bottoming out there is a
- * landing, and only a tipped kart's body sounds on it (see the race canvas).
+ * tree, a parked bicycle, the clearing's steel fence, or its gate's timber
+ * posts. Null for anything else, such as drivable ground: an upright chassis
+ * bottoming out there is a landing, and only a tipped kart's body sounds on
+ * it (see the race canvas).
  */
 export function resolveImpactMaterial(
   entityName: string,
@@ -642,7 +644,8 @@ export function resolveImpactMaterial(
 ): ImpactMaterial | null {
   const solid = solidMaterials.get(getContactObjectId(entityName));
   if (solid) return solid;
-  if (entityName.startsWith("course-tree-collider-")) return "wood";
+  // Trees, and a clearing's field gate's timber posts.
+  if (entityName.startsWith("course-tree-collider-") || entityName.startsWith("course-clearing-gate-post-")) return "wood";
   if (
     entityName.startsWith("course-bicycle-collider-") ||
     entityName.startsWith("course-clearing-fence-")
