@@ -12,6 +12,8 @@ export type RacePresentationSnapshot = {
   elapsedTime: string;
   /** The fastest completed lap's index, once there are two to compare. */
   fastestLap: number | null;
+  /** The race was left for a free drive: its lap and clock are not shown. */
+  freeDrive: boolean;
   lapCount: number;
   lapTimes: string[];
   state: RaceSessionSnapshot["state"];
@@ -67,6 +69,7 @@ export function createLoadingRacePresentationSnapshot(): RacePresentationSnapsho
     elapsedTime: "0:00.0",
     lapCount: 1,
     fastestLap: null,
+    freeDrive: false,
     lapTimes: [],
     state: "loading",
   };
@@ -148,6 +151,7 @@ function getCue(snapshot: RaceSessionSnapshot) {
   }
   if (
     snapshot.state === "racing" &&
+    !snapshot.freeDrive &&
     snapshot.currentLap > 1 &&
     getCurrentLapMicroseconds(snapshot) < LAP_CUE_MICROSECONDS
   ) {
@@ -209,11 +213,15 @@ export function createRacePresentationSnapshot(
     countdownValue: getCountdownValue(snapshot),
     cue: getCue(snapshot),
     currentLap: snapshot.currentLap,
-    elapsedTime: formatRaceTime(
-      snapshot.elapsedRaceMicroseconds,
-      snapshot.state === "finished" ? 3 : 1,
-    ),
+    // A free drive's clock runs on unseen, and does not redraw the race.
+    elapsedTime: snapshot.freeDrive
+      ? ""
+      : formatRaceTime(
+          snapshot.elapsedRaceMicroseconds,
+          snapshot.state === "finished" ? 3 : 1,
+        ),
     fastestLap: fastestLapIndex(snapshot.completedLapMicroseconds),
+    freeDrive: snapshot.freeDrive,
     lapCount: snapshot.lapCount,
     lapTimes: snapshot.completedLapMicroseconds.map((lapTime) =>
       formatRaceTime(lapTime, 3),
@@ -233,6 +241,7 @@ export function racePresentationSnapshotsEqual(
     left.currentLap === right.currentLap &&
     left.elapsedTime === right.elapsedTime &&
     left.fastestLap === right.fastestLap &&
+    left.freeDrive === right.freeDrive &&
     left.lapCount === right.lapCount &&
     left.state === right.state &&
     left.lapTimes.length === right.lapTimes.length &&

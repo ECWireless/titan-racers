@@ -6,17 +6,24 @@ import { expect, test } from "@playwright/test";
 import {
   COURSE_CLEARING_FENCE,
   COURSE_CLEARING_GATE,
+  COURSE_CLEARING_GATE_DOOR,
+  COURSE_CLEARING_LANE_SURFACE,
+  COURSE_CLEARING_SURFACE,
   getClearingFloor,
   getClearingFootprint,
   getClearingGround,
   getCourseClearingFence,
+  getCourseClearingGateLeaves,
+  getCourseClearingGround,
   getCourseClearingLane,
+  getCourseClearingPieceSurface,
 } from "../src/game/course/course-clearing";
 import {
   courseDocumentSchema,
   FALLS_VIEW_PARK_DOCUMENT,
   LONGERON_CROSSING_DOCUMENT,
   ROUGH_COURSE_DOCUMENT,
+  rotateByEulerAngles,
 } from "../src/game/course/course-document";
 import {
   COURSE_ORCHARD,
@@ -29,7 +36,8 @@ import {
   getCourseOrchardTrunks,
 } from "../src/game/course/course-orchard";
 import { createTreeInstances } from "../src/game/enclosure/enclosure-structures";
-import { CLEARING_RADIUS, ORCHARD, ORCHARD_LANE_ASPHALT } from "../src/game/enclosure/habitat-land";
+import { CLEARING_RADIUS, hash, ORCHARD, ORCHARD_LANE_ASPHALT } from "../src/game/enclosure/habitat-land";
+import { ORCHARD_GLSL } from "../src/game/enclosure/orchard-glsl";
 import { COURSE_ASPHALT_COLOR } from "../src/game/course/course-visual-policy";
 import { getHabitatLight } from "../src/game/enclosure/habitat-light";
 import { getEnclosureFrame } from "../src/game/enclosure/island-three";
@@ -123,6 +131,50 @@ function orchardClearance(document: typeof village) {
   return { near, nearBark, nearOwn };
 }
 
+test("paints a whole crown's shade wherever an orchard tree stands outside the fence, and none where none does", () => {
+  // The rule orchardCrowns (orchard-glsl.ts) paints up close by: a tree's
+  // own jittered place, beyond the fence and within the orchard's edge. Its
+  // jitter's two hashes, of the tree's row and step, are these, as the
+  // shader's own text works them.
+  const JITTER_HASHES = [
+    [7.31, 3.7, 3.13, 1.9],
+    [5.17, 9.1, 7.77, 4.3],
+  ] as const;
+  for (const [rowTimes, rowPlus, stepTimes, stepPlus] of JITTER_HASHES) {
+    expect(ORCHARD_GLSL).toContain(`hash(vec2(tree.x * ${rowTimes} + ${rowPlus}, tree.y * ${stepTimes} + ${stepPlus}))`);
+  }
+  const jitterHash = (k: 0 | 1, row: number, step: number) => {
+    const [rowTimes, rowPlus, stepTimes, stepPlus] = JITTER_HASHES[k];
+    return hash(row * rowTimes + rowPlus, step * stepTimes + stepPlus);
+  };
+  const { beyondFence, jitter } = COURSE_ORCHARD;
+  const d = lane.direction;
+  const n = { a: -d.s, s: d.a };
+  const painted = new Set<string>();
+  const reach = Math.ceil((ORCHARD.outer + Math.hypot(lane.start.a, lane.start.s)) / ORCHARD.rowSpacing);
+  const steps = Math.ceil((ORCHARD.outer + Math.hypot(lane.start.a, lane.start.s)) / ORCHARD.treeSpacing);
+  for (let row = -reach; row <= reach; row++) {
+    for (let step = -steps; step <= steps; step++) {
+      const across = (row + 0.5) * ORCHARD.rowSpacing;
+      const along = (step + 0.5) * ORCHARD.treeSpacing;
+      const a = lane.start.a + n.a * across + d.a * along + jitter * (2 * jitterHash(0, row, step) - 1);
+      const s = lane.start.s + n.s * across + d.s * along + jitter * (2 * jitterHash(1, row, step) - 1);
+      const r = Math.hypot(a, s);
+      if (r >= beyondFence && r <= ORCHARD.outer) painted.add(`${row},${step}`);
+    }
+  }
+  const outside = trees.filter((tree) => Math.hypot(tree.a, tree.s) >= beyondFence);
+  const planted = new Set(
+    outside.map((tree) => `${Math.round(tree.row / ORCHARD.rowSpacing - 0.5)},${Math.round(tree.along / ORCHARD.treeSpacing - 0.5)}`),
+  );
+  expect(outside.length).toBeGreaterThan(1000);
+  // Every tree outside the fence has its shade.
+  expect([...planted].filter((cell) => !painted.has(cell))).toEqual([]);
+  // And no shade without its tree: the same cells exactly, the village's
+  // own clearances and the ring's ends included.
+  expect(painted.size).toBe(planted.size);
+});
+
 test("keeps the orchard clear of what the village has built and laid, its own trees, its lane, its headland, and the fence", () => {
   const footprint = getClearingFootprint(enclosure)!;
   const { beyondFence, footprintMargin, headland, keepClear, parkClear } = COURSE_ORCHARD;
@@ -167,14 +219,15 @@ test("keeps the orchard clear of what the village has built and laid, its own tr
     "71117c5ab408ee4c",
   );
   // The course's own trees, and everything else of it, stand in the
-  // footprint, so the margin clears them all.
+  // footprint, so the margin clears them all; all but the field gate's
+  // leaf, which hangs on the fence across the lane, where no row stands.
   const { frame } = getClearingFloor(enclosure);
   const { max, min } = enclosure.clearing!.footprint;
   const outside = village.objects.filter(({ transform: { position: { x, z } } }) => {
     const a = x * frame.sunward.x + z * frame.sunward.z;
     return a < footprint.a[0] - 1e-6 || a > footprint.a[1] + 1e-6 || x < min.x || x > max.x || z < min.z || z > max.z;
   });
-  expect(outside.map(({ id }) => id)).toEqual([]);
+  expect(outside.map(({ id }) => id)).toEqual(COURSE_CLEARING_GATE_DOOR.leaves.map(({ id }) => id));
 });
 
 for (const heading of [0, 90, 180, -90]) {
@@ -297,32 +350,217 @@ test("runs the lane from the village's back street, square out, through the gate
   );
   expect(under.map((object) => object.id)).toEqual([]);
 
-  // The gate stands across it: no mesh panel or steel post within its
-  // posts, which stand either side of the lane.
+  // The gate stands square across it, its middle on the fence's circle;
+  // the steel fence comes to its timber posts in straight runs, and no
+  // steel post or mesh stands in the lane or in the leaf's swing either way.
   const fence = getCourseClearingFence(enclosure)!;
-  const crossing = Math.atan2(at.s, at.a);
   const half = COURSE_CLEARING_GATE.postSpacing / 2;
   expect(half - COURSE_CLEARING_GATE.post / 2).toBeGreaterThan(lane.width / 2);
-  const angleOf = (x: number, z: number) => {
+  const gateFrame = (x: number, z: number) => {
     const a = x * frame.sunward.x + z * frame.sunward.z;
     const s = radius * Math.asin((x * frame.spinward.x + z * frame.spinward.z) / radius);
-    return Math.atan2(s, a);
+    const d = { a: a - at.a, s: s - at.s };
+    // Across the lane, toward its hinge post on the left looking out, and
+    // along it, out.
+    return { u: -d.a * lane.direction.s + d.s * lane.direction.a, v: d.a * lane.direction.a + d.s * lane.direction.s };
   };
-  // A steel post just outside may stand within the gate's own post. Points
-  // up a post lean in toward the axis, so their angle about it reads a few
-  // centimetres in.
-  for (const [geometry, clear] of [[fence.panels, half], [fence.posts, half - COURSE_CLEARING_FENCE.post / 2]] as const) {
-    let closest = Infinity;
+  // The leaf turns on its hinge post's inner side and sweeps its whole
+  // length either way.
+  const pivot = half - COURSE_CLEARING_GATE.post / 2 - 0.04;
+  const reach = pivot * 2;
+  const inTheWay = ({ u, v }: { u: number; v: number }) =>
+    (Math.abs(u) < lane.width / 2 && Math.abs(v) < 10) || (u < pivot && Math.hypot(u - pivot, v) < reach + 0.05);
+  const near = (geometry: { positions: number[] }) => {
+    const points: { u: number; v: number }[] = [];
     for (let i = 0; i < geometry.positions.length; i += 3) {
-      const offset = (angleOf(geometry.positions[i]!, geometry.positions[i + 2]!) - crossing) * COURSE_CLEARING_FENCE.radius;
-      closest = Math.min(closest, Math.abs(offset));
+      const point = gateFrame(geometry.positions[i]!, geometry.positions[i + 2]!);
+      if (Math.hypot(point.u, point.v) < 20) points.push(point);
     }
-    expect(closest).toBeGreaterThan(clear - 0.05);
+    return points;
+  };
+  for (const geometry of [fence.panels, fence.posts]) {
+    const points = near(geometry);
+    expect(points.length).toBeGreaterThan(0);
+    expect(points.filter(inTheWay)).toEqual([]);
   }
+  // Each mesh panel near the gate meets another at each end, or a timber
+  // post's middle, and none is longer than a run may be.
+  const ends: { u: number; v: number }[][] = [];
+  for (let quad = 0; quad < fence.panels.positions.length / 12; quad++) {
+    const corner = (k: number) => gateFrame(fence.panels.positions[quad * 12 + k * 3]!, fence.panels.positions[quad * 12 + k * 3 + 2]!);
+    const panel = [corner(0), corner(1)];
+    if (panel.some((end) => Math.hypot(end.u, end.v) < 12)) ends.push(panel);
+  }
+  const posts = [{ u: -half, v: 0 }, { u: half, v: 0 }];
+  for (const panel of ends) {
+    expect(Math.hypot(panel[1]!.u - panel[0]!.u, panel[1]!.v - panel[0]!.v)).toBeLessThan(COURSE_CLEARING_FENCE.gateRun + 1e-6);
+    for (const end of panel) {
+      const meets = (point: { u: number; v: number }) => Math.hypot(point.u - end.u, point.v - end.v) < 0.02;
+      const others = ends.filter((other) => other !== panel && other.some(meets)).length;
+      if (posts.some(meets)) expect(others).toBe(0);
+      else if (Math.hypot(end.u, end.v) < 11) expect(others).toBe(1);
+    }
+  }
+  for (const post of posts) expect(ends.filter((panel) => panel.some((end) => Math.hypot(post.u - end.u, post.v - end.v) < 0.02))).toHaveLength(1);
   expect(fence.gate!.indices.length).toBeGreaterThan(0);
-  // The fence's colliders are as they were: whole, across the gate too.
+  // Every mesh panel, all the way round, has a solid behind its middle:
+  // no panel is only drawn.
+  const dot = (p: { x: number; y: number; z: number }, q: { x: number; y: number; z: number }) => p.x * q.x + p.y * q.y + p.z * q.z;
+  const open: number[] = [];
+  for (let quad = 0; quad < fence.panels.positions.length / 12; quad++) {
+    const at = (k: number, axis: number) => fence.panels.positions[quad * 12 + k * 3 + axis]!;
+    const middle = { x: (at(0, 0) + at(1, 0)) / 2, y: (at(0, 1) + at(1, 1)) / 2, z: (at(0, 2) + at(1, 2)) / 2 };
+    const behind = fence.colliders.some((piece) => {
+      const from = { x: middle.x - piece.center.x, y: middle.y - piece.center.y, z: middle.z - piece.center.z };
+      return Math.abs(dot(from, piece.right)) < piece.halfExtents.x + 1e-3 && Math.abs(dot(from, piece.forward)) < 0.1;
+    });
+    if (!behind) open.push(quad);
+  }
+  expect(open).toEqual([]);
+  // Away from the gate the fence's colliders are a park's; beside it they
+  // follow the mesh, and one closes the shut gate from post to post.
   const park = { ...enclosure, clearing: { footprint: enclosure.clearing!.footprint } };
-  expect(fence.colliders).toEqual(getCourseClearingFence(park)!.colliders);
+  const key = (piece: object) => JSON.stringify(piece);
+  const parkColliders = getCourseClearingFence(park)!.colliders;
+  const kept = new Set(fence.colliders.map(key));
+  const away = parkColliders.filter((piece) => Math.hypot(gateFrame(piece.center.x, piece.center.z).u, gateFrame(piece.center.x, piece.center.z).v) > 12);
+  expect(away.length).toBeGreaterThan(parkColliders.length - 10);
+  expect(away.filter((piece) => !kept.has(key(piece)))).toEqual([]);
+  const across = fence.colliders.filter((piece) => Math.hypot(gateFrame(piece.center.x, piece.center.z).u, gateFrame(piece.center.x, piece.center.z).v) < 0.1);
+  expect(across).toHaveLength(1);
+  expect(across[0]!.halfExtents.x).toBeCloseTo(half, 2);
+});
+
+test("Longeron Crossing hangs its field gate as a pair of doors square across the lane where the drawn gate stood, and the fence's solids meet its timber posts", () => {
+  const leaves = getCourseClearingGateLeaves(enclosure);
+  const gates = COURSE_CLEARING_GATE_DOOR.leaves.map(({ id }) => village.objects.find((object) => object.id === id)!);
+  // The last two objects, west leaf then east.
+  expect(village.objects.slice(-2)).toEqual(gates);
+  const crossing = lane.at(lane.toFence);
+  const plumb = getClearingFloor(enclosure).up(crossing.a, crossing.s);
+  const frameAxes = getClearingFloor(enclosure).frame;
+  const middle = getClearingFloor(enclosure).floor(crossing.a, crossing.s);
+  const dot = (p: { x: number; y: number; z: number }, q: { x: number; y: number; z: number }) => p.x * q.x + p.y * q.y + p.z * q.z;
+  const out = { x: lane.direction.a * frameAxes.sunward.x + lane.direction.s * frameAxes.spinward.x, y: 0, z: lane.direction.a * frameAxes.sunward.z + lane.direction.s * frameAxes.spinward.z };
+  const hung = getCourseClearingFence(enclosure, village.objects)!;
+  const half = 1.795 / 2;
+  gates.forEach((gate, index) => {
+    const leaf = leaves[index]!;
+    const side = COURSE_CLEARING_GATE_DOOR.leaves[index]!.side;
+    expect(gate.door).toEqual({ hinge: side > 0 ? "right" : "left", opens: "front", stop: 90, type: COURSE_CLEARING_GATE_DOOR.type });
+    expect(gate.visual).toEqual({ material: "timber", scale: { x: 1.795, y: 1.14, z: 0.1 }, shape: "box" });
+    // Where the habitat stands it, worked out by the generator.
+    for (const axis of ["x", "y", "z"] as const) {
+      expect(gate.transform.position[axis]).toBeCloseTo(leaf.position[axis], 5);
+      expect(gate.transform.rotation[axis]).toBeCloseTo(leaf.rotation[axis], 5);
+    }
+    // Local +x runs east, toward the falls; its front, local +z, faces out
+    // along the lane, square across it; its hinge line leans from the
+    // floor's plumb by its lean, its top toward its own post.
+    const right = rotateByEulerAngles(gate.transform.rotation, { x: 1, y: 0, z: 0 });
+    const hinge = rotateByEulerAngles(gate.transform.rotation, { x: 0, y: 1, z: 0 });
+    const front = rotateByEulerAngles(gate.transform.rotation, { x: 0, y: 0, z: 1 });
+    expect(right.x).toBeGreaterThan(0.6);
+    expect(dot(front, out)).toBeGreaterThan(0.999);
+    expect((Math.acos(dot(hinge, plumb)) * 180) / Math.PI).toBeCloseTo(COURSE_CLEARING_GATE_DOOR.lean, 3);
+    expect(dot(plumb, right)).toBeCloseTo(-side * Math.sin((COURSE_CLEARING_GATE_DOOR.lean * Math.PI) / 180), 4);
+    // Its meeting end on the lane's middle, 1.5 cm from it; its hinge end
+    // 4 cm clear of its post's face.
+    const centre = dot({ x: gate.transform.position.x - middle.x, y: gate.transform.position.y - middle.y, z: gate.transform.position.z - middle.z }, right);
+    // (Read along its leaned axis, within a centimetre.)
+    expect(Math.abs(centre + side * half - side * (COURSE_CLEARING_GATE.postSpacing / 2 - COURSE_CLEARING_GATE.post / 2 - 0.04))).toBeLessThan(0.01);
+    expect(Math.abs(Math.abs(centre) - half - COURSE_CLEARING_GATE_DOOR.gap / 2)).toBeLessThan(0.01);
+    // Drawn apart, inside its door's box.
+    const drawn = hung.gateLeaves.find(({ id }) => id === gate.id)!.geometry;
+    for (let i = 0; i < drawn.positions.length; i += 3) {
+      const d = {
+        x: drawn.positions[i]! - gate.transform.position.x,
+        y: drawn.positions[i + 1]! - gate.transform.position.y,
+        z: drawn.positions[i + 2]! - gate.transform.position.z,
+      };
+      // The box leans with its hinge; the timber is drawn plumb, so its
+      // corners stand within a centimetre of it.
+      expect(Math.abs(dot(d, right))).toBeLessThan(half + 0.01);
+      expect(Math.abs(dot(d, hinge))).toBeLessThan(0.57 + 0.02);
+      expect(Math.abs(dot(d, front))).toBeLessThan(0.0525 + 1e-6);
+    }
+  });
+
+  // An older revision, without the doors, keeps the pair drawn shut, closed
+  // by one solid from post to post.
+  const older = getCourseClearingFence(enclosure, village.objects.filter((object) => !gates.includes(object)))!;
+  expect(older).toEqual(getCourseClearingFence(enclosure));
+  expect(older.gateLeaves).toEqual([]);
+  expect(older.gatePosts).toEqual([]);
+  // Hung, both leaves are drawn apart, the same timber.
+  expect(hung.gate!.indices.length + hung.gateLeaves.reduce((sum, { geometry }) => sum + geometry.indices.length, 0)).toBe(
+    older.gate!.indices.length,
+  );
+  // Its two posts are solid, where they are drawn, 3.9 m apart, square
+  // across the lane either side of its middle.
+  expect(hung.gatePosts).toHaveLength(2);
+  const [one, two] = hung.gatePosts.map((post) => post.center);
+  expect(Math.hypot(one!.x - two!.x, one!.y - two!.y, one!.z - two!.z)).toBeCloseTo(COURSE_CLEARING_GATE.postSpacing, 6);
+  expect(Math.abs((one!.x - two!.x) * out.x + (one!.z - two!.z) * out.z)).toBeLessThan(1e-6);
+  // The fence's colliders are the shut gate's, but for its solid across.
+  const key = (piece: object) => JSON.stringify(piece);
+  const kept = new Set(hung.colliders.map(key));
+  const gone = older.colliders.filter((piece) => !kept.has(key(piece)));
+  expect(hung.colliders).toHaveLength(older.colliders.length - 1);
+  expect(gone).toHaveLength(1);
+  expect(Math.hypot(gone[0]!.center.x - middle.x, gone[0]!.center.z - middle.z)).toBeLessThan(0.05);
+  // No steel solid reaches in between the posts.
+  const reach = COURSE_CLEARING_GATE.postSpacing / 2 - COURSE_CLEARING_GATE.post / 2;
+  for (const piece of hung.colliders) {
+    // The nearest point of its centre line, across the floor, to the
+    // gate's middle.
+    const toMiddle = { x: middle.x - piece.center.x, z: middle.z - piece.center.z };
+    const along = Math.max(-piece.halfExtents.x, Math.min(piece.halfExtents.x, toMiddle.x * piece.right.x + toMiddle.z * piece.right.z));
+    const nearest = Math.hypot(toMiddle.x - piece.right.x * along, toMiddle.z - piece.right.z * along);
+    expect(nearest).toBeGreaterThan(reach - 0.02);
+  }
+});
+
+test("the lane drives as asphalt from the village's edge out through the gate to the clearing's edge, lawn either side", () => {
+  const ground = getCourseClearingGround(enclosure, village.objects)!;
+  const graded = getClearingGround(enclosure);
+  // The clearing piece a kart standing at (a, s) on the ground drives on.
+  const under = (a: number, s: number) => {
+    const point = graded.ground(a, s);
+    return ground.pieces.find((piece) => {
+      const d = { x: point.x - piece.center.x, y: point.y - piece.center.y, z: point.z - piece.center.z };
+      const along = (axis: { x: number; y: number; z: number }) => d.x * axis.x + d.y * axis.y + d.z * axis.z;
+      return (
+        Math.abs(along(piece.right)) <= piece.halfExtents.x + 1e-6 &&
+        Math.abs(along(piece.forward)) <= piece.halfExtents.z + 1e-6 &&
+        Math.abs(along(piece.up) - piece.halfExtents.y) < 0.02
+      );
+    });
+  };
+  const marketLane = village.objects.find((object) => object.id === "lane-east-1")!.collision!;
+  expect(COURSE_CLEARING_LANE_SURFACE).toEqual({
+    friction: marketLane.friction,
+    restitution: marketLane.restitution,
+    surfaceMaterial: marketLane.surfaceMaterial,
+  });
+  let asphalt = 0;
+  for (let t = 0.05; t < lane.toEdge - 0.3; t += 0.5) {
+    const at = lane.at(t);
+    for (const across of [-1.45, 0, 1.45]) {
+      const piece = under(at.a + across, at.s);
+      expect(piece, `${t} m out, ${across} m across`).toBeDefined();
+      expect(getCourseClearingPieceSurface(piece!), `${t} m out, ${across} m across`).toBe(COURSE_CLEARING_LANE_SURFACE);
+      asphalt++;
+    }
+    // Lawn either side, up to where the clearing's curved edge cuts in.
+    for (const across of t < lane.toEdge - 2 ? [-1.6, 1.6] : []) {
+      expect(getCourseClearingPieceSurface(under(at.a + across, at.s)!)).toBe(COURSE_CLEARING_SURFACE);
+    }
+  }
+  expect(asphalt).toBeGreaterThan(3 * 160);
+  // A park's clearing has no lane.
+  const park = getCourseClearingGround(FALLS_VIEW_PARK_DOCUMENT.enclosure, FALLS_VIEW_PARK_DOCUMENT.objects)!;
+  expect(park.pieces.some((piece) => piece.lane)).toBe(false);
 });
 
 test("validates a lane: a village's only, on a footprint edge clear of its corners", () => {

@@ -1,7 +1,9 @@
-// Every modelled object's mesh file (blender/ writes them), some 10.2 MB in
+// Every modelled object's mesh file (blender/ writes them), some 11.9 MB in
 // all. Imported only by course-model-meshes.ts's dynamic import, so the files
-// load in a chunk of their own, for a course that draws them.
-import type { CourseModel } from "./course-models";
+// load in a chunk of their own, for a course that draws them. A new model's
+// import goes here, except the back road's own (BACK_ROAD_MODELS), which load
+// apart once the road starts: theirs go in course-back-road-mesh-files.ts.
+import type { BackRoadCourseModel, CourseModel } from "./course-models";
 import appleBasketJson from "./model-meshes/apple-basket.json";
 import appleCrateJson from "./model-meshes/apple-crate.json";
 import backGateJson from "./model-meshes/back-gate.json";
@@ -152,9 +154,10 @@ import waterButtJson from "./model-meshes/water-butt.json";
 import potPansiesJson from "./model-meshes/pot-pansies.json";
 import potSweetPeasJson from "./model-meshes/pot-sweet-peas.json";
 import birdbathStoneJson from "./model-meshes/birdbath-stone.json";
+import fieldGateLeafJson from "./model-meshes/field-gate-leaf.json";
 
-type EncodedMesh = { positions: number[]; normals: number[]; colors: number[]; uvs: number[]; uvs1: number[]; indices: number[] };
-type ModelMeshFile = {
+export type EncodedMesh = { positions: number[]; normals: number[]; colors: number[]; uvs: number[]; uvs1: number[]; indices: number[] };
+export type ModelMeshFile = {
   model: string;
   size: number[];
   triangles: number;
@@ -162,7 +165,7 @@ type ModelMeshFile = {
   standIn: { positions: number[]; normals: number[]; indices: number[] };
 };
 
-export const COURSE_MODEL_MESH_FILES: Record<CourseModel, ModelMeshFile> = {
+export const COURSE_MODEL_MESH_FILES: Record<Exclude<CourseModel, BackRoadCourseModel>, ModelMeshFile> = {
   sack: sackJson,
   "sack-apples": sackApplesJson,
   "sack-grain": sackGrainJson,
@@ -313,4 +316,5 @@ export const COURSE_MODEL_MESH_FILES: Record<CourseModel, ModelMeshFile> = {
   "pot-pansies": potPansiesJson,
   "pot-sweet-peas": potSweetPeasJson,
   "birdbath-stone": birdbathStoneJson,
+  "field-gate-leaf": fieldGateLeafJson,
 };

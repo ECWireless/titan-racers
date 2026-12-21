@@ -239,9 +239,9 @@ test("gives every approved part version a presentation visual", () => {
 test("ships versioned construction, tire, and environment material registries", () => {
   expect(APPROVED_CONSTRUCTION_MATERIALS).toHaveLength(4);
   expect(APPROVED_TIRE_COMPOUNDS).toHaveLength(2);
-  expect(APPROVED_SURFACE_MATERIALS).toHaveLength(4);
+  expect(APPROVED_SURFACE_MATERIALS).toHaveLength(5);
   // Every compound meets every surface.
-  expect(APPROVED_TIRE_SURFACE_INTERACTIONS).toHaveLength(8);
+  expect(APPROVED_TIRE_SURFACE_INTERACTIONS).toHaveLength(10);
   for (const tireCompound of APPROVED_TIRE_COMPOUNDS) {
     for (const surfaceMaterial of APPROVED_SURFACE_MATERIALS) {
       expect(

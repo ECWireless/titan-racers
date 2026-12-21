@@ -33,6 +33,10 @@ const tireSurfaceInteractionSchema = z.strictObject({
   rollingResistanceCoefficient: z.number().finite().nonnegative().max(1),
   slidingGripCoefficient: z.number().finite().positive(),
   slidingSlipAngleDegrees: z.number().finite().positive().max(90),
+  // Standing stems a kart pushes through: a drag on each wheel, per newton
+  // of its load and per m/s of its travel over the ground, that its tire's
+  // grip does not bound (s/m). Mown ground has none.
+  stemDragCoefficient: z.number().finite().nonnegative().max(1).optional(),
   surfaceMaterial: z.strictObject({
     id: kartStableIdSchema,
     version: z.number().int().positive(),
@@ -132,6 +136,12 @@ export const APPROVED_SURFACE_MATERIALS = deepFreeze(
       summary: "Dry, loose play sand a wheel sinks into.",
       version: 1,
     },
+    {
+      id: "surface.meadow-grass",
+      label: "Meadow grass",
+      summary: "Uncut meadow grass taller than a kart, over firm soil.",
+      version: 1,
+    },
   ]),
 );
 
@@ -182,6 +192,25 @@ export const APPROVED_TIRE_SURFACE_INTERACTIONS = deepFreeze(
       surfaceMaterial: { id: "surface.sand", version: 1 },
       tireCompound: { id: "tire-compound.standard-rubber", version: 1 },
     },
+    // Uncut meadow grass, 0.75 m tall over a 0.19 m kart: its stems wrap
+    // the wheels and drag the kart's front and floor, harder the faster it
+    // goes, as wading does. Its tires grip as on grass and roll on the firm
+    // soil beneath as on short grass, the stems' drag counted apart. The
+    // stems' drag, 0.19 s/m, takes 1.83 m/s off each second per m/s (with
+    // the rolling drag, 13 m/s falls to a crawl in about 6 m), and leaves
+    // an official kart's rear-wheel push holding about 1.5 m/s: it can
+    // steer and drive out, slowly.
+    {
+      derivationVersion: 1,
+      peakGripCoefficient: 0.85,
+      peakSlipAngleDegrees: 8,
+      rollingResistanceCoefficient: 0.12,
+      slidingGripCoefficient: 0.65,
+      slidingSlipAngleDegrees: 24,
+      stemDragCoefficient: 0.19,
+      surfaceMaterial: { id: "surface.meadow-grass", version: 1 },
+      tireCompound: { id: "tire-compound.standard-rubber", version: 1 },
+    },
     // Soft rubber: 30% more grip on pavement, peak and sliding alike, for
     // twice the rolling drag there. On grass and sand the ground gives way
     // first, so it matches standard rubber in every value.
@@ -223,6 +252,18 @@ export const APPROVED_TIRE_SURFACE_INTERACTIONS = deepFreeze(
       slidingGripCoefficient: 0.58,
       slidingSlipAngleDegrees: 28,
       surfaceMaterial: { id: "surface.sand", version: 1 },
+      tireCompound: { id: "tire-compound.soft-rubber", version: 1 },
+    },
+    // Meadow grass holds soft rubber as it holds standard rubber.
+    {
+      derivationVersion: 1,
+      peakGripCoefficient: 0.85,
+      peakSlipAngleDegrees: 8,
+      rollingResistanceCoefficient: 0.12,
+      slidingGripCoefficient: 0.65,
+      slidingSlipAngleDegrees: 24,
+      stemDragCoefficient: 0.19,
+      surfaceMaterial: { id: "surface.meadow-grass", version: 1 },
       tireCompound: { id: "tire-compound.soft-rubber", version: 1 },
     },
   ]),

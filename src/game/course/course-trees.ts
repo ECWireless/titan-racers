@@ -8,6 +8,7 @@ import { growCourseKitGeometry, KIT_INDOORS } from "./course-building-kit";
 import { KIT_FINISHES, type KitMeshData } from "./course-building-kit-geometry";
 import type { CourseKitIndoorMaterials, CourseKitMaterials } from "./course-building-kit-materials";
 import { growCourseParkGeometry } from "./course-park";
+import { BOUGHS_CUT, type CrownCoverageLevels } from "./course-crown-coverage";
 import { PARK_FINISHES } from "./course-park-geometry";
 import {
   createNurseryStakeGeometry,
@@ -20,7 +21,7 @@ import {
 
 type LeafImages = { colour: HTMLImageElement; coverage: HTMLImageElement };
 /** The nursery's leaf sprays, and the park's boughs of them. */
-export type CourseLeafImages = LeafImages & { boughs: LeafImages };
+export type CourseLeafImages = LeafImages & { boughs: LeafImages & { crowns: CrownCoverageLevels | null } };
 
 export type CourseTreeMaterials = ReturnType<typeof createCourseTreeMaterials>;
 
@@ -51,9 +52,10 @@ export function createLeafTexture(
 
 /**
  * Bark, the trees' leaf sprays, the boughs of them that the park and the
- * hedges carry, the parked bicycles' two finishes, and the park's coated
- * solids, for one scene. Without the leaf images there are no leaves:
- * trees stand bare, and hedges show their cores. The caller destroys them.
+ * hedges carry (and great trees' crowns), the parked bicycles' two
+ * finishes, and the park's coated solids, for one scene. Without the leaf
+ * images there are no leaves: trees stand bare, and hedges show their
+ * cores. The caller destroys them.
  */
 export function createCourseTreeMaterials(
   device: pc.GraphicsDevice,
@@ -100,7 +102,24 @@ export function createCourseTreeMaterials(
   const leaves = leafImages && foliage("course-leaves", leafImages, 0.5);
   // A bough's leaves are a few pixels each, and fewer in the distance: a
   // lower threshold keeps a far crown as full as a near one.
-  const boughs = leafImages && foliage("course-boughs", leafImages.boughs, 0.3);
+  const boughs = leafImages && foliage("course-boughs", leafImages.boughs, BOUGHS_CUT);
+  // A great tree's crown, the park's shade trees' and a back road's beech's:
+  // the boughs again, each spray covering its pixels whole from a few tens
+  // of metres. Alpha to coverage drops a part-covered pixel's samples in a
+  // pattern fixed to the screen, the same in every layer of leaves, so a
+  // deep crown never closes and the land shows through it in a fine grain
+  // where the coverage's smaller levels leave most of a spray part covered.
+  // Its own coverage (createCrownCoverage) is the boughs' up close and
+  // fuller farther off, in the same shader as the boughs.
+  // Without its coverage, great trees' crowns draw in the plain boughs.
+  const crownLevels = leafImages?.boughs.crowns ?? null;
+  const crowns = (crownLevels && boughs?.clone()) || null;
+  if (crowns && boughs && crownLevels) {
+    crowns.name = "course-crowns";
+    crowns.opacityMap = createCrownCoverage(device, "course-crowns-coverage", crownLevels);
+    textures.push(crowns.opacityMap);
+    crowns.update();
+  }
   // A bicycle's coated and rubber parts, and its bare metal, coloured per
   // vertex in linear albedo (see course-bicycle-geometry.ts).
   const bicycle = (metal: boolean) => {
@@ -125,6 +144,7 @@ export function createCourseTreeMaterials(
     bicycleCoat,
     bicycleMetal,
     boughs,
+    crowns,
     leaves,
     parkCoat,
     destroy() {
@@ -132,6 +152,7 @@ export function createCourseTreeMaterials(
       bicycleCoat.destroy();
       bicycleMetal.destroy();
       boughs?.destroy();
+      crowns?.destroy();
       leaves?.destroy();
       parkCoat.destroy();
       textures.forEach((texture) => texture.destroy());
@@ -139,7 +160,27 @@ export function createCourseTreeMaterials(
   };
 }
 
-function createMesh(device: pc.GraphicsDevice, data: TreeMeshData) {
+/**
+ * The boughs' coverage for great trees' crowns (`crowns`), from its levels
+ * made once a page (createCrownCoverageLevels). The caller destroys it.
+ */
+function createCrownCoverage(device: pc.GraphicsDevice, name: string, { levels, size }: CrownCoverageLevels) {
+  return new pc.Texture(device, {
+    addressU: pc.ADDRESS_CLAMP_TO_EDGE,
+    addressV: pc.ADDRESS_CLAMP_TO_EDGE,
+    format: pc.PIXELFORMAT_RGBA8,
+    height: size,
+    levels,
+    magFilter: pc.FILTER_LINEAR,
+    minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR,
+    mipmaps: true,
+    name,
+    width: size,
+  });
+}
+
+/** A tree's mesh in its streams (the park's draws, and a back road's beech). */
+export function createMesh(device: pc.GraphicsDevice, data: TreeMeshData) {
   const mesh = new pc.Mesh(device);
   mesh.setPositions(data.positions);
   mesh.setNormals(data.normals);
@@ -541,6 +582,10 @@ export function addCourseTrees(
   // The kit's shadow stand-in casts in the world layer's shadow pass and is
   // never drawn in the main view.
   let standIn: { layer: pc.Layer; meshInstance: pc.MeshInstance } | null = null;
+  // The park's boughs' shadow caster (addParkDraws), the same.
+  const shadowsOnly: Array<{ layer: pc.Layer; meshInstance: pc.MeshInstance }> = [];
+  // Meshes drawing a range of another's buffers, which go with that one.
+  const borrowed: pc.Mesh[] = [];
   const addKit = (kitMaterials: CourseKitMaterials) => {
     const geometry = growCourseKitGeometry(document, Infinity)!;
     const drawn: pc.MeshInstance[] = [];
@@ -620,20 +665,63 @@ export function addCourseTrees(
   const addParkDraws = (
     park: NonNullable<ReturnType<typeof growCourseParkGeometry>>,
   ) => {
-    warmOnce(
-      PARK_FINISHES.map((finish) => {
+    // All the park's boughs are one mesh, the shade trees' triangles last.
+    // Without crowns' material it draws whole and casts, as the rest do;
+    // with it, the rest and the crowns (`crowns`) draw as ranges of it,
+    // neither casting, and the whole casts, never drawn in view: one draw
+    // and no shadow pass more, and no vertex twice.
+    const boughs = park.meshes.boughs;
+    const rest = boughs.indices.length;
+    const layer = app.scene.layers.getLayerById(pc.LAYERID_WORLD);
+    const ranges = materials.boughs && materials.crowns && layer && park.crowns.length > 0;
+    const drawn: (pc.MeshInstance | null)[] = [];
+    if (materials.boughs && rest + park.crowns.length > 0) {
+      const whole = { ...boughs, indices: park.crowns.length > 0 ? boughs.indices.concat(park.crowns) : boughs.indices };
+      if (!ranges) {
+        drawn.push(addDraw("course-park-boughs", whole, materials.boughs));
+      } else {
+        const mesh = createMesh(device, whole);
+        const node = new pc.GraphNode("course-park-boughs-shadow");
+        root.addChild(node);
+        const caster = new pc.MeshInstance(mesh, materials.boughs, node);
+        caster.castShadow = true;
+        layer.addShadowCasters([caster]);
+        shadowsOnly.push({ layer, meshInstance: caster });
+        const range = (name: string, material: pc.Material, base: number, count: number) => {
+          if (count === 0) return null;
+          const part = new pc.Mesh(device);
+          part.vertexBuffer = mesh.vertexBuffer;
+          part.indexBuffer[0] = mesh.indexBuffer[0]!;
+          part.primitive[0] = { type: pc.PRIMITIVE_TRIANGLES, base, baseVertex: 0, count, indexed: true };
+          part.aabb = mesh.aabb;
+          borrowed.push(part);
+          const meshInstance = new pc.MeshInstance(part, material);
+          const entity = new pc.Entity(name);
+          entity.addComponent("render", { castShadows: false, meshInstances: [meshInstance] });
+          root.addChild(entity);
+          return meshInstance;
+        };
+        drawn.push(
+          range("course-park-boughs", materials.boughs, 0, rest),
+          range("course-park-crowns", materials.crowns!, rest, park.crowns.length),
+        );
+      }
+    }
+    warmOnce([
+      ...drawn,
+      ...PARK_FINISHES.map((finish) => {
         const material = parkFinishes[finish];
-        return material
+        return material && finish !== "boughs"
           ? addDraw(
               `course-park-${finish}`,
               park.meshes[finish],
               material,
               undefined,
-              finish === "timber" || finish === "bark" || finish === "boughs",
+              finish === "timber" || finish === "bark",
             )
           : null;
       }),
-    );
+    ]);
     if (colliders) {
       // Named for its object, which gives a hit its sound.
       park.colliders.forEach((box, index) =>
@@ -658,6 +746,14 @@ export function addCourseTrees(
         // Its mesh goes with it, its last reference.
         standIn.meshInstance.destroy();
         standIn = null;
+      }
+      for (const mesh of borrowed.splice(0)) {
+        mesh.vertexBuffer = null!;
+        mesh.indexBuffer = [];
+      }
+      for (const { layer, meshInstance } of shadowsOnly.splice(0)) {
+        layer.removeShadowCasters([meshInstance]);
+        meshInstance.destroy();
       }
       root.destroy();
       buffers.forEach((buffer) => buffer.destroy());

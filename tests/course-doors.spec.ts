@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
 
+import { COURSE_CLEARING_GATE_DOOR } from "../src/game/course/course-clearing";
 import {
   type CourseObject,
   FALLS_VIEW_PARK_DOCUMENT,
@@ -19,6 +20,7 @@ import {
   type CourseDoorEvent,
   CourseDoorJoint,
   getCourseDoorFrame,
+  getDoorSwingWay,
 } from "../src/game/course/course-doors";
 
 // Door 4's leaf on the vendored Ammo build, as each worn steel door type
@@ -398,3 +400,177 @@ for (const [type, latch] of [
     world.removeRigidBody(door);
   });
 }
+
+// Longeron Crossing's orchard gate: a pair of five-bar half gates on the
+// clearing's fence, hung to fall open and swinging both ways. Here its east
+// leaf in its own frame, leaned in its plane as the course hangs it, under
+// the floor's gravity.
+const fieldGateObject = LONGERON_CROSSING_DOCUMENT.objects.find((object) => object.id === "orchard-gate-east")!;
+const fieldWestObject = LONGERON_CROSSING_DOCUMENT.objects.find((object) => object.id === "orchard-gate-west")!;
+const fieldGate = getCourseDoorType(fieldGateObject.door!.type)!;
+const fieldFrame = getCourseDoorFrame(fieldGateObject);
+// Its latch, set by drives on the course (course-door-types.ts).
+const LATCH = 3.6;
+// A knock just past its latch, at its meeting end.
+const PLUMB_KNOCK = 2.5;
+
+test("the orchard gate is a pair of 4 kg lath half gates on pins through their middles, each swinging both ways to 90°", () => {
+  expect(fieldGateObject.door).toEqual({ hinge: "right", opens: "front", stop: 90, type: { id: "door.field-gate", version: 1 } });
+  expect(fieldWestObject.door).toEqual({ hinge: "left", opens: "front", stop: 90, type: { id: "door.field-gate", version: 1 } });
+  expect(fieldGate).toEqual({ bothWays: true, hingeFriction: 0.1, latchImpulse: LATCH, mass: 4, stopBounce: 0.2, weighted: true });
+  // Each hinged on its own post's edge, through the leaf's middle, not on a
+  // face; the west leaf mirrors the east.
+  const west = getCourseDoorFrame(fieldWestObject);
+  expect(fieldFrame).toMatchObject({ axis: 1, stop: Math.PI / 2 });
+  expect(west).toMatchObject({ axis: -1, stop: Math.PI / 2 });
+  expect(fieldFrame.width).toBeCloseTo(1.795, 9);
+  expect(fieldFrame.hinge.x).toBeCloseTo(0.8975, 9);
+  expect(west.hinge.x).toBeCloseTo(-0.8975, 9);
+  expect(fieldFrame.hinge.z).toBe(0);
+  expect(west.hinge.z).toBe(0);
+  // Every other door keeps its pin on the face it opens toward.
+  expect(getCourseDoorFrame(gateObject).hinge.z).not.toBe(0);
+});
+
+function fieldScene(lean: number = COURSE_CLEARING_GATE_DOOR.lean) {
+  const collision = colliderOf(fieldGateObject);
+  const { x, y, z } = collision.halfExtents;
+  // Leaned about its local z, its hinge's top toward the hinge (+x).
+  const angle = (-lean * Math.PI) / 180;
+  const hingeX = fieldFrame.width / 2;
+  const transform = new ammo.btTransform();
+  transform.setIdentity();
+  transform.setOrigin(new ammo.btVector3(0, 0, 0));
+  transform.setRotation(new ammo.btQuaternion(0, 0, Math.sin(angle / 2), Math.cos(angle / 2)));
+  const shape = new ammo.btBoxShape(new ammo.btVector3(x, y, z));
+  const inertia = new ammo.btVector3(0, 0, 0);
+  shape.calculateLocalInertia(fieldGate.mass, inertia);
+  const door = new ammo.btRigidBody(
+    new ammo.btRigidBodyConstructionInfo(fieldGate.mass, new ammo.btDefaultMotionState(transform), shape, inertia),
+  );
+  world.addRigidBody(door);
+  door.setFriction(collision.friction);
+  const joint = hang(door, fieldGate, fieldFrame);
+  joint.setGravity({ x: 0, y: -9.81, z: 0 });
+  const kart = body(KART.mass, new ammo.btBoxShape(new ammo.btVector3(...KART.halfExtents)), [0, -0.5, 5]);
+  kart.setFriction(0.12);
+  kart.setRestitution(0.04);
+  kart.setActivationState(4);
+  kart.setFlags(1);
+  kart.setGravity(new ammo.btVector3(0, 0, 0));
+  const run = (seconds: number) => {
+    const events: CourseDoorEvent[] = [];
+    joint.setSubstepSeconds(1 / 480);
+    for (let step = 0; step < seconds * 120; step += 1) {
+      world.stepSimulation(1 / 120, 4, 1 / 480);
+      const event = joint.step(1 / 120);
+      if (event) events.push(event);
+    }
+    return events;
+  };
+  /** A kart coasting square into the leaf `fromHinge` metres from its hinge, from its front (+z) or back. */
+  const hit = (fromHinge: number, speed: number, side: 1 | -1) => {
+    const place = new ammo.btTransform();
+    place.setIdentity();
+    // Its centre 10 cm above the floor, 6 cm above the leaf's foot.
+    place.setOrigin(new ammo.btVector3(hingeX - fromHinge, 0.06 - 0.57, side * (0.05 + KART.halfExtents[2] + 0.05)));
+    kart.setWorldTransform(place);
+    kart.getMotionState().setWorldTransform(place);
+    kart.setAngularVelocity(new ammo.btVector3(0, 0, 0));
+    kart.setLinearVelocity(new ammo.btVector3(0, 0, -side * speed));
+    return run(1);
+  };
+  const park = () => {
+    const away = new ammo.btTransform();
+    away.setIdentity();
+    away.setOrigin(new ammo.btVector3(0, -0.5, 20));
+    kart.setWorldTransform(away);
+    kart.getMotionState().setWorldTransform(away);
+    kart.setLinearVelocity(new ammo.btVector3(0, 0, 0));
+  };
+  const remove = () => {
+    joint.destroy();
+    world.removeRigidBody(door);
+    world.removeRigidBody(kart);
+  };
+  return { hit, joint, park, remove, run };
+}
+
+// A box kart here, stiffer than a raced kart's chassis: the drives on the
+// course set the latch (course-door-types.ts).
+test("a field gate's latch holds a 1.5 m/s box hit anywhere on its leaf and gives to a 5 m/s one near its meeting end, either way", () => {
+  for (const side of [1, -1] as const) {
+    for (const at of [1.7, 1.3, 0.9, 0.5]) {
+      const held = fieldScene();
+      expect(held.hit(at, 1.5, side)).toEqual([]);
+      expect(held.joint.opened).toBe(false);
+      held.remove();
+    }
+    const { hit, joint, remove } = fieldScene();
+    const events = hit(1.3, 5, side);
+    expect(events[0]).toMatchObject({ kind: "opened", latch: true });
+    // A kart from the front pushes it open backward: a negative angle.
+    expect(Math.sign(joint.openAngle)).toBe(-side);
+    remove();
+  }
+});
+
+test("once its latch gives, a field gate falls open by its own weight to its stop either way and stays there", () => {
+  for (const side of [1, -1] as const) {
+    const { hit, joint, park, remove, run } = fieldScene();
+    hit(1.7, 5, side);
+    park();
+    const events = run(30);
+    expect(events.map(({ kind }) => kind)).toContain("stopped");
+    expect(Math.abs(joint.openAngle)).toBeGreaterThan(Math.PI / 2 - 0.02);
+    run(3);
+    expect(Math.abs(joint.openAngle)).toBeGreaterThan(Math.PI / 2 - 0.02);
+    expect(Math.sign(joint.openAngle)).toBe(-side);
+    // Restart shuts and latches it again.
+    joint.reset();
+    expect(joint.openAngle).toBe(0);
+    expect(run(2)).toEqual([]);
+    expect(Math.abs(joint.openAngle)).toBeLessThan(0.002);
+    remove();
+  }
+  // Hung plumb, with no lean, a knock just past its latch swings it on its
+  // light pins but leaves it short of its stop.
+  const { hit, joint, park, remove, run } = fieldScene(0);
+  hit(1.7, PLUMB_KNOCK, 1);
+  expect(joint.opened).toBe(true);
+  park();
+  run(30);
+  expect(Math.abs(joint.openAngle)).toBeLessThan(Math.PI / 2 - 0.1);
+  remove();
+});
+
+test("another page's opener swings a both-ways leaf away from where it came from, and toward its face when that is not known", () => {
+  // A leaf at (10, 0, 20) whose opening face looks along +z.
+  const at = { x: 10, y: 0.5, z: 20 };
+  const face = { x: 0, y: 0, z: 1 };
+  // From behind the face (−z of the leaf): it opens toward its face.
+  expect(getDoorSwingWay(at, face, { x: 10.4, y: 0.1, z: 17 })).toBe(1);
+  // From the side the face looks to: the other way.
+  expect(getDoorSwingWay(at, face, { x: 9.2, y: 0.1, z: 23 })).toBe(-1);
+  expect(getDoorSwingWay(at, face, undefined)).toBe(1);
+  // The face's own way decides, not the course's axes.
+  expect(getDoorSwingWay(at, { x: -1, y: 0, z: 0 }, { x: 7, y: 0, z: 20 })).toBe(-1);
+  expect(getDoorSwingWay(at, { x: -1, y: 0, z: 0 }, { x: 13, y: 0, z: 20 })).toBe(1);
+});
+
+test("another page's opening swings a field gate the way it is told, or sets it at rest on that stop", () => {
+  for (const way of [1, -1] as const) {
+    const { joint, remove, run } = fieldScene();
+    joint.open(2, way);
+    expect(run(0.05)[0]).toEqual({ kind: "opened", speed: 2, latch: true, remote: true });
+    // It may rebound off its stop; its weight brings it back to rest there.
+    run(15);
+    expect(joint.openAngle * way).toBeGreaterThan(Math.PI / 2 - 0.02);
+    joint.reset();
+    joint.open(null, way);
+    expect(joint.openAngle).toBe((way * Math.PI) / 2);
+    run(1);
+    expect(joint.openAngle * way).toBeGreaterThan(Math.PI / 2 - 0.02);
+    remove();
+  }
+});

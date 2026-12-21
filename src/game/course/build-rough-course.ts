@@ -15,11 +15,13 @@ import {
   getCourseArcCollisionBoxes,
 } from "./course-arc";
 import {
+  COURSE_CLEARING_LANE_SURFACE,
   COURSE_CLEARING_SURFACE,
   COURSE_VILLAGE_GRASS_SURFACE,
   COURSE_FENCE_MESH,
   type CourseClearingGeometry,
   getCourseClearingFence,
+  getCourseClearingGateLeaves,
   getCourseClearingPieceSurface,
   getCourseClearingGround,
   getCourseFenceMeshCoverage,
@@ -40,7 +42,7 @@ import {
   getCourseElbowCollisionCylinders,
   getCourseKit,
 } from "./course-kits";
-import { getCourseModelMesh } from "./course-model-meshes";
+import { areCourseModelMeshesLoaded, getCourseModelMesh } from "./course-model-meshes";
 import {
   type CourseMovingModelPlacement,
   getCourseMovingModels,
@@ -772,6 +774,7 @@ export function addCourseClearing(
   {
     asphalt,
     lawn,
+    leafCoat,
     steel,
     surfaceResolver,
     timber,
@@ -779,13 +782,18 @@ export function addCourseClearing(
     // A village's lane, laid over the floor, and its field gate.
     asphalt: pc.Material;
     lawn: pc.Material;
+    /**
+     * The kit's coat, for a gate hung as doors to draw each leaf as its
+     * modelled leaf (field-gate-leaf) once the model files have loaded.
+     */
+    leafCoat?: pc.Material;
     steel: pc.StandardMaterial;
     surfaceResolver: CourseSurfaceResolver;
     timber: pc.Material;
   },
 ) {
   const ground = getCourseClearingGround(document.enclosure, document.objects);
-  const fence = getCourseClearingFence(document.enclosure);
+  const fence = getCourseClearingFence(document.enclosure, document.objects);
   const lane = getCourseOrchardLane(document.enclosure);
   if (!ground || !fence) return null;
   const root = new pc.Entity("course-clearing");
@@ -878,15 +886,35 @@ export function addCourseClearing(
       // share its batch.
       addMesh("course-clearing-fence-posts", fence.posts, steel, true),
     ];
-    // A village's lane is drawn only: the floor beneath carries karts.
+    // A village's lane is drawn over the floor, whose slabs beneath it
+    // drive as asphalt (getCourseClearingGround).
     if (lane) batched.push(addMesh("course-clearing-lane", lane, asphalt));
     if (fence.gate) batched.push(addMesh("course-clearing-gate", fence.gate, timber, true));
+    // A gate hung as doors draws each leaf apart, for its door to carry:
+    // as its modelled leaf, set in its door's box (the model is made to
+    // it, hung at its −x edge, so a leaf hung on its right is its mirror
+    // image), or, without the model files, as plain timber.
+    const leafBoxes = leafCoat && areCourseModelMeshesLoaded() ? getCourseClearingGateLeaves(document.enclosure) : [];
+    const gateLeaves = fence.gateLeaves.map(({ geometry, id }) => {
+      const box = leafBoxes.find((leaf) => leaf.id === id);
+      if (!box || !leafCoat) return { entity: addMesh(`course-clearing-gate-leaf-${id}`, geometry, timber, true), id };
+      const { coat } = getCourseModelMesh("field-gate-leaf").meshes;
+      const entity = new pc.Entity(`course-clearing-gate-leaf-${id}`);
+      entity.addComponent("render", {
+        castShadows: true,
+        meshInstances: [new pc.MeshInstance(createKitMesh(app.graphicsDevice, box.hinge === "right" ? mirrorCourseModelMesh(coat) : coat), leafCoat)],
+      });
+      entity.setPosition(box.position.x, box.position.y, box.position.z);
+      entity.setEulerAngles(box.rotation.x, box.rotation.y, box.rotation.z);
+      root.addChild(entity);
+      return { entity, id };
+    });
     addMesh("course-clearing-fence-mesh", fence.panels, meshMaterial);
 
     const zero = { x: 0, y: 0, z: 0 };
     // Every slab resolves to the clearing's lawn, or inside a village's
     // footprint to its short grass; no authored layer lies on the clearing.
-    const surfaceOf = (physics: typeof COURSE_CLEARING_SURFACE | typeof COURSE_VILLAGE_GRASS_SURFACE) => ({
+    const surfaceOf = (physics: ReturnType<typeof getCourseClearingPieceSurface>) => ({
       center: zero,
       collision: {
         ...physics,
@@ -900,7 +928,9 @@ export function addCourseClearing(
       normal: { x: 0, y: 1, z: 0 },
       right: { x: 1, y: 0, z: 0 },
     }) as const;
-    const surfaces = { clearing: surfaceOf(COURSE_CLEARING_SURFACE), village: surfaceOf(COURSE_VILLAGE_GRASS_SURFACE) };
+    const surfaces = new Map(
+      [COURSE_CLEARING_SURFACE, COURSE_VILLAGE_GRASS_SURFACE, COURSE_CLEARING_LANE_SURFACE].map((physics) => [physics, surfaceOf(physics)]),
+    );
     const addGround = (index: number) => {
       const piece = ground.pieces[index]!;
       const name = `course-clearing-ground-${index + 1}`;
@@ -917,7 +947,7 @@ export function addCourseClearing(
         linearOffset: zero,
         shape: "box",
       });
-      surfaceResolver.addStandaloneSurface(name, physics === COURSE_VILLAGE_GRASS_SURFACE ? surfaces.village : surfaces.clearing);
+      surfaceResolver.addStandaloneSurface(name, surfaces.get(physics)!);
     };
     // A village's finely cut verge, and its grass over the footprint, have
     // many slabs; they grow after the first frame, with its orchard, and
@@ -935,10 +965,22 @@ export function addCourseClearing(
         tag: "obstacle",
       }),
     );
+    // A hung gate's timber posts: their names sound as wood (race-audio-mapping.ts).
+    fence.gatePosts.forEach((post, index) =>
+      addSlab(`course-clearing-gate-post-${index + 1}`, post, {
+        friction: 0.6,
+        group: PHYSICS_GROUP.solidObstacle,
+        mask: PHYSICS_MASK.solidObstacle,
+        restitution: 0,
+        tag: "obstacle",
+      }),
+    );
     app.root.addChild(root);
     return {
       batched,
       destroy,
+      /** A gate hung as doors: each leaf, drawn shut, for its door to carry. */
+      gateLeaves,
       /**
        * Builds the floor's next slabs while `budgetMs` lasts (at least a
        * chunk a call); true once all of them stand.

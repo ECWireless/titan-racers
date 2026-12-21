@@ -42,6 +42,8 @@ export type OpponentState = {
 export type OpponentEstimate = {
   /** Its estimated pose and motion at race time `atUs`; null before a state. */
   present(atUs: number): KartContactBody | null;
+  /** Where it was coming from at a past race time it reported around; null without word of it. */
+  cameFrom(atUs: number, seconds?: number): RaceVector3 | null;
   /**
    * Whether its states are timely enough at `atUs` to touch, and its page
    * hasn't said it's out of touch.
@@ -89,6 +91,8 @@ export const OPPONENT_MOTION = {
   blendMaxMetres: 3,
   /** Two states further apart than this are a stall or a pause: hold. */
   longGapUs: 500_000,
+  /** How far from a past time a state may lie to say where the kart came from then. */
+  cameFromUs: 500_000,
   /** Kept behind the drawn time, for a step back after a snap. */
   keepUs: 2_000_000,
   /** Within this of your kart it's drawn at the present... */
@@ -212,6 +216,29 @@ export class OpponentMotion implements OpponentEstimate {
     while (this.lateness[0] && this.lateness[0].at < since) {
       this.lateness.shift();
     }
+  }
+
+  /**
+   * Where the kart was coming from at `atUs`, a time it has reported
+   * around: its place then, set back `seconds` along the way it was
+   * going. Null when no state lies within OPPONENT_MOTION.cameFromUs of
+   * `atUs` (a page that joined since, or states long dropped). A door
+   * that swings both ways swings away from this (course-doors.ts): the
+   * kart's place alone will not do, for a kart reported a moment after it
+   * hit a leaf is often already through its plane.
+   */
+  cameFrom(atUs: number, seconds = 0.5): RaceVector3 | null {
+    let nearest: OpponentState | null = null;
+    for (const candidate of this.states) {
+      if (!nearest || Math.abs(candidate.t - atUs) < Math.abs(nearest.t - atUs)) nearest = candidate;
+    }
+    if (!nearest || Math.abs(nearest.t - atUs) > OPPONENT_MOTION.cameFromUs) return null;
+    const { position, velocity } = nearest;
+    return {
+      x: position.x - velocity.x * seconds,
+      y: position.y - velocity.y * seconds,
+      z: position.z - velocity.z * seconds,
+    };
   }
 
   present(atUs: number): KartContactBody | null {

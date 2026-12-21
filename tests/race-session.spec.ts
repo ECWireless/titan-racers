@@ -243,6 +243,45 @@ test.describe("race session", () => {
     expect(session.resume()).toBe(false);
   });
 
+  test("leaves a race for a free drive that counts no gate, until a restart", () => {
+    const session = new RaceSession(config());
+    expect(session.enterFreeDrive()).toBe(false);
+    startRace(session);
+    expect(cross(session, 1).kind).toBe("checkpoint");
+    expect(session.enterFreeDrive()).toBe(true);
+    expect(session.enterFreeDrive()).toBe(false);
+    expect(session.snapshot).toMatchObject({ freeDrive: true, state: "racing" });
+
+    // Its lines start and count nothing, the start's included.
+    expect(cross(session, 2)).toEqual({ kind: "none" });
+    expect(cross(session, 3)).toEqual({ kind: "none" });
+    expect(cross(session, 1)).toEqual({ kind: "none" });
+    expect(session.snapshot).toMatchObject({
+      completedLapMicroseconds: [],
+      currentLap: 1,
+      expectedTargetId: "checkpoint-2",
+    });
+
+    // It drives, pauses, resumes, and recovers as a race does.
+    expect(session.acceptsDriving).toBe(true);
+    expect(session.requestRecovery()).not.toBeNull();
+    session.advanceTime(0.5);
+    expect(session.pause()).toBe(true);
+    expect(session.resume()).toBe(true);
+    session.advanceTime(2);
+    expect(session.snapshot).toMatchObject({ freeDrive: true, state: "racing" });
+
+    expect(session.pause()).toBe(true);
+    expect(session.restart()).toBe(true);
+    expect(session.snapshot).toMatchObject({
+      elapsedRaceMicroseconds: 0,
+      freeDrive: false,
+      state: "countdown",
+    });
+    session.advanceTime(3);
+    expect(cross(session, 1).kind).toBe("checkpoint");
+  });
+
   test("charges recovery time, pauses it, and resumes from the safe transform", () => {
     const session = new RaceSession(config());
     startRace(session);

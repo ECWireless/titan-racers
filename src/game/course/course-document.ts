@@ -13,7 +13,7 @@ import { houseRowRoof, planHouseRow } from "./course-building-kit-geometry";
 import { KIT_PASSAGE } from "./course-building-kit-passage";
 import { getCourseDoorType } from "./course-door-types";
 import { getCourseLooseType } from "./course-loose-types";
-import { COURSE_MODELS, planMarketStallGoods, type CourseModel } from "./course-models";
+import { BACK_ROAD_MODELS, COURSE_MODELS, planMarketStallGoods, type CourseModel } from "./course-models";
 import { getCourseAttachedParts, getCourseMovingModel } from "./course-moving-models";
 import { getCoursePoster } from "./course-posters";
 import fallsViewParkDocumentJson from "./falls-view-park.v16.json";
@@ -1133,6 +1133,16 @@ function isUpright(rotation: { x: number; y: number; z: number }) {
   return rotateByEulerAngles(rotation, { x: 0, y: 1, z: 0 }).y > 1 - 1e-9;
 }
 
+/**
+ * A door hangs within this of upright, degrees: out on a clearing's curved
+ * floor, a gate plumb to the habitat leans from the course's up, and a field
+ * gate's hinge may lean a degree or so from plumb, as it is hung to swing.
+ */
+const COURSE_DOOR_LEAN_LIMIT = 5;
+function isHungUpright(rotation: { x: number; y: number; z: number }) {
+  return rotateByEulerAngles(rotation, { x: 0, y: 1, z: 0 }).y >= Math.cos((COURSE_DOOR_LEAN_LIMIT * Math.PI) / 180);
+}
+
 // Version eleven adds kits: equipment drawn around or in place of an
 // object. A crowd barrier is its kick plank, which collides for the whole
 // panel; the barrier's steel frame stands on the plank's base, as long as the
@@ -1331,6 +1341,9 @@ const courseDocumentV11Schema = courseDocumentV11BaseSchema.superRefine(
 // versioned door type (course-door-types.ts). It swings toward its local +Z (front) or −Z (back)
 // face up to its stop, and may name an indoor lamp that stays dark until it
 // opens. A part attached to a door moves with it and never collides.
+// "Upright" is within a few degrees (isHungUpright): a gate on a clearing's
+// fence stands plumb to the habitat's curved floor, which leans from the
+// course's up there.
 // It also adds posters: a versioned print (course-posters.ts) on a thin
 // box's local +Z face, in the print's shape.
 const coursePosterSchema = z
@@ -1389,7 +1402,7 @@ function validateCourseObjectsV12(
         object.collision?.shape !== "box" ||
         object.collision.role !== "solid-obstacle" ||
         Object.values(object.collision.offset.rotation).some((angle) => angle !== 0) ||
-        !isUpright(object.transform.rotation) ||
+        !isHungUpright(object.transform.rotation) ||
         object.attachedTo ||
         object.overhead ||
         object.lamp ||
@@ -1401,7 +1414,7 @@ function validateCourseObjectsV12(
       context.addIssue({
         code: "custom",
         message:
-          "A door is an upright box colliding as an unturned solid box, and is not attached, a lamp, roof, bed, bicycle, kit, or sign",
+          "A door is a box upright within 5°, colliding as an unturned solid box, and is not attached, a lamp, roof, bed, bicycle, kit, or sign",
         path: ["objects", index, "door"],
       });
     }
@@ -1930,7 +1943,11 @@ const courseDocumentV16BaseSchema = courseDocumentV15BaseSchema.extend({
       // A household lamp is a house's ceiling fitting or pendant: the race
       // hangs its opal lens and its light beneath it.
       lamp: z.enum(["floodlight", "tunnel", "work", "street", "household"]).optional(),
-      model: z.enum(Object.keys(COURSE_MODELS) as [CourseModel, ...CourseModel[]]).optional(),
+      // The back road's own models are no course's to place: their files
+      // load with the road, not with a course.
+      model: z
+        .enum(Object.keys(COURSE_MODELS).filter((model) => !(BACK_ROAD_MODELS as readonly string[]).includes(model)) as [CourseModel, ...CourseModel[]])
+        .optional(),
       part: z.literal(true).optional(),
       visual: z.discriminatedUnion("shape", [
         primitiveVisualV14Schema.extend({ material: visualMaterialV16Schema }),

@@ -107,7 +107,7 @@ export function valueNoise(x: number, y: number) {
   );
 }
 
-function riverAcross(axial: number, seed: number) {
+export function riverAcross(axial: number, seed: number) {
   return 600 * Math.sin(axial / 2900 + seed) + 260 * Math.sin(axial / 1100 + 2 * seed);
 }
 
@@ -115,7 +115,7 @@ export function roadAcross(axial: number, seed: number) {
   return 500 * Math.sin(axial / 4100 + 2 * seed) + 180 * Math.sin(axial / 1300 + seed);
 }
 
-function riverHalfWidth(axial: number, seed: number) {
+export function riverHalfWidth(axial: number, seed: number) {
   return 26 + 10 * Math.sin(axial / 1700 + seed);
 }
 
@@ -282,4 +282,86 @@ export function beltCover(dx: number, dy: number) {
     );
   const inBelt = r > CLEARING_RADIUS + BELT.inset && r < outer ? 1 : 0;
   return inBelt * clump * vista;
+}
+
+/**
+ * Distance outside the nearer town or village's edge, as townAt in the GLSL
+ * gives it (hamlets left out): hills settle flat under them.
+ */
+export function townEdge(qx: number, qy: number, seed: number, fine: number) {
+  return Math.min(
+    settlementAt(qx, qy, townCell(qx, seed), fine)[0],
+    settlementAt(qx, qy, villageCell(qx, seed), fine)[0],
+  );
+}
+
+// The hills' noise as the GPU works it, in 32-bit floats: the hash's last
+// step takes the fraction of numbers up to about 20,000, whose 32-bit
+// rounding moves it by up to a thousandth, and so the hills' height by up
+// to a decimetre or so. Each step rounds as GLSL's float does.
+const f32 = Math.fround;
+const HASH_SCALE = f32(0.1031);
+const HASH_ADD = f32(33.33);
+const fract32 = (x: number) => f32(x - Math.floor(x));
+
+function hash32(x: number, y: number) {
+  const px = fract32(f32(x * HASH_SCALE));
+  const py = fract32(f32(y * HASH_SCALE));
+  const d = f32(
+    f32(f32(px * f32(py + HASH_ADD)) + f32(py * f32(px + HASH_ADD))) + f32(px * f32(px + HASH_ADD)),
+  );
+  const pz = f32(px + d);
+  return fract32(f32(f32(pz + f32(py + d)) * pz));
+}
+
+/** valueNoiseGradient's value in the GLSL, in 32-bit floats. */
+function valueNoise32(x: number, y: number) {
+  x = f32(x);
+  y = f32(y);
+  const cx = Math.floor(x);
+  const cy = Math.floor(y);
+  const fx = f32(x - cx);
+  const fy = f32(y - cy);
+  const ux = f32(f32(fx * fx) * f32(3 - f32(2 * fx)));
+  const uy = f32(f32(fy * fy) * f32(3 - f32(2 * fy)));
+  const a = hash32(cx, cy);
+  const b = hash32(cx + 1, cy);
+  const c = hash32(cx, cy + 1);
+  const d = hash32(cx + 1, cy + 1);
+  const k = f32(f32(f32(a - b) - c) + d);
+  return f32(f32(f32(a + f32(f32(b - a) * ux)) + f32(f32(c - a) * uy)) + f32(f32(k * ux) * uy));
+}
+
+/**
+ * The floor's hills alone: the land's height above the floor at q, in
+ * metres, as hillHeight in the GLSL gives it, where `keep` (from 0 to 1) is
+ * how much of their height the hills keep there, as around a course. The
+ * habitat's `radius`, `length`, and `valleyCount` place the valley's edges
+ * and the end caps' terraces. tests/course-hill.spec.ts holds it to the
+ * shader.
+ */
+export function hillHeight(
+  qx: number,
+  qy: number,
+  seed: number,
+  keep: number,
+  habitat: { length: number; radius: number; valleyCount: number },
+) {
+  const n =
+    0.6 * valueNoise32(f32(qx / 1400) + seed * 5, f32(qy / 1400) + seed * 5) +
+    0.3 * valueNoise32(f32(qx / 600) + seed * 11, f32(qy / 600) + seed * 11) +
+    0.1 * valueNoise32(f32(qx / 260) + seed * 13, f32(qy / 260) + seed * 13);
+  const valleyHalfWidth = 0.25 * (360 / habitat.valleyCount) * 0.017453293 * habitat.radius;
+  const shore = smoothstep(30, 300, waterEdge(qx, qy, seed));
+  const edge = smoothstep(100, 500, valleyHalfWidth - Math.abs(qy));
+  const cap = smoothstep(150, 700, habitat.length / 2 - TERRACE_REACH - Math.abs(qx));
+  const built = smoothstep(0, 150, townEdge(qx, qy, seed, fineVariation(qx, qy, seed)));
+  let bridge = 1;
+  if (Math.abs(seed - PARK.seed) < 0.5) {
+    const u = (qx - FALLS_LAKE.axial) / FALLS_LAKE.radii[0];
+    const v = (qy - FALLS_LAKE.across) / FALLS_LAKE.radii[1];
+    const falls = (Math.max(Math.sqrt(u * u + v * v), 1e-3) - 1) * FALLS_LAKE.radii[1];
+    bridge = smoothstep(FALLS_LAKE.flatBeyond, FALLS_LAKE.flatBeyond + 300, falls);
+  }
+  return HILL_HEIGHT * smoothstep(0.25, 0.95, n) * shore * edge * cap * built * bridge * keep;
 }

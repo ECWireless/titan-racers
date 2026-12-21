@@ -91,16 +91,19 @@ Exact densities and contact coefficients live in the
 | `surface.short-grass@1` — Short grass | Dry, closely mown grass over firm soil. |
 | `surface.lawn-grass@1` — Lawn grass | Dry, longer uncut lawn grass over firm soil. |
 | `surface.sand@1` — Sand | Dry, loose play sand a wheel sinks into: the least grip of any surface. |
+| `surface.meadow-grass@1` — Meadow grass | Uncut meadow grass taller than a kart, over firm soil: its stems drag at the wheels (`stemDragCoefficient`), bogging a kart down to a crawl within a few metres. |
 
 The approved interactions are
 `tire-compound.standard-rubber@1 × surface.standard-course@1 / derivation 1`,
 `tire-compound.standard-rubber@1 × surface.short-grass@1 / derivation 1`,
 `tire-compound.standard-rubber@1 × surface.lawn-grass@1 / derivation 1`,
 `tire-compound.standard-rubber@1 × surface.sand@1 / derivation 1`,
+`tire-compound.standard-rubber@1 × surface.meadow-grass@1 / derivation 1`,
 `tire-compound.soft-rubber@1 × surface.standard-course@1 / derivation 1`,
 `tire-compound.soft-rubber@1 × surface.short-grass@1 / derivation 1`,
-`tire-compound.soft-rubber@1 × surface.lawn-grass@1 / derivation 1`, and
-`tire-compound.soft-rubber@1 × surface.sand@1 / derivation 1`.
+`tire-compound.soft-rubber@1 × surface.lawn-grass@1 / derivation 1`,
+`tire-compound.soft-rubber@1 × surface.sand@1 / derivation 1`, and
+`tire-compound.soft-rubber@1 × surface.meadow-grass@1 / derivation 1`.
 On grass the soil gives way before the rubber, and on sand the sand does, so
 both compounds share one set of values on each. A kart on soft rubber still
 turns in a little harder on grass and sand below about 5 m/s, because the

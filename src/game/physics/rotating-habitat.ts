@@ -20,7 +20,17 @@ export type HabitatField = {
   coriolis(velocity: Vector3): Vector3;
   /** Unit up at a position: toward the axis. Course +Y on the axis itself. */
   up(position: Vector3): Vector3;
+  /** Height of a position above the cylinder's bare floor, m. */
+  heightAboveFloor(position: Vector3): number;
 };
+
+/**
+ * How far from the course origin, across the floor, the race still counts
+ * course +Y as up: courses (clearing radius 85 m, the park's rough within
+ * about 150 m) keep their old flat-world behavior exactly, and beyond `to`
+ * the floor's own up takes over (the back road). Between, the two blend.
+ */
+export const COURSE_LEVEL_REACH = Object.freeze({ from: 220, to: 320 });
 
 const COURSE_UP: Vector3 = Object.freeze({ x: 0, y: 1, z: 0 });
 
@@ -81,6 +91,10 @@ export function createHabitatField(
       y: axis.y * spinRate,
       z: axis.z * spinRate,
     }),
+    heightAboveFloor(position: Vector3) {
+      const offset = radial(position);
+      return definition.radius - Math.hypot(offset.x, offset.y, offset.z);
+    },
     spinRate,
     up(position: Vector3) {
       const offset = radial(position);
@@ -109,4 +123,60 @@ export function getLevelRotation(up: Vector3) {
   }
   const length = Math.hypot(w, up.z, up.x);
   return { w: w / length, x: -up.z / length, y: 0, z: up.x / length };
+}
+
+/**
+ * The up the race's own steering, camera, shadow and recovery work in:
+ * course +Y within COURSE_LEVEL_REACH of the course origin, the habitat's up
+ * beyond it, blended between. Writes into and returns `out`.
+ */
+export function getRaceUp<T extends { x: number; y: number; z: number }>(
+  field: HabitatField,
+  position: Vector3,
+  out: T,
+): T {
+  const across = Math.hypot(position.x, position.z);
+  if (across <= COURSE_LEVEL_REACH.from) {
+    out.x = 0;
+    out.y = 1;
+    out.z = 0;
+    return out;
+  }
+  const up = field.up(position);
+  const blend = Math.min(
+    1,
+    (across - COURSE_LEVEL_REACH.from) /
+      (COURSE_LEVEL_REACH.to - COURSE_LEVEL_REACH.from),
+  );
+  const x = up.x * blend;
+  const y = up.y * blend + (1 - blend);
+  const z = up.z * blend;
+  const length = Math.hypot(x, y, z);
+  out.x = x / length;
+  out.y = y / length;
+  out.z = z / length;
+  return out;
+}
+
+/**
+ * How far below the cylinder's bare floor a body out on the back road has
+ * fallen out of the world, m: its ground is never lower than about 2.8 m
+ * below it (its deepest cutting), so a kart off its edge is put back in
+ * under a second.
+ */
+export const BACK_ROAD_FALL_DEPTH = 3;
+
+/**
+ * True once a body has fallen out of the world: below `fallY` on a course,
+ * and BACK_ROAD_FALL_DEPTH below the cylinder's floor out on the back road.
+ */
+export function hasFallenOut(
+  field: HabitatField,
+  position: Vector3,
+  fallY: number,
+) {
+  if (Math.hypot(position.x, position.z) <= COURSE_LEVEL_REACH.from) {
+    return position.y <= fallY;
+  }
+  return field.heightAboveFloor(position) <= -BACK_ROAD_FALL_DEPTH;
 }
