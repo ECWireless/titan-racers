@@ -1,114 +1,122 @@
-# Model Effort Workflow
+# Coordinator Model And Effort
 
-Use this workflow to choose an appropriate agent model-effort setting for each session and to recognize when the work has changed enough to justify switching settings.
+A cheat sheet for one question: which model, at which effort, should run a
+session's **coordinator**. The coordinator is the session the feature lead
+talks to. It debriefs, designs, writes briefs for builders and reviewers,
+judges their work and the renders, runs the checks, and commits. This sheet
+says nothing about the models a coordinator hands work to; each plan names
+those.
 
-## Capability Boundary
+The aim is cost. Use the cheapest coordinator that will not get the session's
+hardest decision wrong.
 
-The agent may assess the work and recommend a model-effort setting, but it must not claim that it changed the active setting unless the current agent environment provides and successfully uses an explicit control for doing so.
+## The Routing Line
 
-When the active setting is not visible to the agent, say that it is unknown rather than guessing. If a different setting would materially improve the work, explain why and ask the feature lead to make the change before continuing. Available effort levels and their behavior may vary by model and agent tool.
+The first message of every new session, and of every new task inside a
+session, starts with one line:
 
-## Top-Line Recommendation For Every Task
+> Coordinator: Opus 5.5, medium. An ordinary course PR. High for the debrief
+> and for judging reviews; low while waiting on QA.
 
-Begin the first user-facing response to every new task with a single top-line
-effort recommendation in this format:
+Work it out from this file and the task alone, before any other reading.
 
-> Effort recommendation: High — this task requires foundational architecture
-> judgment and consequential review.
+If the environment gives the session a control for its own model and effort,
+use it and say so, then stop and let the feature lead continue the session on
+the new setting. Without such a control, or if it fails, ask the feature lead
+to switch. Never say a setting changed unless the control reported that it
+did, and say when the current setting is unknown.
 
-Recommend the lowest adequate level for the specific task, even when the task
-continues within an existing session or several PRs are completed in one
-session. Reassess rather than carrying the previous task's recommendation
-forward automatically.
+## Rules
 
-When the active setting is not visible, say so. If the feature lead reports a
-current setting that differs from the recommendation and the mismatch matters
-for substantive work, pause before beginning that work and wait for explicit
-confirmation that the setting was changed or deliberately retained. A known,
-adequate setting may be acknowledged without delaying the task. Low-risk,
-mechanical work should not be inflated merely to force a switch.
+1. **Choose the model once, at the start.** A later change keeps the
+   conversation but re-reads all of it at full price. If a later task needs a
+   different model, finish at a safe boundary and hand off to a new session.
+   Switching in place is fine only while the conversation is still short.
+2. **Move effort freely.** It costs nothing to change. Raise and lower it at
+   the points listed under Effort By Stage.
+3. **Route by the coordinator's own hardest decision,** not by the size of
+   the PR and not by what its builders do. A large PR of well-briefed
+   building is an ordinary session.
+4. **Between two rows, take the cheaper and raise effort first.** Move up a
+   model at the next session only if the cheaper one struggled: the same
+   correction given twice, a wrong diagnosis repeated, or a review finding a
+   serious fault in the coordinator's own design.
+5. **Codex sparingly.** Its allowance is the smaller one.
+6. **Effort is no substitute** for a clear goal, a smaller scope, or a plan
+   that can be tested.
 
-## Session Start
+## Models
 
-During the phase debrief:
+| Model | Cost | Use as coordinator for |
+| --- | --- | --- |
+| Claude Fable 5.2 | about 4× Sonnet | Design where a miss is costly and hard to see. |
+| Claude Opus 5.5 | about 2× Sonnet | A PR that builds something. The usual choice. |
+| Claude Sonnet 5.5 | 1× | Closing, publishing, small fixes, questions. |
+| Claude Haiku 5.5 | far less | Not a coordinator. |
+| Codex `gpt-6.3-astra` | separate, smaller allowance | Sessions that are mostly Blender modelling. |
 
-1. Identify the most demanding kind of work expected in the session.
-2. Recommend the lowest effort level that is appropriate for that work.
-3. Explain the recommendation when the choice is not obvious.
-4. Confirm whether a setting change is needed before implementation begins.
-5. Record the agreed choice in the session plan when it affects verification, scope, or review depth.
+Costs are list prices from December 2026; check them when a model changes.
 
-Do not delay work merely to discuss effort when the current setting is adequate and the task is low risk.
+## What Is Costly To Get Wrong Here
 
-## Effort Guide
+A session whose coordinator must decide something in this list is a hard
+session. One that only passes through these areas, with the design already
+agreed, is not.
 
-### Low
+- **The phone's budget.** The first frame has about 25 ms to spare, draw
+  calls are near their limit, and a shader prepared at the wrong moment
+  stops the picture. Faults here often show only on the phone, after a
+  build and a sitting.
+- **Rendering.** The land and distant-view shaders, lighting, shadows, and
+  coverage are written by hand; a change for one course can reach the other.
+- **Physics.** Ammo at 120 Hz on the inside of a rotating cylinder, where up
+  is not straight up. Solids must match what is drawn, and a fault may show
+  only at speed.
+- **Rooms.** A Durable Object per room, deployed apart from the app, with a
+  numbered protocol. The two can be out of step, and a room must not trust
+  what another player's page sends.
+- **Stored data.** Course documents have a numbered format and published
+  revisions that must keep loading; a published model's size never changes.
+  Migrations run on production Postgres.
+- **Accounts.** Better Auth sessions, Google and wallet login, admin rights.
 
-Use for mechanical, reversible, and precisely specified work, such as:
+Cheap to get wrong: course dressing, models, copy, docs, and interface
+polish. The feature lead sees each on a QA build before it is committed.
 
-- small copy or formatting changes,
-- obvious documentation updates,
-- narrow configuration edits with known values,
-- running established verification commands,
-- simple file moves or renames.
+## Sessions
 
-### Medium
+| Kind of session | Coordinator | Start at |
+| --- | --- | --- |
+| Debrief or design of a new system, format, or room protocol; a migration plan; account or trust changes; structural breakage (Phase 9); community courses (Phase 11) | Fable 5.2 | high |
+| A PR that changes how worlds load or swap, or that must find room in the phone's budget (PR 8.9.3) | Fable 5.2 | medium |
+| A fault that an Opus session could not find: phone-only rendering, unstable physics, a room out of step | Fable 5.2 | high |
+| A course PR: layout, paintings, blockout, dressing, reviews (PR 8.9.2, Phase 10) | Opus 5.5 | medium |
+| A feature PR inside agreed architecture: interface flows, editor, leaderboards, kart parts, automated QA (PR 8.11) | Opus 5.5 | medium |
+| Publishing a course and closing a phase, with its integration review (PR 8.10) | Opus 5.5 | medium |
+| Closing a PR: docs, push, PR text, review replies, merge cleanup | Sonnet 5.5 | medium |
+| A small fix with a known cause; copy or docs; a dependency update | Sonnet 5.5 | medium |
+| Running a QA or phone sitting and recording it; questions about the project | Sonnet 5.5 | low |
+| A batch of Blender models for an approved beat, and little else | Codex `gpt-6.3-astra` | medium |
 
-Use for normal scoped implementation where the requirements and technical direction are already agreed, such as:
+A task that fits no row: find its hardest decision in the list above. None
+there means Sonnet; one, with the design agreed, means Opus; one still to be
+designed means Fable.
 
-- building a well-defined component or route,
-- routine database queries or schema usage,
-- adding tests for understood behavior,
-- contained refactors with established patterns,
-- debugging with a small, reproducible search space.
+## Effort By Stage
 
-Medium is the default recommendation for ordinary phase implementation after the architecture and stack are approved.
+Whatever the model, effort follows the stage of the work.
 
-### High
+- **High:** the debrief; a layout or design proposal; a brief for new work
+  (its mistakes are built many times over); judging review findings and
+  choosing what to leave; a fault a builder could not find; anything that
+  touches production.
+- **Medium:** the default. Checking a builder's work, looking at renders,
+  ordinary fixes, briefs for fix rounds.
+- **Low:** waiting on the feature lead or on delegates; running the agreed
+  checks; commits and pushes; notes, timers, and status.
 
-Use when the work requires substantial judgment, synthesis, or investigation, such as:
+Above high is not for coordinators. If a task seems to need it, the task
+needs a narrower question or the next model up.
 
-- product-goal and phase debriefs,
-- architecture and data-model design,
-- privacy, authentication, or security decisions,
-- migrations or changes that are difficult to reverse,
-- unfamiliar integrations,
-- complex debugging across several systems,
-- final review of a consequential phase.
-
-### XHigh
-
-Reserve for rare work with unusually high ambiguity, consequence, or cost of rework, such as:
-
-- resolving several interacting architectural uncertainties,
-- diagnosing an intermittent failure after normal investigation has stalled,
-- reviewing a security-critical design with multiple trust boundaries,
-- making a foundational decision that will constrain many later phases.
-
-Do not recommend XHigh merely because a task is large. Break large but straightforward work into smaller tasks first. XHigh is model-dependent and may not be available in every agent environment.
-
-## When To Reassess
-
-Reassess the recommendation when:
-
-- the user changes the goal or materially expands the scope,
-- a supposedly mechanical task exposes an architectural decision,
-- debugging crosses multiple systems or repeated attempts fail,
-- sensitive data, destructive operations, authentication, or security boundaries enter scope,
-- the session moves from planning into implementation,
-- the session moves from implementation into final review.
-
-A change in task type does not always require a setting change. Recommend switching only when the current effort is materially mismatched to the next work.
-
-## Switching Protocol
-
-When recommending a switch:
-
-1. Pause at a safe boundary.
-2. State the current setting if it is known.
-3. Name the recommended setting.
-4. Give a one-sentence reason tied to risk or complexity.
-5. Wait for the feature lead to change or confirm the setting when the switch is important.
-6. Rebuild session context if changing the setting requires a new agent session.
-
-Never use a higher effort setting as a substitute for clarifying the product goal, reducing scope, or creating a testable plan.
+Say each change in one line ("Effort to low: waiting on your drive"), and
+make it with the session's control where there is one.

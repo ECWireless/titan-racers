@@ -4,7 +4,7 @@ At the beginning of every session, before editing files:
 
 1. Read `IMPLEMENTATION_PLAN.md`.
 2. Read `docs/session-workflow.md`.
-3. Read `docs/model-effort-workflow.md` and assess the appropriate effort for the session.
+3. Read `docs/model-effort-workflow.md` and state the coordinator's model and effort for the session.
 4. Read `skills/README.md` and traverse only the Skills Tree branches relevant to the session.
 5. Confirm the current branch and worktree state.
 6. Identify the directories likely to change and locate every applicable nested `AGENTS.md` from the repository root down to those directories.

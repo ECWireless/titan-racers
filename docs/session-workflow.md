@@ -13,7 +13,7 @@ Check off completed items in `IMPLEMENTATION_PLAN.md` as each phase lands. At th
 ## Start Every Session This Way
 
 1. Read `IMPLEMENTATION_PLAN.md`.
-2. Read `docs/model-effort-workflow.md` and assess the appropriate effort for the session.
+2. Read `docs/model-effort-workflow.md` and state the coordinator's model and effort for the session.
 3. Read `skills/README.md`, identify the branches relevant to the session, and follow their indexes only as deeply as the work requires.
 4. Confirm the current branch and worktree state.
 5. Identify the directories likely to change.
@@ -24,7 +24,7 @@ Check off completed items in `IMPLEMENTATION_PLAN.md` as each phase lands. At th
 10. Debrief the phase before editing:
    - what we are trying to accomplish,
    - what we are not doing yet,
-   - what model effort is appropriate,
+   - what coordinator model and effort are appropriate,
    - what stack or architecture choices need agreement,
    - what files or systems are likely to change,
    - how the work will be verified,
@@ -41,7 +41,7 @@ Before writing code, agree on:
 
 - phase goal,
 - user-visible outcome,
-- model-effort recommendation,
+- coordinator model and effort,
 - technical approach,
 - libraries or frameworks,
 - data/storage needs,
