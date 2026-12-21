@@ -12,7 +12,8 @@ export type CrownCoverageLevels = { levels: Uint8Array[]; size: number };
 
 /**
  * The boughs' coverage for great trees' crowns, made once a page with the
- * images (loadCourseSurfaceImages), not in a race's load: the levels it
+ * images (loadCourseSurfaceImages; at home, or in the race's load on a
+ * page opened straight into a race): the levels it
  * covers as the boughs do (CROWN_FILL's leading 1s), the image and the
  * browser's own halvings of it; each smaller one box-filtered from the
  * last of those, every texel over BOUGHS_CUT covering CROWN_FILL times as

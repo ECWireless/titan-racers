@@ -550,6 +550,9 @@ export function addCourseBackRoad(
     {
       const parts: BackRoadGeometry[] = [];
       for (const { at, model, x, y, z } of placed) {
+        // The road's own models only once their files have come; the
+        // village's bench either way, as its solids stand either way.
+        if (isBackRoadModel(model) && roadModels !== "loaded") continue;
         const source = getCourseModelMesh(model).meshes[finish];
         if (source.indices.length === 0) continue;
         const lift = COURSE_MODELS[model].size.y / 2;
@@ -768,7 +771,8 @@ export function addCourseBackRoad(
   const growGrid = (budgetMs: number, nearS: number | null) => {
     if (gridLeft === 0) return;
     const started = performance.now();
-    const centre = nearS === null ? 0 : Math.round(nearS) - MEADOW_GRID.s[0];
+    // Kept on the grid: a kart still in the village is short of its first row, and the search must reach its last.
+    const centre = nearS === null ? 0 : Math.min(gridS - 1, Math.max(0, Math.round(nearS) - MEADOW_GRID.s[0]));
     do {
       let row = -1;
       for (let reach = 0; reach < gridS && row < 0; reach++) {
@@ -1007,7 +1011,7 @@ export function addCourseBackRoad(
     get built() {
       return (
         road !== undefined && road !== null && next >= road.sliceCount && nextRing >= road.ring.slices.length && meshesDue.length === 0 &&
-        pending.length === 0 && (modelsDue.length === 0 || !areCourseModelMeshesLoaded() || roadModels === "failed") && roadModels !== "loading" && gridLeft === 0 && meadow !== null && hill !== null &&
+        pending.length === 0 && (modelsDue.length === 0 || !areCourseModelMeshesLoaded()) && roadModels !== "loading" && gridLeft === 0 && meadow !== null && hill !== null &&
         roadTrees !== null && beechesDue.length === 0
       );
     },
@@ -1098,7 +1102,7 @@ export function addCourseBackRoad(
       const begun = performance.now();
       const place = kartAt ? road.toRoadInto(kartAt.x, kartAt.y, kartAt.z, here) : null;
       const ring = road.ring.slices;
-      const modelsReady = () => modelsDue.length > 0 && areCourseModelMeshesLoaded() && roadModels === "loaded";
+      const modelsReady = () => modelsDue.length > 0 && areCourseModelMeshesLoaded() && roadModels !== "loading";
       const left = () =>
         next < road!.sliceCount || nextRing < ring.length || meshesDue.length > 0 || pending.length > 0 || modelsReady() || meadowDue || treeStrips.length > 0 || beechesDue.length > 0;
       if (left()) {

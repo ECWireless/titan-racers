@@ -13,7 +13,7 @@ import { houseRowRoof, planHouseRow } from "./course-building-kit-geometry";
 import { KIT_PASSAGE } from "./course-building-kit-passage";
 import { getCourseDoorType } from "./course-door-types";
 import { getCourseLooseType } from "./course-loose-types";
-import { COURSE_MODELS, planMarketStallGoods, type CourseModel } from "./course-models";
+import { BACK_ROAD_MODELS, COURSE_MODELS, planMarketStallGoods, type CourseModel } from "./course-models";
 import { getCourseAttachedParts, getCourseMovingModel } from "./course-moving-models";
 import { getCoursePoster } from "./course-posters";
 import fallsViewParkDocumentJson from "./falls-view-park.v16.json";
@@ -1943,7 +1943,11 @@ const courseDocumentV16BaseSchema = courseDocumentV15BaseSchema.extend({
       // A household lamp is a house's ceiling fitting or pendant: the race
       // hangs its opal lens and its light beneath it.
       lamp: z.enum(["floodlight", "tunnel", "work", "street", "household"]).optional(),
-      model: z.enum(Object.keys(COURSE_MODELS) as [CourseModel, ...CourseModel[]]).optional(),
+      // The back road's own models are no course's to place: their files
+      // load with the road, not with a course.
+      model: z
+        .enum(Object.keys(COURSE_MODELS).filter((model) => !(BACK_ROAD_MODELS as readonly string[]).includes(model)) as [CourseModel, ...CourseModel[]])
+        .optional(),
       part: z.literal(true).optional(),
       visual: z.discriminatedUnion("shape", [
         primitiveVisualV14Schema.extend({ material: visualMaterialV16Schema }),

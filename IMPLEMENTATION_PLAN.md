@@ -19,8 +19,8 @@ accepted; the app, README, and durable docs take over from there.
   follow-ups, #30–#57 with the PR 4.5.2 closeout, #59–#63, #64–#70 with
   the Phase 6 closeout, the Phase 6 addendum #71–#76, and #77–#80 with
   Phase 7's integration review).
-- **Now:** Phase 8's second official course, Longeron Crossing; next,
-  PR 8.9, the back road.
+- **Now:** Phase 8's second official course, Longeron Crossing; PR 8.9,
+  the back road: PR 8.9.1 built, next PR 8.9.2, the river road.
 - **Next:** Phase 9, starting with PR 9.1, Steam Deck.
 
 ## Guiding Decisions
@@ -974,7 +974,8 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
     recovery placement, and the kart's ground shadow stop assuming that
     up is straight up, and the camera sees farther than 1,000 m.
   - **Loading and budget.** Nothing of the road is built before the race
-    is ready; it is built in small slices once the gate's latch gives,
+    is ready; it is built in small slices once a kart comes within 55 m
+    of the gate, or the gate's latch gives (in a room, for any kart),
     nearest first, and its models load then. The 280,000 triangle count
     covers only a course document, so the road has its own allowance,
     set from the blockout (estimated at about 35,000 triangles across
@@ -982,8 +983,11 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
     drawn only near the kart; small things on a far course are not
     drawn. The whole of a course in one view, from the hill's crest or
     the footbridge, is measured before dressing.
-  - **Checks on a phone:** the swap test, then near the end a warm race
-    on `main`, the same on the branch, and one drive of the road.
+  - **Checks on a phone:** the swap test, then, once the whole road is
+    built (the end of PR 8.9.3), a warm race on `main` as it stood before
+    PR 8.9.1 (`b6f7c421`), the same on the branch, and one drive of the
+    road. Until then nothing of PRs 8.9.1 to 8.9.3 is measured on a
+    phone.
   - [x] Swap test (2026-12-18, not committed): a switch dropped one
         course's world and built the other's with no cover. On the phone,
         from Falls View Park into Longeron Crossing, the heavier way: the
@@ -995,9 +999,40 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
         run's ticket and telemetry, the pause state, or the scene's
         status, and that Safari prepares a course only between touches:
         PR 8.9.3 deals with each.
-  - [ ] PR 8.9.1: The gate and the lane. The gate, the free drive, the
+  - [x] PR 8.9.1: The gate and the lane. The gate, the free drive, the
         hill-height copy, the fixes for up, the camera's range, and the
-        village's half of the road to the halt and a barred pipe.
+        village's half of the road to the halt and a barred pipe. Laid
+        out and painted, blocked out, dressed, and driven by the feature
+        lead at each step, alone and in a room of two.
+    - **As built.** The gate is a pair of modelled half-gates. The lane
+      is asphalt to the line, then two worn concrete tracks: level for
+      190 m, up to a crest at 540 m with a lay-by, a bench, and a
+      fingerpost, then down a cutting to a halt at 760 m with a shelter,
+      a fruit carrier on its rail, and the barred pipe. A drain runs
+      down its left side under four timber bars. One beech beside it is
+      modelled; the meadow's grass is drawn within 25 m of the kart. In
+      the free drive only the speed is shown.
+    - **The distant view.** From the road the land is the road's own
+      finer ground across its band and the painted land elsewhere; far
+      trees are drawn a second time over the road's ground, and each
+      tree's painted shade lies under a drawn tree.
+    - **Both courses.** The great shade trees' crowns stay whole from a
+      distance (their own coverage image, made once a page), for one
+      more draw call a course. Falls View Park is otherwise unchanged.
+    - **Cost on a desktop.** Longeron Crossing's start: 78 draw calls and
+      658,956 triangles; Falls View Park's: 76 and 374,941. From the
+      crest looking back at the village: 118 draw calls and 598,250
+      triangles. The road's own five models (about 460 KB before
+      compression) are fetched when the road starts building, not with
+      the course. Its build steps take up to about 12 ms. In the test
+      machine's headless browser the frame in which the road starts took
+      about 350 ms; the feature lead saw no pause there when driving.
+    - **Left.** If the road's models fail to download there is no
+      shelter, carrier, fingerpost, or screen, and the pipe is open; if
+      they arrive after a kart is parked where one stands, it is pushed
+      out. A gate leaf moved in the editor parts from its solid. On a
+      browser that cannot prepare shaders in the background, the road's
+      start stops the picture once: checked on the phone with the rest.
   - [ ] PR 8.9.2: The river road. The park's gateway, the path through
         the trees, the footbridge, the river walk, and the banks and
         water, to the same pipe from the other end.
@@ -1017,6 +1052,10 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
     a page fetches once when a course with models is chosen, grew from
     610 KB to about 2.0 MB compressed (150 meshes). Decide before
     publishing whether to pack the meshes smaller.
+  - **Left from PR 8.9.1:** the first drift of a race, on either course
+    and on `main` too, stops the picture for 20 to 38 ms on a desktop
+    while the drift smoke's shader is prepared. Prepare it before the
+    race starts.
 - [ ] PR 8.11: Automated course QA. On request ("run QA on a course for
       an hour"), drive a course without a person, give a short report, and
       fix what the feature lead picks from it. It covers three things:

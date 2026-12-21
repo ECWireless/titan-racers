@@ -3423,6 +3423,8 @@ export function SoloTimeTrialCanvas({
       // Set once the race has reported ready: until then the page is still
       // loading, behind its loading screen.
       let sceneReady = false;
+      // Another page has opened the back road's gate: the road is to start.
+      let backRoadDue = false;
       const failGraphicsRuntime = (failureCode: GameplayRunFailureCode) => {
         if (contextRestoreTimeoutId !== null) {
           window.clearTimeout(contextRestoreTimeoutId);
@@ -4683,8 +4685,10 @@ export function SoloTimeTrialCanvas({
             const opener = ROOM.opponentEstimate(by)?.cameFrom(t);
             courseDoors.open(door, swing, opener ?? undefined);
             // The back road is built on every page once its gate opens,
-            // here as soon as the opening is applied, even at rest.
-            if (isCourseClearingGateDoor(door)) backRoad?.start();
+            // here from the frame the opening is applied, even at rest;
+            // but never before the race is ready (a page that rejoins is
+            // told of an old opening while it is still loading).
+            if (isCourseClearingGateDoor(door)) backRoadDue = true;
             roomDoorsOpen.add(door);
           }
         }
@@ -5272,9 +5276,10 @@ export function SoloTimeTrialCanvas({
           raceAudioRef.current?.updateOpponents(opponentAudio);
         }
         if (warmingSeeThrough) seeThroughWarmFrames -= 1;
-        // The back road starts as this kart nears its gate; then its next
-        // slices, a few milliseconds' worth a frame.
-        if (backRoad && !backRoad.started && backRoad.nears(kart.getPosition())) backRoad.start();
+        // The back road starts as this kart nears its gate, or once
+        // another page has opened it, and only when the race is ready;
+        // then its next slices, a few milliseconds' worth a frame.
+        if (backRoad && !backRoad.started && sceneReady && (backRoadDue || backRoad.nears(kart.getPosition()))) backRoad.start();
         if (backRoad?.started) {
           const kartPosition = kart.getPosition();
           backRoad.grow(3, kartPosition);
