@@ -1402,6 +1402,7 @@ export function SoloTimeTrialCanvas({
       const clearing = addCourseClearing(app, COURSE_DOCUMENT, {
         asphalt: courseSurfaces.materials.asphalt,
         lawn: orchard ? courseSurfaces.materials.orchardGrass : courseSurfaces.materials.baseLawn,
+        leafCoat: hasCourseClearingGateDoor(COURSE_DOCUMENT.objects) && drawsKit ? courseSurfaces.kitMaterials().coat : undefined,
         steel: courseSurfaces.materials.steel,
         surfaceResolver,
         timber: courseSurfaces.materials.timber,
@@ -1427,6 +1428,7 @@ export function SoloTimeTrialCanvas({
               kit: () => courseSurfaces.kitMaterials(),
               orchardGrass: courseSurfaces.materials.orchardGrass,
               surfaceResolver,
+              trees: treeMaterials,
             })
           : null;
       if (backRoad) runtime.addCleanup(() => backRoad.destroy());
@@ -2059,6 +2061,19 @@ export function SoloTimeTrialCanvas({
             camera,
             COURSE_DOCUMENT,
             habitatLight,
+            // Trees on the back road's ground stand on it once it has started;
+            // once its ground stands, the hills give way to it, its trees
+            // join the rest, and no shade is painted where it left no tree.
+            {
+              backRoad: () => {
+                const trees = backRoad?.trees;
+                const road = backRoad?.road;
+                return trees && road ? { ...trees, band: road.band } : null;
+              },
+              treeFeet: () => backRoad?.road?.trees ?? null,
+              // Its beeches take their trees' places.
+              beeches: () => backRoad?.beeches ?? [],
+            },
           ),
         );
       }
@@ -3583,6 +3598,7 @@ export function SoloTimeTrialCanvas({
           backRoad: backRoad
             ? {
                 built: backRoad.built,
+                hidden: backRoad.hidden,
                 meshTimings: [...backRoad.meshTimings],
                 slices: backRoad.timings.length,
                 started: backRoad.started,
@@ -3962,6 +3978,8 @@ export function SoloTimeTrialCanvas({
               : dynamicWheels.length,
           ),
         );
+        // A paused frame runs no render listeners: the back road's meadow and hiding follow the pose here.
+        if (backRoad?.started) backRoad.frame(kartVisual.getPosition(), kartVisual.forward, camera.getPosition(), performance.now() / 1000);
       };
 
       const setKartDebugAngularVelocity = (angularVelocity: Position3) => {
@@ -5260,6 +5278,8 @@ export function SoloTimeTrialCanvas({
         if (backRoad?.started) {
           const kartPosition = kart.getPosition();
           backRoad.grow(3, kartPosition);
+          // Its meadow about the kart as drawn, and what the hill hides from it.
+          backRoad.frame(kartVisual.getPosition(), kartVisual.forward, camera.getPosition(), performance.now() / 1000);
           // Off the back road's edge: put back once 3 m below its ground.
           const road = backRoad.road;
           if (road && raceSession.acceptsDriving && Math.hypot(kartPosition.x, kartPosition.z) > COURSE_LEVEL_REACH.from) {

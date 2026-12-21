@@ -107,7 +107,7 @@ export function valueNoise(x: number, y: number) {
   );
 }
 
-function riverAcross(axial: number, seed: number) {
+export function riverAcross(axial: number, seed: number) {
   return 600 * Math.sin(axial / 2900 + seed) + 260 * Math.sin(axial / 1100 + 2 * seed);
 }
 
@@ -115,7 +115,7 @@ export function roadAcross(axial: number, seed: number) {
   return 500 * Math.sin(axial / 4100 + 2 * seed) + 180 * Math.sin(axial / 1300 + seed);
 }
 
-function riverHalfWidth(axial: number, seed: number) {
+export function riverHalfWidth(axial: number, seed: number) {
   return 26 + 10 * Math.sin(axial / 1700 + seed);
 }
 

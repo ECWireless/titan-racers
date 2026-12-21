@@ -19,6 +19,11 @@ type V = [number, number, number];
 
 type CourseParkGeometry = {
   meshes: ReturnType<typeof createEmptyParkMeshes>;
+  /**
+   * The shade trees' boughs' triangles, drawn as crowns: indices into
+   * `meshes.boughs`' vertices, which its own indices leave out.
+   */
+  crowns: number[];
   colliders: Array<{
     halfExtents: V;
     id: string;
@@ -82,7 +87,7 @@ export function growCourseParkGeometry(
         key,
         objects,
         built: 0,
-        geometry: { meshes: createEmptyParkMeshes(), colliders: [] },
+        geometry: { meshes: createEmptyParkMeshes(), crowns: [], colliders: [] },
       };
     }
   }
@@ -97,7 +102,7 @@ export function growCourseParkGeometry(
 }
 
 function addParkPiece(
-  { meshes, colliders }: CourseParkGeometry,
+  { meshes, crowns, colliders }: CourseParkGeometry,
   object: CourseDocument["objects"][number],
   document: CourseDocument,
 ) {
@@ -136,6 +141,7 @@ function addParkPiece(
   const base = object.transform.position.y - size.y / 2;
   for (const finish of PARK_FINISHES) {
     const target = meshes[finish];
+    const indices = kind === "shade-tree" && finish === "boughs" ? crowns : target.indices;
     const source = geometry.meshes[finish];
     const first = target.positions.length / 3;
     const { positions, normals } = source;
@@ -151,7 +157,7 @@ function addParkPiece(
         -normals[i]! * sin + normals[i + 2]! * cos,
       );
     }
-    for (const index of source.indices) target.indices.push(first + index);
+    for (const index of source.indices) indices.push(first + index);
     for (const value of source.colors!) target.colors!.push(value);
     for (const value of source.uvs!) target.uvs!.push(value);
   }

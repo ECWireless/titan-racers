@@ -1,6 +1,9 @@
+import Module from "node:module";
+
 import { expect, test } from "@playwright/test";
 
 import {
+  BACK_ROAD_BEECH,
   BACK_ROAD_FREE_DRIVE,
   crossesBackRoadLine,
   getBackRoad,
@@ -8,8 +11,25 @@ import {
   passedBackRoadMarker,
   type BackRoadSlab,
 } from "../src/game/course/course-back-road";
+import {
+  BACK_ROAD_MEADOW,
+  getMeadowPatchGeometry,
+  getMeadowSlots,
+  meadowCellNearest,
+  meadowDensity,
+  meadowHeadDensity,
+  meadowStandAt,
+} from "../src/game/course/course-back-road-meadow";
 import { addCourseBackRoad, BACK_ROAD_NEAR } from "../src/game/course/course-back-road-scene";
+import { getClearingFloor, getCourseClearingGateLeaves } from "../src/game/course/course-clearing";
+import { getCourseModelMesh, loadBackRoadModelMeshes, loadCourseModelMeshes } from "../src/game/course/course-model-meshes";
+import { COURSE_MODELS } from "../src/game/course/course-models";
+import { getParkShadeTreeTrunk } from "../src/game/course/course-park-geometry";
 import { LONGERON_CROSSING_DOCUMENT, FALLS_VIEW_PARK_DOCUMENT } from "../src/game/course/course-document";
+import { getCourseLand } from "../src/game/enclosure/course-hill";
+import { getRoadTreeCells, getRoadTreeStrips, plantCourseTrees, type RoadTreePlanting } from "../src/game/enclosure/enclosure-structures";
+import { parkTree, smoothstep, woodIndex } from "../src/game/enclosure/habitat-land";
+import { SHADELESS_MAX, SHADELESS_PARKLAND_GLSL, setShadeless } from "../src/game/enclosure/habitat-glsl";
 import { getEnclosureFrame, type Vector3 } from "../src/game/enclosure/island-three";
 
 const road = getBackRoad(LONGERON_CROSSING_DOCUMENT)!;
@@ -219,3 +239,311 @@ test("sets a free drive's kart at the last road marker it passed, facing the way
   expect(passedBackRoadMarker(markers, { s: 0.1, t: 0.4 }, { s: -0.1, t: 0.4 })).toEqual({ s: -6, t: 0, way: -1 });
   expect(passedBackRoadMarker(markers, { s: -0.1, t: 0.4 }, { s: 0.1, t: 0.4 })).toBeNull();
 });
+
+test("draws each of its models over its solids: nothing proud of them by over 2 cm where a kart reaches, below 0.4 m", async () => {
+  await Promise.all([loadCourseModelMeshes(), loadBackRoadModelMeshes()]);
+  // How far a course point lies outside a box, on its worst axis in the box's own frame; negative inside.
+  const outside = (box: (typeof road.boxes)[number], p: Vector3) => {
+    const d = sub(p, box.center);
+    return Math.max(Math.abs(dot(d, box.right)) - box.halfExtents.x, Math.abs(dot(d, box.up)) - box.halfExtents.y, Math.abs(dot(d, box.forward)) - box.halfExtents.z);
+  };
+  // Each model's solids: hidden boxes in its place; the pipe's ends' are
+  // its tube's, which runs on through each headwall and round the screen.
+  const SOLIDS: Record<string, RegExp> = {
+    fingerpost: /^back-road-fingerpost$/,
+    "fruit-carrier": /^back-road-carrier-/,
+    "halt-shelter": /^back-road-(shelter|crates)-/,
+    "pipe-headwall": /^back-road-(headwall-|pipe-\d)/,
+    "pipe-screen": /^back-road-(pipe-bar-|pipe-\d)/,
+  };
+  expect(road.models.map(({ model }) => model).sort()).toEqual(["fingerpost", "fruit-carrier", "halt-shelter", "pipe-headwall", "pipe-headwall", "pipe-screen"]);
+  const worst: string[] = [];
+  for (const placed of road.models) {
+    const solids = road.boxes.filter((box) => SOLIDS[placed.model]!.test(box.name));
+    for (const solid of solids) {
+      expect(solid.hidden, solid.name).toBe(true);
+      expect(solid.kind, solid.name).toBe(solid.name.startsWith("back-road-pipe-") && !solid.name.includes("bar") ? "drivable" : "solid");
+    }
+    const { meshes } = getCourseModelMesh(placed.model);
+    const lift = COURSE_MODELS[placed.model].size.y / 2;
+    let most = -Infinity;
+    for (const { positions } of [meshes.mineral, meshes.coat]) {
+      for (let i = 0; i < positions.length; i += 3) {
+        const [x, y, z] = [positions[i]!, positions[i + 1]! + lift, positions[i + 2]!];
+        if (y >= 0.4) continue;
+        const p = {
+          x: placed.at.x + placed.x.x * x + placed.y.x * y + placed.z.x * z,
+          y: placed.at.y + placed.x.y * x + placed.y.y * y + placed.z.y * z,
+          z: placed.at.z + placed.x.z * x + placed.y.z * y + placed.z.z * z,
+        };
+        const out = Math.min(...solids.map((solid) => outside(solid, p)));
+        // The screen's frame inside the bore stands up to 3.5 cm off its
+        // tube's flat planks, behind its bars, which no kart's nose passes.
+        if (placed.model === "pipe-screen" && Math.hypot(x, y - lift) < 0.6 && out <= 0.035) continue;
+        most = Math.max(most, out);
+      }
+    }
+    worst.push(`${placed.model} ${(most * 100).toFixed(2)} cm`);
+    expect(most, placed.model).toBeGreaterThan(-Infinity);
+    expect.soft(most, placed.model).toBeLessThanOrEqual(0.02);
+  }
+  console.log(`furthest outside its solids below 0.4 m: ${worst.join(", ")}`);
+  // The carrier leaves its way under it, 1.44 m wide and 0.30 m high,
+  // between its wheels and under its deck.
+  const carrier = road.models.find(({ model }) => model === "fruit-carrier")!;
+  const parts = road.boxes.filter((box) => box.name.startsWith("back-road-carrier-"));
+  for (const along of [-1.1, 0, 1.1]) {
+    for (const across of [-0.72, 0, 0.72]) {
+      for (const rise of [0.02, 0.15, 0.29]) {
+        const p = { x: carrier.at.x + carrier.x.x * across + carrier.y.x * rise + carrier.z.x * along, y: carrier.at.y + carrier.x.y * across + carrier.y.y * rise + carrier.z.y * along, z: carrier.at.z + carrier.x.z * across + carrier.y.z * rise + carrier.z.z * along };
+        for (const part of parts) expect(outside(part, p), `${part.name} at ${along}, ${across}, ${rise}`).toBeGreaterThan(0);
+      }
+    }
+  }
+  // The gate's modelled leaf fills its door's box, and no more.
+  const leaf = getCourseModelMesh("field-gate-leaf").meshes.coat.positions;
+  for (const { size } of getCourseClearingGateLeaves(LONGERON_CROSSING_DOCUMENT.enclosure)) {
+    (["x", "y", "z"] as const).forEach((axis, k) => {
+      let reach = 0;
+      for (let i = k; i < leaf.length; i += 3) reach = Math.max(reach, Math.abs(leaf[i]!));
+      expect(reach, axis).toBeCloseTo(size[axis] / 2, 3);
+    });
+  }
+});
+
+test("grows its meadow about the kart: dense near, thinning to nothing by 25 m, in one draw of at most 12,000 triangles", () => {
+  const M = BACK_ROAD_MEADOW;
+  expect(meadowDensity(0)).toBe(M.dense);
+  expect(meadowDensity(M.near)).toBe(M.dense);
+  expect(meadowDensity(M.gone)).toBe(0);
+  for (let d = 0; d < 30; d += 0.25) {
+    expect(meadowDensity(d + 0.25)).toBeLessThanOrEqual(meadowDensity(d));
+    expect(meadowHeadDensity(d)).toBeLessThanOrEqual(meadowDensity(d));
+  }
+  // Every cell with slots enough for the densest the meadow can be in it,
+  // and every cell the meadow could thicken past its least left in.
+  const slots = getMeadowSlots();
+  for (const { ci, cj, heads, leaves } of slots) {
+    const nearest = meadowCellNearest(ci, cj);
+    expect(leaves).toBeGreaterThanOrEqual(meadowDensity(nearest) - 1e-9);
+    expect(heads).toBeGreaterThanOrEqual(meadowHeadDensity(nearest) - 1e-9);
+  }
+  const reach = Math.ceil(M.gone) + 1;
+  for (let ci = -reach - 1; ci <= reach + 1; ci++) {
+    for (let cj = -reach - 1; cj <= reach + 1; cj++) {
+      if (meadowDensity(meadowCellNearest(ci, cj)) >= M.least) expect(slots.some((slot) => slot.ci === ci && slot.cj === cj), `${ci}, ${cj}`).toBe(true);
+    }
+  }
+  const patch = getMeadowPatchGeometry();
+  expect(patch.indices.length / 3).toBe(patch.triangles);
+  expect(patch.triangles).toBeLessThanOrEqual(M.triangles);
+  console.log(`meadow: ${slots.length} cells, ${patch.triangles} triangles, ${patch.positions.length / 3} vertices`);
+  // Blades between a hand's height and a kart's roof.
+  expect(M.height[0]).toBeGreaterThanOrEqual(0.25);
+  expect(M.height[1]).toBeLessThanOrEqual(0.45);
+  expect(M.height[1] * M.short).toBeLessThanOrEqual(0.1);
+});
+
+test("stands its meadow on meadow only: short on mown grass, none on anything built", () => {
+  // The shader's rule, up to the halt's level, against the road's own surfaces.
+  for (let s = 0.5; s < 756; s += 3.7) {
+    for (let t = -14.5; t <= 14.5; t += 0.23) {
+      const surface = road.surfaceAt(s, t);
+      const stand = meadowStandAt(s, t);
+      if (surface === "meadow") expect(stand, `${s}, ${t}`).toBe(1);
+      else if (surface === "concrete" || surface === "asphalt" || surface === "paving") expect(stand, `${s}, ${t}`).toBe(0);
+      else expect(stand, `${s}, ${t} ${surface}`).toBe(BACK_ROAD_MEADOW.short);
+    }
+  }
+});
+
+test("stands a trunk solid at the foot of every distant tree on its ground, and none elsewhere", () => {
+  // Every tree the distant view plants, with those the road adds, placed
+  // on the road; but where the road leaves no room for one.
+  const planted = plantCourseTrees(LONGERON_CROSSING_DOCUMENT, null, { ...road.treeRun, added: false });
+  const { floor } = getClearingFloor(LONGERON_CROSSING_DOCUMENT.enclosure);
+  const { place } = getCourseLand(LONGERON_CROSSING_DOCUMENT);
+  const onGround: Array<{ s: number; t: number }> = [];
+  for (let i = 0; i < planted.length; i += 8) {
+    const { s, t } = road.toRoad(floor(planted[i]! - place.axial, planted[i + 1]! - place.across));
+    const cell = [Math.floor(planted[i]! / 30), Math.floor(planted[i + 1]! / 30)];
+    if (road.onGround(s, t) && !road.shadeless.some(([x, y]) => x === cell[0] && y === cell[1])) onGround.push({ s, t });
+  }
+  expect(onGround.length).toBeGreaterThan(0);
+  expect(road.trees).toHaveLength(onGround.length);
+  // One box each, the course beech's about its trunk and root flare,
+  // scaled with the beech drawn there, upright on the road's ground at its
+  // foot, from below it to the beech's 3 m up; a tree's, which the chase
+  // camera looks past.
+  const trunks = road.boxes.filter((item) => item.name.startsWith("back-road-tree-trunk-"));
+  expect(trunks).toHaveLength(onGround.length);
+  expect(road.beeches).toHaveLength(onGround.length);
+  for (const tree of onGround) {
+    const at = trunks.filter((item) => {
+      const p = road.toRoad(item.center);
+      return Math.hypot(p.s - tree.s, p.t - tree.t) < 0.05;
+    });
+    expect(at).toHaveLength(1);
+    const beech = road.beeches.find((each) => Math.hypot(each.s - tree.s, each.t - tree.t) < 1e-6)!;
+    expect(beech).toBeDefined();
+    const ground = road.height(tree.s, tree.t);
+    expect(road.toRoad(beech.at).above).toBeCloseTo(ground - BACK_ROAD_BEECH.sink, 6);
+    const trunk = getParkShadeTreeTrunk(BACK_ROAD_BEECH.seed);
+    for (const item of at) {
+      expect(item.kind).toBe("solid");
+      expect(item.tree).toBe(true);
+      expect(dot(item.up, road.upAt(tree.s, tree.t))).toBeGreaterThan(0.9999);
+      expect(road.toRoad(item.center).above - item.halfExtents.y).toBeLessThan(ground - 0.1);
+      expect(road.toRoad(item.center).above + item.halfExtents.y).toBeCloseTo(ground - BACK_ROAD_BEECH.sink + 3 * BACK_ROAD_BEECH.scale, 3);
+      expect(item.halfExtents.x).toBeCloseTo(trunk.halfExtents[0] * BACK_ROAD_BEECH.scale, 6);
+      expect(item.halfExtents.z).toBeCloseTo(trunk.halfExtents[2] * BACK_ROAD_BEECH.scale, 6);
+    }
+  }
+  // Its ground there is where the view stands the tree's foot.
+  for (const tree of road.trees) expect(road.natural(tree.s, tree.t) + tree.rise).toBeCloseTo(road.height(tree.s, tree.t), 6);
+});
+
+test("plants trees along the road out to the halt, a strip a step, adding to the load's planting without changing it, and leaves at most 8 single trees' shades with no tree", () => {
+  const base = plantCourseTrees(LONGERON_CROSSING_DOCUMENT);
+  const all = plantCourseTrees(LONGERON_CROSSING_DOCUMENT, null, { ...road.treeRun, added: false });
+  const added = plantCourseTrees(LONGERON_CROSSING_DOCUMENT, null, road.treeRun);
+  // The load's planting is untouched: the road's adds to it, in order.
+  expect(added.length).toBeGreaterThan(0);
+  expect(all.length).toBe(base.length + added.length);
+  // Planted a strip at a time, the same trees.
+  const { strips } = getRoadTreeStrips(LONGERON_CROSSING_DOCUMENT, road.treeRun, 8);
+  const sliced = strips.flatMap((region) => [...plantCourseTrees(LONGERON_CROSSING_DOCUMENT, region, road.treeRun)]);
+  expect(new Set(chunked(sliced))).toEqual(new Set(chunked([...added])));
+  // Every single tree's shade within 300 m of the road that shows on
+  // grass has its tree, or is among the road's shadeless cells.
+  const cells: NonNullable<RoadTreePlanting["cells"]> = [];
+  plantCourseTrees(LONGERON_CROSSING_DOCUMENT, null, { ...road.treeRun, cells });
+  const trees = new Set(chunked([...all]).map((tree) => tree.split(",").slice(0, 2).join(",")));
+  const bare = cells.filter((cell) => cell.bare);
+  for (const cell of cells.filter((each) => each.planted)) expect(trees.has(`${Math.fround(cell.at[0])},${Math.fround(cell.at[1])}`), cell.cell.join(",")).toBe(true);
+  const shadeless = [...road.shadeless, ...bare.map((cell) => cell.cell)];
+  console.log(`trees: ${base.length / 8} at load (${added.length / 8} more along the road); shadeless: ${JSON.stringify(shadeless)}`);
+  expect(cells.length).toBeGreaterThan(40);
+  expect(new Set(shadeless.map((cell) => cell.join(","))).size).toBeLessThanOrEqual(SHADELESS_MAX);
+});
+
+test("paints each single tree's shade within 300 m of the road under a tree it draws, and draws no single tree there off its shade", () => {
+  // As the road plants them (course-back-road-scene.ts): a strip a step,
+  // with the view's own trees, its record of the cells, and those left bare.
+  const base = plantCourseTrees(LONGERON_CROSSING_DOCUMENT);
+  const { seed, strips } = getRoadTreeStrips(LONGERON_CROSSING_DOCUMENT, road.treeRun, 8);
+  const cells: NonNullable<RoadTreePlanting["cells"]> = [];
+  const beyond: number[] = [];
+  for (const region of strips) {
+    const run = { ...road.treeRun, cells: [] as NonNullable<RoadTreePlanting["cells"]> };
+    const planted = plantCourseTrees(LONGERON_CROSSING_DOCUMENT, region, run);
+    for (let i = 0; i < planted.length; i += 8) {
+      const { s, t } = road.toRoadPlan(planted[i]!, planted[i + 1]!);
+      if (!road.onGround(s, t)) beyond.push(planted[i]!, planted[i + 1]!);
+    }
+    cells.push(...run.cells);
+  }
+  const shadeless = [...road.shadeless, ...cells.filter((cell) => cell.bare).map((cell) => cell.cell)];
+  const { box, data } = getRoadTreeCells(strips, seed, cells, shadeless);
+  const drawn: Array<[number, number]> = [];
+  for (let i = 0; i < base.length; i += 8) drawn.push([base[i]!, base[i + 1]!]);
+  for (let i = 0; i < road.addedTrees.length; i += 8) drawn.push([road.addedTrees[i]!, road.addedTrees[i + 1]!]);
+  for (let i = 0; i < beyond.length; i += 2) drawn.push([beyond[i]!, beyond[i + 1]!]);
+  const left = new Set(shadeless.map((cell) => cell.join(",")));
+  // A cell's shade as SHADELESS_PARKLAND_GLSL paints it: from the road's
+  // record inside its box; beyond it, from the hashes in single precision,
+  // as the land's shader works them out.
+  const shadeAt = (cx: number, cy: number): [number, number] | null => {
+    if (left.has(`${cx},${cy}`)) return null;
+    const x = cx - box[0];
+    const y = cy - box[1];
+    if (x >= 0 && y >= 0 && x < box[2] && y < box[3]) {
+      const k = (y * box[2] + x) * 4;
+      return data[k + 2]! > 127 ? [(cx + 0.25 + (0.5 * data[k]!) / 255) * 30, (cy + 0.25 + (0.5 * data[k + 1]!) / 255) * 30] : null;
+    }
+    const at: [number, number] = [(cx + 0.25 + 0.5 * singleHash(cx + seed, cy + seed)) * 30, (cy + 0.25 + 0.5 * singleHash(cx + 7, cy + 7)) * 30];
+    const chance = 0.08 + 0.5 * smoothstep(0.7, 0.9, woodIndex(at[0], at[1], seed));
+    return singleHash(cx + 3, cy + 3) <= Math.fround(chance) ? at : null;
+  };
+  const span = road.treeRun.to - road.treeRun.from;
+  const near = (qx: number, qy: number) => {
+    const { s, t } = road.toRoadPlan(qx, qy);
+    return Math.hypot(Math.max(-s, s - span, 0), t) < 300;
+  };
+  const xs = drawn.map(([x]) => x);
+  const ys = drawn.map(([, y]) => y);
+  let checked = 0;
+  for (let cx = Math.floor(Math.min(...xs) / 30); cx <= Math.floor(Math.max(...xs) / 30); cx++) {
+    for (let cy = Math.floor(Math.min(...ys) / 30); cy <= Math.floor(Math.max(...ys) / 30); cy++) {
+      const shade = shadeAt(cx, cy);
+      if (shade && near(shade[0], shade[1])) {
+        checked++;
+        expect(drawn.some(([x, y]) => Math.hypot(x - shade[0], y - shade[1]) < 1), `shade ${cx},${cy} with no tree`).toBe(true);
+      }
+    }
+  }
+  // Every single tree drawn near it stands on its own shade.
+  for (const [x, y] of drawn) {
+    const cell = [Math.floor(x / 30), Math.floor(y / 30)] as const;
+    const single = parkTree(cell[0], cell[1], seed);
+    if (!single || Math.hypot(single.at[0] - x, single.at[1] - y) > 1e-2 || !near(x, y)) continue;
+    const shade = shadeAt(cell[0], cell[1]);
+    expect(shade !== null && Math.hypot(shade[0] - x, shade[1] - y) < 1, `tree ${cell.join(",")} off its shade`).toBe(true);
+  }
+  expect(checked).toBeGreaterThan(40);
+});
+
+/** habitat-glsl.ts's hash as a shader works it out, in single precision. */
+function singleHash(x: number, y: number) {
+  const f = Math.fround;
+  const fract = (value: number) => f(value - Math.floor(value));
+  const px = fract(f(f(x) * f(0.1031)));
+  const py = fract(f(f(y) * f(0.1031)));
+  const k = f(33.33);
+  const d = f(f(f(px * f(py + k)) + f(py * f(px + k))) + f(px * f(px + k)));
+  return fract(f(f(f(px + d) + f(py + d)) * f(px + d)));
+}
+
+test("paints no single tree's shade in the road's shadeless cells, and none of the road's code is in a park's shell, with or without the village, and the cells it sets are the road's", async () => {
+  // The enclosure view imports its tree images, which a node spec cannot
+  // load: stand them in before importing it.
+  const extensions = (Module as unknown as { _extensions: Record<string, (module: { exports: unknown }) => void> })._extensions;
+  for (const extension of [".jpg", ".png"]) {
+    extensions[extension] = (module) => (module.exports = { __esModule: true, default: { src: "" } });
+  }
+  const { getEnclosureShellPS } = await import("../src/game/enclosure/enclosure-view");
+  expect(SHADELESS_PARKLAND_GLSL).toContain("tree *= shaded(treeCell, seed);");
+  // The road's code, all of it in a village's own shell, none in a park's,
+  // whether or not it sees the village: a park's land draws as it did
+  // before the road, its single trees' shade hard-edged, and never discards.
+  const roads = ["shadeWander(toTree", "keptTree", "shaded(", "uRoadBand", "uTreeCells", "vRelief"];
+  for (const other of [null, "park"] as const) {
+    const village = getEnclosureShellPS("village", other);
+    for (const code of roads) expect(village).toContain(code);
+    expect(village).toContain("if (vRelief > 0.5 && !gl_FrontFacing && uRoadBand.w < 0.5) discard;");
+  }
+  for (const other of [null, "village"] as const) {
+    const park = getEnclosureShellPS("park", other);
+    for (const code of roads) expect(park).not.toContain(code);
+    expect(park).not.toContain("discard");
+    expect(park).toContain("* inside(length(q - treeAt) - 5.0, pixel);");
+    // Only the village's orchard, seen from the park, wanders its shades.
+    expect(park.includes("float shadeWander(")).toBe(other === "village");
+  }
+  // What a material is given for the cells, read back as the shader reads it.
+  const cells: Array<[number, number]> = [[409, 10], [411, 27], [416, 10]];
+  const given = new Map<string, unknown>();
+  setShadeless({ setParameter: (name, value) => given.set(name, value) }, 2, cells);
+  const list = given.get("uShadeless[0]") as Float32Array;
+  const read: string[] = [];
+  for (let i = 0; i < list.length; i += 2) if (list[i]! < 1e8) read.push(`${list[i]},${list[i + 1]}`);
+  expect(read).toEqual(cells.map((cell) => cell.join(",")));
+  expect(given.get("uShadelessSeed")).toBe(2);
+  expect(given.get("uShadelessBox")).toEqual([409, 10, 416, 27]);
+});
+
+function chunked(data: number[]) {
+  const out: string[] = [];
+  for (let i = 0; i < data.length; i += 8) out.push(data.slice(i, i + 8).join(","));
+  return out;
+}

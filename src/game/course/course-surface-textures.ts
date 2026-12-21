@@ -25,6 +25,7 @@ import boughColour from "./tree-textures/leaf-boughs-colour.jpg";
 import boughCoverage from "./tree-textures/leaf-boughs-coverage.png";
 import leafColour from "./tree-textures/leaf-sprays-colour.jpg";
 import leafCoverage from "./tree-textures/leaf-sprays-coverage.png";
+import { createCrownCoverageLevels } from "./course-crown-coverage";
 import type { CourseLeafImages } from "./course-trees";
 
 export const COURSE_SCANNED_SURFACES = [
@@ -91,7 +92,11 @@ export function loadCourseSurfaceImages() {
           {
             colour: colour!,
             coverage: coverage!,
-            boughs: { colour: boughs!, coverage: boughsCoverage! },
+            boughs: {
+              colour: boughs!,
+              coverage: boughsCoverage!,
+              crowns: createCrownCoverageLevels(boughsCoverage!),
+            },
           },
         ] as const,
     ),

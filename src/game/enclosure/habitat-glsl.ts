@@ -162,6 +162,124 @@ vec3 parkland(vec2 q, vec2 f, float seed, float fine, float wood) {
 `;
 
 /**
+ * How a tree's shade's edge wanders up close: a village's single trees'
+ * (SHADELESS_PARKLAND_GLSL) and its orchard's (ORCHARD_GLSL).
+ */
+export const SHADE_WANDER_GLSL = /* glsl */ `
+// How far a tree's shade's edge wanders out (or in) at \`to\` from the tree:
+// a lean of up to half amount.x, and two lobes, three and five round, of
+// about amount.y and amount.z, each turned the tree's own way (all from
+// one hash of its cell). Worked without trigonometry, and from one hash,
+// as it is worked for every pixel of grass.
+float shadeWander(vec2 to, vec2 cell, vec3 amount) {
+  float h = hash(cell);
+  vec4 turns = fract(h * vec4(7.31, 13.17, 23.71, 31.39)) - 0.5;
+  vec2 u = to * inversesqrt(max(dot(to, to), 1e-8));
+  vec2 sq = u * u;
+  vec2 three = u * (vec2(4.0, -4.0) * sq + vec2(-3.0, 3.0));
+  vec2 five = u * (16.0 * sq * sq - 20.0 * sq + 5.0);
+  return amount.x * (h - 0.5) + 1.4 * (amount.y * dot(three, turns.xy) + amount.z * dot(five, turns.zw));
+}
+`;
+
+/**
+ * The most single trees' cells a village's back road leaves without their
+ * shade (course-back-road.ts): two to each of `SHADELESS_GLSL`'s vectors.
+ */
+export const SHADELESS_MAX = 8;
+const SHADELESS_FUNCTION = /* glsl */ `
+${SHADE_WANDER_GLSL}// The single trees' cells, in the valleys of one seed, where no tree can
+// stand for a village's back road, and so no shade is painted: inside a
+// box of cells, two to a vector; none until the road has found them.
+uniform vec4 uShadelessBox;
+uniform float uShadelessSeed;
+uniform vec4 uShadeless[${SHADELESS_MAX / 2}];
+float shaded(vec2 cell, float seed) {
+  if (seed != uShadelessSeed || any(lessThan(cell, uShadelessBox.xy)) || any(greaterThan(cell, uShadelessBox.zw))) return 1.0;
+  for (int i = 0; i < ${SHADELESS_MAX / 2}; i++) {
+    if (all(equal(cell, uShadeless[i].xy)) || all(equal(cell, uShadeless[i].zw))) return 0.0;
+  }
+  return 1.0;
+}
+// Once the road's trees stand, its record of the single trees' cells within
+// their reach (getRoadTreeCells), first cell and size in cells (none before,
+// z 0): per cell, its tree's two place hashes and whether one stands (z),
+// w 1 inside it. Single precision works the hashes out a whole cell astray
+// this far along the valley; the record keeps each shade under its tree.
+uniform sampler2D uTreeCells;
+uniform vec4 uTreeCellBox;
+vec4 keptTree(vec2 cell, float seed) {
+  vec2 at = cell - uTreeCellBox.xy;
+  if (seed != uShadelessSeed || uTreeCellBox.z < 0.5 || any(lessThan(at, vec2(0.0))) || any(greaterThanEqual(at, uTreeCellBox.zw))) return vec4(0.0);
+  vec4 kept = texture2D(uTreeCells, (at + 0.5) / uTreeCellBox.zw);
+  return vec4(kept.xy, step(0.5, kept.z), 1.0);
+}
+`;
+// Replaces `from` in `text`, which must hold it.
+function swap(text: string, from: string, to: string) {
+  if (!text.includes(from)) throw new Error("SHADELESS_PARKLAND_GLSL no longer matches HABITAT_PARKLAND_GLSL");
+  return text.replace(from, () => to);
+}
+const SHADE_BLOCK = `  // Single trees across the parkland, thickening toward the woods.
+  vec2 treeCell = floor(q / 30.0);
+  vec2 treeAt = (treeCell + 0.25 + 0.5 * vec2(hash(treeCell + seed), hash(treeCell + 7.0))) * 30.0;
+  float treeChance = 0.08 + 0.5 * smoothstep(0.7, 0.9, wood);
+  float tree = step(hash(treeCell + 3.0), treeChance)
+    * inside(length(q - treeAt) - 5.0, pixel);
+`;
+/**
+ * Open country as HABITAT_PARKLAND_GLSL paints it, but with no shade in the
+ * cells a village's back road leaves without a tree, within its trees'
+ * reach each single tree's shade where its tree stands, and only there
+ * (setShadeless), and up close each shade's edge soft and wandering: only
+ * a village's shaders carry it.
+ */
+export const SHADELESS_PARKLAND_GLSL = swap(
+  swap(HABITAT_PARKLAND_GLSL, "vec3 parkland(", `${SHADELESS_FUNCTION}vec3 parkland(`),
+  SHADE_BLOCK,
+  `  // Single trees across the parkland, thickening toward the woods; up
+  // close, each one's shade has a soft edge, never sharper than 0.7 m, that
+  // wanders by a few tens of centimetres from tree to tree.
+  vec2 treeCell = floor(q / 30.0);
+  vec4 kept = keptTree(treeCell, seed);
+  vec2 treeAt = (treeCell + 0.25 + 0.5 * mix(vec2(hash(treeCell + seed), hash(treeCell + 7.0)), kept.xy, kept.w)) * 30.0;
+  float treeChance = 0.08 + 0.5 * smoothstep(0.7, 0.9, wood);
+  vec2 toTree = q - treeAt;
+  float edge = length(toTree) - 5.0;
+  // Its edge wanders only up close, and only where it is near.
+  if (pixel < 1.4 && abs(edge) < 1.0) edge -= shadeWander(toTree, treeCell + 11.0, vec3(0.5, 0.2, 0.12)) * (1.0 - smoothstep(0.7, 1.4, pixel));
+  float tree = mix(step(hash(treeCell + 3.0), treeChance), kept.z, kept.w) * inside(edge, max(pixel, 0.7));
+  tree *= shaded(treeCell, seed);
+`,
+);
+
+/**
+ * Sets the cells SHADELESS_PARKLAND_GLSL paints no shade in, in the valleys
+ * of `seed` (none before), and the road's record of its single trees'
+ * cells (getRoadTreeCells, as `texture` with its `box`), or none: before
+ * it, `texture` is any texture, never read.
+ */
+export function setShadeless<Texture>(
+  material: { setParameter(name: string, value: number | number[] | Float32Array | Texture): void },
+  seed: number,
+  cells: ReadonlyArray<readonly [number, number]>,
+  treeCells: { box: readonly [number, number, number, number]; texture: Texture } | null = null,
+) {
+  const list = new Float32Array(SHADELESS_MAX * 2).fill(1e9);
+  cells.slice(0, SHADELESS_MAX).forEach(([x, y], k) => list.set([x, y], k * 2));
+  const xs = cells.map(([x]) => x);
+  const ys = cells.map(([, y]) => y);
+  if (treeCells) material.setParameter("uTreeCells", treeCells.texture);
+  material.setParameter("uTreeCellBox", treeCells && treeCells.box[2] > 0 ? [...treeCells.box] : [0, 0, 0, 0]);
+  material.setParameter("uShadelessSeed", cells.length > 0 || (treeCells && treeCells.box[2] > 0) ? seed : -1);
+  material.setParameter(
+    "uShadelessBox",
+    cells.length > 0 ? [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] : [1e9, 1e9, -1e9, -1e9],
+  );
+  material.setParameter("uShadeless[0]", list);
+}
+
+/**
  * Valley land and end caps: parkland, woods, water, villages, and towns, as
  * the habitat-land-use research note describes, and the land's relief.
  * Needs the pattern chunk and the RADIUS, HALF_LENGTH, and VALLEY_SPACING

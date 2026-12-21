@@ -8,12 +8,15 @@ import {
   fineVariation,
   hash,
   HUB_RADIUS,
+  lakeEdge,
   ORCHARD,
   PARK,
   parkTree,
   pathOffset,
   placeAt,
   RENDER_ALBEDO,
+  riverAcross,
+  riverHalfWidth,
   roadAcross,
   ROOF_ALBEDOS,
   smoothstep,
@@ -26,12 +29,13 @@ import {
   waterEdge,
   woodIndex,
 } from "./habitat-land";
-import type { getVillageLane } from "./village-orchard";
+import { type CourseSite, getOtherCourseSite, getValleyPlace } from "./course-sites";
+import { getVillageLane } from "./village-orchard";
 import {
   add,
   cross,
   dot,
-  type getEnclosureFrame,
+  getEnclosureFrame,
   normalize,
   scaled,
   type Vector3,
@@ -670,10 +674,110 @@ export function addStructures(builder: MeshBuilder, frame: EnclosureFrame) {
 const INSTANCE_STRIDE = 8;
 
 /**
+ * Trees along a village's back road (createTreeInstances): within `reach`
+ * of its run; thinned as if `open` farther from it, so none within
+ * `reach - open` of it thins; and within `near` of it, single trees stand
+ * unthinned wherever the land paints their shade and they sensibly can:
+ * their trunks `water` from water's edge, `valleyRoad` from the valley
+ * road's middle (its 5 m half and 4 m more), `orchard` beyond the
+ * orchard's last row, and among the woods' edges up to a wood index of
+ * `wood`.
+ */
+export const ROAD_TREES = { near: 300, open: 300, orchard: 6, reach: 450, valleyRoad: 9, water: 4, wood: 0.95 } as const;
+
+/**
+ * A village's back road's run along its lane, from the lane's start
+ * (createTreeInstances): with `added`, only the trees it adds; given
+ * `cells`, each single tree's cell in the planting's region, whether a tree
+ * stands there with the road's trees (`planted`), and whether its shade
+ * shows on grass within `ROAD_TREES.near` of the road with none (`bare`).
+ */
+export type RoadTreePlanting = {
+  from: number;
+  to: number;
+  added: boolean;
+  cells?: Array<{ at: [number, number]; bare: boolean; cell: [number, number]; planted: boolean }>;
+};
+
+// One blank record a device's shaders read before a road's trees stand.
+const blankTreeCells = new WeakMap<pc.GraphicsDevice, pc.Texture>();
+
+/**
+ * A record of no single trees' cells (getRoadTreeCells), with no box, for
+ * a village's shaders before its back road's trees stand: their sampler
+ * is never read then, but must be bound.
+ */
+export function getBlankTreeCells(device: pc.GraphicsDevice) {
+  let texture = blankTreeCells.get(device);
+  if (!texture) {
+    texture = new pc.Texture(device, {
+      format: pc.PIXELFORMAT_RGBA8,
+      height: 1,
+      levels: [new Uint8Array(4)],
+      magFilter: pc.FILTER_NEAREST,
+      minFilter: pc.FILTER_NEAREST,
+      mipmaps: false,
+      name: "tree-cells-blank",
+      width: 1,
+    });
+    blankTreeCells.set(device, texture);
+  }
+  return { box: [0, 0, 0, 0] as [number, number, number, number], texture };
+}
+
+/**
+ * The single trees' cells across the box a village's trees reach within
+ * along its back road (getRoadTreeStrips' strips together), as
+ * SHADELESS_PARKLAND_GLSL reads them once the road's trees stand: per cell,
+ * RGBA bytes of its tree's two place hashes (as parkTree has them), and
+ * whether a tree stands there (255) or none (0), from the planting's
+ * `cells` less those the road leaves bare (`shadeless`). The land's shader
+ * works the hashes out in single precision, which so far along the valley
+ * can miss a cell's tree by a whole cell; read from here, a shade lies
+ * exactly where a tree stands, and only there. `box` is its first cell
+ * and its size in cells.
+ */
+export function getRoadTreeCells(
+  strips: ReadonlyArray<{ axial: readonly [number, number]; across: readonly [number, number] }>,
+  seed: number,
+  cells: NonNullable<RoadTreePlanting["cells"]>,
+  shadeless: ReadonlyArray<readonly [number, number]>,
+) {
+  const x0 = Math.floor(Math.min(...strips.map((strip) => strip.axial[0])) / 30);
+  const y0 = Math.floor(Math.min(...strips.map((strip) => strip.across[0])) / 30);
+  const width = Math.floor(Math.max(...strips.map((strip) => strip.axial[1])) / 30) - x0 + 1;
+  const height = Math.floor(Math.max(...strips.map((strip) => strip.across[1])) / 30) - y0 + 1;
+  const data = new Uint8Array(width * height * 4);
+  const left = new Set(shadeless.map((cell) => cell.join(",")));
+  for (const { cell, planted } of cells) {
+    const [cx, cy] = cell;
+    if (!planted || left.has(cell.join(","))) continue;
+    const x = cx - x0;
+    const y = cy - y0;
+    if (x < 0 || y < 0 || x >= width || y >= height) continue;
+    data.set([Math.round(hash(cx + seed, cy + seed) * 255), Math.round(hash(cx + 7, cy + 7) * 255), 255, 255], (y * width + x) * 4);
+  }
+  return { box: [x0, y0, width, height] as [number, number, number, number], data };
+}
+
+/**
  * Real trees within reach of the course, where the land shader paints them:
  * the belt around its clearing, the woods, and single park trees, each a
  * baked species billboard. Given the clearing of the valley's other course
- * when it is a park, its belt is planted too, after all the rest.
+ * when it is a park, its belt is planted too, after all the rest. Per tree,
+ * eight values: (axial, across, height, seed) and (billboard side, species,
+ * its foot's rise above the hills, shade); the rise is 0 here (the back
+ * road stands the trees on its own ground, course-back-road.ts). Given a
+ * `region` (axial and across ranges), only the trees within it, each just
+ * as the whole valley's planting has it, found without the cost of the rest.
+ *
+ * Given a village's back road (`road`: its run along the lane, from the
+ * lane's start), the trees reach on along it too: within
+ * `TREES.radius` of the clearing or `ROAD_TREES.reach` of the road, thinning
+ * as far from the road plus `ROAD_TREES.open` as from the clearing, and
+ * within `ROAD_TREES.near` of it single trees stand nearer water and roads
+ * than elsewhere (wherever one sensibly can). With `road.added`, only those
+ * the planting without it leaves out, in the same order among themselves.
  */
 export function createTreeInstances(
   clearing: { axial: number; across: number },
@@ -681,8 +785,16 @@ export function createTreeInstances(
   valleyHalfWidth: number,
   lane: ReturnType<typeof getVillageLane> = null,
   otherPark: { axial: number; across: number } | null = null,
+  region: { axial: readonly [number, number]; across: readonly [number, number] } | null = null,
+  road: RoadTreePlanting | null = null,
 ) {
   const trees: number[] = [];
+  // Whether a jittered cell from (cx, cy), `cell` square, can hold a tree in the region.
+  const reaches = (cx: number, cy: number, cell: number) =>
+    !region ||
+    (cx + cell >= region.axial[0] && cx <= region.axial[1] && cy + cell >= region.across[0] && cy <= region.across[1]);
+  const within = (qx: number, qy: number) =>
+    !region || (qx >= region.axial[0] && qx <= region.axial[1] && qy >= region.across[0] && qy <= region.across[1]);
   const broadleaves = TREE_SPECIES.map((_, index) => index).filter(
     (index) => index !== CONIFER_SPECIES,
   );
@@ -691,6 +803,7 @@ export function createTreeInstances(
     qy: number,
     kind: "belt" | "park" | "wood",
   ) => {
+    if (!within(qx, qy)) return;
     const r = (n: number) => hash(qx * 0.37 + n * 17.1, qy * 0.53 - n * 9.3);
     const conifer = r(1) < (kind === "wood" ? 0.3 : kind === "belt" ? 0.2 : 0.08);
     const species = conifer
@@ -713,6 +826,7 @@ export function createTreeInstances(
   const belt = (around: { axial: number; across: number }) => {
     for (let cx = -BELT_REACH; cx < BELT_REACH; cx += beltCell) {
       for (let cy = -BELT_REACH; cy < BELT_REACH; cy += beltCell) {
+        if (!reaches(around.axial + cx, around.across + cy, beltCell)) continue;
         const dx = cx + beltCell * (0.15 + 0.7 * hash(cx + 41, cy));
         const dy = cy + beltCell * (0.15 + 0.7 * hash(cx, cy + 41));
         if (beltCover(dx, dy) < 0.5) continue;
@@ -731,46 +845,171 @@ export function createTreeInstances(
     const across = (dx - lane.start.a) * lane.direction.s - (dy - lane.start.s) * lane.direction.a;
     return along < 0 || Math.abs(across) > 6;
   };
-  const inReach = (qx: number, qy: number) => {
+  // How far a point lies from the back road's run, its lane's centre.
+  const toRoad = (dx: number, dy: number) => {
+    if (!lane || !road) return Infinity;
+    const along = (dx - lane.start.a) * lane.direction.a + (dy - lane.start.s) * lane.direction.s;
+    const across = (dx - lane.start.a) * lane.direction.s - (dy - lane.start.s) * lane.direction.a;
+    return Math.hypot(Math.max(road.from - along, along - road.to, 0), across);
+  };
+  const inReachBy = (qx: number, qy: number, wide: boolean) => {
     const dx = qx - clearing.axial;
     const dy = qy - clearing.across;
     const distance = Math.sqrt(dx * dx + dy * dy);
+    const fromRoad = wide ? toRoad(dx, dy) : Infinity;
     return (
       (lane ? distance > ORCHARD.outer + 15 && offLane(dx, dy) : distance > CLEARING_RADIUS + 20) &&
-      distance < TREES.radius &&
+      (distance < TREES.radius || fromRoad < ROAD_TREES.reach) &&
       (lane !== null || beltCover(dx, dy) < 0.5) &&
       // Thinning toward the edge of reach, where the canopy rises instead.
       hash(qx * 0.11, qy * 0.13) <
-        1 - 0.6 * smoothstep(TREES.canopyFrom, TREES.radius, distance)
+        1 - 0.6 * smoothstep(TREES.canopyFrom, TREES.radius, Math.min(distance, fromRoad + ROAD_TREES.open))
     );
   };
   const unbuilt = (qx: number, qy: number) =>
     placeAt(qx, qy, seed, fineVariation(qx, qy, seed))[0] > 0 &&
     Math.abs(pathOffset(qx, qy, seed)) > 3;
+  // Near the road, a single tree stands wherever its shade is painted and
+  // it sensibly can, unthinned: its trunk a few metres clear of water and
+  // the valley's road, beyond the orchard's last row, off the lane.
+  const nearRoadStands = (qx: number, qy: number, wood: number) => {
+    const dx = qx - clearing.axial;
+    const dy = qy - clearing.across;
+    return (
+      Math.hypot(dx, dy) > ORCHARD.outer + ROAD_TREES.orchard &&
+      offLane(dx, dy) &&
+      wood <= ROAD_TREES.wood &&
+      waterEdge(qx, qy, seed) > ROAD_TREES.water &&
+      Math.abs(qy - roadAcross(qx, seed)) > ROAD_TREES.valleyRoad &&
+      Math.abs(qy) < valleyHalfWidth - 40 &&
+      unbuilt(qx, qy)
+    );
+  };
+  // Whether any of a single tree's 5 m shade shows on grass, as the land
+  // paints it (habitat-glsl.ts): not all under woods, a settlement, water
+  // and its shore (8 m beyond a river, 10 m a lake), the valley road (5 m
+  // either side), or the orchard's grass (to 4 m beyond its edge, soft
+  // over 10 m).
+  const shadeShows = (qx: number, qy: number, wood: number) =>
+    wood < 0.95 &&
+    placeAt(qx, qy, seed, fineVariation(qx, qy, seed))[0] > -5 &&
+    Math.abs(qy - riverAcross(qx, seed)) - riverHalfWidth(qx, seed) > 3 &&
+    lakeEdge(qx, qy, seed) > 5 &&
+    Math.abs(qy - roadAcross(qx, seed)) > 0.5 &&
+    Math.hypot(qx - clearing.axial, qy - clearing.across) > ORCHARD.outer - 6;
+  // Whether each planting rule plants there: the valley's own, and with
+  // the road's (all of them, or only those the valley's own leaves out).
+  const pick = (base: boolean, wide: boolean) => (!road ? base : road.added ? wide && !base : base || wide);
+
+  const box = treeReachBox(clearing, lane, road);
 
   // Woods, in a jittered 12 m grid, where the shader paints them.
   const woodCell = 12;
-  const from = (value: number, cell: number) => Math.floor((value - TREES.radius) / cell) * cell;
-  for (let cx = from(clearing.axial, woodCell); cx < clearing.axial + TREES.radius; cx += woodCell) {
-    for (let cy = from(clearing.across, woodCell); cy < clearing.across + TREES.radius; cy += woodCell) {
+  for (let cx = Math.floor(box.axial[0]! / woodCell) * woodCell; cx < box.axial[1]!; cx += woodCell) {
+    for (let cy = Math.floor(box.across[0]! / woodCell) * woodCell; cy < box.across[1]!; cy += woodCell) {
+      if (!reaches(cx, cy, woodCell)) continue;
       const qx = cx + woodCell * (0.15 + 0.7 * hash(cx + 7, cy + 3));
       const qy = cy + woodCell * (0.15 + 0.7 * hash(cx + 3, cy + 7));
-      if (woodIndex(qx, qy, seed) < 0.925 || !inReach(qx, qy)) continue;
+      if (woodIndex(qx, qy, seed) < 0.925) continue;
+      if (!pick(inReachBy(qx, qy, false), road !== null && inReachBy(qx, qy, true))) continue;
       if (clear(qx, qy, 0) && unbuilt(qx, qy)) plant(qx, qy, "wood");
     }
   }
 
   // Single trees across the parkland, on the shader's 30 m cells.
-  for (let cx = Math.floor((clearing.axial - TREES.radius) / 30); cx * 30 < clearing.axial + TREES.radius; cx++) {
-    for (let cy = Math.floor((clearing.across - TREES.radius) / 30); cy * 30 < clearing.across + TREES.radius; cy++) {
+  for (let cx = Math.floor(box.axial[0]! / 30); cx * 30 < box.axial[1]!; cx++) {
+    for (let cy = Math.floor(box.across[0]! / 30); cy * 30 < box.across[1]!; cy++) {
+      if (!reaches(cx * 30, cy * 30, 30)) continue;
       const tree = parkTree(cx, cy, seed);
-      if (!tree || tree.wood > 0.9) continue;
+      if (!tree) continue;
       const [qx, qy] = tree.at;
-      if (inReach(qx, qy) && clear(qx, qy, 0) && unbuilt(qx, qy)) plant(qx, qy, "park");
+      const base = tree.wood <= 0.9 && inReachBy(qx, qy, false) && clear(qx, qy, 0) && unbuilt(qx, qy);
+      const near = road !== null && toRoad(qx - clearing.axial, qy - clearing.across) < ROAD_TREES.near;
+      const wide =
+        road !== null &&
+        (near ? nearRoadStands(qx, qy, tree.wood) : tree.wood <= 0.9 && inReachBy(qx, qy, true) && clear(qx, qy, 0) && unbuilt(qx, qy));
+      if (road?.cells && within(qx, qy)) {
+        const bare = near && !(base || wide) && shadeShows(qx, qy, tree.wood);
+        road.cells.push({ at: [qx, qy], bare, cell: [cx, cy], planted: base || wide });
+      }
+      if (pick(base, wide)) plant(qx, qy, "park");
     }
   }
-  if (otherPark) belt(otherPark);
+  if (otherPark && !road?.added) belt(otherPark);
   return new Float32Array(trees);
+}
+
+/** The box trees reach within: about the clearing, and with its road about its run. */
+function treeReachBox(
+  clearing: { axial: number; across: number },
+  lane: ReturnType<typeof getVillageLane>,
+  road: RoadTreePlanting | null,
+) {
+  const box = {
+    across: [clearing.across - TREES.radius, clearing.across + TREES.radius] as [number, number],
+    axial: [clearing.axial - TREES.radius, clearing.axial + TREES.radius] as [number, number],
+  };
+  if (lane && road) {
+    for (const along of [road.from, road.to]) {
+      const qx = clearing.axial + lane.start.a + lane.direction.a * along;
+      const qy = clearing.across + lane.start.s + lane.direction.s * along;
+      box.axial = [Math.min(box.axial[0], qx - ROAD_TREES.reach), Math.max(box.axial[1], qx + ROAD_TREES.reach)];
+      box.across = [Math.min(box.across[0], qy - ROAD_TREES.reach), Math.max(box.across[1], qy + ROAD_TREES.reach)];
+    }
+  }
+  return box;
+}
+
+/** A course's clearing in its valley, its seed, and its valley's half width. */
+function courseTreeSite(course: CourseSite) {
+  const { enclosure } = course;
+  const { radius, valleyCount } = getEnclosureFrame(enclosure).definition;
+  const spacing = 360 / valleyCount;
+  const { axial, azimuth } = enclosure.placement;
+  const valley = Math.round(azimuth / spacing);
+  const seed = (((valley % valleyCount) + valleyCount) % valleyCount) + 1;
+  const toRadians = Math.PI / 180;
+  const clearing = { across: (azimuth - valley * spacing) * toRadians * radius, axial };
+  // A valley's floor strip is half its spacing wide.
+  const valleyHalfWidth = (spacing / 4) * toRadians * radius;
+  return { clearing, seed, valleyHalfWidth };
+}
+
+/**
+ * The box a village's trees reach within along its back road's run
+ * (createTreeInstances), cut in `count` strips across its longer side, each
+ * a region to plant in turn; and the valley's seed.
+ */
+export function getRoadTreeStrips(course: CourseSite, road: RoadTreePlanting, count: number) {
+  const { clearing, seed } = courseTreeSite(course);
+  const box = treeReachBox(clearing, getVillageLane(course.enclosure), road);
+  const long = box.axial[1] - box.axial[0] > box.across[1] - box.across[0] ? "axial" : "across";
+  const [from, to] = box[long];
+  const strips = Array.from({ length: count }, (_, k) => {
+    // Halves meet exactly; the last strip takes its end in.
+    const range = [from + ((to - from) * k) / count, k === count - 1 ? to + 1 : from + ((to - from) * (k + 1)) / count - 1e-6] as const;
+    return long === "axial" ? { across: box.across, axial: range } : { across: range, axial: box.axial };
+  });
+  return { seed, strips };
+}
+
+/**
+ * The trees a course's distant view plants (createTreeInstances) about its
+ * clearing, as enclosure-view.ts lays them out: all of them, or only those
+ * within `region` (axial and across ranges in the valley), as the back road
+ * asks for the ones that stand on its ground; with its `road`, those along
+ * it too (createTreeInstances).
+ */
+export function plantCourseTrees(
+  course: CourseSite,
+  region: { axial: readonly [number, number]; across: readonly [number, number] } | null = null,
+  road: RoadTreePlanting | null = null,
+) {
+  const { enclosure } = course;
+  const { clearing, seed, valleyHalfWidth } = courseTreeSite(course);
+  const other = getOtherCourseSite(course);
+  const otherPark = other && !getVillageLane(other.enclosure) ? getValleyPlace(other.enclosure) : null;
+  return createTreeInstances(clearing, seed, valleyHalfWidth, getVillageLane(enclosure), otherPark, region, road);
 }
 
 /**

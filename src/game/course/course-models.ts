@@ -166,9 +166,26 @@ export const COURSE_MODELS = {
   "pot-pansies": { size: { x: 0.52, y: 0.62, z: 0.52 }, standing: true, solid: false, triangles: 349 },
   "pot-sweet-peas": { size: { x: 0.62, y: 1.45, z: 0.62 }, standing: true, solid: false, triangles: 420 },
   "birdbath-stone": { size: { x: 0.78, y: 0.86, z: 0.78 }, standing: true, solid: false, triangles: 299 },
+  // The back road (PR 8.9): the orchard gate's leaf, which its door
+  // carries, and what the road draws over solids of its own
+  // (course-back-road.ts): the crest's fingerpost, the halt's shelter and
+  // fruit carrier, and the pipe's headwall and its bar screen.
+  "field-gate-leaf": { size: { x: 1.795, y: 1.14, z: 0.1 }, standing: false, solid: false, triangles: 412 },
+  fingerpost: { size: { x: 0.2, y: 2.25, z: 1.9 }, standing: true, solid: false, triangles: 329 },
+  "halt-shelter": { size: { x: 7.4, y: 2.8, z: 3.8 }, standing: true, solid: false, triangles: 1_497 },
+  "fruit-carrier": { size: { x: 1.9, y: 1.25, z: 2.4 }, standing: true, solid: false, triangles: 1_700 },
+  "pipe-headwall": { size: { x: 2.8, y: 1.65, z: 0.4 }, standing: true, solid: false, triangles: 413 },
+  "pipe-screen": { size: { x: 1.24, y: 1.24, z: 0.06 }, standing: false, solid: false, triangles: 260 },
 } as const;
 
 export type CourseModel = keyof typeof COURSE_MODELS;
+
+/**
+ * The models only a village's back road draws, whose files load apart, once
+ * the road starts (course-back-road-mesh-files.ts), not with the course.
+ */
+export const BACK_ROAD_MODELS = ["fingerpost", "halt-shelter", "fruit-carrier", "pipe-headwall", "pipe-screen"] as const;
+export type BackRoadCourseModel = (typeof BACK_ROAD_MODELS)[number];
 /** A model that collides as its own box: every one not marked `solid: false`. */
 export type SolidCourseModel = {
   [Model in CourseModel]: (typeof COURSE_MODELS)[Model] extends { solid: false } ? never : Model;

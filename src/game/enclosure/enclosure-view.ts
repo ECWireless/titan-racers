@@ -6,10 +6,11 @@ import {
   createBuildingInstances,
   createInstanceBuffer,
   createBillboardMesh,
-  createTreeInstances,
   createWaterfallMesh,
   frameShade,
+  getBlankTreeCells,
   MeshBuilder,
+  plantCourseTrees,
   steps,
 } from "./enclosure-structures";
 import {
@@ -19,7 +20,11 @@ import {
   HABITAT_COURSE_GLSL,
   HABITAT_LAND_GLSL,
   HABITAT_MIRROR_GLSL,
+  HABITAT_PARKLAND_GLSL,
   HABITAT_PATTERN_GLSL,
+  SHADE_WANDER_GLSL,
+  SHADELESS_PARKLAND_GLSL,
+  setShadeless,
 } from "./habitat-glsl";
 import {
   PARK,
@@ -49,6 +54,7 @@ import { loadTreeImages, type TreeImages } from "./tree-images";
 import { createDistantLights } from "./distant-lights";
 import { getCourseLand, getCourseReliefGrid } from "./course-hill";
 import { ORCHARD_GLSL } from "./orchard-glsl";
+import { BACK_ROAD, BACK_ROAD_HALT } from "../course/course-back-road";
 
 // The falls are floodlit at dusk like a landmark, to about this many lux.
 const FALLS_FLOODLIGHT_LUX = 300;
@@ -98,6 +104,9 @@ varying vec3 vNormal;
 #endif
 #ifdef RELIEF
 attribute float vertex_relief;
+#ifdef ROAD_RELIEF
+varying float vRelief;
+#endif
 ${CYLINDER_GLSL}
 ${HABITAT_PATTERN_GLSL}
 ${HABITAT_LAND_GLSL}
@@ -116,6 +125,9 @@ void main(void) {
   }
 #endif
   vWorld = world.xyz;
+#ifdef ROAD_RELIEF
+  vRelief = vertex_relief;
+#endif
 #ifdef STRUCTURE
   vColor = vertex_color.rgb;
   vKind = vertex_color.a;
@@ -237,7 +249,8 @@ void main(void) {
 
 // Trees, instanced in the course valley as billboards of baked species
 // that turn about their own up to face the camera: per instance, (axial,
-// across, height, seed) and (billboard side, species, unused, shade).
+// across, height, seed) and (billboard side, species, its foot's rise above
+// the hills, shade).
 const TREE_VS = /* glsl */ `
 attribute vec4 vertex_position;
 attribute vec4 aPlace;
@@ -276,12 +289,13 @@ void main(void) {
   vec3 right = cross(up, facing);
   // The baked view is a square a little wider than the tree's span; the
   // billboard keeps only the tree's height of it, sunk half a metre so the
-  // trunk meets sloping ground.
+  // trunk meets sloping ground: the hills', or a back road's own where it
+  // stands on that (its rise).
   float height = aPlace.z;
   float side = aShape.x;
   float tall = min(side, 1.04 * height);
   vec3 world = base + right * (vertex_position.x * 0.5 * side)
-    + up * (vertex_position.y * tall - 0.5);
+    + up * (vertex_position.y * tall - 0.5 + aShape.z);
   // The direction to the camera in the tree's own frame, turned by its
   // seed, picks the two nearest of its baked views.
   float yaw = aPlace.w * 6.2831853;
@@ -360,6 +374,26 @@ vec4 finish(vec3 color) {
 }
 `;
 
+// A village's back road, once built: where along it the relief is left to
+// the road's own ground (from beyond the clearing's edge, where its band
+// widens to the halt's banks, short of the river; w set once it stands), in
+// the road's frame (course-back-road.ts, `band`).
+const ROAD_BAND_GLSL = /* glsl */ `
+uniform vec4 uRoadBand;
+const float ROAD_BAND_HALF = ${glslFloat(BACK_ROAD.level + BACK_ROAD.blend)};
+const vec2 ROAD_BAND_BANKS = vec2(${glslFloat(BACK_ROAD_HALT.bankT[0])}, ${glslFloat(BACK_ROAD_HALT.bankT[1])});
+bool onRoadBand(vec2 offset) {
+  if (uRoadBand.w < 0.5) return false;
+  vec2 rel = offset - uLane.xy;
+  float b = dot(uLane.xy, uLane.zw);
+  float fence = -b + sqrt(max(b * b - dot(uLane.xy, uLane.xy) + LANE_FENCE * LANE_FENCE, 0.0));
+  float s = dot(rel, uLane.zw) - fence;
+  float t = dot(rel, vec2(-uLane.w, uLane.z));
+  if (s < uRoadBand.x || s > uRoadBand.z) return false;
+  return s >= uRoadBand.y ? t >= ROAD_BAND_BANKS.x && t <= ROAD_BAND_BANKS.y : abs(t) <= ROAD_BAND_HALF;
+}
+`;
+
 // A park's clearing: mown lawn, ringed by a belt of trees except where
 // water or the road crosses it.
 const PARK_CLEARING_GLSL = /* glsl */ `
@@ -390,14 +424,30 @@ export function getEnclosureShellPS(own: ClearingSetting, other: ClearingSetting
     setting === "park"
       ? `    albedo = parkClearing(albedo, ${offset}, pixel, l, q, seed);\n`
       : `    albedo = orchard(albedo, ${offset}, pixel, l.road, ${lane}, ${lane}Road);\n`;
+  // A village's land paints no shade where its back road leaves no tree.
+  const land = own === "village" ? HABITAT_LAND_GLSL.replace(HABITAT_PARKLAND_GLSL, SHADELESS_PARKLAND_GLSL) : HABITAT_LAND_GLSL;
   return /* glsl */ `
-${other ? "#define OTHER_COURSE\n" : ""}${HABITAT_LAND_GLSL}
+${other ? "#define OTHER_COURSE\n" : ""}${land}
 ${HABITAT_COURSE_GLSL}
-${uses("park") ? PARK_CLEARING_GLSL : ""}${uses("village") ? ORCHARD_GLSL : ""}${
-    own === "village" ? "uniform vec4 uLane;\nuniform float uLaneRoad;\n" : ""
-  }${other === "village" ? "uniform vec4 uOtherLane;\nuniform float uOtherLaneRoad;\n" : ""}
+${uses("park") ? PARK_CLEARING_GLSL : ""}${
+    // A village's land carries its shades' wandering edge; a park's view of
+    // the village's orchard brings it with the orchard.
+    uses("village") ? `${own === "village" ? "" : SHADE_WANDER_GLSL}${ORCHARD_GLSL}` : ""
+  }${
+    own === "village" ? `uniform vec4 uLane;\nuniform float uLaneRoad;\n${ROAD_BAND_GLSL}` : ""
+  }${other === "village" ? "uniform vec4 uOtherLane;\nuniform float uOtherLaneRoad;\n" : ""}${own === "village" ? "varying float vRelief;\n" : ""}
 void main(void) {
-  vec3 c = cylinderCoordinates(vWorld);
+${
+  own === "village"
+    ? `  // The land's relief is seen from above. Its rows face the axis
+  // (MeshBuilder.grid winds them so). Until a back road stands, nothing
+  // looks at it from below; once it does, the road's own ground replaces
+  // it across the road's band, and beside the band, from down in the
+  // road's cutting, its underside is the hill standing above the bank.
+  if (vRelief > 0.5 && !gl_FrontFacing && uRoadBand.w < 0.5) discard;
+`
+    : ""
+}  vec3 c = cylinderCoordinates(vWorld);
   vec2 f = footprint(vWorld);
   vec3 albedo;
   vec3 normal;
@@ -414,7 +464,7 @@ void main(void) {
     vec2 offset = fromClearing(c.x, c.y);
     float pixel = max(f.x, f.y);
     float fromCentre = length(offset);
-${clearing(own, "offset", "uLane")}${
+${own === "village" ? "    if (vRelief > 0.5 && onRoadBand(offset)) discard;\n" : ""}${clearing(own, "offset", "uLane")}${
   other
     ? `    // The other course's clearing, painted as its own race paints it.
     vec2 otherOffset = offset - uOtherSpan;
@@ -711,6 +761,38 @@ export function createEnclosureView(
   raceCamera: pc.Entity,
   course: CourseSite,
   habitat: HabitatLight,
+  {
+    treeFeet,
+    backRoad,
+    beeches,
+  }: {
+    /**
+     * Where a village's back road stands trees on its own ground: each
+     * tree's place in the valley and its foot's rise above the hills, once
+     * the road has worked them out (course-back-road.ts).
+     */
+    treeFeet?: () => ReadonlyArray<{ at: readonly [number, number]; rise: number }> | null;
+    /**
+     * A village's back road, once its ground stands (course-back-road.ts):
+     * its own ground along it (`band`), where the relief is left to it; the
+     * trees it adds, as instances to append; and the single trees' cells,
+     * in the valleys of `seed`, it leaves with no tree, so no shade; and
+     * its record of all its single trees' cells (getRoadTreeCells), so each
+     * shade lies under its tree.
+     */
+    backRoad?: () => {
+      band: { first: number; halt: number; end: number };
+      added: Float32Array;
+      seed: number;
+      shadeless: ReadonlyArray<readonly [number, number]>;
+      treeCells: { box: readonly [number, number, number, number]; texture: pc.Texture };
+    } | null;
+    /**
+     * The trees (each one's place in the valley) a back road draws as its
+     * own beeches, from the frame each is drawn: both drawings leave them out.
+     */
+    beeches?: () => ReadonlyArray<readonly [number, number]>;
+  } = {},
 ) {
   const { enclosure } = course;
   const frame = getEnclosureFrame(enclosure);
@@ -857,7 +939,9 @@ export function createEnclosureView(
     constants,
     {
       attributes: { vertex_relief: pc.SEMANTIC_ATTR8 },
-      defines: ["RELIEF", ...otherDefines],
+      // A village's relief tells its fragments apart, for its back road; a
+      // park's land, a single opaque draw, never discards.
+      defines: ["RELIEF", ...(lane ? ["ROAD_RELIEF"] : []), ...otherDefines],
     },
   );
   const setLane = (name: string, at: { across: number; axial: number }, villageLane: typeof lane) => {
@@ -870,6 +954,10 @@ export function createEnclosureView(
     );
   };
   setLane("uLane", clearing, lane);
+  if (lane) {
+    shellMaterial.setParameter("uRoadBand", [0, 0, 0, 0]);
+    setShadeless(shellMaterial, courseSeed, [], getBlankTreeCells(device));
+  }
   if (otherPlace) setLane("uOtherLane", otherPlace, otherLane);
   const glassMaterial = createMaterial("glass", SHELL_VS, WINDOW_PS, constants, {
     defines: ["FAR"],
@@ -911,6 +999,23 @@ export function createEnclosureView(
   lightsMaterial.blendType = pc.BLEND_ADDITIVE;
   lightsMaterial.depthWrite = false;
   glassMaterial.depthWrite = false;
+  // A village's back road runs out among the hills and trees of this view,
+  // which the race draws over whatever of its own is nearer or not. So
+  // where the view shows a tree, its fragments mark the stencil 1, and the
+  // buildings and land drawn after them clear it to 0 where they stand in
+  // front of one; the race keeps the mark (raceView keeps its stencil) and
+  // draws the trees again over it (raceTrees), sorted by depth among its
+  // own things. A park has no road out: its view draws as it always has.
+  if (lane) {
+    const mark = (ref: number) => new pc.StencilParameters({ func: pc.FUNC_ALWAYS, ref, zpass: pc.STENCILOP_REPLACE });
+    treeMaterial.stencilFront = treeMaterial.stencilBack = mark(1);
+    instancedMaterial.stencilFront = instancedMaterial.stencilBack = mark(0);
+    shellMaterial.stencilFront = shellMaterial.stencilBack = mark(0);
+    // The falls and the distant lights, drawn over a tree, clear it too, so
+    // the race's copy never covers a lamp or the falls in front of one.
+    fallsMaterial.stencilFront = fallsMaterial.stencilBack = mark(0);
+    lightsMaterial.stencilFront = lightsMaterial.stencilBack = mark(0);
+  }
   const materials = [
     shellMaterial,
     glassMaterial,
@@ -1006,13 +1111,17 @@ export function createEnclosureView(
   // The structures, trees, and buildings take tens of milliseconds to lay
   // out, so they join after the first frame, usually behind the loading
   // screen. Trees wait for their atlases too.
-  const valleyHalfWidth = (stripWidth / 2) * toRadians * radius;
   const instanceBuffers: pc.VertexBuffer[] = [];
   const textures: pc.Texture[] = [];
   const detail = new pc.Entity("island-three-detail");
   const forest = new pc.Entity("island-three-trees");
   const waterfall = new pc.Entity("island-three-falls");
   const lights = new pc.Entity("island-three-lights");
+  const raceForest = new pc.Entity("island-three-trees-again");
+  let raceTrees: pc.MeshInstance | null = null;
+  let forestTrees: pc.MeshInstance | null = null;
+  // The trees' instances, and whether the back road's feet are set in them.
+  let feet: { buffer: pc.VertexBuffer; data: Float32Array; stood: boolean } | null = null;
   let disposed = false;
   const instancedOf = (data: Float32Array, mesh: pc.Mesh, material: pc.Material, drawOrder: number) => {
     const instance = instanceOf(mesh, material, drawOrder);
@@ -1039,13 +1148,33 @@ export function createEnclosureView(
     });
     treeMaterial.setParameter("uTreeColour", colour!);
     treeMaterial.setParameter("uTreeShape", shape!);
+    const instance = instancedOf(trees, createBillboardMesh(device), treeMaterial, 1);
+    forestTrees = instance;
     forest.addComponent("render", {
       castShadows: false,
       layers: [layer.id],
-      meshInstances: [instancedOf(trees, createBillboardMesh(device), treeMaterial, 1)],
+      meshInstances: [instance],
       receiveShadows: false,
     });
     app.root.addChild(forest);
+    if (!lane) return;
+    // The trees again, in the race's own pass, only where this view showed
+    // one (the stencil's mark): the same mesh, instances, and shader, so
+    // the same pixels, now hidden by the race's nearer things and hiding
+    // its farther ones. Only while the race camera is out past the
+    // orchard, where the road runs among them: a race in the village
+    // draws nothing more.
+    const copy = treeMaterial.clone();
+    copy.stencilFront = copy.stencilBack = new pc.StencilParameters({ func: pc.FUNC_EQUAL, ref: 1, writeMask: 0 });
+    materials.push(copy);
+    feet = { buffer: instance.instancingData!.vertexBuffer!, data: trees, stood: false };
+    const again = new pc.MeshInstance(instance.mesh, copy);
+    again.cull = false;
+    again.setInstancing(feet.buffer);
+    again.visible = false;
+    raceTrees = again;
+    raceForest.addComponent("render", { castShadows: false, meshInstances: [again], receiveShadows: false });
+    app.root.addChild(raceForest);
   };
   const addDetail = () => {
     addStructures(frames, frame);
@@ -1086,13 +1215,7 @@ export function createEnclosureView(
       app.root.addChild(lights);
     }
     // Lay the trees out now, so their atlases arriving costs only an upload.
-    const trees = createTreeInstances(
-      clearing,
-      courseSeed,
-      valleyHalfWidth,
-      lane,
-      otherPlace && !otherLane ? otherPlace : null,
-    );
+    const trees = plantCourseTrees(course);
     if (trees.length === 0) return;
     void loadTreeImages().then((images) => {
       if (images && !disposed) addTrees(trees, images);
@@ -1114,12 +1237,80 @@ export function createEnclosureView(
   view.camera!.toneMapping = raceView.toneMapping;
   raceCamera.addChild(view);
   raceView.clearColorBuffer = false;
+  if (lane) raceView.clearStencilBuffer = false;
+  // The clearing's centre, and how far out the race camera must be for the
+  // trees to draw again (every tree stands beyond the orchard).
+  const clearingCentre = frame.point(axial, azimuth, radius);
+  const TREES_AGAIN_BEYOND = 200;
   const followFov = () => {
     view.camera!.fov = raceView.fov;
     lightsMaterial.setParameter(
       "uPixelAngle",
       (2 * Math.tan((raceView.fov * Math.PI) / 360)) / Math.max(device.height, 1),
     );
+    if (raceTrees) {
+      const at = raceCamera.getPosition();
+      raceTrees.visible =
+        Math.hypot(at.x - clearingCentre.x, at.y - clearingCentre.y, at.z - clearingCentre.z) > TREES_AGAIN_BEYOND;
+    }
+    if (feet && !feet.stood) standTrees(feet);
+    if (lane && !roadDone) {
+      const road = backRoad?.();
+      if (road) {
+        roadDone = true;
+        const { band, seed, shadeless, treeCells } = road;
+        shellMaterial.setParameter("uRoadBand", [band.first, band.halt, band.end, 1]);
+        setShadeless(shellMaterial, seed, shadeless, treeCells);
+        roadTrees = road.added;
+      }
+    }
+    // Its trees join the rest once those are planted and stood.
+    if (roadTrees && feet?.stood && forestTrees && raceTrees) {
+      if (roadTrees.length > 0) {
+        const data = new Float32Array(feet.data.length + roadTrees.length);
+        data.set(feet.data);
+        data.set(roadTrees, feet.data.length);
+        const buffer = createInstanceBuffer(device, data);
+        instanceBuffers.push(buffer);
+        forestTrees.setInstancing(buffer);
+        raceTrees.setInstancing(buffer);
+        feet = { buffer, data, stood: true };
+      }
+      roadTrees = null;
+    }
+    // The trees a back road has drawn as beeches since, gone from this
+    // frame: no height and no width, so nothing to draw.
+    const taken = beeches?.();
+    if (taken && taken.length > treesTaken && feet?.stood && roadTrees === null) {
+      const { data } = feet;
+      for (const [x, y] of taken.slice(treesTaken)) {
+        for (let i = 0; i < data.length; i += 8) {
+          if (Math.abs(data[i]! - x) < 1e-3 && Math.abs(data[i + 1]! - y) < 1e-3) {
+            data[i + 2] = 0;
+            data[i + 4] = 0;
+          }
+        }
+      }
+      feet.buffer.setData(data.buffer as ArrayBuffer);
+      treesTaken = taken.length;
+    }
+  };
+  let roadTrees: Float32Array | null = null;
+  let roadDone = false;
+  let treesTaken = 0;
+  // Trees on a back road's ground stand on it, in both drawings: each one's
+  // rise, written once the road has worked them out.
+  const standTrees = (found: NonNullable<typeof feet>) => {
+    const stood = treeFeet?.();
+    if (!stood) return;
+    found.stood = true;
+    if (stood.length === 0) return;
+    const { data } = found;
+    for (let i = 0; i < data.length; i += 8) {
+      const foot = stood.find(({ at }) => Math.abs(at[0] - data[i]!) < 1e-3 && Math.abs(at[1] - data[i + 1]!) < 1e-3);
+      if (foot) data[i + 6] = foot.rise;
+    }
+    found.buffer.setData(data.buffer as ArrayBuffer);
   };
   app.on("prerender", followFov);
   // The falls' water and mist flow on the app's clock, paused or not; the
@@ -1137,7 +1328,9 @@ export function createEnclosureView(
     disposed = true;
     app.off("postrender", addDetail);
     raceView.clearColorBuffer = true;
+    raceView.clearStencilBuffer = true;
     view.destroy();
+    raceForest.destroy();
     detail.destroy();
     forest.destroy();
     waterfall.destroy();

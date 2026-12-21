@@ -21,6 +21,7 @@ import {
   COURSE_FENCE_MESH,
   type CourseClearingGeometry,
   getCourseClearingFence,
+  getCourseClearingGateLeaves,
   getCourseClearingPieceSurface,
   getCourseClearingGround,
   getCourseFenceMeshCoverage,
@@ -41,7 +42,7 @@ import {
   getCourseElbowCollisionCylinders,
   getCourseKit,
 } from "./course-kits";
-import { getCourseModelMesh } from "./course-model-meshes";
+import { areCourseModelMeshesLoaded, getCourseModelMesh } from "./course-model-meshes";
 import {
   type CourseMovingModelPlacement,
   getCourseMovingModels,
@@ -773,6 +774,7 @@ export function addCourseClearing(
   {
     asphalt,
     lawn,
+    leafCoat,
     steel,
     surfaceResolver,
     timber,
@@ -780,6 +782,11 @@ export function addCourseClearing(
     // A village's lane, laid over the floor, and its field gate.
     asphalt: pc.Material;
     lawn: pc.Material;
+    /**
+     * The kit's coat, for a gate hung as doors to draw each leaf as its
+     * modelled leaf (field-gate-leaf) once the model files have loaded.
+     */
+    leafCoat?: pc.Material;
     steel: pc.StandardMaterial;
     surfaceResolver: CourseSurfaceResolver;
     timber: pc.Material;
@@ -883,11 +890,25 @@ export function addCourseClearing(
     // drive as asphalt (getCourseClearingGround).
     if (lane) batched.push(addMesh("course-clearing-lane", lane, asphalt));
     if (fence.gate) batched.push(addMesh("course-clearing-gate", fence.gate, timber, true));
-    // A gate hung as doors draws each leaf apart, for its door to carry.
-    const gateLeaves = fence.gateLeaves.map(({ geometry, id }) => ({
-      entity: addMesh(`course-clearing-gate-leaf-${id}`, geometry, timber, true),
-      id,
-    }));
+    // A gate hung as doors draws each leaf apart, for its door to carry:
+    // as its modelled leaf, set in its door's box (the model is made to
+    // it, hung at its −x edge, so a leaf hung on its right is its mirror
+    // image), or, without the model files, as plain timber.
+    const leafBoxes = leafCoat && areCourseModelMeshesLoaded() ? getCourseClearingGateLeaves(document.enclosure) : [];
+    const gateLeaves = fence.gateLeaves.map(({ geometry, id }) => {
+      const box = leafBoxes.find((leaf) => leaf.id === id);
+      if (!box || !leafCoat) return { entity: addMesh(`course-clearing-gate-leaf-${id}`, geometry, timber, true), id };
+      const { coat } = getCourseModelMesh("field-gate-leaf").meshes;
+      const entity = new pc.Entity(`course-clearing-gate-leaf-${id}`);
+      entity.addComponent("render", {
+        castShadows: true,
+        meshInstances: [new pc.MeshInstance(createKitMesh(app.graphicsDevice, box.hinge === "right" ? mirrorCourseModelMesh(coat) : coat), leafCoat)],
+      });
+      entity.setPosition(box.position.x, box.position.y, box.position.z);
+      entity.setEulerAngles(box.rotation.x, box.rotation.y, box.rotation.z);
+      root.addChild(entity);
+      return { entity, id };
+    });
     addMesh("course-clearing-fence-mesh", fence.panels, meshMaterial);
 
     const zero = { x: 0, y: 0, z: 0 };

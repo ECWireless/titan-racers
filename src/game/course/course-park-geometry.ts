@@ -467,9 +467,18 @@ export function buildParkShadeTree(seed: number): ParkGeometry {
   for (const lobe of lobes) {
     addLobe(boughs, crown, lobe.centre, lobe.radius, each, 1.5, rng);
   }
-  // Wide enough to take in most of the root flare at a kart's height.
-  collider(p, [0, 1.5, 0], [girth * 3, 3, girth * 3]);
+  p.colliders.push(getParkShadeTreeTrunk(seed));
   return p;
+}
+
+/**
+ * The beech's solid (buildParkShadeTree), without growing the tree: a box
+ * about its trunk, wide enough to take in most of the root flare at a
+ * kart's height. Its girth is the tree's first draw from its seed.
+ */
+export function getParkShadeTreeTrunk(seed: number): ParkCollider {
+  const girth = 0.22 + 0.04 * random(seed)();
+  return { center: [0, 1.5, 0], halfExtents: mul([girth * 3, 3, girth * 3], 0.5) };
 }
 
 /**

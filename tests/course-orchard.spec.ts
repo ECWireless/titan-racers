@@ -36,7 +36,8 @@ import {
   getCourseOrchardTrunks,
 } from "../src/game/course/course-orchard";
 import { createTreeInstances } from "../src/game/enclosure/enclosure-structures";
-import { CLEARING_RADIUS, ORCHARD, ORCHARD_LANE_ASPHALT } from "../src/game/enclosure/habitat-land";
+import { CLEARING_RADIUS, hash, ORCHARD, ORCHARD_LANE_ASPHALT } from "../src/game/enclosure/habitat-land";
+import { ORCHARD_GLSL } from "../src/game/enclosure/orchard-glsl";
 import { COURSE_ASPHALT_COLOR } from "../src/game/course/course-visual-policy";
 import { getHabitatLight } from "../src/game/enclosure/habitat-light";
 import { getEnclosureFrame } from "../src/game/enclosure/island-three";
@@ -129,6 +130,50 @@ function orchardClearance(document: typeof village) {
   }
   return { near, nearBark, nearOwn };
 }
+
+test("paints a whole crown's shade wherever an orchard tree stands outside the fence, and none where none does", () => {
+  // The rule orchardCrowns (orchard-glsl.ts) paints up close by: a tree's
+  // own jittered place, beyond the fence and within the orchard's edge. Its
+  // jitter's two hashes, of the tree's row and step, are these, as the
+  // shader's own text works them.
+  const JITTER_HASHES = [
+    [7.31, 3.7, 3.13, 1.9],
+    [5.17, 9.1, 7.77, 4.3],
+  ] as const;
+  for (const [rowTimes, rowPlus, stepTimes, stepPlus] of JITTER_HASHES) {
+    expect(ORCHARD_GLSL).toContain(`hash(vec2(tree.x * ${rowTimes} + ${rowPlus}, tree.y * ${stepTimes} + ${stepPlus}))`);
+  }
+  const jitterHash = (k: 0 | 1, row: number, step: number) => {
+    const [rowTimes, rowPlus, stepTimes, stepPlus] = JITTER_HASHES[k];
+    return hash(row * rowTimes + rowPlus, step * stepTimes + stepPlus);
+  };
+  const { beyondFence, jitter } = COURSE_ORCHARD;
+  const d = lane.direction;
+  const n = { a: -d.s, s: d.a };
+  const painted = new Set<string>();
+  const reach = Math.ceil((ORCHARD.outer + Math.hypot(lane.start.a, lane.start.s)) / ORCHARD.rowSpacing);
+  const steps = Math.ceil((ORCHARD.outer + Math.hypot(lane.start.a, lane.start.s)) / ORCHARD.treeSpacing);
+  for (let row = -reach; row <= reach; row++) {
+    for (let step = -steps; step <= steps; step++) {
+      const across = (row + 0.5) * ORCHARD.rowSpacing;
+      const along = (step + 0.5) * ORCHARD.treeSpacing;
+      const a = lane.start.a + n.a * across + d.a * along + jitter * (2 * jitterHash(0, row, step) - 1);
+      const s = lane.start.s + n.s * across + d.s * along + jitter * (2 * jitterHash(1, row, step) - 1);
+      const r = Math.hypot(a, s);
+      if (r >= beyondFence && r <= ORCHARD.outer) painted.add(`${row},${step}`);
+    }
+  }
+  const outside = trees.filter((tree) => Math.hypot(tree.a, tree.s) >= beyondFence);
+  const planted = new Set(
+    outside.map((tree) => `${Math.round(tree.row / ORCHARD.rowSpacing - 0.5)},${Math.round(tree.along / ORCHARD.treeSpacing - 0.5)}`),
+  );
+  expect(outside.length).toBeGreaterThan(1000);
+  // Every tree outside the fence has its shade.
+  expect([...planted].filter((cell) => !painted.has(cell))).toEqual([]);
+  // And no shade without its tree: the same cells exactly, the village's
+  // own clearances and the ring's ends included.
+  expect(painted.size).toBe(planted.size);
+});
 
 test("keeps the orchard clear of what the village has built and laid, its own trees, its lane, its headland, and the fence", () => {
   const footprint = getClearingFootprint(enclosure)!;
