@@ -1,9 +1,11 @@
 // Every modelled object's mesh file (blender/ writes them), some 11.9 MB in
 // all. Imported only by course-model-meshes.ts's dynamic import, so the files
 // load in a chunk of their own, for a course that draws them. A new model's
-// import goes here, except the back road's own (BACK_ROAD_MODELS), which load
-// apart once the road starts: theirs go in course-back-road-mesh-files.ts.
-import type { BackRoadCourseModel, CourseModel } from "./course-models";
+// import goes here, except the back road's own (BACK_ROAD_MODELS) and the
+// river road's (RIVER_ROAD_OWN_MODELS), which load apart once their road
+// starts: theirs go in course-back-road-mesh-files.ts and
+// course-river-road-mesh-files.ts.
+import type { BackRoadCourseModel, CourseModel, RiverRoadOwnModel } from "./course-models";
 import appleBasketJson from "./model-meshes/apple-basket.json";
 import appleCrateJson from "./model-meshes/apple-crate.json";
 import backGateJson from "./model-meshes/back-gate.json";
@@ -165,7 +167,7 @@ export type ModelMeshFile = {
   standIn: { positions: number[]; normals: number[]; indices: number[] };
 };
 
-export const COURSE_MODEL_MESH_FILES: Record<Exclude<CourseModel, BackRoadCourseModel>, ModelMeshFile> = {
+export const COURSE_MODEL_MESH_FILES: Record<Exclude<CourseModel, BackRoadCourseModel | RiverRoadOwnModel>, ModelMeshFile> = {
   sack: sackJson,
   "sack-apples": sackApplesJson,
   "sack-grain": sackGrainJson,

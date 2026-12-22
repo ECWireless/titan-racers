@@ -11,22 +11,27 @@ import {
   type BackRoadBox,
   type BackRoadFreeDriveRule,
   type BackRoadGeometry,
+  type BackRoadModel,
   type BackRoadSlab,
   type BackRoadSurface,
 } from "./course-back-road";
+import { RIVER_ROAD_MEADOW } from "./course-back-road-meadow";
 import { COURSE_CLEARING_GROUND, getClearingFloor, getClearingFootprint } from "./course-clearing";
 import type { CourseDocument } from "./course-document";
+import { hashString, random } from "./course-math";
 import { getParkShadeTreeTrunk } from "./course-park-geometry";
 import { buildRiverRoadThings } from "./course-river-road-built";
 import { type Corners, E_JOIN, getRiverRoadEnd, layFrom, type PlanPoint } from "./course-river-road-end";
 import { getRiverRoadLampPlaces, RIVER_ROAD_LAMP } from "./course-river-road-lamps";
 import {
   hasRiverRoad,
+  RIVER_ROAD_BOARDWALK,
   RIVER_ROAD_BRIDGE,
   RIVER_ROAD_END,
   RIVER_ROAD_FREE_DRIVE,
   RIVER_ROAD_GATEWAY,
   RIVER_ROAD_LANDING,
+  RIVER_ROAD_OUTLET,
   RIVER_ROAD_PLAN,
   RIVER_ROAD_WATER,
 } from "./course-river-road-plan";
@@ -71,6 +76,9 @@ export const RIVER_ROAD = {
   end: 3,
   endFall: 14,
 } as const;
+
+/** Half the boardwalk's width across its edges' outer faces. */
+const RIVER_ROAD_BOARDWALK_HALF = RIVER_ROAD_BOARDWALK.width / 2 + RIVER_ROAD_BOARDWALK.edge;
 
 /** A kart out of the water is set back no farther than `reach` across from where it went in, `inset` in from the ground's edge, if the path's middle is farther (returnPlace). */
 const RETURN = { inset: 2, reach: 18 } as const;
@@ -1383,9 +1391,95 @@ export function* riverRoadSteps(course: RiverRoadCourse) {
   for (const [k, lamp] of lamps.entries()) {
     if (lamp.low) continue;
     const tall = RIVER_ROAD_LAMP.post.height;
-    const box = trunk(`lamp-${k + 1}`, lamp.s, lamp.t, RIVER_ROAD_LAMP.post.width / 2, tall);
+    const box = trunk(`lamp-${k + 1}`, lamp.s, lamp.t, RIVER_ROAD_LAMP.solid / 2, tall);
     ownBoxes.push({ ...box, center: point(...lamp.at, lamp.foot + tall / 2), color: [0.02, 0.02, 0.02], name: `river-road-lamp-${k + 1}` });
   }
+
+  /** A model's axes at a plan point: `x` along a plan direction, level on the floor, `y` its up, `z` across, right-handed. */
+  const axesAt = (x: number, z: number, along: readonly [number, number]) => {
+    const y = up(-x, z);
+    const ahead = sub(point(x + along[0] * 0.5, z + along[1] * 0.5), point(x - along[0] * 0.5, z - along[1] * 0.5));
+    const ex = unit(sub(ahead, scaled(y, dot(ahead, y))));
+    return { x: ex, y, z: cross(ex, y) };
+  };
+  /** The path's direction at a road distance, in plan. */
+  const alongAt = (s: number): [number, number] => {
+    const [p, q] = [planAt(s - 0.5, 0), planAt(s + 0.5, 0)];
+    const run = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    return [(q[0] - p[0]) / run, (q[1] - p[1]) / run];
+  };
+  // Each lamp's model (path-lamp, or the bridge's path-lamp-low), its
+  // glowing glass the lamps' own mesh (course-river-road-lamps.ts), square
+  // to the path; drawn near the kart, over the plain post that mesh keeps.
+  const lampModels = lamps.map(({ at: [x, z], foot, low, s }): BackRoadModel => ({
+    at: point(x, z, foot),
+    group: "near",
+    model: low ? "path-lamp-low" : "path-lamp",
+    s,
+    ...axesAt(x, z, alongAt(Number.isNaN(s) ? 0 : s)),
+  }));
+  const near = [...things.near, ...lampModels].sort((a, b) => a.s - b.s);
+
+  // Its reeds (reeds-a, -b, -c): clumps at the river's edge, where a person
+  // would see them, a few together and turned any way: along the bank
+  // beside the path from the turn to the road's end, closer along the
+  // boardwalk's outer side, out over its mud, either side of the jetty, and
+  // below the bridge's ends. None on the path, on a deck, by a boat, or in
+  // the outlet's arches.
+  const nextReed = random(hashString("river-road:reeds"));
+  const reeds: BackRoadModel[] = [];
+  const L = RIVER_ROAD_LANDING;
+  const boatsAt = L.boats.map(({ at: [x, off] }) => [x, nearBank(x) + off] as const);
+  const jettyEdge = nearBank(L.x);
+  const waterEdge = (x: number) => nearBank(x) + shift(x);
+  /** A clump at a plan point, its root at the water's line there or on the ground it stands on, if it may stand there. */
+  const reed = (x: number, z: number, park = false) => {
+    const place = toPlace(x, z);
+    if (Math.abs(place.t) < R.path + 0.7 && place.s > S.bridge - 4 && place.s < S.end) return;
+    if (place.s > S.board - 1 && place.s < S.landing + 1 && Math.abs(place.t) < RIVER_ROAD_BOARDWALK_HALF + 0.55) return;
+    if (boatsAt.some(([bx, bz]) => Math.hypot(x - bx, z - bz) < 2.6)) return;
+    if (x < RIVER_ROAD_OUTLET.front + 4 && Math.abs(z - RIVER_ROAD_OUTLET.z) < RIVER_ROAD_OUTLET.half + 1) return;
+    if (Math.abs(x - L.x) < 1.7 && z < jettyEdge + 2.6 && z > jettyEdge - L.head.out[1] - 0.6) return;
+    if (x > L.head.x[0] - 0.6 && x < L.head.x[1] + 0.6 && z < jettyEdge - L.head.out[0] + 0.6 && z > jettyEdge - L.head.out[1] - 0.6) return;
+    const slope = park ? (parkBank(x) - z) / R.fall : (z - waterEdge(x)) / R.fall;
+    const h = onGround(place.s, place.t) ? height(place.s, place.t) : slope;
+    if (h < -0.35 || h > 0.3) return;
+    const pick = nextReed();
+    const yaw = nextReed() * 2 * Math.PI;
+    const along: [number, number] = [Math.cos(yaw), Math.sin(yaw)];
+    reeds.push({
+      at: point(x, z, Math.max(h, -0.25)),
+      group: "reeds",
+      model: pick < 0.4 ? "reeds-a" : pick < 0.7 ? "reeds-b" : "reeds-c",
+      s: Number.isFinite(place.s) ? place.s : 0,
+      ...axesAt(x, z, along),
+    });
+  };
+  /** A few clumps about a plan point, each `spread` from it at most. */
+  const cluster = (x: number, z: number, count: number, spread: number, park = false) => {
+    for (let k = 0; k < count; k++) reed(x + (nextReed() - 0.5) * 2 * spread, z + (nextReed() - 0.5) * spread, park);
+  };
+  // Along the bank beside the path: a cluster every 8 to 16 m at the water's line.
+  for (let x = planAt(S.open, 0)[0]; x < planAt(S.end - 60, 0)[0]; x += 8 + 8 * nextReed()) {
+    const { s } = toPlace(x, waterEdge(x));
+    if (s > S.board - 2 && s < S.landing + 2) continue;
+    cluster(x, waterEdge(x) - 0.2 + 0.5 * nextReed(), 1 + Math.floor(nextReed() * 2.6), 1.2);
+  }
+  // Along the boardwalk's outer side, over its mud, and a few on its land side.
+  for (let s = S.board + 3; s < S.landing - 2; s += 6 + 5 * nextReed()) {
+    const t = RIVER_ROAD_BOARDWALK_HALF + 0.65 + nextReed() * 1.6;
+    cluster(...planAt(s, t), 1 + Math.floor(nextReed() * 2.2), 0.8);
+    if (nextReed() < 0.35) cluster(...planAt(s + 2, -(RIVER_ROAD_BOARDWALK_HALF + 0.7 + nextReed() * 0.9)), 1, 0.4);
+  }
+  // Either side of the jetty, where it leaves the bank.
+  for (const side of [1, -1]) cluster(L.x + side * (2.2 + nextReed() * 1.4), jettyEdge - 0.3, 3, 1.1);
+  // Below the bridge's ends, either side of it.
+  const [bridgeStart, bridgeEnd] = RIVER_ROAD_PLAN.parts.find(({ name }) => name === "bridge")!.points as ReadonlyArray<readonly [number, number]>;
+  for (const side of [1, -1]) {
+    cluster(bridgeStart![0] + side * (2 + nextReed() * 1.5), parkBank(bridgeStart![0]) + 0.2, 2, 0.9, true);
+    cluster(bridgeEnd![0] + side * (2 + nextReed() * 1.5), waterEdge(bridgeEnd![0]) - 0.2, 2, 0.9);
+  }
+  reeds.sort((a, b) => a.s - b.s);
 
   // Points of each slice's middle line, for how far a kart is from its ground.
   const middles = stretches.map(([a, b]) => [a, (a + b) / 2, b].map((s) => point(...planAt(s, 0))));
@@ -1451,6 +1545,30 @@ export function* riverRoadSteps(course: RiverRoadCourse) {
     asphalt: () => null,
     bench: null,
     models: things.models,
+    /** The models drawn only near the kart, in order along it: the bridge's railing, the walks' bays, and the lamps. */
+    near,
+    /** Its reeds, in order along it, drawn only near the kart. */
+    reeds,
+    /**
+     * How tall the meadow's blades stand at a road place (course-back-road-
+     * meadow.ts): fully on the tall grass, `short` on the mown verges and
+     * the river's grassy edge, and none on the path, on anything built,
+     * within a meter or so of the water, under the boardwalk or the bridge's
+     * ends, or by the boat on the bank.
+     */
+    meadowStand: (s: number, t: number) => {
+      if (!onGround(s, t)) return 0;
+      if (s > S.bridge - 2 && s < S.turn + 2 && Math.abs(t) < 1.6) return 0;
+      if (s > S.board - 2 && s < S.landing + 2 && (Math.abs(t) < RIVER_ROAD_BOARDWALK_HALF + 0.6 || dropAt(s, t) > 0.005)) return 0;
+      const [x, z] = planAt(s, t);
+      if (offRiver(x, z) < 1.2) return 0;
+      if (L.boats.some(({ bank }, k) => bank && Math.hypot(x - boatsAt[k]![0], z - boatsAt[k]![1]) < 2.4)) return 0;
+      const surface = surfaceAt(s, t);
+      return surface === "meadow" ? 1 : surface === "short-grass" || surface === "lawn" ? RIVER_ROAD_MEADOW.short : 0;
+    },
+    /** Where along it its meadow may stand (meters). */
+    meadowFrom: Math.floor(from),
+    meadowTo: Math.ceil(to),
     /** The boat landing's gravel: from where to where along the path, and across it. */
     apron,
     /** The footbridge: `at` a place `u` along it and `t` to its left, in plan, and its deck's top there. */

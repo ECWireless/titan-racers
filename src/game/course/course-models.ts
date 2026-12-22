@@ -176,6 +176,24 @@ export const COURSE_MODELS = {
   "fruit-carrier": { size: { x: 1.9, y: 1.25, z: 2.4 }, standing: true, solid: false, triangles: 1_700 },
   "pipe-headwall": { size: { x: 2.8, y: 1.65, z: 0.4 }, standing: true, solid: false, triangles: 413 },
   "pipe-screen": { size: { x: 1.24, y: 1.24, z: 0.06 }, standing: false, solid: false, triangles: 260 },
+  // Falls View Park's river road (PR 8.9.2), all drawn over solids of its
+  // own (course-river-road-built.ts): a bay of the footbridge's railing, of
+  // the boardwalk (stretched across for the jetty), and of the outlet's
+  // arches; the rowing boats in two paints; the path lamps, tall and low;
+  // a gateway post; the landing's life ring on its post; and three clumps
+  // of reeds, which stand in no solid.
+  "bridge-rail-bay": { size: { x: 2.2, y: 1.3, z: 0.18 }, standing: false, solid: false, triangles: 140 },
+  "boardwalk-bay": { size: { x: 2.6, y: 0.9, z: 1.7 }, standing: false, solid: false, triangles: 258 },
+  "river-outlet-bay": { size: { x: 9.2, y: 2.7, z: 4 }, standing: false, solid: false, triangles: 676 },
+  "rowing-boat-teal": { size: { x: 1.4, y: 0.6, z: 4 }, standing: false, solid: false, triangles: 516 },
+  "rowing-boat-ochre": { size: { x: 1.4, y: 0.6, z: 4 }, standing: false, solid: false, triangles: 516 },
+  "path-lamp": { size: { x: 0.24, y: 2.4, z: 0.24 }, standing: true, solid: false, triangles: 90 },
+  "path-lamp-low": { size: { x: 0.12, y: 0.46, z: 0.12 }, standing: true, solid: false, triangles: 48 },
+  "gateway-post": { size: { x: 0.16, y: 1.4, z: 0.16 }, standing: true, solid: false, triangles: 98 },
+  "life-ring-post": { size: { x: 0.62, y: 1.45, z: 0.22 }, standing: true, solid: false, triangles: 257 },
+  "reeds-a": { size: { x: 1, y: 1.6, z: 1 }, standing: false, solid: false, triangles: 294 },
+  "reeds-b": { size: { x: 0.8, y: 1.3, z: 0.8 }, standing: false, solid: false, triangles: 240 },
+  "reeds-c": { size: { x: 0.7, y: 0.8, z: 0.7 }, standing: false, solid: false, triangles: 157 },
 } as const;
 
 export type CourseModel = keyof typeof COURSE_MODELS;
@@ -186,8 +204,27 @@ export type CourseModel = keyof typeof COURSE_MODELS;
  */
 export const BACK_ROAD_MODELS = ["fingerpost", "halt-shelter", "fruit-carrier", "pipe-headwall", "pipe-screen"] as const;
 export type BackRoadCourseModel = (typeof BACK_ROAD_MODELS)[number];
-/** The models Falls View Park's river road draws, their files loaded once it starts (course-river-road-mesh-files.ts). */
-export type RiverRoadModel = "bench" | "pipe-headwall" | "pipe-screen";
+/**
+ * The models only Falls View Park's river road draws, whose files load with
+ * its own (course-river-road-mesh-files.ts), never with a course.
+ */
+export const RIVER_ROAD_OWN_MODELS = [
+  "bridge-rail-bay",
+  "boardwalk-bay",
+  "river-outlet-bay",
+  "rowing-boat-teal",
+  "rowing-boat-ochre",
+  "path-lamp",
+  "path-lamp-low",
+  "gateway-post",
+  "life-ring-post",
+  "reeds-a",
+  "reeds-b",
+  "reeds-c",
+] as const;
+export type RiverRoadOwnModel = (typeof RIVER_ROAD_OWN_MODELS)[number];
+/** The models Falls View Park's river road draws, their files loaded once it starts (course-river-road-mesh-files.ts): its own, and three the village has too. */
+export type RiverRoadModel = "bench" | "pipe-headwall" | "pipe-screen" | RiverRoadOwnModel;
 /** A model that collides as its own box: every one not marked `solid: false`. */
 export type SolidCourseModel = {
   [Model in CourseModel]: (typeof COURSE_MODELS)[Model] extends { solid: false } ? never : Model;

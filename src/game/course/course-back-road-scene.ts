@@ -26,8 +26,9 @@ import {
   type BackRoadSlab,
   type BackRoadSurface,
   getBackRoad,
+  stretchModelAcross,
 } from "./course-back-road";
-import { BACK_ROAD_MEADOW, getMeadowPatchGeometry, MEADOW_SURFACE_GLSL } from "./course-back-road-meadow";
+import { BACK_ROAD_MEADOW, getMeadowPatchGeometry, type Meadow, MEADOW_SURFACE_GLSL, RIVER_ROAD_MEADOW } from "./course-back-road-meadow";
 import {
   COURSE_CLEARING_FENCE,
   COURSE_CLEARING_LANE_SURFACE,
@@ -201,8 +202,12 @@ const MEADOW_GRID = { s: [-40, 800] as const, t: [-30, 30] as const };
 // distance from the kart, lying down under it and stooping out of the
 // chase camera's sight of it, swaying in the habitat's breeze. Each takes
 // the land's own paint at its foot, paler and yellower toward its tip; a
-// seeding head is straw. Lit as the ground it stands on.
-const MEADOW_VERTEX = /* glsl */ `
+// seeding head is straw. Lit as the ground it stands on. The village's
+// meadow (BACK_ROAD_MEADOW) stands by its lane's own rule in front of the
+// halt, and takes the orchard's paint near the clearing; the river road's
+// (RIVER_ROAD_MEADOW, `river`) stands by its ground's nodes alone, on the
+// parkland's paint.
+const meadowVertex = (M: Meadow, river: boolean) => /* glsl */ `
 ${CYLINDER_GLSL}
 ${HABITAT_PATTERN_GLSL}
 ${SHADELESS_PARKLAND_GLSL}
@@ -237,7 +242,7 @@ vec3 meadowPaint(vec3 p) {
   float wood = valueNoiseGradient(q / 520.0 + seed * 9.0).x + 0.45 * valueNoiseGradient(q / 150.0 + seed).x;
   float fine = valueNoise(q / 160.0 + seed);
   float road = q.y - roadAcross(q.x, seed);
-  return orchard(parkland(q, vec2(0.05), seed, fine, wood), fromClearing(c.x, c.y), 0.05, road, uLane, uLaneRoad);
+  return ${river ? "parkland(q, vec2(0.05), seed, fine, wood)" : "orchard(parkland(q, vec2(0.05), seed, fine, wood), fromClearing(c.x, c.y), 0.05, road, uLane, uLaneRoad)"};
 }
 vec3 meadowPlace() {
   vec3 slot = vertex_position.xyz;
@@ -254,8 +259,8 @@ vec3 meadowPlace() {
   vec2 root = cell + draw.xy;
   // Thinning: each blade shrinks away as the density falls below its index.
   float d = length(root - kart);
-  float density = ${glslFloat(BACK_ROAD_MEADOW.dense)} * pow(1.0 - smoothstep(${glslFloat(BACK_ROAD_MEADOW.near)}, ${glslFloat(BACK_ROAD_MEADOW.gone)}, d), ${glslFloat(BACK_ROAD_MEADOW.fall)});
-  float owed = head > 0.5 ? (d < ${glslFloat(BACK_ROAD_MEADOW.headReach)} ? density / ${glslFloat(BACK_ROAD_MEADOW.headEvery)} : 0.0) : density;
+  float density = ${glslFloat(M.dense)} * pow(1.0 - smoothstep(${glslFloat(M.near)}, ${glslFloat(M.gone)}, d), ${glslFloat(M.fall)});
+  float owed = head > 0.5 ? (d < ${glslFloat(M.headReach)} ? density / ${glslFloat(M.headEvery)} : 0.0) : density;
   float grow = clamp(owed - slot.y, 0.0, 1.0);
   // Its ground: the window's nodes about it.
   vec2 local = root - uMeadowWindow.xy;
@@ -265,9 +270,9 @@ vec3 meadowPlace() {
   vec4 b = meadowNode(i0 + vec2(1.0, 0.0));
   vec4 c = meadowNode(i0 + vec2(0.0, 1.0));
   vec4 e = meadowNode(i0 + vec2(1.0, 1.0));
-  float stand = root.x >= 0.0 && root.x < ${glslFloat(BACK_ROAD.levelAt)}
+  float stand = ${river ? "" : `root.x >= 0.0 && root.x < ${glslFloat(BACK_ROAD.levelAt)}
     ? meadowStandAt(root.x, root.y)
-    : (f.x < 0.5 ? (f.y < 0.5 ? a.w : c.w) : (f.y < 0.5 ? b.w : e.w));
+    : `}(f.x < 0.5 ? (f.y < 0.5 ? a.w : c.w) : (f.y < 0.5 ? b.w : e.w));
   if (min(min(a.w, b.w), min(c.w, e.w)) < 0.0) stand = 0.0;
   stand = max(stand, 0.0);
   vec3 ground = mix(mix(a.xyz, c.xyz, f.y), mix(b.xyz, e.xyz, f.y), f.x);
@@ -288,7 +293,7 @@ vec3 meadowPlace() {
   vec2 sight = kart - uMeadowKart.zw;
   float u = clamp(dot(root - uMeadowKart.zw, sight) / max(dot(sight, sight), 1.0e-4), 0.0, 1.0);
   float stoop = (1.0 - smoothstep(0.2, 0.45, length(root - uMeadowKart.zw - sight * u))) * step(0.03, u) * step(u, 0.98);
-  float tall = mix(${glslFloat(BACK_ROAD_MEADOW.height[0])}, ${glslFloat(BACK_ROAD_MEADOW.height[1])}, draw.z) * stand;
+  float tall = mix(${glslFloat(M.height[0])}, ${glslFloat(M.height[1])}, draw.z) * stand;
   tall *= mix(1.0, 0.12, lie) * mix(1.0, 0.35, stoop) * grow;
   float angle = draw.w * 6.2832;
   vec3 broad = cos(angle) * alongS + sin(angle) * alongT;
@@ -303,7 +308,7 @@ vec3 meadowPlace() {
   float width;
   if (head < 0.5) {
     up = rise;
-    width = mix(${glslFloat(BACK_ROAD_MEADOW.width[0])}, ${glslFloat(BACK_ROAD_MEADOW.width[1])}, draw.z) * (1.0 - rise);
+    width = mix(${glslFloat(M.width[0])}, ${glslFloat(M.width[1])}, draw.z) * (1.0 - rise);
   } else {
     up = rise <= 1.0 ? 0.8 * rise : 0.8 + 0.2 * (rise - 1.0);
     width = rise <= 1.0 ? 0.007 * (1.0 - rise) : 0.03 * (1.0 - abs(rise - 1.5) * 2.0);
@@ -329,8 +334,8 @@ vec3 getWorldPosition() {
 }
 `;
 
-/** The meadow's blades' material (MEADOW_VERTEX), lit as the ground is, both sides drawn. */
-function createMeadowMaterial(document: CourseDocument, ground: pc.Texture) {
+/** The meadow's blades' material (meadowVertex), lit as the ground is, both sides drawn. */
+function createMeadowMaterial(document: CourseDocument, ground: pc.Texture, river: boolean) {
   const paint = getLandPaint(document);
   const material = new pc.StandardMaterial();
   material.diffuse = new pc.Color(1, 1, 1);
@@ -341,7 +346,7 @@ function createMeadowMaterial(document: CourseDocument, ground: pc.Texture) {
   material.fresnelModel = pc.FRESNEL_NONE;
   material.cull = pc.CULLFACE_NONE;
   material.shaderChunks.version = "2.20";
-  material.shaderChunks.glsl.set("transformVS", `${paint.defines}${MEADOW_VERTEX}`);
+  material.shaderChunks.glsl.set("transformVS", `${paint.defines}${meadowVertex(river ? RIVER_ROAD_MEADOW : BACK_ROAD_MEADOW, river)}`);
   material.shaderChunks.glsl.set("normalVS", "mat3 dNormalMatrix;\nvec3 getNormal() {\n  dNormalMatrix = mat3(1.0);\n  return meadowUp;\n}\n");
   material.shaderChunks.glsl.set("diffusePS", "varying vec3 vMeadowColor;\nvoid getAlbedo() {\n  dAlbedo = vMeadowColor;\n}\n");
   paint.apply(material, ground.device);
@@ -395,6 +400,15 @@ const RIVER_ROAD_BEECHES = 2;
  * is behind the kart, so no nearer to them.
  */
 const RIVER_ROAD_BEECH_NEAR = 40;
+/**
+ * How near the river road's near models are drawn (meters): those within
+ * `reach` of a point `ahead` of the kart, where the chase camera looks; and
+ * its reeds, within less.
+ */
+const RIVER_ROAD_NEAR = { ahead: 12, reach: 28 } as const;
+const RIVER_ROAD_REEDS = { ahead: 10, reach: 22 } as const;
+/** How many vertices of the near models a step writes, at most and a model more. */
+const NEAR_STEP_VERTICES = 4000;
 /** How many steps the road's added trees are planted in (createTreeInstances). */
 const ROAD_TREE_STRIPS = 8;
 
@@ -424,6 +438,7 @@ export function addCourseBackRoad(
     kit,
     lamps: lampLight,
     orchardGrass,
+    riverModels = loadRiverRoadModelMeshes,
     riverWater,
     surfaceResolver,
     trees,
@@ -434,6 +449,8 @@ export function addCourseBackRoad(
     /** The kit's coat and mineral finishes, asked for only once it starts. */
     kit: () => { coat: pc.Material; mineral: pc.Material };
     orchardGrass: pc.Material;
+    /** Loads the river road's models' files (loadRiverRoadModelMeshes); a test's may fail, as offline. */
+    riverModels?: () => Promise<void>;
     /** The river road's water (createCourseSurfaceMaterials), asked for only once it starts. */
     riverWater?: () => pc.Material;
     surfaceResolver: CourseSurfaceResolver;
@@ -643,6 +660,159 @@ export function addCourseBackRoad(
   const modelEntities: Array<{ entities: pc.Entity[]; group: BackRoadModel["group"]; s: [number, number] }> = [];
   // Each group's models drawn a finish a step.
   const modelsDue: Array<[BackRoadModel["group"], "coat" | "mineral"]> = [];
+
+  // The river road's models drawn only near the kart (RiverRoad's `near`:
+  // the bridge's railing, the walks' bays and the lamps; and its `reeds`):
+  // a mesh a list and finish, each model's triangles one run of it in
+  // order along the road, written some thousands of vertices a step
+  // (NEAR_STEP_VERTICES) into its vertex buffer's data, sized at the
+  // first, then uploaded in a step of its own. Each frame
+  // it draws only the run of its models within `reach` of a point `ahead`
+  // of the kart, where the chase camera looks (its primitive's base and
+  // count): so the railing and the bays show as the kart nears them, and
+  // their plain stand-ins (course-river-road-built.ts) from afar.
+  const nearDrawings: Array<{ ahead: number; entity: pc.Entity; models: readonly BackRoadModel[]; reach: number; starts: Uint32Array }> = [];
+  const nearDue: Array<Iterator<void, void>> = [];
+  // What the near drawings' last step did, for its timing.
+  let nearStep = "";
+  function* drawNear(list: "near" | "reeds", finish: "coat" | "mineral", reach: number, ahead: number): Generator<void, void> {
+    nearStep = `${list} ${finish} writing`;
+    const models = (road as RiverRoad)[list];
+    const sources = models.map(({ model }) => getRiverRoadModelMesh(model as RiverRoadModel).meshes[finish]);
+    let vertices = 0;
+    let count = 0;
+    for (const source of sources) {
+      vertices += source.positions.length / 3;
+      count += source.indices.length;
+    }
+    if (count === 0) return;
+    // Written straight into its vertex buffer's own layout, so the last
+    // step only uploads it.
+    const device = app.graphicsDevice;
+    const format = new pc.VertexFormat(device, [
+      { components: 3, semantic: pc.SEMANTIC_POSITION, type: pc.TYPE_FLOAT32 },
+      { components: 3, semantic: pc.SEMANTIC_NORMAL, type: pc.TYPE_FLOAT32 },
+      { components: 4, semantic: pc.SEMANTIC_COLOR, type: pc.TYPE_FLOAT32 },
+      { components: 2, semantic: pc.SEMANTIC_TEXCOORD0, type: pc.TYPE_FLOAT32 },
+      { components: 2, semantic: pc.SEMANTIC_TEXCOORD1, type: pc.TYPE_FLOAT32 },
+    ]);
+    const stride = format.size / 4;
+    const offsetOf = (semantic: string) => format.elements.find(({ name }) => name === semantic)!.offset / 4;
+    const [P, N, C, U, V] = [pc.SEMANTIC_POSITION, pc.SEMANTIC_NORMAL, pc.SEMANTIC_COLOR, pc.SEMANTIC_TEXCOORD0, pc.SEMANTIC_TEXCOORD1].map(offsetOf) as [number, number, number, number, number];
+    const data = new Float32Array(vertices * stride);
+    const indices = vertices > 0xffff ? new Uint32Array(count) : new Uint16Array(count);
+    const starts = new Uint32Array(models.length + 1);
+    const low = new pc.Vec3(Infinity, Infinity, Infinity);
+    const high = new pc.Vec3(-Infinity, -Infinity, -Infinity);
+    yield;
+    let next = 0;
+    let index = 0;
+    // Vertices written since the last step ended.
+    let written = 0;
+    for (const [k, { at, model, scale, x, y, z }] of models.entries()) {
+      starts[k] = index;
+      const source = sources[k]!;
+      const { colors, normals: from, positions: points, uvs } = source;
+      const uvs1 = source.uvs1.length === uvs.length ? source.uvs1 : uvs;
+      const { size } = COURSE_MODELS[model];
+      const lift = size.y / 2;
+      const sx = scale?.x ?? 1;
+      const first = next;
+      const added = points.length / 3;
+      for (let v = 0; v < added; v++) {
+        const [i, o] = [v * 3, (first + v) * stride];
+        const px = points[i]! * sx;
+        const py = points[i + 1]! + lift;
+        const across = stretchModelAcross(points[i + 2]!, size.z / 2, scale);
+        const pz = across.z;
+        const wx = at.x + x.x * px + y.x * py + z.x * pz;
+        const wy = at.y + x.y * px + y.y * py + z.y * pz;
+        const wz = at.z + x.z * px + y.z * py + z.z * pz;
+        data[o + P] = wx;
+        data[o + P + 1] = wy;
+        data[o + P + 2] = wz;
+        if (wx < low.x) low.x = wx;
+        if (wy < low.y) low.y = wy;
+        if (wz < low.z) low.z = wz;
+        if (wx > high.x) high.x = wx;
+        if (wy > high.y) high.y = wy;
+        if (wz > high.z) high.z = wz;
+        // A stretched model's normals, squeezed the other way.
+        let nx = from[i]! / sx;
+        let ny = from[i + 1]!;
+        let nz = from[i + 2]! / across.stretch;
+        const length = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+        nx /= length;
+        ny /= length;
+        nz /= length;
+        data[o + N] = x.x * nx + y.x * ny + z.x * nz;
+        data[o + N + 1] = x.y * nx + y.y * ny + z.y * nz;
+        data[o + N + 2] = x.z * nx + y.z * ny + z.z * nz;
+        for (let c = 0; c < 4; c++) data[o + C + c] = colors[v * 4 + c]!;
+        data[o + U] = uvs[v * 2]!;
+        data[o + U + 1] = uvs[v * 2 + 1]!;
+        data[o + V] = uvs1[v * 2]!;
+        data[o + V + 1] = uvs1[v * 2 + 1]!;
+      }
+      next += added;
+      for (const at of source.indices) indices[index++] = first + at;
+      // A step ends after a few thousand vertices.
+      written += added;
+      if (written >= NEAR_STEP_VERTICES) {
+        written = 0;
+        yield;
+      }
+    }
+    starts[models.length] = index;
+    yield;
+    nearStep = `${list} ${finish} mesh`;
+    const mesh = new pc.Mesh(device);
+    mesh.vertexBuffer = new pc.VertexBuffer(device, format, vertices, { data: data.buffer });
+    mesh.indexBuffer[0] = new pc.IndexBuffer(device, indices instanceof Uint32Array ? pc.INDEXFORMAT_UINT32 : pc.INDEXFORMAT_UINT16, count, pc.BUFFER_STATIC, indices.buffer);
+    Object.assign(mesh.primitive[0]!, { base: 0, baseVertex: 0, count, indexed: true, type: pc.PRIMITIVE_TRIANGLES });
+    const bounds = new pc.BoundingBox();
+    bounds.setMinMax(low, high);
+    mesh.aabb = bounds;
+    meshes.push(mesh);
+    const entity = new pc.Entity(`course-river-road-${list}-${finish}`);
+    entity.addComponent("render", { castShadows: list === "near", meshInstances: [new pc.MeshInstance(mesh, finish === "mineral" ? mineral : coat)] });
+    entity.enabled = false;
+    root!.addChild(entity);
+    nearDrawings.push({ ahead, entity, models, reach, starts });
+    nearSeen.x = Number.NaN;
+  }
+  const buildNear = () => {
+    const started = performance.now();
+    if (nearDue[0]!.next().done) nearDue.shift();
+    timings.push(performance.now() - started);
+    timingKinds.push(`near models ${nearStep}`);
+  };
+  // Where the near models were last chosen from, and the kart's heading then.
+  const nearSeen = { x: Number.NaN, y: 0, z: 0, fx: 0, fz: 0 };
+  /** Draws each near drawing's run of models within its reach of the point ahead of the kart. */
+  const showNear = (kartAt: { x: number; y: number; z: number }, kartForward: { x: number; y: number; z: number }) => {
+    if (nearDrawings.length === 0) return;
+    const level = Math.hypot(kartForward.x, kartForward.z) || 1;
+    const [fx, fz] = [kartForward.x / level, kartForward.z / level];
+    const moved = Math.hypot(kartAt.x - nearSeen.x, kartAt.y - nearSeen.y, kartAt.z - nearSeen.z);
+    if (moved < 1 && fx * nearSeen.fx + fz * nearSeen.fz > 0.97) return;
+    Object.assign(nearSeen, { fx, fz, x: kartAt.x, y: kartAt.y, z: kartAt.z });
+    for (const { ahead, entity, models, reach, starts } of nearDrawings) {
+      const [cx, cy, cz] = [kartAt.x + fx * ahead, kartAt.y, kartAt.z + fz * ahead];
+      let [first, last] = [-1, -1];
+      for (let k = 0; k < models.length; k++) {
+        const { at } = models[k]!;
+        if ((at.x - cx) ** 2 + (at.y - cy) ** 2 + (at.z - cz) ** 2 > reach * reach) continue;
+        if (first < 0) first = k;
+        last = k;
+      }
+      entity.enabled = first >= 0;
+      if (first < 0) continue;
+      const primitive = entity.render!.meshInstances[0]!.mesh.primitive[0]!;
+      primitive.base = starts[first]!;
+      primitive.count = starts[last + 1]! - starts[first]!;
+    }
+  };
 
   // Its beeches (BackRoadBeech), once its ground stands and its trees are
   // planted: each grown in a step, then drawn a finish a step as the park
@@ -990,24 +1160,44 @@ export function addCourseBackRoad(
   };
 
   // The meadow (course-back-road-meadow.ts): its ground, a node a metre
-  // over MEADOW_GRID, worked out a few rows a step, nearest the kart
-  // first; each node its course position, its height above the floor, and
-  // how tall the meadow stands there.
-  const gridS = MEADOW_GRID.s[1] - MEADOW_GRID.s[0] + 1;
+  // over its grid (the village's MEADOW_GRID; the river road's from its
+  // start to its end, as wide), worked out a few rows a step, nearest the
+  // kart first; each node its course position, its height above the
+  // floor, and how tall the meadow stands there.
+  let grid: { s: readonly [number, number]; t: readonly [number, number] } = MEADOW_GRID;
+  let gridS = MEADOW_GRID.s[1] - MEADOW_GRID.s[0] + 1;
   const gridT = MEADOW_GRID.t[1] - MEADOW_GRID.t[0] + 1;
   let gridPlace: Float32Array;
   let gridHeight: Float32Array;
   let gridStand: Float32Array;
   let gridRows: Uint8Array;
-  let gridLeft = gridS;
+  let gridLeft = river ? 0 : gridS;
+  /** Sets out the meadow's grid, its ground all still to be worked out. */
+  const setOutGrid = (from: number, to: number) => {
+    grid = { s: [from, to], t: MEADOW_GRID.t };
+    gridS = to - from + 1;
+    gridPlace = new Float32Array(gridS * gridT * 3);
+    gridHeight = new Float32Array(gridS * gridT);
+    gridStand = new Float32Array(gridS * gridT);
+    gridRows = new Uint8Array(gridS);
+    gridLeft = gridS;
+  };
   // Bumped as rows are worked out, so the window takes them.
   let gridVersion = 0;
   const fenceReach = COURSE_CLEARING_FENCE.radius + 0.3;
   const buildGridRow = (row: number) => {
-    const s = MEADOW_GRID.s[0] + row;
+    const s = grid.s[0] + row;
     for (let column = 0; column < gridT; column++) {
-      const t = MEADOW_GRID.t[0] + column;
+      const t = grid.t[0] + column;
       const index = row * gridT + column;
+      if (road?.kind === "river") {
+        const h = road.drawnHeight(s, t);
+        const p = road.point(s, t, h);
+        gridPlace.set([p.x, p.y, p.z], index * 3);
+        gridHeight[index] = h;
+        gridStand[index] = road.meadowStand(s, t);
+        continue;
+      }
       // On the ring, its blades stand on its drawn top.
       const h = lane!.drawnHeight(s, t) + lane!.ring.liftAt(s, t);
       const p = lane!.point(s, t, h);
@@ -1032,7 +1222,7 @@ export function addCourseBackRoad(
     if (gridLeft === 0) return;
     const started = performance.now();
     // Kept on the grid: a kart still in the village is short of its first row, and the search must reach its last.
-    const centre = nearS === null ? 0 : Math.min(gridS - 1, Math.max(0, Math.round(nearS) - MEADOW_GRID.s[0]));
+    const centre = nearS === null ? 0 : Math.min(gridS - 1, Math.max(0, Math.round(nearS) - grid.s[0]));
     do {
       let row = -1;
       for (let reach = 0; reach < gridS && row < 0; reach++) {
@@ -1073,9 +1263,9 @@ export function addCourseBackRoad(
     const texels = texture.lock() as Float32Array;
     texels.fill(-1);
     texture.unlock();
-    const material = createMeadowMaterial(document, texture);
+    const material = createMeadowMaterial(document, texture, river);
     drawnWith.push(material);
-    const patch = getMeadowPatchGeometry();
+    const patch = getMeadowPatchGeometry(river ? RIVER_ROAD_MEADOW : BACK_ROAD_MEADOW);
     const mesh = new pc.Mesh(app.graphicsDevice);
     mesh.setPositions(patch.positions);
     // Its normals are the ground's, found in the shader; these only ask for lighting.
@@ -1168,9 +1358,9 @@ export function addCourseBackRoad(
     const { texels, texture } = meadow!;
     texture.lock();
     for (let y = 0; y < MEADOW_WINDOW; y++) {
-      const row = s + y - MEADOW_GRID.s[0];
+      const row = s + y - grid.s[0];
       for (let x = 0; x < MEADOW_WINDOW; x++) {
-        const column = t + x - MEADOW_GRID.t[0];
+        const column = t + x - grid.t[0];
         const texel = (y * MEADOW_WINDOW + x) * 4;
         if (row < 0 || row >= gridS || column < 0 || column >= gridT || gridRows[row] === 0) {
           texels[texel + 3] = -1;
@@ -1187,6 +1377,38 @@ export function addCourseBackRoad(
     windowAt.s = s;
     windowAt.t = t;
     windowAt.version = gridVersion;
+  };
+
+  /** Moves the meadow with the kart (its course position and heading) and the chase camera, and sways it. */
+  const moveMeadow = (kartAt: { x: number; y: number; z: number }, kartForward: { x: number; y: number; z: number }, cameraAt: { x: number; y: number; z: number }, seconds: number) => {
+    road!.toRoadInto(kartAt.x, kartAt.y, kartAt.z, here);
+    if (meadow) {
+      const onRoad = here.s > grid.s[0] + 5 && here.s < grid.s[1] - 5 && Math.abs(here.t) < grid.t[1] + 10;
+      meadow.entity.enabled = onRoad;
+      if (onRoad) {
+        const cellS = Math.floor(here.s);
+        const cellT = Math.floor(here.t);
+        const half = MEADOW_WINDOW / 2;
+        if (Number.isNaN(windowAt.s) || Math.abs(cellS - (windowAt.s + half)) > 3 || Math.abs(cellT - (windowAt.t + half)) > 3) fillWindow(cellS - half, cellT - half);
+        else if (windowAt.version !== gridVersion) fillWindow(windowAt.s, windowAt.t);
+        road!.toRoadInto(kartAt.x + kartForward.x * 0.5, kartAt.y + kartForward.y * 0.5, kartAt.z + kartForward.z * 0.5, ahead);
+        road!.toRoadInto(cameraAt.x, cameraAt.y, cameraAt.z, seen);
+        const ds = ahead.s - here.s;
+        const dt = ahead.t - here.t;
+        const heading = Math.hypot(ds, dt) || 1;
+        meadowWindow[0] = windowAt.s;
+        meadowWindow[1] = windowAt.t;
+        meadowWindow[2] = here.s;
+        meadowWindow[3] = here.t;
+        meadowKart[0] = ds / heading;
+        meadowKart[1] = dt / heading;
+        meadowKart[2] = seen.s;
+        meadowKart[3] = seen.t;
+        meadow.material.setParameter("uMeadowWindow", meadowWindow);
+        meadow.material.setParameter("uMeadowKart", meadowKart);
+        meadow.material.setParameter("uMeadowTime", seconds % 1000);
+      }
+    }
   };
 
   // What a kart cannot see: a chunk wholly beyond the hill from the
@@ -1303,6 +1525,8 @@ export function addCourseBackRoad(
       const found = step.value;
       road = found;
       setOut(found);
+      setOutGrid(found.meadowFrom, found.meadowTo);
+      meadowDue = true;
       lampsDue = true;
       const { cells, seed, strips } = found.treeCells;
       // A tree its path leaves no room for goes, and its shade with it.
@@ -1338,9 +1562,11 @@ export function addCourseBackRoad(
         far.far.enabled = nearest >= RIVER_ROAD_DETAIL && nearest < RIVER_ROAD_SEEN;
       }
     });
+    // A group of models is drawn while the nearest of them is in sight.
     for (const { entities, group } of modelEntities) {
-      const at = found.models.find((model) => model.group === group)!.at;
-      for (const entity of entities) entity.enabled = off(at) < RIVER_ROAD_SEEN;
+      let nearest = Infinity;
+      for (const model of found.models) if (model.group === group) nearest = Math.min(nearest, off(model.at));
+      for (const entity of entities) entity.enabled = nearest < RIVER_ROAD_SEEN;
     }
     for (const { at, entities, far, spans, trees } of beechGroups) {
       const near = trees.map((tree) => off(tree) < RIVER_ROAD_BEECH_NEAR);
@@ -1376,7 +1602,7 @@ export function addCourseBackRoad(
         road !== undefined && road !== null && due.length === 0 && nextRing >= road.ring.slices.length && meshesDue.length === 0 &&
         pending.length === 0 && roadTrees !== null && beechesDue.length === 0 &&
         !waterDue && !lampsDue &&
-        (river ? modelsDue.length === 0 || roadModels === "failed" : ((modelsDue.length === 0 || !areCourseModelMeshesLoaded()) && roadModels !== "loading" && gridLeft === 0 && meadow !== null && hill !== null))
+        (river ? (modelsDue.length === 0 && nearDue.length === 0) || roadModels === "failed" : ((modelsDue.length === 0 || !areCourseModelMeshesLoaded()) && roadModels !== "loading" && gridLeft === 0 && meadow !== null && hill !== null))
       );
     },
     /** How many of its drawn meshes the hill, or their distance, hides from the kart now. */
@@ -1440,8 +1666,13 @@ export function addCourseBackRoad(
         lampMaterial = createRiverRoadLampMaterial(lampLight?.on ?? 0, lampLight?.exposure ?? 1);
         drawnWith.push(...grass, coat, mineral, lampMaterial, ...(water ? [water] : []));
         linkUnseen();
-        modelsDue.push(["landing", "mineral"], ["end", "mineral"], ["end", "coat"]);
-        loadRoadModels(loadRiverRoadModelMeshes());
+        modelsDue.push(["landing", "mineral"], ["landing", "coat"], ["lawn", "mineral"], ["lawn", "coat"], ["end", "mineral"], ["end", "coat"]);
+        nearDue.push(
+          drawNear("near", "coat", RIVER_ROAD_NEAR.reach, RIVER_ROAD_NEAR.ahead),
+          drawNear("near", "mineral", RIVER_ROAD_NEAR.reach, RIVER_ROAD_NEAR.ahead),
+          drawNear("reeds", "coat", RIVER_ROAD_REEDS.reach, RIVER_ROAD_REEDS.ahead),
+        );
+        loadRoadModels(riverModels());
         return;
       }
       road = lane = getBackRoad(document);
@@ -1477,8 +1708,9 @@ export function addCourseBackRoad(
       const place = kartAt ? road.toRoadInto(kartAt.x, kartAt.y, kartAt.z, here) : null;
       const ring = road.ring.slices;
       const modelsReady = () => modelsDue.length > 0 && (river || areCourseModelMeshesLoaded()) && roadModels !== "loading";
+      const nearReady = () => nearDue.length > 0 && roadModels === "loaded";
       const left = () =>
-        lampsDue || due.length > 0 || nextRing < ring.length || meshesDue.length > 0 || pending.length > 0 || modelsReady() || meadowDue || waterDue || treeStrips.length > 0 || beechesDue.length > 0;
+        lampsDue || due.length > 0 || nextRing < ring.length || meshesDue.length > 0 || pending.length > 0 || modelsReady() || nearReady() || meadowDue || waterDue || treeStrips.length > 0 || beechesDue.length > 0;
       if (left()) {
         const ahead = place ? place.s + BACK_ROAD_AHEAD : -Infinity;
         const ringAhead = place ? Math.hypot(place.s, place.t) + BACK_ROAD_AHEAD : -Infinity;
@@ -1518,14 +1750,14 @@ export function addCourseBackRoad(
           } else if (ringKey < roadKey) buildRing(nextRing++);
           else if (due.length > 0) buildSlice(due.shift()!);
           else if (treeStrips.length > 0) plantTrees(treeStrips.shift()!);
+          else if (nearReady()) buildNear();
           else if (beechesDue.length > 0) buildBeech();
           else if (modelsReady()) buildModels();
           last = performance.now() - stepBegun;
         } while (left() && (bodiesNeeded() || roadNeeded() || ringNeeded() || performance.now() - begun + last < budgetMs));
       }
-      if (!lane) return;
       if (gridLeft > 0) growGrid(Math.max(0.3, budgetMs - (performance.now() - begun)), place ? place.s : null);
-      else if (!hill && !left()) buildHill();
+      else if (lane && !hill && !left()) buildHill();
     },
     /**
      * For a kart set down at a course position (a reset, or a debug pose):
@@ -1546,37 +1778,12 @@ export function addCourseBackRoad(
       if (!road) return;
       if (road.kind === "river") {
         showRiverRoad(road, kartAt);
+        showNear(kartAt, kartForward);
         moveLampLights(kartAt, seconds);
+        moveMeadow(kartAt, kartForward, cameraAt, seconds);
         return;
       }
-      road.toRoadInto(kartAt.x, kartAt.y, kartAt.z, here);
-      if (meadow) {
-        const onRoad = here.s > MEADOW_GRID.s[0] + 5 && here.s < MEADOW_GRID.s[1] - 5 && Math.abs(here.t) < MEADOW_GRID.t[1] + 10;
-        meadow.entity.enabled = onRoad;
-        if (onRoad) {
-          const cellS = Math.floor(here.s);
-          const cellT = Math.floor(here.t);
-          const half = MEADOW_WINDOW / 2;
-          if (Number.isNaN(windowAt.s) || Math.abs(cellS - (windowAt.s + half)) > 3 || Math.abs(cellT - (windowAt.t + half)) > 3) fillWindow(cellS - half, cellT - half);
-          else if (windowAt.version !== gridVersion) fillWindow(windowAt.s, windowAt.t);
-          road.toRoadInto(kartAt.x + kartForward.x * 0.5, kartAt.y + kartForward.y * 0.5, kartAt.z + kartForward.z * 0.5, ahead);
-          road.toRoadInto(cameraAt.x, cameraAt.y, cameraAt.z, seen);
-          const ds = ahead.s - here.s;
-          const dt = ahead.t - here.t;
-          const heading = Math.hypot(ds, dt) || 1;
-          meadowWindow[0] = windowAt.s;
-          meadowWindow[1] = windowAt.t;
-          meadowWindow[2] = here.s;
-          meadowWindow[3] = here.t;
-          meadowKart[0] = ds / heading;
-          meadowKart[1] = dt / heading;
-          meadowKart[2] = seen.s;
-          meadowKart[3] = seen.t;
-          meadow.material.setParameter("uMeadowWindow", meadowWindow);
-          meadow.material.setParameter("uMeadowKart", meadowKart);
-          meadow.material.setParameter("uMeadowTime", seconds % 1000);
-        }
-      }
+      moveMeadow(kartAt, kartForward, cameraAt, seconds);
       // What the hill hides, looked at again each time the kart has moved 2 m.
       if (hill && (Number.isNaN(shown.s) || Math.hypot(here.s - shown.s, here.t - shown.t) > 2)) {
         shown.s = here.s;

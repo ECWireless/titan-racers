@@ -1,11 +1,12 @@
 import { add, cross, dot, scaled, type Vector3 } from "../enclosure/island-three";
 import { BACK_ROAD_COLORS, BACK_ROAD_HALT, type BackRoadBox, type BackRoadModel } from "./course-back-road";
-import type { CourseModel } from "./course-models";
+import { COURSE_MODELS, type CourseModel } from "./course-models";
 import {
   getRiverRoadDeckRise,
   RIVER_ROAD_BOARDWALK,
   RIVER_ROAD_BRIDGE,
   RIVER_ROAD_END,
+  RIVER_ROAD_GATEWAY,
   RIVER_ROAD_LANDING,
   RIVER_ROAD_OUTLET,
   RIVER_ROAD_PLAN,
@@ -35,6 +36,44 @@ const COLORS = {
 const PLANK = { faces: 0b001111, far: 2, gap: 0.015, low: 0b001101, step: 0.3, thick: 0.04 } as const;
 /** Posts' sides only: a walk's tops under its planks and feet in the mud, the bridge's in its beam and its rail. */
 const POST_FACES = 0b111100;
+/**
+ * The footbridge's railing bay (bridge-rail-bay), as its model is made: its
+ * foot `foot` under the deck's top, its middle `out` past the deck's edge
+ * (its channel's web just outside it), its post `post` square at its −x
+ * end, the post's middle `postOut` past the edge, and its top rail's
+ * middle `railOut` past it.
+ */
+const RAIL_BAY = { foot: 0.2, out: 0.09, post: 0.05, postOut: 0.031, railOut: 0.031 } as const;
+/**
+ * The boardwalk's bay (boardwalk-bay), as its model is made: its planks'
+ * top `top` over its foot, their ends `planks` either side of its middle
+ * and its edges' outer faces `wide / 2`; its piles `pile` in from its −x
+ * end and `post` either side, `round` across, and its bearer under them
+ * from `bearer[0]` to `bearer[1]` over its foot.
+ */
+const WALK_BAY = { bearer: [0.34, 0.46], pile: 0.075, planks: 0.75, post: 0.8, round: 0.12, top: 0.6, wide: 1.7 } as const;
+/**
+ * The outlet's arch bay (river-outlet-bay): its masonry face `face` in
+ * front of its middle, and its foot on the river's bed, `bed` under the
+ * water.
+ */
+const OUTLET_BAY = { bed: 1.2, face: 1.957 } as const;
+/** The life ring's post (life-ring-post): its post's middle `post` behind its middle, and its ring's `ring` in front of it, `high` over its foot, `across` it and `thick`. */
+const RING_POST = { across: 0.62, high: 0.88, post: 0.034, ring: 0.061, thick: 0.09 } as const;
+/**
+ * A rowing boat's solids (rowing-boat-teal and -ochre), as its modeller
+ * made them: each its middle across and along it, its width and length,
+ * turned from its bow toward +x by `yaw` degrees, and how high it reaches
+ * over its keel. The hull's middle, its tapering bow either side, its
+ * stem, and its transom.
+ */
+const BOAT_SOLIDS = [
+  { at: [0, -0.475], name: "middle", size: [1.322, 1.81], yaw: 0, high: 0.49 },
+  { at: [0, -1.69], name: "transom", size: [1.25, 0.62], yaw: 0, high: 0.52 },
+  { at: [0.201926, 0.951854], name: "bow-1", size: [0.65, 1.228748], yaw: -13.45946, high: 0.52 },
+  { at: [-0.201926, 0.951854], name: "bow-2", size: [0.65, 1.228748], yaw: 13.45946, high: 0.52 },
+  { at: [0, 1.625], name: "stem", size: [0.53033, 0.53033], yaw: 45, high: 0.56 },
+] as const;
 /** How far a deck stands over the bank it meets: as the path itself does. */
 const OVER = 0.002;
 /** A long flat piece is at most this long, so none stands off the floor's curve. */
@@ -72,7 +111,10 @@ export function* buildRiverRoadThings({ fromEnd, lawnEnd, nearBank, placeOf, poi
   up: (x: number, z: number) => Vector3;
 }) {
   const boxes: Array<BackRoadBox & { s: number }> = [];
+  // The models seen from afar (the landing's, the end's, and the lawn's),
+  // and those drawn only near the kart, over plain stand-ins.
   const models: BackRoadModel[] = [];
+  const near: BackRoadModel[] = [];
   const bankTop = 0.5;
   const { edge } = RIVER_ROAD_BOARDWALK;
 
@@ -119,6 +161,39 @@ export function* buildRiverRoadThings({ fromEnd, lawnEnd, nearBank, placeOf, poi
     stopped = boxes.length;
     yield;
   }
+  /**
+   * A model's axes at a plan point: `x` along a plan direction, level on
+   * the floor, `y` the floor's up there, and `z` across, right-handed.
+   */
+  const axesAt = (x: number, z: number, along: Plan) => {
+    const y = up(x, z);
+    const ahead = sub(point(x + along[0] * 0.5, z + along[1] * 0.5), point(x - along[0] * 0.5, z - along[1] * 0.5));
+    const ex = unit(sub(ahead, scaled(y, dot(ahead, y))));
+    return { x: ex, y, z: cross(ex, y) };
+  };
+  /**
+   * A hidden solid in a model's own frame, which comes with its model: its
+   * middle across and along it, its width and length, turned from its z
+   * toward its x by `yaw` degrees, from `low` to `high` over its foot.
+   */
+  const modelSolid = (name: string, placed: BackRoadModel, [cx, cz]: readonly [number, number], [width, long]: readonly [number, number], yaw: number, [low, high]: readonly [number, number]) => {
+    const turn = (yaw * Math.PI) / 180;
+    boxes.push({
+      center: add(add(add(placed.at, placed.x, cx), placed.y, (low + high) / 2), placed.z, cz),
+      color: COLORS.timber,
+      finish: "timber",
+      forward: add(scaled(placed.z, Math.cos(turn)), placed.x, Math.sin(turn)),
+      halfExtents: { x: width / 2, y: (high - low) / 2, z: long / 2 },
+      hidden: true,
+      kind: "solid",
+      model: placed.model,
+      name: `river-road-${name}`,
+      right: add(scaled(placed.x, Math.cos(turn)), placed.z, -Math.sin(turn)),
+      s: placed.s,
+      surface: "paving",
+      up: placed.y,
+    });
+  };
   /** Points along a straight run, each piece of it at most `most` long. */
   const split = (from: number, to: number, most: number) => {
     const n = Math.max(1, Math.ceil(Math.abs(to - from) / most - 1e-6));
@@ -148,26 +223,38 @@ export function* buildRiverRoadThings({ fromEnd, lawnEnd, nearBank, placeOf, poi
       for (let k = 0; k < lengths.length - 1; k++) {
         beam(`bridge-wall-${name}-${k + 1}`, "solid", on(lengths[k]! - 0.04, B.rail), on(lengths[k + 1]! + 0.04, B.rail), [0.2, B.rail + 0.3], { across: side * (half + 0.1), hidden: true });
       }
-      // What it stands for, drawn: the kick board, the rails, and their
-      // posts, and the beam under the deck's edge.
-      const posts = split(0, bridge.long, 2.2);
+      // What it stands for: a modelled railing bay a length along it,
+      // tilted to the deck's rise, drawn near the kart; under it, always
+      // drawn, a plain top rail and a plate behind its channel's web, each
+      // just inside the model's own, so from afar the bridge still has its
+      // rails.
+      const bays = split(0, bridge.long, COURSE_MODELS["bridge-rail-bay"].size.x);
+      const t = side * (half + RAIL_BAY.out);
       yield* rest();
-      for (let k = 0; k < posts.length - 1; k++) {
-        const [u0, u1] = [posts[k]!, posts[k + 1]!];
-        // Each length's ends meet the next's at a post, unseen, but the first's and the last's.
-        const faces = 0b001111 | (k === 0 ? 0b100000 : 0) | (k === posts.length - 2 ? 0b010000 : 0);
-        const bar = (part: string, top: number, size: readonly [number, number], out: number) =>
-          beam(`bridge-${part}-${name}-${k + 1}`, "drawn", on(u0, top), on(u1, top), size, { across: side * (half + out), color: COLORS.rust, faces, finish: "concrete" });
-        bar("kick", B.kick, [0.03, B.kick], 0.015);
-        bar("rail", B.rail, [0.06, 0.05], 0.03);
-        bar("middle", 0.62, [0.04, 0.04], 0.03);
-        bar("beam", -0.06, [0.1, 0.34], 0.06);
+      // Where its run has no post of its own: its post stands at each bay's −x end.
+      let open = 0;
+      for (let k = 0; k < bays.length - 1; k++) {
+        const [u0, u1] = [bays[k]!, bays[k + 1]!];
+        const [p, q] = [point(...bridge.at(u0, t), deckAt(u0) - RAIL_BAY.foot), point(...bridge.at(u1, t), deckAt(u1) - RAIL_BAY.foot)];
+        const forward = unit(sub(q, p));
+        const middle = bridge.at((u0 + u1) / 2, t);
+        const lift = up(...middle);
+        const y = unit(sub(lift, scaled(forward, dot(lift, forward))));
+        // Its front (+z) toward the river, square to its run.
+        const outward = sub(point(...bridge.at((u0 + u1) / 2, t + side)), point(...middle));
+        const x = cross(y, unit(add(add(outward, y, -dot(outward, y)), forward, -dot(outward, forward))));
+        // Stretched to its sloped run, end to end with the next.
+        near.push({ at: scaled(add(p, q), 0.5), group: "near", model: "bridge-rail-bay", s: placeOf(...middle), scale: { x: length(sub(q, p)) / COURSE_MODELS["bridge-rail-bay"].size.x, z: 1 }, x, y, z: cross(x, y) });
+        open = dot(x, forward) > 0 ? bridge.long : 0;
+        // Each length's ends meet the next's, unseen, but the first's and the last's.
+        const faces = 0b001111 | (k === 0 ? 0b100000 : 0) | (k === bays.length - 2 ? 0b010000 : 0);
+        const plain = { color: COLORS.rust, faces, finish: "concrete" as const };
+        beam(`bridge-rail-${name}-${k + 1}`, "drawn", on(u0, B.rail - 0.005, side * (half + RAIL_BAY.railOut)), on(u1, B.rail - 0.005, side * (half + RAIL_BAY.railOut)), [0.05, 0.03], plain);
+        beam(`bridge-beam-${name}-${k + 1}`, "drawn", on(u0, -0.005, side * (half + 0.011)), on(u1, -0.005, side * (half + 0.011)), [0.01, 0.19], { ...plain, faces: faces & 0b111100 });
       }
-      posts.forEach((u, k) => {
-        const [x, z] = bridge.at(u, side * (half + 0.06));
-        // Its foot in the beam and its top in the rail, unseen.
-        block(`bridge-post-${name}-${k + 1}`, "drawn", [x, z], [deckAt(u) - 0.2, deckAt(u) + B.rail - 0.04], [0.05, 0.05], bridge.along, { color: COLORS.rust, faces: POST_FACES, finish: "concrete" });
-      });
+      // Its open end's post, plain, its foot in the beam and its top under the rail.
+      const end = open === 0 ? RAIL_BAY.post / 2 : bridge.long - RAIL_BAY.post / 2;
+      block(`bridge-post-${name}`, "drawn", bridge.at(end, side * (half + RAIL_BAY.postOut)), [deckAt(end) - RAIL_BAY.foot, deckAt(end) + B.rail - 0.04], [RAIL_BAY.post, RAIL_BAY.post], bridge.along, { color: COLORS.rust, faces: POST_FACES, finish: "concrete" });
     }
     const planks = split(0, bridge.long, PLANK.step);
     yield* rest(1);
@@ -182,13 +269,37 @@ export function* buildRiverRoadThings({ fromEnd, lawnEnd, nearBank, placeOf, poi
   }
 
   /**
+   * A walk's square edge timber from one place to another, at its top, as
+   * a solid a wheel rides, and drawn just inside its bays' own edges.
+   */
+  const edgeRun = (name: string, from: Place, to: Place, across = 0) => {
+    beam(name, "drivable", [from[0], from[1], from[2] + edge], [to[0], to[1], to[2] + edge], [edge, edge], { across, hidden: true });
+    beam(`${name}-plain`, "drawn", [from[0], from[1], from[2] + edge - 0.005], [to[0], to[1], to[2] + edge - 0.005], [edge - 0.01, edge - 0.01], { across, faces: 0b001101 });
+  };
+  /**
    * A timber walk of planks along straight runs, joined at its bends with no
    * gap, its top `h` above the floor and `width` between its edges, each an
    * `edge` square timber along its outside from `edges` to `edges`, sloped
    * up from the planks at its ends; on posts down to `foot`. `ends` more of
    * it, planks and all, lies on the ground past its two ends.
+   *
+   * It is drawn as modelled bays (boardwalk-bay), widened to its width
+   * (their planks stretched, their edges and piles moved out as made) and
+   * stretched a little along to fit each stretch of a run, near the kart;
+   * `bays` gives each run's stretches, or else each run's whole length but
+   * its tapers and its bends' corners. Under them, always drawn, a plain
+   * deck and plain edges each just inside the bays' own, so from afar it
+   * still reads; where no bay fits, plain planks as before. Its solids:
+   * its deck and edges as before, and a post under each bay's piles.
    */
-  const walk = function* (name: string, points: readonly Plan[], h: number, width: number, foot: number, { edges = [[0, 0], [0, 0]], ends = 0, posts = RIVER_ROAD_BOARDWALK.posts }: { edges?: readonly [Plan, Plan] | null; ends?: number; posts?: number } = {}) {
+  const walk = function* (
+    name: string,
+    points: readonly Plan[],
+    h: number,
+    width: number,
+    foot: number,
+    { bays: baysOf, edges = [[0, 0], [0, 0]], ends = 0 }: { bays?: (k: number, long: number) => ReadonlyArray<readonly [number, number]>; edges?: readonly [Plan, Plan] | null; ends?: number } = {},
+  ) {
     const runs = points.slice(1).map((q, k) => runOf(points[k]!, q));
     // How far each run goes on past a bend, for its outer corners to meet.
     const past = (k: number, reach: number) => {
@@ -198,6 +309,14 @@ export function* buildRiverRoadThings({ fromEnd, lawnEnd, nearBank, placeOf, poi
       return Math.tan(turn / 2) * reach;
     };
     const half = width / 2;
+    const taper = 0.6;
+    const B = WALK_BAY;
+    const long = COURSE_MODELS["boardwalk-bay"].size.x;
+    // The bays stretched across to its edges' outer faces: their planks
+    // stretched and their edges and piles, kept as made, moved out by the
+    // width added each side, so the edges lie on their solids.
+    const across = (width + 2 * edge) / B.wide;
+    const added = (across - 1) * (B.wide / 2);
     for (const [k, run] of runs.entries()) {
       yield* rest();
       const label = `${name}-${k + 1}`;
@@ -205,25 +324,53 @@ export function* buildRiverRoadThings({ fromEnd, lawnEnd, nearBank, placeOf, poi
       const [first, last] = [k === 0, k === runs.length - 1];
       const stops = split(-past(k - 1, half + edge), run.long + past(k, half + edge), LONG);
       for (let j = 0; j < stops.length - 1; j++) beam(`${label}-deck-${j + 1}`, "drivable", on(stops[j]!), on(stops[j + 1]!), [width + 2 * edge, 0.08], { hidden: true });
-      const planks = split(first ? 0 : -past(k - 1, half) / 2, run.long + (last ? 0 : past(k, half) / 2), PLANK.step);
-      for (let j = 0; j < planks.length - 1; j++) beam(`${label}-plank-${j + 1}`, "drawn", on(planks[j]! + PLANK.gap / 2), on(planks[j + 1]! - PLANK.gap / 2), [width + 2 * edge, PLANK.thick], { color: COLORS.plank, faces: PLANK.low, lod: "near" });
-      // Seen from afar, a plain deck in their place.
-      const decks = split(planks[0]!, planks[planks.length - 1]!, LONG);
-      for (let j = 0; j < decks.length - 1; j++) beam(`${label}-far-deck-${j + 1}`, "drawn", on(decks[j]!), on(decks[j + 1]!), [width + 2 * edge, PLANK.thick], { color: COLORS.plank, faces: PLANK.low, lod: "far" });
-      [1, -1].forEach((side, at) => {
-        if (edges) {
-          const taper = 0.6;
-          const [from, to] = [first ? edges[at]![0] : -past(k - 1, half + edge), last ? run.long - edges[at]![1] : run.long + past(k, half + edge)];
-          const across = side * (half + edge / 2);
-          if (first) beam(`${label}-edge-${at}-start`, "drivable", on(from), on(from + taper, edge), [edge, edge], { across });
-          if (last) beam(`${label}-edge-${at}-end`, "drivable", on(to - taper, edge), on(to), [edge, edge], { across });
-          const along = split(from + (first ? taper : 0), to - (last ? taper : 0), LONG);
-          for (let j = 0; j < along.length - 1; j++) beam(`${label}-edge-${at}-${j + 1}`, "drivable", on(along[j]!, edge), on(along[j + 1]!, edge), [edge, edge], { across });
+      const [plankFrom, plankTo] = [first ? 0 : -past(k - 1, half) / 2, run.long + (last ? 0 : past(k, half) / 2)];
+      // Its bays: each stretch split into whole bays, each a little longer or shorter than the model.
+      const stretches = (
+        baysOf?.(k, run.long) ?? [[first ? Math.max(edges?.[0]![0] ?? 0, edges?.[1]![0] ?? 0) + taper : past(k - 1, half + edge), last ? run.long - taper - Math.max(edges?.[0]![1] ?? 0, edges?.[1]![1] ?? 0) : run.long - past(k, half + edge)]]
+      ).filter(([a, b]) => b - a > long / 2);
+      for (const [stretch, [a, b]] of stretches.entries()) {
+        const n = Math.max(1, Math.round((b - a) / long));
+        const bay = (b - a) / n;
+        const scale = { keep: B.planks, x: bay / long, z: across };
+        for (let j = 0; j < n; j++) {
+          const [x, z] = run.at(a + bay * (j + 0.5));
+          near.push({ at: point(x, z, h - B.top), group: "near", model: "boardwalk-bay", s: placeOf(x, z), scale, ...axesAt(x, z, run.along) });
         }
-        split(first ? 1.3 : 0, run.long - (last ? 1.3 : 0), posts).forEach((u, j, all) => {
-          if (j === all.length - 1 && !last) return;
-          block(`${label}-post-${at}-${j + 1}`, "solid", run.at(u, side * half), [foot, h - 0.08], [0.1, 0.1], run.along, { faces: POST_FACES, lod: "near" });
-        });
+        // A post under each bay's piles, at its start (its −x end), and the
+        // last bay's open end its own pair, plain, on a bearer.
+        for (let j = 0; j <= n; j++) {
+          const u = j < n ? a + bay * j + B.pile * scale.x : b - B.pile * scale.x;
+          [1, -1].forEach((sign, at) => {
+            block(`${label}-post-${stretch + 1}-${at}-${j + 1}`, "solid", run.at(u, sign * B.post * across), [foot, h - 0.08], [B.round, B.round], run.along, { hidden: true, model: "boardwalk-bay" });
+            if (j === n) block(`${label}-pile-${stretch + 1}-${at}`, "drawn", run.at(u, sign * (B.post + added)), [h - B.top, h - 0.04], [0.11, 0.11], run.along, { faces: POST_FACES });
+          });
+          if (j === n) block(`${label}-bearer-${stretch + 1}`, "drawn", run.at(u), [h - B.top + B.bearer[0], h - B.top + B.bearer[1]], [0.15, 2 * (B.post + added) + 0.12], [-run.along[1], run.along[0]], { faces: 0b111110 });
+        }
+      }
+      // Plain planks where no bay lies: at its ends and its bends' corners.
+      const gaps: Array<[number, number]> = [];
+      let from = plankFrom;
+      for (const [a, b] of stretches) {
+        if (a > from + 1e-6) gaps.push([from, a]);
+        from = Math.max(from, b);
+      }
+      if (plankTo > from + 1e-6) gaps.push([from, plankTo]);
+      for (const [g, [g0, g1]] of gaps.entries()) {
+        const planks = split(g0, g1, PLANK.step);
+        for (let j = 0; j < planks.length - 1; j++) beam(`${label}-plank-${g + 1}-${j + 1}`, "drawn", on(planks[j]! + PLANK.gap / 2), on(planks[j + 1]! - PLANK.gap / 2), [width + 2 * edge, PLANK.thick], { color: COLORS.plank, faces: PLANK.low });
+      }
+      // The plain deck, a little under the bays' planks and inside their ends.
+      const decks = split(plankFrom, plankTo, LONG);
+      for (let j = 0; j < decks.length - 1; j++) beam(`${label}-plain-deck-${j + 1}`, "drawn", on(decks[j]!, -0.015), on(decks[j + 1]!, -0.015), [Math.min(width, 2 * (B.planks + added)) - 0.02, 0.02], { color: COLORS.plank, faces: PLANK.low });
+      [1, -1].forEach((side, at) => {
+        if (!edges) return;
+        const [start, stop] = [first ? edges[at]![0] : -past(k - 1, half + edge), last ? run.long - edges[at]![1] : run.long + past(k, half + edge)];
+        const aside = side * (half + edge / 2);
+        if (first) beam(`${label}-edge-${at}-start`, "drivable", on(start), on(start + taper, edge), [edge, edge], { across: aside });
+        if (last) beam(`${label}-edge-${at}-end`, "drivable", on(stop - taper, edge), on(stop), [edge, edge], { across: aside });
+        const along = split(start + (first ? taper : 0), stop - (last ? taper : 0), LONG);
+        for (let j = 0; j < along.length - 1; j++) edgeRun(`${label}-edge-${at}-${j + 1}`, on(along[j]!), on(along[j + 1]!), aside);
       });
     }
   };
@@ -240,54 +387,64 @@ export function* buildRiverRoadThings({ fromEnd, lawnEnd, nearBank, placeOf, poi
     const out = (x: number, by: number): Plan => [x, edgeZ - by];
     const half = L.jetty.width / 2;
     const top = deck + 0.001;
-    // Its edges begin at the water, clear of the apron, and end at its head's.
-    yield* walk("jetty", [out(L.x, L.jetty.out[0]), out(L.x, L.jetty.out[1])], top, L.jetty.width, -1.5, { edges: null });
+    // Its edges begin at the water, clear of the apron, and end at its head's;
+    // its bays from where its edges are up to the head.
+    const from = -1.6;
+    const jettyBays = (_: number, long: number) => [[from + 0.6 - L.jetty.out[0], long]] as const;
+    yield* walk("jetty", [out(L.x, L.jetty.out[0]), out(L.x, L.jetty.out[1])], top, L.jetty.width, -1.5, { bays: jettyBays, edges: null });
     for (const side of [1, -1]) {
       const x = L.x + side * (half + edge / 2);
-      const from = -1.6;
       const rise: [Place, Place] = [[...out(x, from), top], [...out(x, from + 0.6), top + edge]];
       beam(`jetty-edge-${side}-start`, "drivable", ...rise, [edge, edge]);
       const stops = split(from + 0.6, L.jetty.out[1] + edge, LONG);
-      for (let k = 0; k < stops.length - 1; k++) beam(`jetty-edge-${side}-${k + 1}`, "drivable", [...out(x, stops[k]!), top + edge], [...out(x, stops[k + 1]!), top + edge], [edge, edge]);
+      for (let k = 0; k < stops.length - 1; k++) edgeRun(`jetty-edge-${side}-${k + 1}`, [...out(x, stops[k]!), top], [...out(x, stops[k + 1]!), top]);
     }
     const middle = (L.head.out[0] + L.head.out[1]) / 2;
     const wide = L.head.out[1] - L.head.out[0];
-    yield* walk("jetty-head", [out(L.head.x[0], middle), out(L.head.x[1], middle)], top, wide - 2 * edge, -1.5, { edges: null });
-    const rim = (name: string, p: Plan, q: Plan) => {
+    // The head's bays either side of where the jetty meets it, which is left open.
+    const [west, east] = L.head.x;
+    const opening = [L.x - half - edge - west, L.x + half + edge - west] as const;
+    const headBays = (_: number, long: number) => [[0, opening[0]], [opening[1], long]] as const;
+    yield* walk("jetty-head", [out(west, middle), out(east, middle)], top, wide - 2 * edge, -1.5, { bays: headBays, edges: null });
+    const rim = (name: string, p: Plan, q: Plan, plain = true) => {
       const run = runOf(p, q);
       const stops = split(0, run.long, LONG);
-      for (let k = 0; k < stops.length - 1; k++) beam(`jetty-head-${name}-${k + 1}`, "drivable", [...run.at(stops[k]!), top + edge], [...run.at(stops[k + 1]!), top + edge], [edge, edge]);
+      for (let k = 0; k < stops.length - 1; k++) {
+        if (plain) edgeRun(`jetty-head-${name}-${k + 1}`, [...run.at(stops[k]!), top], [...run.at(stops[k + 1]!), top]);
+        else beam(`jetty-head-${name}-${k + 1}`, "drivable", [...run.at(stops[k]!), top + edge], [...run.at(stops[k + 1]!), top + edge], [edge, edge]);
+      }
     };
-    const [near, far] = [L.head.out[0] + edge / 2, L.head.out[1] - edge / 2];
-    const [west, east] = L.head.x;
-    rim("near-1", out(west, near), out(L.x - half, near));
-    rim("near-2", out(L.x + half, near), out(east, near));
-    rim("far", out(west, far), out(east, far));
-    rim("west", out(west + edge / 2, near + edge / 2), out(west + edge / 2, far - edge / 2));
-    rim("east", out(east - edge / 2, near + edge / 2), out(east - edge / 2, far - edge / 2));
+    const [nearRim, farRim] = [L.head.out[0] + edge / 2, L.head.out[1] - edge / 2];
+    rim("near-1", out(west, nearRim), out(L.x - half, nearRim));
+    rim("near-2", out(L.x + half, nearRim), out(east, nearRim));
+    // The far rim drawn whole across the opening, where no bay stands.
+    rim("far-1", out(west, farRim), out(west + opening[0], farRim));
+    rim("far-2", out(west + opening[0], farRim), out(west + opening[1], farRim), false);
+    rim("far-3", out(west + opening[1], farRim), out(east, farRim));
+    // Its ends, square across it, drawn as before.
+    rim("west", out(west + edge / 2, nearRim + edge / 2), out(west + edge / 2, farRim - edge / 2), false);
+    rim("east", out(east - edge / 2, nearRim + edge / 2), out(east - edge / 2, farRim - edge / 2), false);
 
-    // Each boat: a plain hull, its bow and stern drawn in, its floor inside.
+    // Each boat, modelled, its paint as the layout gives it, and its five solids.
     yield* rest();
     L.boats.forEach(({ at: [x, off], bank, color, heading }, index) => {
       const angle = (heading * Math.PI) / 180;
       const along: Plan = [Math.cos(angle), Math.sin(angle)];
       const middle: Plan = [x, nearBank(x) + off];
       const keel = bank ? bankTop - 0.02 : -0.14;
-      const at = (u: number, t = 0): Plan => [middle[0] + along[0] * u + along[1] * t, middle[1] + along[1] * u - along[0] * t];
-      const look: Look = { color, finish: "timber" };
-      const name = `boat-${index + 1}`;
-      // A solid hull a kart cannot drive into, a little lower than its sides.
-      block(`${name}-hull`, "solid", at(-0.25), [keel, keel + 0.3], [1.28, 3], along, look);
-      block(`${name}-bow`, "solid", at(1.5), [keel, keel + 0.3], [0.78, 0.5], along, look);
-      block(`${name}-stem`, "solid", at(1.9), [keel, keel + 0.52], [0.3, 0.3], along, look);
-      block(`${name}-stern`, "solid", at(-1.78), [keel, keel + 0.5], [1.1, 0.08], along, look);
-      for (const side of [1, -1]) {
-        block(`${name}-side-${side > 0 ? 1 : 2}`, "solid", at(-0.25, side * 0.65), [keel + 0.02, keel + 0.48], [0.06, 3], along, look);
-        // The bow's two sides, drawn in to the stem.
-        const [p, q] = [at(1.25, side * 0.65), at(1.95, side * 0.12)];
-        beam(`${name}-bow-side-${side > 0 ? 1 : 2}`, "solid", [...p, keel + 0.48], [...q, keel + 0.52], [0.06, 0.46], look);
-      }
-      for (const u of [-0.9, 0.5]) block(`${name}-seat-${u}`, "drawn", at(u), [keel + 0.32, keel + 0.38], [1.24, 0.26], along, { color: COLORS.plank });
+      // Its bow (+z) along its heading.
+      const axes = axesAt(...middle, along);
+      const placed: BackRoadModel = {
+        at: point(...middle, keel),
+        group: "landing",
+        model: color[0] > 0.3 ? "rowing-boat-ochre" : "rowing-boat-teal",
+        s: placeOf(...middle),
+        x: scaled(axes.z, -1),
+        y: axes.y,
+        z: axes.x,
+      };
+      models.push(placed);
+      for (const solid of BOAT_SOLIDS) modelSolid(`boat-${index + 1}-${solid.name}`, placed, solid.at, solid.size, solid.yaw, [0, solid.high]);
     });
 
     const [benchX, benchOff] = L.bench;
@@ -301,9 +458,23 @@ export function* buildRiverRoadThings({ fromEnd, lawnEnd, nearBank, placeOf, poi
     block("bench-seat", "solid", bench, [bankTop + 0.35, bankTop + 0.45], [0.3, 1.8], [1, 0], { hidden: true, model: "bench" });
     for (const side of [1, -1]) block(`bench-leg-${side > 0 ? 1 : 2}`, "solid", [bench[0] + side * 0.85, bench[1]], [bankTop, bankTop + 0.35], [0.3, 0.1], [1, 0], { hidden: true, model: "bench" });
 
+    // The life ring on its post, facing the path (+z, the plan's south);
+    // its post's solid where the post stands, and its ring's.
     const ring: Plan = [L.ring[0], nearBank(L.ring[0]) + L.ring[1]];
-    block("ring-post", "solid", ring, [bankTop - 0.2, bankTop + 1.25], [0.1, 0.1], [1, 0]);
-    block("ring", "solid", [ring[0], ring[1] + 0.08], [bankTop + 0.6, bankTop + 1.15], [0.06, 0.55], [1, 0], { color: COLORS.ring, finish: "concrete" });
+    const facing = axesAt(...ring, [0, 1]);
+    const post: BackRoadModel = {
+      at: add(point(...ring, bankTop), facing.x, RING_POST.post),
+      group: "landing",
+      model: "life-ring-post",
+      s: placeOf(...ring),
+      x: scaled(facing.z, -1),
+      y: facing.y,
+      z: facing.x,
+    };
+    models.push(post);
+    const tall = COURSE_MODELS["life-ring-post"].size.y;
+    modelSolid("ring-post", post, [0, -RING_POST.post], [0.1, 0.1], 0, [-0.2, tall]);
+    modelSolid("ring", post, [0, RING_POST.ring], [RING_POST.across, RING_POST.thick], 0, [RING_POST.high - RING_POST.across / 2, RING_POST.high + RING_POST.across / 2]);
   }
 
   // The pipe, as the village's road has its own (course-back-road.ts): a
@@ -417,46 +588,54 @@ export function* buildRiverRoadThings({ fromEnd, lawnEnd, nearBank, placeOf, poi
     }
   }
 
-  // The outlet: five low arches of stone across the river, dark within, an
-  // iron grille shut across each, and one smooth wall behind them for a kart.
+  // The outlet: five low arches of stone across the river, each a modelled
+  // bay (river-outlet-bay) with its iron grille, dark within; plain stone
+  // at its two ends and behind it; and one smooth wall behind them for a kart.
   {
     yield* rest(1);
     const O = RIVER_ROAD_OUTLET;
     const s = Math.min(placeOf(O.front, O.z), lawnEnd - 0.5);
     const look = { color: COLORS.stone, finish: "concrete" as const, s };
     const north: Plan = [0, 1];
-    const middles = [-2, -1, 0, 1, 2].map((k) => O.z + k * O.apart);
     const thick = O.front - O.back;
+    const bayWidth = COURSE_MODELS["river-outlet-bay"].size.x;
+    const bayDeep = COURSE_MODELS["river-outlet-bay"].size.z;
+    const span = (5 * bayWidth) / 2;
+    // The stone behind the bays, back to the lawn's edge.
+    const behind = O.front - OUTLET_BAY.face - bayDeep / 2;
     const full = split(O.z - O.half, O.z + O.half, LONG);
     for (let k = 0; k < full.length - 1; k++) {
       const [z0, z1] = [full[k]!, full[k + 1]!];
       const [middle, long] = [(z0 + z1) / 2, z1 - z0];
       block(`outlet-wall-${k + 1}`, "solid", [(O.back + O.front) / 2 - 0.05, middle], [-1.2, O.height], [thick - 0.1, long], north, { hidden: true, s });
-      // The stone behind it to the lawn's edge, its cap, and the dark behind its arches.
-      block(`outlet-back-${k + 1}`, "drawn", [(O.back + O.front - O.deep - 0.1) / 2, middle], [-1.2, O.height], [thick - O.deep - 0.1, long], north, look);
-      block(`outlet-cap-${k + 1}`, "drawn", [(O.back + O.front) / 2 + 0.1, middle], [O.height, O.height + O.cap], [thick + 0.4, long], north, look);
-      block(`outlet-dark-${k + 1}`, "drawn", [O.front - O.deep, middle], [-1.2, O.height], [0.1, long], north, { color: COLORS.dark, finish: "concrete", s });
+      block(`outlet-back-${k + 1}`, "drawn", [(O.back + behind) / 2, middle], [-1.2, O.height], [behind - O.back, long], north, look);
     }
-    // Between the arches, stone from the bed to the cap.
-    const stops = [O.z - O.half, ...middles.flatMap((z) => [z - O.arch, z + O.arch]), O.z + O.half];
-    for (let k = 0; k < stops.length; k += 2) {
-      const [z0, z1] = [stops[k]!, stops[k + 1]!];
-      block(`outlet-pier-${k / 2 + 1}`, "drawn", [O.front - O.deep / 2, (z0 + z1) / 2], [-1.2, O.height], [O.deep, z1 - z0], north, look);
+    // Its two ends, from the bed to its top.
+    for (const [end, z0, z1] of [["1", O.z - O.half, O.z - span], ["2", O.z + span, O.z + O.half]] as const) {
+      block(`outlet-pier-${end}`, "drawn", [(behind + O.front) / 2, (z0 + z1) / 2], [-1.2, O.height], [O.front - behind, z1 - z0], north, look);
     }
-    for (const [arch, middle] of middles.entries()) {
-      yield* rest();
-      // Over each arch, a stone block a step along its curve.
-      const n = 9;
-      const rise = (z: number) => O.spring + (O.crown - O.spring) * Math.sqrt(Math.max(0, 1 - (z / O.arch) ** 2));
-      for (let k = 0; k < n; k++) {
-        const [z0, z1] = [lerp(-O.arch, O.arch, k / n), lerp(-O.arch, O.arch, (k + 1) / n)];
-        block(`outlet-arch-${arch + 1}-${k + 1}`, "drawn", [O.front - O.deep / 2, middle + (z0 + z1) / 2], [rise((z0 + z1) / 2), O.height], [O.deep, z1 - z0], north, look);
-      }
-      const iron = { color: COLORS.iron, finish: "concrete" as const, s };
-      for (let z = -O.arch + 0.45; z < O.arch; z += 0.45) block(`outlet-bar-${arch + 1}-${z.toFixed(2)}`, "drawn", [O.front - 0.25, middle + z], [-0.4, rise(z) + 0.1], [0.05, 0.05], north, iron);
-      block(`outlet-bar-${arch + 1}-across`, "drawn", [O.front - 0.25, middle], [O.spring - 0.03, O.spring + 0.03], [0.06, 2 * O.arch], north, iron);
+    // The bays, their faces (+z) to the river (+x), their feet on its bed.
+    for (const k of [-2, -1, 0, 1, 2]) {
+      const middle: Plan = [O.front - OUTLET_BAY.face, O.z + k * O.apart];
+      const axes = axesAt(...middle, [1, 0]);
+      models.push({ at: point(...middle, -OUTLET_BAY.bed), group: "lawn", model: "river-outlet-bay", s, x: cross(axes.y, axes.x), y: axes.y, z: axes.x });
     }
   }
 
-  return { boxes, bridge: { ...bridge, deckAt }, models };
+  // The gateway the road leaves the park by: its two posts (gateway-post),
+  // drawn over the clearing's plain ones, which their solids are. Each
+  // faces across the gateway the same way, so one shows the opening its
+  // two hinge pins (the model's −x), the other its latch staple (its +x).
+  {
+    const G = RIVER_ROAD_GATEWAY;
+    const across: Plan = [G.out[1], -G.out[0]];
+    const [hinge, latch] = [1, -1].map((sign): Plan => [G.middle[0] + (across[0] * G.spacing * sign) / 2, G.middle[1] + (across[1] * G.spacing * sign) / 2]);
+    const s = placeOf(...G.middle);
+    for (const at of [hinge!, latch!]) {
+      const axes = axesAt(...at, across);
+      models.push({ at: point(...at), group: "lawn", model: "gateway-post", s, x: axes.x, y: axes.y, z: axes.z });
+    }
+  }
+
+  return { boxes, bridge: { ...bridge, deckAt }, models, near };
 }

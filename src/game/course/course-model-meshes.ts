@@ -11,7 +11,7 @@ import {
   type KitShadowData,
 } from "./course-building-kit-geometry";
 import { isDrawnByCourseKit, type CourseDocument } from "./course-document";
-import { BACK_ROAD_MODELS, type BackRoadCourseModel, type CourseModel, type RiverRoadModel } from "./course-models";
+import { BACK_ROAD_MODELS, RIVER_ROAD_OWN_MODELS, type BackRoadCourseModel, type CourseModel, type RiverRoadModel, type RiverRoadOwnModel } from "./course-models";
 import type { ModelMeshFile } from "./course-model-mesh-files";
 import { getCourseMovingModels } from "./course-moving-models";
 
@@ -40,7 +40,7 @@ export function loadCourseModelMeshes() {
   return loading;
 }
 
-/** Whether `getCourseModelMesh` can be called, for any but BACK_ROAD_MODELS. */
+/** Whether `getCourseModelMesh` can be called, for any but BACK_ROAD_MODELS and RIVER_ROAD_OWN_MODELS. */
 export function areCourseModelMeshesLoaded() {
   return files !== undefined;
 }
@@ -85,6 +85,10 @@ export function getRiverRoadModelMesh(model: RiverRoadModel) {
 export const isBackRoadModel = (model: CourseModel): model is BackRoadCourseModel =>
   (BACK_ROAD_MODELS as readonly CourseModel[]).includes(model);
 
+/** Whether a model is one only the river road draws (RIVER_ROAD_OWN_MODELS). */
+export const isRiverRoadOwnModel = (model: CourseModel): model is RiverRoadOwnModel =>
+  (RIVER_ROAD_OWN_MODELS as readonly CourseModel[]).includes(model);
+
 /**
  * Whether drawing a course takes the mesh files: it has a piece of the
  * building kit (a stall's goods and a hall's posts are modelled), a modelled
@@ -109,11 +113,12 @@ const decoded = new Map<CourseModel, { meshes: KitMeshes; standIn: KitShadowData
 
 /**
  * A model's mesh in metres, by kit finish, with its shadow stand-in; callers
- * never change it. Throws until `loadCourseModelMeshes` has finished (and
- * for BACK_ROAD_MODELS, `loadBackRoadModelMeshes`).
+ * never change it. Throws until `loadCourseModelMeshes` has finished (for
+ * BACK_ROAD_MODELS, `loadBackRoadModelMeshes`; for RIVER_ROAD_OWN_MODELS,
+ * `loadRiverRoadModelMeshes`).
  */
 export function getCourseModelMesh(model: CourseModel) {
-  return decode(model, isBackRoadModel(model) ? roadFiles?.[model] : files?.[model]);
+  return decode(model, isBackRoadModel(model) ? roadFiles?.[model] : isRiverRoadOwnModel(model) ? riverFiles?.[model] : files?.[model]);
 }
 
 function decode(model: CourseModel, file: ModelMeshFile | undefined) {

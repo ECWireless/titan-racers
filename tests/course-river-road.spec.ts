@@ -8,6 +8,7 @@ import { addCourseBackRoad, BACK_ROAD_AHEAD } from "../src/game/course/course-ba
 import { COURSE_CLEARING_FENCE, getCourseClearingFence } from "../src/game/course/course-clearing";
 import { FALLS_VIEW_PARK_DOCUMENT, LONGERON_CROSSING_DOCUMENT } from "../src/game/course/course-document";
 import { getRiverRoad, isOutsideParkWalls, RIVER_ROAD } from "../src/game/course/course-river-road";
+import { riverRoadLampHead } from "../src/game/course/course-river-road-lamps";
 import {
   hasRiverRoad,
   isRiverRoadOpen,
@@ -16,6 +17,7 @@ import {
   RIVER_ROAD_END,
   RIVER_ROAD_GATEWAY,
   RIVER_ROAD_LANDING,
+  RIVER_ROAD_OUTLET,
 } from "../src/game/course/course-river-road-plan";
 import { getValleyPlace } from "../src/game/enclosure/course-sites";
 import { CLEARING_RADIUS } from "../src/game/enclosure/habitat-land";
@@ -430,10 +432,78 @@ test("carries a wheel over the bridge, the boardwalk, and the jetty with no step
   const L = RIVER_ROAD_LANDING;
   const edge = road.planAt(road.toPlace(L.x, 129.9).s, 0)[1] - 4.5;
   drive("jetty", plan([[L.x, edge + 5], [L.x, edge - 10.3], [L.head.x[0] + 0.4, edge - 10.3], [L.head.x[1] - 0.4, edge - 10.3]]), 0);
-  // Each deck is held in between its edges, and those are what the plan says.
-  const edges = things.filter(({ name }) => /river-road-boardwalk-\d-edge/.test(name));
+  // Each deck is held in between its edges, and those are what the plan says (their drawing, a hair inside the bays, aside).
+  const edges = things.filter(({ kind, name }) => kind !== "drawn" && /river-road-boardwalk-\d-edge/.test(name));
   expect(edges.length).toBeGreaterThan(20);
   for (const { halfExtents } of edges) expect(halfExtents.x * 2).toBeCloseTo(RIVER_ROAD_BOARDWALK.edge, 5);
+});
+
+test("dresses the road with its models: the bridge's railing, the walks' bays, a lantern on every lamp, its boats, its outlet and its gateway", () => {
+  const near = (model: string) => road.near.filter((placed) => placed.model === model);
+  const placed = (model: string) => road.models.filter((each) => each.model === model);
+  // Drawn near the kart in order along the road, so the near run is one stretch of them.
+  for (let k = 1; k < road.near.length; k++) expect(road.near[k]!.s).toBeGreaterThanOrEqual(road.near[k - 1]!.s);
+  for (let k = 1; k < road.reeds.length; k++) expect(road.reeds[k]!.s).toBeGreaterThanOrEqual(road.reeds[k - 1]!.s);
+  // A railing bay each 2.2 m (or a little less) along both sides of the bridge.
+  const rails = near("bridge-rail-bay");
+  expect(rails.length).toBe(2 * Math.ceil(road.bridge.long / 2.2 - 1e-9));
+  for (const { scale } of rails) expect(scale!.x).toBeLessThanOrEqual(1.01);
+  // Each stretched to its sloped run, so they meet end to end: every bay's
+  // end on the next one's, but each side's first and last.
+  const ends = rails.flatMap(({ at, scale, x }) => [-1, 1].map((sign) => ({ x: at.x + x.x * 1.1 * scale!.x * sign, y: at.y + x.y * 1.1 * scale!.x * sign, z: at.z + x.z * 1.1 * scale!.x * sign })));
+  const apart = ends.map((p, i) => Math.min(...ends.filter((_, j) => j !== i).map((q) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z))));
+  for (const gap of apart) expect(gap < 1e-3 || gap > 0.5, `${gap}`).toBe(true);
+  expect(apart.filter((gap) => gap > 0.5)).toHaveLength(4);
+  // Bays along the boardwalk and the jetty, each about 2.6 m long.
+  const bays = near("boardwalk-bay");
+  expect(bays.length).toBeGreaterThan(30);
+  for (const { scale } of bays) expect(Math.abs(scale!.x - 1)).toBeLessThan(0.25);
+  // Every lamp a lantern, its glass where the models leave room for it.
+  expect(near("path-lamp").length + near("path-lamp-low").length).toBe(road.lamps.length);
+  expect(near("path-lamp-low")).toHaveLength(road.lamps.filter(({ low }) => low).length);
+  expect(riverRoadLampHead(false)).toBeCloseTo(2.25, 6);
+  expect(riverRoadLampHead(true)).toBeCloseTo(0.4, 6);
+  // Its three boats in their colors, each held by its own five solids.
+  expect(road.models.filter(({ model }) => model.startsWith("rowing-boat-")).map(({ model }) => model)).toEqual(["rowing-boat-teal", "rowing-boat-ochre", "rowing-boat-teal"]);
+  for (const k of [1, 2, 3]) {
+    const solids = things.filter(({ name }) => name.startsWith(`river-road-boat-${k}-`));
+    expect(solids, `boat ${k}`).toHaveLength(5);
+    for (const solid of solids) expect(solid.model).toMatch(/^rowing-boat-/);
+  }
+  // A bay of the outlet to each arch, and the gateway's two posts, turned the same way.
+  expect(placed("river-outlet-bay")).toHaveLength(Math.round((2 * RIVER_ROAD_OUTLET.half - 6) / RIVER_ROAD_OUTLET.apart));
+  const posts = placed("gateway-post");
+  expect(posts).toHaveLength(2);
+  expect(dot(posts[0]!.x, posts[1]!.x)).toBeCloseTo(1, 6);
+  expect(placed("life-ring-post")).toHaveLength(1);
+});
+
+test("sets its reeds at the river's edge, off the path and its decks, and its meadow stands on nothing built", () => {
+  expect(road.reeds.length).toBeGreaterThan(60);
+  for (const { at, model } of road.reeds) {
+    expect(model).toMatch(/^reeds-[abc]$/);
+    const { s, t } = road.toRoad(at);
+    if (s > S.bridge - 4 && s < S.end) expect(Math.abs(t), `reed at ${s.toFixed(1)}`).toBeGreaterThan(RIVER_ROAD.path);
+    if (s > S.board && s < S.landing) expect(Math.abs(t)).toBeGreaterThan(RIVER_ROAD_BOARDWALK.width / 2 + RIVER_ROAD_BOARDWALK.edge);
+    // None in the outlet's arches.
+    const [x, z] = road.planAt(s, t);
+    expect(x >= RIVER_ROAD_OUTLET.front + 4 || Math.abs(z - RIVER_ROAD_OUTLET.z) >= RIVER_ROAD_OUTLET.half + 1).toBe(true);
+  }
+  // No blade on the path, the bridge's ends, the boardwalk, or anything off the road's ground; tall on its meadow.
+  for (let s = S.gateway + 2; s < S.end - 50; s += 1.7) expect(road.meadowStand(s, 0), `${s}`).toBe(0);
+  // A blade stands as its nearest of the meadow's nodes, a meter apart, and
+  // never inside the clearing's fence (as the blades' shader keeps them):
+  // none on the service track inside the park, or on the path's width.
+  const node = (s: number, t: number) => {
+    const { a, s: along } = road.clearingAt(s, t);
+    return Math.hypot(a, along) < COURSE_CLEARING_FENCE.radius + 0.3 ? 0 : road.meadowStand(Math.round(s), Math.round(t));
+  };
+  for (let s = road.meadowFrom; s < S.gateway + 2; s += 0.7) for (let t = -RIVER_ROAD.track; t <= RIVER_ROAD.track; t += 0.1) expect(node(s, t), `${s} ${t}`).toBe(0);
+  for (let s = S.gateway + 2; s < S.end - 50; s += 1.7) for (let t = -RIVER_ROAD.path; t <= RIVER_ROAD.path; t += 0.25) expect(node(s, t), `${s} ${t}`).toBe(0);
+  for (let s = S.board; s < S.landing; s += 1.3) expect(road.meadowStand(s, RIVER_ROAD_BOARDWALK.width / 2)).toBe(0);
+  let tall = 0;
+  for (let s = S.gateway + 10; s < S.bridge - 10; s += 2) for (const t of [6, 10, 14]) tall += road.meadowStand(s, t) === 1 ? 1 : 0;
+  expect(tall).toBeGreaterThan(20);
 });
 
 test("walls the bridge in with one smooth face each side, to the height of its rails", () => {
@@ -552,6 +622,12 @@ test("shares one pipe with the village's road: its bore, its length, and its lin
  * (its null device) with the systems the scene uses.
  */
 async function headless() {
+  // Without the Ammo another file of the worker's may leave on the global,
+  // which would half-wake PlayCanvas's rigid bodies: as in a worker of its
+  // own, until the app is destroyed.
+  const global = globalThis as { Ammo?: unknown };
+  const ammo = global.Ammo;
+  delete global.Ammo;
   const engine = await loadPlayCanvasForNode();
   const { addCourseBackRoad: addScene } = await import("../src/game/course/course-back-road-scene");
   const { createRiverRoadMaterials } = await import("../src/game/course/course-river-road-materials");
@@ -561,6 +637,11 @@ async function headless() {
   options.graphicsDevice = new engine.NullGraphicsDevice(canvas);
   options.componentSystems = [engine.RenderComponentSystem, engine.CollisionComponentSystem, engine.RigidBodyComponentSystem, engine.LightComponentSystem];
   app.init(options);
+  const destroy = app.destroy.bind(app);
+  app.destroy = () => {
+    destroy();
+    if (ammo !== undefined) global.Ammo = ammo;
+  };
   return { addScene, app, createRiverRoadMaterials, engine };
 }
 
@@ -583,6 +664,8 @@ async function withRoadScene(run: (app: pc.AppBase, scene: RoadScene) => Promise
       asphalt: material(),
       kit: () => ({ coat: material(), mineral: material() }),
       orchardGrass: material(),
+      // Failing even where another file of the worker's has loaded them.
+      riverModels: () => Promise.reject(new Error("No model files offline.")),
       surfaceResolver: { addStandaloneSurface: () => undefined } as never,
     })!;
     await run(app, scene);

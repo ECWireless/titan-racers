@@ -12,7 +12,13 @@ import {
   LONGERON_CROSSING_DOCUMENT,
   rotateByEulerAngles,
 } from "../src/game/course/course-document";
-import { drawsCourseIndoorModels, getCourseModelMesh, loadCourseModelMeshes } from "../src/game/course/course-model-meshes";
+import {
+  drawsCourseIndoorModels,
+  getCourseModelMesh,
+  loadBackRoadModelMeshes,
+  loadCourseModelMeshes,
+  loadRiverRoadModelMeshes,
+} from "../src/game/course/course-model-meshes";
 import { COURSE_MODELS, MARKET_STALL_GOODS, type CourseModel } from "../src/game/course/course-models";
 import {
   COURSE_MOVING_MODELS,
@@ -47,7 +53,8 @@ const grow = (name: CourseModel, id: string = name) => {
   return growCourseKitGeometry({ ...LONGERON_CROSSING_DOCUMENT, objects: [placed] }, Infinity)!;
 };
 
-test.beforeAll(() => loadCourseModelMeshes());
+// Every model's file: the courses', and those the two roads load apart.
+test.beforeAll(() => Promise.all([loadCourseModelMeshes(), loadBackRoadModelMeshes(), loadRiverRoadModelMeshes()]));
 
 test("each model's box and triangles match its mesh file", () => {
   for (const name of NAMES) {

@@ -316,12 +316,6 @@ export type BackRoadBox = BackRoadSlab & {
 };
 
 /**
- * A modelled object the road draws (course-models.ts): its foot's middle,
- * on the ground, and its axes in course coordinates (`x`, `y` up, `z` its
- * front), right-handed as its mesh is; the stretch of road it stands by (`s`),
- * and the group it is drawn in, the crest's or the halt's.
- */
-/**
  * A beech the road draws in a distant tree's place (BACK_ROAD_BEECH): its
  * foot's middle (`at`), its upright frame as a model's, its seed and scale,
  * its place on the road, and the distant tree's (axial, across) it stands
@@ -339,15 +333,44 @@ export type BackRoadBeech = {
   z: Vector3;
 };
 
+/**
+ * A modelled object the road draws (course-models.ts): its foot's middle,
+ * on the ground, and its axes in course coordinates (`x`, `y` up, `z` its
+ * front), right-handed as its mesh is; the stretch of road it stands by (`s`),
+ * and the group it is drawn in: the crest's or the halt's; on the river
+ * road, the landing's, the end's, or the lawn's (its gateway and outlet),
+ * or those drawn only near the kart (`near`, and its reeds). A bay laid end
+ * to end may be stretched along x and across z (`scale`) to fit its run;
+ * stretched across with `keep`, all of it past `keep` either side of its
+ * middle (its edges and piles) keeps its size and only moves out to its
+ * new width, and what is inside stretches to meet it (stretchModelAcross).
+ */
 export type BackRoadModel = {
   at: Vector3;
-  group: "crest" | "end" | "halt" | "landing";
+  group: "crest" | "end" | "halt" | "landing" | "lawn" | "near" | "reeds";
   model: CourseModel;
   s: number;
+  scale?: { keep?: number; x: number; z: number };
   x: Vector3;
   y: Vector3;
   z: Vector3;
 };
+
+/**
+ * Where a placed model's point `z` across it lands, its model `half` wide
+ * either side, stretched across by `scale` (BackRoadModel's): and how much
+ * that part of it is stretched, to squeeze its normals by.
+ */
+export function stretchModelAcross(z: number, half: number, scale: BackRoadModel["scale"]) {
+  const by = scale?.z ?? 1;
+  const keep = scale?.keep;
+  if (keep === undefined) return { stretch: by, z: z * by };
+  // Every part past `keep` moves out by the width added each side.
+  const added = (by - 1) * half;
+  if (Math.abs(z) > keep) return { stretch: 1, z: z + Math.sign(z) * added };
+  const stretch = (keep + added) / keep;
+  return { stretch, z: z * stretch };
+}
 
 /**
  * Drawn geometry: per vertex its place, normal, colour (linear, and its

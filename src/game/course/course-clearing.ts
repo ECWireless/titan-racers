@@ -1130,13 +1130,20 @@ function createGateBeam({ across, local, tangent, up }: ReturnType<typeof getGat
   };
 }
 
-/** The river road's gateway: its two square timber posts, set into the ground, and their solids. */
+/**
+ * The river road's gateway: its two square timber posts, set into the
+ * ground, and their solids. Each is drawn plain, `drawn` square and up to
+ * `drawnTop`, inside the modelled post the road draws over it
+ * (gateway-post: its wood 0.12 m square, its lead cap from 1.32 m), so the
+ * plain one shows only from beyond where the model is drawn.
+ */
 function getGatewayGeometry(frame: ReturnType<typeof getGateFrame>) {
   const { height, post, spacing } = RIVER_ROAD_GATEWAY;
+  const [drawn, drawnTop] = [0.11, 1.33];
   const timber = geometry();
   const beam = createGateBeam(frame);
   const posts = [-spacing / 2, spacing / 2].map((x): CourseClearingPiece => {
-    beam(timber, x, height / 2 - 0.05, Math.PI / 2, height + 0.1, post, post);
+    beam(timber, x, (drawnTop - 0.1) / 2, Math.PI / 2, drawnTop + 0.1, drawn, drawn);
     return {
       center: frame.local(x, height / 2, 0),
       forward: frame.across,

@@ -5,12 +5,16 @@ import type { BackRoadGeometry } from "./course-back-road";
 import { RIVER_ROAD_BRIDGE } from "./course-river-road-plan";
 
 /**
- * The river road's path lamps, in meters: plain for now (a model comes
- * later). A dark post `post` square and tall, solid, `apart` from the
- * path's middle on the side away from the river, a small lantern glowing
- * under a cap at its top; the bridge's one a low lamp `low` tall on its
- * rail. One stands at the wall's `corner`, the one thing of the road a
- * kart sees from the storm drain's mouth.
+ * The river road's path lamps, in meters: each a painted iron lantern on a
+ * post (the path-lamp model, PR 8.9.2), drawn near the kart, over the plain
+ * one this file draws, which keeps inside it and stands for it from afar:
+ * a dark post `post` square, `height` to its cap's top, solid as the
+ * model's own post (`solid` square), `apart` from the path's middle on the
+ * side away from the river, its lantern's glass glowing under a cap; the
+ * bridge's a low lamp (path-lamp-low) `low` tall on its rail. One stands at the wall's `corner`, the one thing of the road
+ * a kart sees from the storm drain's mouth. The glass is this file's
+ * always, where the models leave it open, its middle at the models' own
+ * (2.25 m, and 0.40 m on the rail).
  *
  * Each lamp is a warm one of `candela`, reaching `range`: ten times a real
  * path lamp, since the habitat's dusk is far brighter than a real night and
@@ -30,21 +34,22 @@ import { RIVER_ROAD_BRIDGE } from "./course-river-road-plan";
 export const RIVER_ROAD_LAMP = {
   apart: 2.2,
   candela: 2600,
-  cap: { height: 0.04, width: 0.2 },
+  cap: { height: 0.015, width: 0.19 },
   corner: [146, -69.6] as const,
   fade: 0.6,
-  head: { height: 0.15, width: 0.15 },
+  head: { height: 0.15, width: 0.148 },
   kelvin: 2700,
   lights: 4,
-  low: 0.42,
-  lowCap: { height: 0.025, width: 0.11 },
+  low: 0.437,
+  lowCap: { height: 0.002, width: 0.1 },
   lowGlow: 0.6,
-  lowHead: { height: 0.07, width: 0.07 },
+  lowHead: { height: 0.07, width: 0.068 },
   lowLight: 0.2,
-  lowPost: 0.04,
-  post: { height: 2.3, width: 0.09 },
+  lowPost: 0.034,
+  post: { height: 2.34, width: 0.08 },
   range: 11,
   shown: 1.25,
+  solid: 0.09,
 } as const;
 
 /** A lantern's glow at `kelvin` (2,700 K), linear, its brightest channel 1. */
@@ -62,7 +67,8 @@ type Stations = { board: number; bridge: number; end: number; gateway: number; l
  * last bend), and between them about 28 m apart, one on the bridge's rail
  * at its middle, and one at the road's end; each `apart` from the path's
  * middle, left of it (t > 0) on the meadow and right of it beside the
- * river. And the corner's, at its plan point.
+ * river, the bridge's on the middle of its top rail. And the corner's, at
+ * its plan point.
  */
 export function getRiverRoadLampPlaces(S: Stations): Array<{ at?: readonly [number, number]; s: number; t: number }> {
   const keys = [S.gateway - 1.5, S.bridge - 2, S.turn + 3, S.board - 2, S.landing + 2, S.last - 32];
@@ -78,7 +84,7 @@ export function getRiverRoadLampPlaces(S: Stations): Array<{ at?: readonly [numb
     { at: RIVER_ROAD_LAMP.corner, s: Number.NaN, t: Number.NaN },
     ...along.map((s) => {
       const onBridge = s > S.bridge && s < S.turn;
-      const t = onBridge ? -(RIVER_ROAD_BRIDGE.width / 2 + 0.06) : s < S.bridge - 1 ? RIVER_ROAD_LAMP.apart : -RIVER_ROAD_LAMP.apart;
+      const t = onBridge ? -(RIVER_ROAD_BRIDGE.width / 2 + 0.031) : s < S.bridge - 1 ? RIVER_ROAD_LAMP.apart : -RIVER_ROAD_LAMP.apart;
       return { s, t };
     }),
   ];
