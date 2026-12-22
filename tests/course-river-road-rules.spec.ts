@@ -287,8 +287,12 @@ function drive(s: number, each: (us: number, position: Vector3, holding: boolean
   throw new Error("The journey never finished.");
 }
 
-test("a solo run that goes into the river and is set back still passes the run check", () => {
+test("the run check's own steps take a kart held in the river and set back as driving, as a room's race meets them (a solo race ends at its line first)", () => {
+  // Past the solo line, where only a room's race goes (a solo race's free
+  // drive records nothing): the room checks each step as the run check does
+  // (checkRaceStep), so the whole run check passing proves its steps do.
   for (const s of [480, 940]) {
+    expect(s).toBeGreaterThan(rule.line);
     const recorder = new GhostRecorder();
     let held = 0;
     const result = drive(s, (us, position, holding, _moved, crossedFrom) => {

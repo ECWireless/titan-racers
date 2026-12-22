@@ -328,7 +328,7 @@ import {
 } from "@/game/ghost/ghost-kart-visual";
 import { createGhostPose, GhostPlayback } from "@/game/ghost/ghost-playback";
 import { kartContactShape } from "@/game/room/kart-contact";
-import { PageContacts } from "@/game/room/page-contacts";
+import { isOwnKartOutOfTouch, PageContacts } from "@/game/room/page-contacts";
 import type { PageThingMotion } from "@/game/room/page-things";
 import { ROOM_CONTACT } from "@/game/room/room-contacts";
 import { roomGridStart } from "@/game/room/room-course";
@@ -2531,6 +2531,9 @@ export function SoloTimeTrialCanvas({
           return;
         }
         riverReturn.clear();
+        // The room and the other pages put it out of touch for the move, as
+        // after a reset: it passes through until clear of them, here too.
+        kartGhostPending = true;
         setKartDown(pose);
       }
 
@@ -3530,7 +3533,8 @@ export function SoloTimeTrialCanvas({
       // Set once the race has reported ready: until then the page is still
       // loading, behind its loading screen.
       let sceneReady = false;
-      // Another page has opened the back road's gate: the road is to start.
+      // Another page has opened the back road's gate, or an opponent is out on
+      // the river road: the road is to start.
       let backRoadDue = false;
       const failGraphicsRuntime = (failureCode: GameplayRunFailureCode) => {
         if (contextRestoreTimeoutId !== null) {
@@ -4362,7 +4366,7 @@ export function SoloTimeTrialCanvas({
             velocity: { x: velocity.x, y: velocity.y, z: velocity.z },
             spin: { x: spin.x, y: spin.y, z: spin.z },
           },
-          out: lifecycle !== "racing" || ROOM.outOfTouch(),
+          out: isOwnKartOutOfTouch(lifecycle, ROOM.outOfTouch(), riverReturn.holding),
           reset,
           opponents,
         });
@@ -5368,6 +5372,9 @@ export function SoloTimeTrialCanvas({
               opponent.heard.lose();
               continue;
             }
+            // An opponent out on the river road starts it here too, so it is
+            // drawn on ground, not over the river (once the race is ready, below).
+            if (backRoad && !backRoad.started && backRoad.opponentNears(pose.position)) backRoadDue = true;
             const { position } = pose;
             // Too far to see, its shadow needs no ground found.
             const shadowed =
@@ -5401,7 +5408,8 @@ export function SoloTimeTrialCanvas({
         }
         if (warmingSeeThrough) seeThroughWarmFrames -= 1;
         // The back road starts as this kart nears its gate, or once
-        // another page has opened it, and only when the race is ready;
+        // another page has opened it (or, the river road, an opponent is out
+        // on it), and only when the race is ready;
         // then its next slices, a few milliseconds' worth a frame.
         if (backRoad && !backRoad.started && sceneReady && (backRoadDue || backRoad.nears(kart.getPosition()))) backRoad.start();
         if (backRoad?.started) {

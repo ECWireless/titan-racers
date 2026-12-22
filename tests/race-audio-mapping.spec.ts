@@ -214,6 +214,13 @@ test.describe("race audio mapping", () => {
     expect(hit("course-river-road-ring-post")).toBe("wood");
     expect(hit("course-river-road-bench-leg-1")).toBe("wood");
     expect(hit("course-river-road-boardwalk-1-deck-3")).toBeNull();
+    expect(hit("course-river-road-boardwalk-1-edge-0-3")).toBe("wood");
+    expect(hit("course-river-road-boardwalk-1-edge-1-start")).toBe("wood");
+    expect(hit("course-river-road-jetty-edge-1-2")).toBe("wood");
+    expect(hit("course-river-road-jetty-edge--1-start")).toBe("wood");
+    expect(hit("course-river-road-jetty-head-far-2-1")).toBe("wood");
+    expect(hit("course-river-road-jetty-head-west-1")).toBe("wood");
+    expect(hit("course-river-road-jetty-head-1-deck-2")).toBeNull();
     expect(hit("course-river-road-bridge-deck-7")).toBeNull();
     // Drivable ground, including a deck the chassis bottoms out on.
     expect(hit("deck-1")).toBeNull();

@@ -5,6 +5,7 @@ import { expect, test } from "@playwright/test";
 import {
   BACK_ROAD_BEECH,
   BACK_ROAD_FREE_DRIVE,
+  BACK_ROAD_HALT,
   crossesBackRoadLine,
   getBackRoad,
   getBackRoadMarkers,
@@ -31,6 +32,7 @@ import { getRoadTreeCells, getRoadTreeStrips, plantCourseTrees, type RoadTreePla
 import { parkTree, smoothstep, woodIndex } from "../src/game/enclosure/habitat-land";
 import { SHADELESS_MAX, SHADELESS_PARKLAND_GLSL, setShadeless } from "../src/game/enclosure/habitat-glsl";
 import { getEnclosureFrame, type Vector3 } from "../src/game/enclosure/island-three";
+import { loadPlayCanvasForNode } from "./helpers/node-playcanvas";
 
 const road = getBackRoad(LONGERON_CROSSING_DOCUMENT)!;
 const slabs: BackRoadSlab[] = Array.from({ length: road.sliceCount }, (_, index) => road.slice(index).slabs).flat();
@@ -238,6 +240,50 @@ test("sets a free drive's kart at the last road marker it passed, facing the way
   // Back in through the gate: on the lane inside it, facing the village.
   expect(passedBackRoadMarker(markers, { s: 0.1, t: 0.4 }, { s: -0.1, t: 0.4 })).toEqual({ s: -6, t: 0, way: -1 });
   expect(passedBackRoadMarker(markers, { s: -0.1, t: 0.4 }, { s: 0.1, t: 0.4 })).toBeNull();
+});
+
+test("files every box in one slice, the one the scene finds its chunk by", () => {
+  const filed = Array.from({ length: road.sliceCount }, (_, index) => road.slice(index).boxes.map((box) => [box, index] as const)).flat();
+  expect(filed.length).toBe(road.boxes.length);
+  for (const [box, index] of filed) expect(road.sliceOfBox(box.s), box.name).toBe(index);
+});
+
+test("bars its pipe solid at once, drawn plain, while its models' files load", async () => {
+  // As in a worker of its own (course-river-road.spec.ts says why).
+  const global = globalThis as { Ammo?: unknown };
+  const ammo = global.Ammo;
+  delete global.Ammo;
+  const engine = await loadPlayCanvasForNode();
+  const { addCourseBackRoad: addScene } = await import("../src/game/course/course-back-road-scene");
+  const canvas = { addEventListener: () => undefined, getBoundingClientRect: () => ({ height: 1, width: 1 }), height: 1, id: "back-road-spec", removeEventListener: () => undefined, style: {}, width: 1 } as unknown as HTMLCanvasElement;
+  const app = new engine.AppBase(canvas);
+  const options = new engine.AppOptions();
+  options.graphicsDevice = new engine.NullGraphicsDevice(canvas);
+  options.componentSystems = [engine.RenderComponentSystem, engine.CollisionComponentSystem, engine.RigidBodyComponentSystem, engine.LightComponentSystem];
+  app.init(options);
+  try {
+    const material = () => new engine.StandardMaterial();
+    const scene = addScene(app, LONGERON_CROSSING_DOCUMENT, {
+      asphalt: material(),
+      // Never come.
+      backRoadModels: () => new Promise<void>(() => undefined),
+      kit: () => ({ coat: material(), mineral: material() }),
+      orchardGrass: material(),
+      surfaceResolver: { addStandaloneSurface: () => undefined } as never,
+    })!;
+    scene.start();
+    const bar = road.boxes.find(({ name }) => name === "back-road-pipe-bar-1")!;
+    const kart = road.point(bar.s, 0, road.height(bar.s, 0) + 0.3);
+    const plain = () => app.root.find((node) => node.name.endsWith("-bars"));
+    for (let k = 0; k < 2000 && plain().length === 0; k++) scene.grow(20, kart);
+    expect(app.root.find((node) => node.name.startsWith("course-back-road-pipe-bar-"))).toHaveLength(BACK_ROAD_HALT.pipe.bars.length);
+    expect(plain()).toHaveLength(1);
+    expect((plain()[0] as import("playcanvas").Entity).render!.meshInstances[0]!.mesh.vertexBuffer.numVertices).toBe(24 * BACK_ROAD_HALT.pipe.bars.length);
+    scene.destroy();
+  } finally {
+    app.destroy();
+    if (ammo !== undefined) global.Ammo = ammo;
+  }
 });
 
 test("draws each of its models over its solids: nothing proud of them by over 2 cm where a kart reaches, below 0.4 m", async () => {

@@ -20,7 +20,7 @@ accepted; the app, README, and durable docs take over from there.
   the Phase 6 closeout, the Phase 6 addendum #71–#76, and #77–#80 with
   Phase 7's integration review).
 - **Now:** Phase 8's second official course, Longeron Crossing; PR 8.9,
-  the back road: PR 8.9.1 built, next PR 8.9.2, the river road.
+  the back road: PRs 8.9.1 and 8.9.2 built, next PR 8.9.3, the pipe.
 - **Next:** Phase 9, starting with PR 9.1, Steam Deck.
 
 ## Guiding Decisions
@@ -1033,9 +1033,31 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
       out. A gate leaf moved in the editor parts from its solid. On a
       browser that cannot prepare shaders in the background, the road's
       start stops the picture once: checked on the phone with the rest.
-  - [ ] PR 8.9.2: The river road, from the park to the same pipe's other
-        end, still barred. Debriefed and approved 2026-12-21. Commits: the
-        blockout, the dressing, then review fixes and closing docs.
+  - [x] PR 8.9.2: The river road, from the park to the same pipe's other
+        end, still barred. Debriefed and approved 2026-12-21. Laid out and
+        painted, blocked out, dressed, and driven by the feature lead alone
+        at each step; the lead chose to skip the drive in a room of two.
+    - **As built.** As planned below, behind `NEXT_PUBLIC_RIVER_ROAD`.
+      Twelve Blender models: the footbridge's railing bays, the
+      boardwalk's bays (widened for the jetty and its head), the outlet's
+      five arches, two rowing boats with solids shaped to their hulls,
+      tall and low path lamps, the gateway's posts, the life ring's post,
+      and three reed clumps. Reeds show within about 22 m of the kart and
+      tall grass within 9 m. The boardwalk's and jetty's edge timbers can
+      be climbed and sound as wood when struck. In a room, a page whose
+      kart stays in the park builds the road when a rival goes out.
+    - **Cost on a desktop.** Falls View Park's start with the road open:
+      76 draw calls and 374,943 triangles (closed: exactly `main`). On the
+      road at its worst, looking either way: 19 more draw calls and
+      19,322 more triangles. Six new shaders link as the road appears,
+      52–228 ms each on the test machine's GPU; build steps take up to
+      about 6.3 ms.
+    - **Left.** Build steps over 4 ms and the shader links are checked on
+      the phone at the end of PR 8.9.3. The footbridge's pickets appear at
+      about 40 m; the outlet's two end piers are plain; the corner lamp is
+      a speck from the chute; the river is dark under the wood at dusk;
+      karts run wide at the square turn at full speed; the feature lead
+      has a few small glitches to address later.
     - **Closed on the live site until PR 8.10.** One build switch opens it
       on QA builds. With it off, the park's fence, land, and drawing stay
       exactly as they are on `main`.

@@ -862,6 +862,22 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
     });
     if (current.length > 0) slices.push({ boxes: true, rows: current, s: [rows[current[0]!]!.from, rows[current[current.length - 1]!]!.to] });
   }
+  /**
+   * The slice whose boxes take a box (or a dressing) at road distance `s`:
+   * the last of those carrying boxes that starts at or before it, the first
+   * taking all before it; as `slice` gives them, and as the scene finds a
+   * box's chunk.
+   */
+  const boxSlices = slices.flatMap((slice, index) => (slice.boxes ? [index] : []));
+  const sliceOfBox = (s: number) => {
+    let [lo, hi] = [0, boxSlices.length - 1];
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (slices[boxSlices[mid]!]!.s[0] <= s) lo = mid;
+      else hi = mid - 1;
+    }
+    return boxSlices[lo] ?? -1;
+  };
   const CHUNK_LENGTH = 120;
   const chunkOf = slices.map((slice) => Math.floor(Math.max(slice.s[0] - firstRow, 0) / CHUNK_LENGTH));
 
@@ -1991,8 +2007,7 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
     tops.forEach((value, key) => previousTops.set(key, value));
     cutUnderBars(drawn.built, drawn.grass, slices[index]!.s[0], slices[index]!.s[1]);
     if (!slices[index]!.boxes) return { boxes: [], drawn, slabs };
-    const later = slices.slice(index + 1).find((other) => other.boxes);
-    const ours = (item: { s: number }) => item.s >= (index === 0 ? -Infinity : slices[index]!.s[0]) && item.s < (later ? later.s[0] : Infinity);
+    const ours = (item: { s: number }) => sliceOfBox(item.s) === index;
     const sliceBoxes = boxes.filter(ours);
     for (const { geometry } of dressings.filter(ours)) appendGeometry(drawn.built, geometry);
     return { boxes: sliceBoxes, drawn, slabs };
@@ -2328,6 +2343,7 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
     rows,
     slice,
     sliceCount: slices.length,
+    sliceOfBox,
     slices,
     surfaceAt,
     upAt,

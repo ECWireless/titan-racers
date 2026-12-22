@@ -307,11 +307,17 @@ test("rides the valley's way's ramps on paving as it is drawn, with no step at e
   const { way } = RIVER_ROAD_END;
   const run = way.level * way.ramp;
   const wrong: string[] = [];
-  for (const b of [way.b - 4, way.b, way.b + 4]) {
+  // On its paving, and on the grassy sides falling from it, a meter past its
+  // edges: there, where they stand above the land and off the headwall's stone
+  // (its model's), within a centimeter at the crests' bends.
+  const half = BACK_ROAD_HALT.wayWidth / 2;
+  for (const b of [way.b - half - 1, way.b - 4, way.b, way.b + 4, way.b + half + 1]) {
+    const side = Math.abs(b - way.b) > half;
     for (let a = way.a[0] - run + 0.3; a < way.a[1] + run - 0.3; a += 0.05) {
       const { s, t } = road.toPlace(...road.fromEnd(a, b));
       const [drawn, top] = [drawnAt(s, t), topAt(s, t)];
-      if (drawn === null || !top || Math.abs(drawn - top.h) > 0.005) wrong.push(`a ${a.toFixed(2)} b ${b}: drawn ${drawn?.toFixed(3)}, solid ${top?.h.toFixed(3)}`);
+      if (side && (!top || top.h < 0.05 || Math.abs(a) < BACK_ROAD_HALT.headwall.width / 2 + 0.05)) continue;
+      if (drawn === null || !top || Math.abs(drawn - top.h) > (side ? 0.01 : 0.005)) wrong.push(`a ${a.toFixed(2)} b ${b}: drawn ${drawn?.toFixed(3)}, solid ${top?.h.toFixed(3)}`);
     }
   }
   expect(wrong, wrong.slice(0, 5).join("; ")).toEqual([]);
@@ -320,6 +326,15 @@ test("rides the valley's way's ramps on paving as it is drawn, with no step at e
     const { s, t } = road.toPlace(...road.fromEnd(a, way.b));
     expect(topAt(s, t)!.h).toBeCloseTo(way.level, 2);
   }
+});
+
+test("builds every box once, in the slice the scene finds its chunk by", () => {
+  expect(things.length + built.flatMap((slice) => slice.boxes).filter((box) => box.tree).length).toBe(road.boxes.length);
+  built.forEach(({ boxes }, index) => {
+    for (const box of boxes) expect(road.sliceOfBox(box.s), box.name).toBe(index);
+  });
+  // The planks drawn only far are in chunks drawn far.
+  expect(road.boxes.filter((box) => box.lod === "far").every((box) => road.sliceOfBox(box.s) >= 0)).toBe(true);
 });
 
 test("joins the clearing with no step, and climbs its bank no steeper than 1 in 12", () => {
@@ -358,6 +373,13 @@ test("has nothing in a race's way: it starts only for a kart out past the walls,
   const scene = withSwitch("1", () => addCourseBackRoad(app, PARK, { asphalt: null, kit: () => touched.push("kit"), orchardGrass: null, surfaceResolver: null } as never))!;
   expect(scene.nears({ x: 0, z: 0 })).toBe(false);
   expect(scene.nears(mouth)).toBe(true);
+  // An opponent out there starts it too, on a page whose own kart stays in
+  // the park; never one in the park, nor on a village's road.
+  expect(scene.opponentNears({ x: 0, z: 0 })).toBe(false);
+  expect(scene.opponentNears(mouth)).toBe(true);
+  const village = addCourseBackRoad(app, LONGERON_CROSSING_DOCUMENT, { asphalt: null, kit: () => touched.push("kit"), orchardGrass: null, surfaceResolver: null } as never)!;
+  const lane = getBackRoad(LONGERON_CROSSING_DOCUMENT)!;
+  for (const s of [-10, 0, 100]) expect(village.opponentNears(lane.point(s, 0))).toBe(false);
   expect(scene.started).toBe(false);
   expect(scene.road).toBeNull();
   scene.grow(3, { x: 0, y: 0, z: 0 });
@@ -648,7 +670,7 @@ async function headless() {
 type RoadScene = NonNullable<ReturnType<typeof addCourseBackRoad>>;
 
 /** The river road's scene in a headless app, its models' files failing to load (as offline), while `run` runs. */
-async function withRoadScene(run: (app: pc.AppBase, scene: RoadScene) => Promise<void>) {
+async function withRoadScene(run: (app: pc.AppBase, scene: RoadScene) => Promise<void>, riverModels: () => Promise<void> = () => Promise.reject(new Error("No model files offline."))) {
   const before = process.env.NEXT_PUBLIC_RIVER_ROAD;
   process.env.NEXT_PUBLIC_RIVER_ROAD = "1";
   const extensions = (Module as unknown as { _extensions: Record<string, (module: unknown, file: string) => void> })._extensions;
@@ -665,7 +687,7 @@ async function withRoadScene(run: (app: pc.AppBase, scene: RoadScene) => Promise
       kit: () => ({ coat: material(), mineral: material() }),
       orchardGrass: material(),
       // Failing even where another file of the worker's has loaded them.
-      riverModels: () => Promise.reject(new Error("No model files offline.")),
+      riverModels,
       surfaceResolver: { addStandaloneSurface: () => undefined } as never,
     })!;
     await run(app, scene);
@@ -740,6 +762,32 @@ test("bars the pipe with plain solid bars when its model fails before the road's
       expect(nearest).toBeLessThan(1e-3);
     }
   });
+});
+
+test("does nothing when its models' files fail or come after it is gone", async () => {
+  const failures: unknown[] = [];
+  const heard = (reason: unknown) => failures.push(reason);
+  process.on("unhandledRejection", heard);
+  try {
+    for (const fails of [true, false]) {
+      let settle!: () => void;
+      const load = new Promise<void>((resolve, reject) => (settle = fails ? () => reject(new Error("No model files offline.")) : resolve));
+      let names: string[] = [];
+      await withRoadScene(async (app, scene) => {
+        const kart = road.point(1145, 0, road.height(1145, 0) + 0.3);
+        scene.settle(kart);
+        for (let k = 0; k < 300; k++) scene.grow(20, kart);
+        scene.destroy();
+        names = app.root.children.map((node) => node.name);
+        settle();
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        expect(app.root.children.map((node) => node.name)).toEqual(names);
+      }, () => load);
+    }
+    expect(failures).toEqual([]);
+  } finally {
+    process.off("unhandledRejection", heard);
+  }
 });
 
 test("fades the ground into the water's color below it, never above it", async () => {

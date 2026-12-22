@@ -10,7 +10,7 @@ import {
   OpponentMotion,
   type OpponentState,
 } from "../src/game/room/opponent-motion";
-import { PAGE_CONTACT, PageContacts } from "../src/game/room/page-contacts";
+import { isOwnKartOutOfTouch, PAGE_CONTACT, PageContacts } from "../src/game/room/page-contacts";
 import {
   RoomContacts,
   roomContactMessage,
@@ -386,6 +386,26 @@ function record(t: number, impulse: Vector, id = 1): RoomContactRecord {
 }
 
 test.describe("a page's out-of-touch rules and the room's records", () => {
+  test("a kart held out of the river road's water touches no one, nor after its move until clear", () => {
+    // Held, its page sends no states: the room and every other page are
+    // about to put it out of touch, so it is here too.
+    expect(isOwnKartOutOfTouch("racing", false, true)).toBe(true);
+    expect(isOwnKartOutOfTouch("racing", false, false)).toBe(false);
+    expect(isOwnKartOutOfTouch("finished", false, false)).toBe(true);
+    const estimate = standing(-0.4, 2_000_000);
+    const contacts = new PageContacts(SHAPE);
+    const step = (atUs: number, own: KartContactBody, held: boolean, reset: boolean) =>
+      contacts.step({ atUs, stepSeconds: STEP_SECONDS, body: own, out: isOwnKartOutOfTouch("racing", false, held), reset, opponents: [{ id: "b", shape: SHAPE, estimate }] });
+    // Held, closing on a rival: no knock that only one side feels.
+    expect(step(2_000_000, body(TOUCHING, -2), true, false).touches).toEqual([]);
+    // Moved, as its page marks it (a pending ghost), into the rival: it passes through.
+    expect(step(2_000_000 + STEP_US, body(-0.4 + LENGTH / 2, -1), false, true).touches).toEqual([]);
+    expect(step(2_000_000 + 2 * STEP_US, body(-0.4 + LENGTH / 2, -1), false, false).touches).toEqual([]);
+    // Clear of it, it is in touch again.
+    expect(step(2_000_000 + 3 * STEP_US, body(5, 0), false, false).touches).toEqual([]);
+    expect(step(2_000_000 + 4 * STEP_US, body(TOUCHING, -2), false, false).touches).toHaveLength(1);
+  });
+
   test("pushes a missed record once, while fresh, and never one it answered", () => {
     const contacts = new PageContacts(SHAPE);
     const push = { x: 0, y: 0, z: -2 };

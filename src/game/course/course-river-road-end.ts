@@ -84,7 +84,21 @@ export function getRiverRoadEnd(slope: (a: number, b: number) => number, { bank,
     const level = Math.min(way.level, (a - way.a[0]) / way.ramp + way.level, (way.a[1] - a) / way.ramp + way.level);
     return level < 0 ? level : Math.max(level, WAY_LIP);
   };
-  const slopeOfWay = (a: number, b: number) => levelAt(a) - Math.max(0, Math.abs(b - way.b) - half) / bankSlope;
+  /**
+   * The way's top along it: on each ramp straight between its ends'
+   * heights, as its paving is drawn (`stones`) and laid (`pieces`), the lip
+   * at its foot raising the whole line; `levelAt` elsewhere. Its sides fall
+   * from it, drawn and solid alike.
+   */
+  const run = way.level * way.ramp;
+  const wayTopAt = (a: number) => {
+    const [w0, w1] = way.a;
+    const ramp = a > w0 - run && a < w0 ? [w0 - run, w0] : a > w1 && a < w1 + run ? [w1, w1 + run] : null;
+    if (!ramp) return levelAt(a);
+    const [a0, a1] = ramp as [number, number];
+    return levelAt(a0) + ((a - a0) * (levelAt(a1) - levelAt(a0))) / (a1 - a0);
+  };
+  const slopeOfWay = (a: number, b: number) => wayTopAt(a) - Math.max(0, Math.abs(b - way.b) - half) / bankSlope;
   /** The way's bank: level out to the pipe's mouths over the stone about it. */
   const wayAt = (a: number, b: number) => (Math.abs(a) < stone && b > 0 && b < BACK_ROAD_HALT.pipe.length ? way.level : slopeOfWay(a, b));
   /** The ground, before the way's bank is raised on it. */
@@ -214,18 +228,15 @@ export function getRiverRoadEnd(slope: (a: number, b: number) => number, { bank,
     // the land at each end; its sides, down into the ground; none beside
     // the pipe's stone on the river's side, or the village's.
     const [w0, w1] = way.a;
-    const run = way.level * way.ramp;
     const thin = 0.25;
     const over = stone;
     for (const [a0, a1] of [[w0 - run, w0], [w0, -over], [over, w1], [w1, w1 + run]] as const) {
-      // Straight between its ends' heights, as the paving is drawn (`stones`): on a ramp the lip at its foot raises the whole line.
-      const top = (a: number) => levelAt(a0) + ((a - a0) * (levelAt(a1) - levelAt(a0))) / (a1 - a0);
-      tile("paving", [a0, a1], [way.b - half, way.b + half], top);
+      tile("paving", [a0, a1], [way.b - half, way.b + half], wayTopAt);
       for (const side of [-1, 1]) {
         const edge = way.b + side * half;
-        const fall = (a: number, b: number) => top(a) - ((b - edge) * side) / bankSlope;
+        const fall = (a: number, b: number) => wayTopAt(a) - ((b - edge) * side) / bankSlope;
         const from0 = Math.max(a0, w0 - run);
-        const deepest = (Math.max(top(a0), top(a1)) + 0.12) * bankSlope;
+        const deepest = (Math.max(wayTopAt(a0), wayTopAt(a1)) + 0.12) * bankSlope;
         const n = Math.max(1, Math.ceil((a1 - a0) / 9));
         for (let k = 0; k < n; k++) {
           const [c0, c1] = [from0 + ((a1 - from0) * k) / n, from0 + ((a1 - from0) * (k + 1)) / n];
@@ -279,14 +290,13 @@ export function getRiverRoadEnd(slope: (a: number, b: number) => number, { bank,
   /** The way's two grassy sides, drawn, from its paving's edges into the ground. */
   const bankSheets = () => {
     const [w0, w1] = way.a;
-    const run = way.level * way.ramp;
     const rows = [w0 - run, w0 - run / 2, w0, w0 / 2 - 6, -7, -stone];
     const others = [stone, 7, w1, w1 + run / 2, w1 + run];
     return [-1, 1].flatMap((side) =>
       [rows, others].map((line) =>
         line.map((a) => {
           const edge = way.b + side * half;
-          const foot = (levelAt(a) + 0.05) * bankSlope;
+          const foot = (wayTopAt(a) + 0.05) * bankSlope;
           return [0, 0.5, 1].map((share) => ({ a, b: edge + side * foot * share }));
         }),
       ),
@@ -322,7 +332,6 @@ export function getRiverRoadEnd(slope: (a: number, b: number) => number, { bank,
       face("paving", lean, [paved.from, edge], [-C.half, edge], [-wedgeOpen, edge + sign * corner], [-wedgeOpen, edge + sign * corner]);
     }
     const [w0, w1] = way.a;
-    const run = way.level * way.ramp;
     const ends = [w0 - run, w0, 0, w1, w1 + run];
     const [b0, b1] = [way.b - half, way.b + half];
     for (let k = 0; k < ends.length - 1; k++) {

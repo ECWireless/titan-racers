@@ -956,6 +956,11 @@ export function* riverRoadSteps(course: RiverRoadCourse) {
     }
     return lo;
   };
+  /** The slice whose boxes take a box at road distance `s` (−1 for none): as `slice` gives them, and as the scene finds a box's chunk. */
+  const sliceOfBox = (s: number) => {
+    const k = sliceAt(s);
+    return s >= stretches[k]![0] && s < stretches[k]![1] ? k : -1;
+  };
   const bySlice: Piece[][] = stretches.map(() => []);
   for (const piece of pieces) bySlice[sliceAt(piece.s)]!.push(piece);
   const chunkEnds = [offLawn, midRiver, (S.turn + S.wood) / 2 + 45, S.wood + 115, S.board, S.landing, (S.landing + to) / 2];
@@ -1623,13 +1628,13 @@ export function* riverRoadSteps(course: RiverRoadCourse) {
     chunkCount: Math.max(...chunkOf) + 1,
     slices,
     sliceCount: slices.length,
+    sliceOfBox,
     slice: (index: number) => {
       const grass = emptyGeometry();
       const gives = emptyGeometry();
       const built = emptyGeometry();
       drawStrip(index, grass, gives, built);
-      const [a, b] = stretches[index]!;
-      const boxes = ownBoxes.filter((box) => box.s >= a && box.s < b);
+      const boxes = ownBoxes.filter((box) => sliceOfBox(box.s) === index);
       return { boxes, drawn: { built, gives, grass, orchard: emptyGeometry() }, slabs: bySlice[index]!.map((piece) => piece.slab()) };
     },
   };
