@@ -59,6 +59,17 @@ type Pair = {
   touches: Array<{ fromUs: number; toUs: number }>;
 };
 
+/**
+ * Whether this page's own kart is out of touch for a step (PageContacts's
+ * `out`): not racing, its connection too slow (`slow`), or `held` out of
+ * the river road's water (course-river-road-return.ts), when its page sends
+ * no states, so the room and every other page are about to put it out of
+ * touch: it touches no one either, never a knock only one side feels.
+ */
+export function isOwnKartOutOfTouch(lifecycle: string, slow: boolean, held: boolean) {
+  return lifecycle !== "racing" || slow || held;
+}
+
 export class PageContacts {
   private readonly pairs = new Map<string, Pair>();
   /** This kart is out of touch, or back but not yet clear of every other. */

@@ -31,7 +31,7 @@ import {
   ROUGH_COURSE_DOCUMENT,
   serializeCourseDocument,
 } from "../src/game/course/course-document";
-import { BACK_ROAD_MODELS, COURSE_MODELS } from "../src/game/course/course-models";
+import { BACK_ROAD_MODELS, COURSE_MODELS, RIVER_ROAD_OWN_MODELS } from "../src/game/course/course-models";
 import { createOfficialKartRosterDocuments } from "../src/game/kart/official-kart-roster";
 import { deriveKartSnapshot } from "../src/game/kart/kart-derivation";
 import {
@@ -2193,8 +2193,8 @@ test("validates modelled objects in v16, and version fifteen upgrades unchanged"
     return courseDocumentSchema.safeParse(document).error?.issues.map(({ path }) => path);
   };
   expect(issuePaths(() => {})).toBeUndefined();
-  // The back road's own models are no course's to place: their files load with the road.
-  for (const model of BACK_ROAD_MODELS) {
+  // The back road's and the river road's own models are no course's to place: their files load with the road.
+  for (const model of [...BACK_ROAD_MODELS, ...RIVER_ROAD_OWN_MODELS]) {
     expect(issuePaths((object) => (object.model = model))).toContainEqual(["objects", sack, "model"]);
   }
   // Indoors or out: a model indoors stands in the room's light.

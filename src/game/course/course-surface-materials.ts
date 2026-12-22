@@ -253,6 +253,22 @@ const WATER_END = `
         (waterSeen - (1.0 - courseWaterAlpha) * waterBed) / courseWaterAlpha,
         0.0, 1.0);
 `;
+// The same for the river, whose points carry their depth (vVertexColor.r):
+// what passes through the water, and the bed beneath it, darken with depth.
+// Its shares, too: thin at the bank, thinning at its far end
+// (vVertexColor.g), and gone by the time the eye is far off, where the
+// land's own painted river is the same to see.
+const DEEP_WATER_SEEN = [150, 270] as const;
+const DEEP_WATER_COMBINE = `vec2 deepWaterTransmission;
+vec3 deepWaterBedAlbedo;
+${WATER_COMBINE.replace("float courseWaterBed;", "float courseWaterBed;\nvoid getDeepWater() {\n    float deep = smoothstep(0.0, 0.85, vVertexColor.r);\n    deepWaterTransmission = vec2(mix(courseWaterTransmission.x, 0.06, deep), courseWaterTransmission.y);\n    deepWaterBedAlbedo = mix(vec3(0.12, 0.108, 0.082), vec3(0.02, 0.04, 0.055), deep);\n}")
+  .replace("float facing =", "getDeepWater();\n    float facing =")
+  .replace("* courseWaterTransmission.x * courseWaterTransmission.y;", "* deepWaterTransmission.x * deepWaterTransmission.y;")
+  .replace("(1.0 - courseWaterTransmission.x)", "(1.0 - deepWaterTransmission.x)")}`;
+const DEEP_WATER_END = `${WATER_END.replace("courseWaterBedAlbedo * dDiffuseLight", "deepWaterBedAlbedo * dDiffuseLight")}
+    courseWaterAlpha *= smoothstep(0.0, 0.05, vVertexColor.r) * vVertexColor.g
+        * (1.0 - smoothstep(${DEEP_WATER_SEEN[0].toFixed(1)}, ${DEEP_WATER_SEEN[1].toFixed(1)}, distance(vPositionW, view_position)));
+`;
 // Reads the alpha the water's end chunk sets just before it in main.
 const WATER_OUTPUT_ALPHA = `
 gl_FragColor.a = courseWaterAlpha;
@@ -1545,6 +1561,22 @@ export function createCourseSurfaceMaterials(
     material.update();
     return material;
   };
+  // Falls View Park's river (course-river-road-water.ts), in the same finish
+  // but for its depth, which each point of it carries: clear over the
+  // gravel at its edge, and as dark as the land paints the river within a
+  // meter or so, so the two match where it ends, far off, and at its end.
+  // Its edge, a hand's breadth of it, thins to nothing at the bank.
+  const deepWater = () => {
+    const material = water();
+    material.diffuse = new pc.Color(0.03, 0.06, 0.075).gamma();
+    material.diffuseVertexColor = true;
+    // Its points' colors are depths, not tints.
+    material.shaderChunks.glsl.set("diffusePS", "uniform vec3 material_diffuse;\nvoid getAlbedo() {\n  dAlbedo = material_diffuse;\n}\n");
+    material.shaderChunks.glsl.set("combinePS", DEEP_WATER_COMBINE);
+    material.shaderChunks.glsl.set("endPS", DEEP_WATER_END);
+    material.update();
+    return material;
+  };
   const finish = (
     color: pc.Color,
     gloss: number,
@@ -1896,6 +1928,7 @@ export function createCourseSurfaceMaterials(
   const kitScans: Partial<CourseKitScans> = {};
   let scansUsed = false;
   let waterSeconds = 0;
+  let river: pc.StandardMaterial | undefined;
   return {
     /** Moves the water's ripples downstream by a frame's time. */
     advanceWater(seconds: number) {
@@ -1910,6 +1943,12 @@ export function createCourseSurfaceMaterials(
       [materials, indoorMaterials].forEach((finishes) =>
         finishes?.water.setParameter("courseWaterFlow", flow),
       );
+      river?.setParameter("courseWaterFlow", flow);
+    },
+    /** The river road's water, made on first use. */
+    riverWater() {
+      river ??= deepWater();
+      return river;
     },
     indoorMaterials,
     /** The kit's materials, made on first use. */
@@ -2062,6 +2101,7 @@ export function createCourseSurfaceMaterials(
       }
     },
     destroy() {
+      river?.destroy();
       kit?.destroy();
       indoorKit?.destroy();
       flatPlaster.albedo.destroy();

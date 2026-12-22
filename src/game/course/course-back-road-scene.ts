@@ -8,27 +8,28 @@ import {
   SHADELESS_PARKLAND_GLSL,
   setShadeless,
 } from "../enclosure/habitat-glsl";
-import { getBlankTreeCells, getRoadTreeCells, getRoadTreeStrips, plantCourseTrees, type RoadTreePlanting } from "../enclosure/enclosure-structures";
-import { roadAcross } from "../enclosure/habitat-land";
-import { add, getEnclosureFrame } from "../enclosure/island-three";
+import { getRoadTreeCells, getRoadTreeStrips, plantCourseTrees, type RoadTreePlanting } from "../enclosure/enclosure-structures";
+import { add } from "../enclosure/island-three";
 import { ORCHARD_GLSL } from "../enclosure/orchard-glsl";
-import { getVillageLane } from "../enclosure/village-orchard";
 import { PHYSICS_GROUP, PHYSICS_MASK } from "../physics/collision-groups";
 import { registerDrivableSurfaceSupportShape } from "../physics/drivable-surface-support";
 import { COURSE_ROLLING_FRICTION } from "./build-rough-course";
 import {
   addBackRoadBox,
+  type BackRoad,
   BACK_ROAD,
   BACK_ROAD_FITTINGS,
   BACK_ROAD_TRACKS,
+  type BackRoadBeech,
   type BackRoadBox,
   type BackRoadGeometry,
   type BackRoadModel,
   type BackRoadSlab,
   type BackRoadSurface,
   getBackRoad,
+  stretchModelAcross,
 } from "./course-back-road";
-import { BACK_ROAD_MEADOW, getMeadowPatchGeometry, MEADOW_SURFACE_GLSL } from "./course-back-road-meadow";
+import { BACK_ROAD_MEADOW, getMeadowPatchGeometry, type Meadow, MEADOW_SURFACE_GLSL, RIVER_ROAD_MEADOW } from "./course-back-road-meadow";
 import {
   COURSE_CLEARING_FENCE,
   COURSE_CLEARING_LANE_SURFACE,
@@ -41,11 +42,28 @@ import {
   areCourseModelMeshesLoaded,
   getCourseModelMesh,
   isBackRoadModel,
+  getRiverRoadModelMesh,
   loadBackRoadModelMeshes,
   loadCourseModelMeshes,
+  loadRiverRoadModelMeshes,
 } from "./course-model-meshes";
-import { COURSE_MODELS } from "./course-models";
-import { buildParkShadeTree } from "./course-park-geometry";
+import { COURSE_MODELS, type CourseModel, type RiverRoadModel } from "./course-models";
+import { getLandPaint } from "./course-land-paint";
+import {
+  buildRiverRoadLampGeometry,
+  chooseLampLights,
+  createRiverRoadLampMaterial,
+  type LampLightHold,
+  RIVER_ROAD_LAMP,
+  RIVER_ROAD_LAMP_MOST,
+  type RiverRoadLamp,
+  riverRoadLampHead,
+  riverRoadLampLight,
+} from "./course-river-road-lamps";
+import { createRiverRoadMaterials } from "./course-river-road-materials";
+import { hasRiverRoad } from "./course-river-road-plan";
+import { isOutsideParkWalls, type RiverRoad, riverRoadSteps } from "./course-river-road";
+import { buildParkShadeTree, growParkShadeTree } from "./course-park-geometry";
 import type { CourseSurfaceResolver } from "./course-surface-resolver";
 import { createMesh as createTreeMesh, type CourseTreeMaterials } from "./course-trees";
 
@@ -143,37 +161,6 @@ void getAlbedo() {
 `;
 
 /**
- * The land's paint where a village course stands: its defines and the
- * uniforms its shader text reads (habitat-glsl.ts, orchard-glsl.ts).
- */
-function getLandPaint(document: CourseDocument) {
-  const enclosure = document.enclosure;
-  const frame = getEnclosureFrame(enclosure);
-  const { radius, valleyCount } = frame.definition;
-  const spacing = 360 / valleyCount;
-  const { axial, azimuth } = enclosure.placement;
-  const valley = Math.round(azimuth / spacing);
-  const seed = (((valley % valleyCount) + valleyCount) % valleyCount) + 1;
-  const across = ((azimuth - valley * spacing) * Math.PI * radius) / 180;
-  const defines = `#define LANE_UNPAINTED\n#define RADIUS ${glslFloat(radius)}\n#define VALLEY_SPACING ${glslFloat(spacing)}\n`;
-  const apply = (material: pc.Material, device: pc.GraphicsDevice) => {
-    const vector = ({ x, y, z }: { x: number; y: number; z: number }) => [x, y, z];
-    material.setParameter("uAxisMid", vector(frame.point(0, 0, 0)));
-    material.setParameter("uSunward", vector(frame.sunward));
-    material.setParameter("uOutward0", vector(frame.outward(0)));
-    material.setParameter("uOutward90", vector(frame.outward(90)));
-    material.setParameter("uClearing", [axial, azimuth]);
-    setShadeless(material, seed, [], getBlankTreeCells(device));
-    const lane = getVillageLane(enclosure);
-    if (lane) {
-      material.setParameter("uLane", [lane.start.a, lane.start.s, lane.direction.a, lane.direction.s]);
-      material.setParameter("uLaneRoad", Math.sign(across + lane.start.s - roadAcross(axial + lane.start.a, seed)));
-    }
-  };
-  return { apply, defines };
-}
-
-/**
  * The material the road's grass is drawn in (GRASS_ALBEDO), for a village
  * course: `gives` for where the old lane's lawn gives way to it.
  */
@@ -216,8 +203,12 @@ const MEADOW_GRID = { s: [-40, 800] as const, t: [-30, 30] as const };
 // distance from the kart, lying down under it and stooping out of the
 // chase camera's sight of it, swaying in the habitat's breeze. Each takes
 // the land's own paint at its foot, paler and yellower toward its tip; a
-// seeding head is straw. Lit as the ground it stands on.
-const MEADOW_VERTEX = /* glsl */ `
+// seeding head is straw. Lit as the ground it stands on. The village's
+// meadow (BACK_ROAD_MEADOW) stands by its lane's own rule in front of the
+// halt, and takes the orchard's paint near the clearing; the river road's
+// (RIVER_ROAD_MEADOW, `river`) stands by its ground's nodes alone, on the
+// parkland's paint.
+const meadowVertex = (M: Meadow, river: boolean) => /* glsl */ `
 ${CYLINDER_GLSL}
 ${HABITAT_PATTERN_GLSL}
 ${SHADELESS_PARKLAND_GLSL}
@@ -252,7 +243,7 @@ vec3 meadowPaint(vec3 p) {
   float wood = valueNoiseGradient(q / 520.0 + seed * 9.0).x + 0.45 * valueNoiseGradient(q / 150.0 + seed).x;
   float fine = valueNoise(q / 160.0 + seed);
   float road = q.y - roadAcross(q.x, seed);
-  return orchard(parkland(q, vec2(0.05), seed, fine, wood), fromClearing(c.x, c.y), 0.05, road, uLane, uLaneRoad);
+  return ${river ? "parkland(q, vec2(0.05), seed, fine, wood)" : "orchard(parkland(q, vec2(0.05), seed, fine, wood), fromClearing(c.x, c.y), 0.05, road, uLane, uLaneRoad)"};
 }
 vec3 meadowPlace() {
   vec3 slot = vertex_position.xyz;
@@ -269,8 +260,8 @@ vec3 meadowPlace() {
   vec2 root = cell + draw.xy;
   // Thinning: each blade shrinks away as the density falls below its index.
   float d = length(root - kart);
-  float density = ${glslFloat(BACK_ROAD_MEADOW.dense)} * pow(1.0 - smoothstep(${glslFloat(BACK_ROAD_MEADOW.near)}, ${glslFloat(BACK_ROAD_MEADOW.gone)}, d), ${glslFloat(BACK_ROAD_MEADOW.fall)});
-  float owed = head > 0.5 ? (d < ${glslFloat(BACK_ROAD_MEADOW.headReach)} ? density / ${glslFloat(BACK_ROAD_MEADOW.headEvery)} : 0.0) : density;
+  float density = ${glslFloat(M.dense)} * pow(1.0 - smoothstep(${glslFloat(M.near)}, ${glslFloat(M.gone)}, d), ${glslFloat(M.fall)});
+  float owed = head > 0.5 ? (d < ${glslFloat(M.headReach)} ? density / ${glslFloat(M.headEvery)} : 0.0) : density;
   float grow = clamp(owed - slot.y, 0.0, 1.0);
   // Its ground: the window's nodes about it.
   vec2 local = root - uMeadowWindow.xy;
@@ -280,9 +271,9 @@ vec3 meadowPlace() {
   vec4 b = meadowNode(i0 + vec2(1.0, 0.0));
   vec4 c = meadowNode(i0 + vec2(0.0, 1.0));
   vec4 e = meadowNode(i0 + vec2(1.0, 1.0));
-  float stand = root.x >= 0.0 && root.x < ${glslFloat(BACK_ROAD.levelAt)}
+  float stand = ${river ? "" : `root.x >= 0.0 && root.x < ${glslFloat(BACK_ROAD.levelAt)}
     ? meadowStandAt(root.x, root.y)
-    : (f.x < 0.5 ? (f.y < 0.5 ? a.w : c.w) : (f.y < 0.5 ? b.w : e.w));
+    : `}(f.x < 0.5 ? (f.y < 0.5 ? a.w : c.w) : (f.y < 0.5 ? b.w : e.w));
   if (min(min(a.w, b.w), min(c.w, e.w)) < 0.0) stand = 0.0;
   stand = max(stand, 0.0);
   vec3 ground = mix(mix(a.xyz, c.xyz, f.y), mix(b.xyz, e.xyz, f.y), f.x);
@@ -303,7 +294,7 @@ vec3 meadowPlace() {
   vec2 sight = kart - uMeadowKart.zw;
   float u = clamp(dot(root - uMeadowKart.zw, sight) / max(dot(sight, sight), 1.0e-4), 0.0, 1.0);
   float stoop = (1.0 - smoothstep(0.2, 0.45, length(root - uMeadowKart.zw - sight * u))) * step(0.03, u) * step(u, 0.98);
-  float tall = mix(${glslFloat(BACK_ROAD_MEADOW.height[0])}, ${glslFloat(BACK_ROAD_MEADOW.height[1])}, draw.z) * stand;
+  float tall = mix(${glslFloat(M.height[0])}, ${glslFloat(M.height[1])}, draw.z) * stand;
   tall *= mix(1.0, 0.12, lie) * mix(1.0, 0.35, stoop) * grow;
   float angle = draw.w * 6.2832;
   vec3 broad = cos(angle) * alongS + sin(angle) * alongT;
@@ -318,7 +309,7 @@ vec3 meadowPlace() {
   float width;
   if (head < 0.5) {
     up = rise;
-    width = mix(${glslFloat(BACK_ROAD_MEADOW.width[0])}, ${glslFloat(BACK_ROAD_MEADOW.width[1])}, draw.z) * (1.0 - rise);
+    width = mix(${glslFloat(M.width[0])}, ${glslFloat(M.width[1])}, draw.z) * (1.0 - rise);
   } else {
     up = rise <= 1.0 ? 0.8 * rise : 0.8 + 0.2 * (rise - 1.0);
     width = rise <= 1.0 ? 0.007 * (1.0 - rise) : 0.03 * (1.0 - abs(rise - 1.5) * 2.0);
@@ -344,8 +335,8 @@ vec3 getWorldPosition() {
 }
 `;
 
-/** The meadow's blades' material (MEADOW_VERTEX), lit as the ground is, both sides drawn. */
-function createMeadowMaterial(document: CourseDocument, ground: pc.Texture) {
+/** The meadow's blades' material (meadowVertex), lit as the ground is, both sides drawn. */
+function createMeadowMaterial(document: CourseDocument, ground: pc.Texture, river: boolean) {
   const paint = getLandPaint(document);
   const material = new pc.StandardMaterial();
   material.diffuse = new pc.Color(1, 1, 1);
@@ -356,7 +347,7 @@ function createMeadowMaterial(document: CourseDocument, ground: pc.Texture) {
   material.fresnelModel = pc.FRESNEL_NONE;
   material.cull = pc.CULLFACE_NONE;
   material.shaderChunks.version = "2.20";
-  material.shaderChunks.glsl.set("transformVS", `${paint.defines}${MEADOW_VERTEX}`);
+  material.shaderChunks.glsl.set("transformVS", `${paint.defines}${meadowVertex(river ? RIVER_ROAD_MEADOW : BACK_ROAD_MEADOW, river)}`);
   material.shaderChunks.glsl.set("normalVS", "mat3 dNormalMatrix;\nvec3 getNormal() {\n  dNormalMatrix = mat3(1.0);\n  return meadowUp;\n}\n");
   material.shaderChunks.glsl.set("diffusePS", "varying vec3 vMeadowColor;\nvoid getAlbedo() {\n  dAlbedo = vMeadowColor;\n}\n");
   paint.apply(material, ground.device);
@@ -378,11 +369,57 @@ export const BACK_ROAD_AHEAD = 40;
  * village, so a race that never leaves it builds nothing.
  */
 export const BACK_ROAD_NEAR = 55;
+/**
+ * How near a kart sees the river road (meters): its ground and its beeches
+ * are drawn within it, no more than a line and a few pixels tall beyond, so
+ * a race in the park draws none of it; and so that, with all else in view,
+ * no more than its budget's 20 draws are (course-river-road-dressing.spec.ts).
+ */
+const RIVER_ROAD_SEEN = 300;
+/**
+ * How near a kart sees the river road's planks and walks' posts drawn
+ * (meters, from the nearest of its stretch); beyond, its bridge, walks, and
+ * jetty are drawn with plain decks (BackRoadBox's `lod`). The jetty reaches
+ * 25 m from the path: none of it is drawn plain within 40 m of a kart.
+ */
+const RIVER_ROAD_DETAIL = 70;
+/**
+ * How far from the park's middle a kart finds the river road worked out,
+ * whatever the frame's budget: short of the fence (215 m), beyond which
+ * the road's own ground is all there is. A kart driving out has it seconds
+ * before.
+ */
+const RIVER_ROAD_MADE = 150;
+/**
+ * The river road's beeches are drawn this many to a mesh: two, so those of
+ * a mesh's trees near a kart (or far) are always one run of its triangles.
+ */
+const RIVER_ROAD_BEECHES = 2;
+/**
+ * How near a kart sees the river road's beeches drawn whole (meters, from
+ * the nearer of a pair); beyond, each is drawn for afar (buildParkShadeTree's
+ * `far`), its crown as wide in fewer, larger leaf cards. The chase camera
+ * is behind the kart, so no nearer to them.
+ */
+const RIVER_ROAD_BEECH_NEAR = 40;
+/**
+ * How near the river road's near models are drawn (meters): those within
+ * `reach` of a point `ahead` of the kart, where the chase camera looks, so
+ * 40 m ahead but only 8 m behind; and its reeds, within less. As little as
+ * that, so the boardwalk's bays, its lanterns, and the reeds about it, with
+ * all else in view, stay within the road's budget of 20,000 triangles.
+ */
+const RIVER_ROAD_NEAR = { ahead: 16, reach: 24 } as const;
+const RIVER_ROAD_REEDS = { ahead: 12, reach: 16 } as const;
+/** How many vertices of the near models a step writes, at most and a model more. */
+const NEAR_STEP_VERTICES = 4000;
 /** How many steps the road's added trees are planted in (createTreeInstances). */
 const ROAD_TREE_STRIPS = 8;
 
 /**
- * A village course's back road in the race (course-back-road.ts): nothing
+ * A course's half of the back road in the race: Falls View Park's river
+ * road (course-river-road.ts), once it is open, or a village's
+ * (course-back-road.ts), which this describes: nothing
  * until `start`, when a kart nears its gate (`nears`) or the gate opens;
  * then its slices, nearest the gate first, a few each frame within
  * `grow`'s budget, and always far enough ahead of the kart. Each drawn chunk appears once its slices
@@ -390,28 +427,51 @@ const ROAD_TREE_STRIPS = 8;
  * a few rows a frame, nearest the kart first. `frame` moves the meadow with
  * the kart and turns off what a kart cannot see past the hill's crest.
  * Null for a course with no back road.
+ *
+ * The river road is built by the same steps, with less to it: it starts
+ * once a kart is out on the lawn past the park's walls, is worked out over
+ * a few dozen frames (riverRoadSteps), and then, as it bends, each slice
+ * nearest the kart is next. It has no hill to hide it, so what lies beyond
+ * RIVER_ROAD_SEEN is not drawn.
  */
 export function addCourseBackRoad(
   app: pc.AppBase,
   document: CourseDocument,
   {
     asphalt,
+    backRoadModels = loadBackRoadModelMeshes,
     kit,
+    lamps: lampLight,
     orchardGrass,
+    riverModels = loadRiverRoadModelMeshes,
+    riverWater,
     surfaceResolver,
     trees,
   }: {
     asphalt: pc.Material;
+    /** Loads a village's road's own models' files (loadBackRoadModelMeshes); a test's may never come. */
+    backRoadModels?: () => Promise<void>;
+    /** The river road's lamps: scene light per lux (sceneLux), how far the habitat's lamps are on (0 by day), and the race's exposure before the eyes adjust. */
+    lamps?: { exposure: number; lux: number; on: number };
     /** The kit's coat and mineral finishes, asked for only once it starts. */
     kit: () => { coat: pc.Material; mineral: pc.Material };
     orchardGrass: pc.Material;
+    /** Loads the river road's models' files (loadRiverRoadModelMeshes); a test's may fail, as offline. */
+    riverModels?: () => Promise<void>;
+    /** The river road's water (createCourseSurfaceMaterials), asked for only once it starts. */
+    riverWater?: () => pc.Material;
     surfaceResolver: CourseSurfaceResolver;
     /** The course trees' finishes its beeches are drawn in, as the park's (course-trees.ts). */
     trees?: Pick<CourseTreeMaterials, "bark" | "boughs" | "crowns" | "leaves">;
   },
 ) {
-  if (document.enclosure.clearing?.setting !== "village") return null;
-  let road: ReturnType<typeof getBackRoad> | undefined;
+  const river = hasRiverRoad(document.enclosure);
+  if (!river && document.enclosure.clearing?.setting !== "village") return null;
+  let road: BackRoad | RiverRoad | null | undefined;
+  // The village's road, with all that it alone has (a lane's meadow, its
+  // hill, and its models); and the river road's working out, while it lasts.
+  let lane: BackRoad | null = null;
+  let making: ReturnType<typeof riverRoadSteps> | null = null;
   // The single trees' cells no shade is painted in, once found.
   const shadeless: {
     cells: Array<[number, number]>;
@@ -419,12 +479,47 @@ export function addCourseBackRoad(
     treeCells: { box: [number, number, number, number]; texture: pc.Texture } | null;
   } = { cells: [], seed: -1, treeCells: null };
   let root: pc.Entity | null = null;
-  let next = 0;
-  let chunks: Array<{ built: BackRoadGeometry[]; entities: pc.Entity[]; gives: BackRoadGeometry[]; grass: BackRoadGeometry[]; orchard: BackRoadGeometry[]; left: number; s: [number, number] }> = [];
+  // The slices still to build, in order along the road.
+  let due: number[] = [];
+  // A chunk's `built` is drawn near; `builtFar`, with plain decks for its
+  // planks (BackRoadBox's `lod`), is drawn instead beyond RIVER_ROAD_DETAIL,
+  // if it has any (`far`).
+  let chunks: Array<{
+    /** The pipe's bars' plain look, while their model is not drawn (standsWithoutFile). */
+    bars: BackRoadGeometry;
+    built: BackRoadGeometry[];
+    builtFar: BackRoadGeometry[];
+    entities: pc.Entity[];
+    far: { far: pc.Entity | null; near: pc.Entity | null } | null;
+    gives: BackRoadGeometry[];
+    grass: BackRoadGeometry[];
+    orchard: BackRoadGeometry[];
+    left: number;
+    s: [number, number];
+  }> = [];
   const meshes: pc.Mesh[] = [];
   const timings: number[] = [];
   // What each timed step was (`slice 12`, `bodies`, `ring 3`).
   const timingKinds: string[] = [];
+  // The river's finish; its mesh, one for all of it, is a step of its own.
+  let water: pc.Material | null = null;
+  let waterDue = river;
+  let waterMade: BackRoadGeometry | null = null;
+  // The river road's path lamps (course-river-road-lamps.ts): drawn first
+  // once it is worked out, all in one mesh; a few real lights made with
+  // them, never more or fewer, moved to those nearest the kart; and each
+  // lamp's place for its painted pool on the ground (s, t, its lantern's
+  // height, its painted share), with the time `frame` last moved them.
+  let lampsDue = false;
+  let lampMaterial: pc.StandardMaterial | null = null;
+  let lampHeads: RiverRoadLamp["head"][] = [];
+  const lampLights: Array<{ entity: pc.Entity; hold: LampLightHold }> = [];
+  const lampPools = new Float32Array(RIVER_ROAD_LAMP_MOST * 4);
+  let lampPainted = new Float32Array(0);
+  // Each lamp's share of a full lamp's light: the bridge's low one less (RIVER_ROAD_LAMP.lowLight).
+  let lampDim = new Float32Array(0);
+  let lampSeconds = Number.NaN;
+  let lampColor: pc.Color | null = null;
   let coat: pc.Material;
   let mineral: pc.Material;
   // The grass's own materials, made once it starts, and the meadow's.
@@ -535,25 +630,27 @@ export function addCourseBackRoad(
    * kit's finishes, casting its own shadow.
    */
   const addModels = (group: BackRoadModel["group"], finish: "coat" | "mineral") => {
-    const placed = road!.models.filter((model) => model.group === group);
+    const placed: BackRoadModel[] = road!.models.filter((model) => model.group === group);
     if (group === "crest") {
-      const { at, forward, up } = road!.bench;
+      const { at, forward, up } = lane!.bench;
       const right = { x: up.y * forward.z - up.z * forward.y, y: up.z * forward.x - up.x * forward.z, z: up.x * forward.y - up.y * forward.x };
       placed.unshift({ at, group, model: "bench", s: BACK_ROAD_BENCH_S, x: right, y: up, z: forward });
     }
     let kept = modelEntities.find((models) => models.group === group);
     if (!kept) {
-      kept = { entities: [], group, s: group === "crest" ? [BACK_ROAD_BENCH_S - 10, BACK_ROAD_BENCH_S + 10] : [BACK_ROAD.levelAt, road!.footR + 25] };
+      kept = { entities: [], group, s: group === "crest" ? [BACK_ROAD_BENCH_S - 10, BACK_ROAD_BENCH_S + 10] : group === "halt" ? [BACK_ROAD.levelAt, lane!.footR + 25] : [placed[0]!.s, placed[0]!.s] };
       modelEntities.push(kept);
     }
     const material = finish === "mineral" ? mineral : coat;
+    let screenDrawn = false;
     {
       const parts: BackRoadGeometry[] = [];
       for (const { at, model, x, y, z } of placed) {
         // The road's own models only once their files have come; the
         // village's bench either way, as its solids stand either way.
-        if (isBackRoadModel(model) && roadModels !== "loaded") continue;
-        const source = getCourseModelMesh(model).meshes[finish];
+        if (waitsForFile(model)) continue;
+        if (model === "pipe-screen") screenDrawn = true;
+        const source = (river ? getRiverRoadModelMesh(model as RiverRoadModel) : getCourseModelMesh(model)).meshes[finish];
         if (source.indices.length === 0) continue;
         const lift = COURSE_MODELS[model].size.y / 2;
         const positions: number[] = [];
@@ -569,10 +666,167 @@ export function addCourseBackRoad(
       const entity = addMesh(`course-back-road-${group}-${finish}`, parts, material, true);
       if (entity) kept.entities.push(entity);
     }
+    if (screenDrawn && !barsModelled) dropPlainBars();
+    shown.s = Number.NaN;
   };
   const modelEntities: Array<{ entities: pc.Entity[]; group: BackRoadModel["group"]; s: [number, number] }> = [];
   // Each group's models drawn a finish a step.
   const modelsDue: Array<[BackRoadModel["group"], "coat" | "mineral"]> = [];
+
+  // The river road's models drawn only near the kart (RiverRoad's `near`:
+  // the bridge's railing, the walks' bays and the lamps; and its `reeds`):
+  // a mesh a list and finish, each model's triangles one run of it in
+  // order along the road, written some thousands of vertices a step
+  // (NEAR_STEP_VERTICES) into its vertex buffer's data, sized at the
+  // first, then uploaded in a step of its own. Each frame
+  // it draws only the run of its models within `reach` of a point `ahead`
+  // of the kart, where the chase camera looks (its primitive's base and
+  // count): so the railing and the bays show as the kart nears them, and
+  // their plain stand-ins (course-river-road-built.ts) from afar.
+  const nearDrawings: Array<{ ahead: number; entity: pc.Entity; models: readonly BackRoadModel[]; reach: number; starts: Uint32Array }> = [];
+  const nearDue: Array<Iterator<void, void>> = [];
+  // What the near drawings' last step did, for its timing.
+  let nearStep = "";
+  function* drawNear(list: "near" | "reeds", finish: "coat" | "mineral", reach: number, ahead: number): Generator<void, void> {
+    nearStep = `${list} ${finish} writing`;
+    const models = (road as RiverRoad)[list];
+    const sources = models.map(({ model }) => getRiverRoadModelMesh(model as RiverRoadModel).meshes[finish]);
+    let vertices = 0;
+    let count = 0;
+    for (const source of sources) {
+      vertices += source.positions.length / 3;
+      count += source.indices.length;
+    }
+    if (count === 0) return;
+    // Written straight into its vertex buffer's own layout, so the last
+    // step only uploads it.
+    const device = app.graphicsDevice;
+    const format = new pc.VertexFormat(device, [
+      { components: 3, semantic: pc.SEMANTIC_POSITION, type: pc.TYPE_FLOAT32 },
+      { components: 3, semantic: pc.SEMANTIC_NORMAL, type: pc.TYPE_FLOAT32 },
+      { components: 4, semantic: pc.SEMANTIC_COLOR, type: pc.TYPE_FLOAT32 },
+      { components: 2, semantic: pc.SEMANTIC_TEXCOORD0, type: pc.TYPE_FLOAT32 },
+      { components: 2, semantic: pc.SEMANTIC_TEXCOORD1, type: pc.TYPE_FLOAT32 },
+    ]);
+    const stride = format.size / 4;
+    const offsetOf = (semantic: string) => format.elements.find(({ name }) => name === semantic)!.offset / 4;
+    const [P, N, C, U, V] = [pc.SEMANTIC_POSITION, pc.SEMANTIC_NORMAL, pc.SEMANTIC_COLOR, pc.SEMANTIC_TEXCOORD0, pc.SEMANTIC_TEXCOORD1].map(offsetOf) as [number, number, number, number, number];
+    const data = new Float32Array(vertices * stride);
+    const indices = vertices > 0xffff ? new Uint32Array(count) : new Uint16Array(count);
+    const starts = new Uint32Array(models.length + 1);
+    const low = new pc.Vec3(Infinity, Infinity, Infinity);
+    const high = new pc.Vec3(-Infinity, -Infinity, -Infinity);
+    yield;
+    let next = 0;
+    let index = 0;
+    // Vertices written since the last step ended.
+    let written = 0;
+    for (const [k, { at, model, scale, x, y, z }] of models.entries()) {
+      starts[k] = index;
+      const source = sources[k]!;
+      const { colors, normals: from, positions: points, uvs } = source;
+      const uvs1 = source.uvs1.length === uvs.length ? source.uvs1 : uvs;
+      const { size } = COURSE_MODELS[model];
+      const lift = size.y / 2;
+      const sx = scale?.x ?? 1;
+      const first = next;
+      const added = points.length / 3;
+      for (let v = 0; v < added; v++) {
+        const [i, o] = [v * 3, (first + v) * stride];
+        const px = points[i]! * sx;
+        const py = points[i + 1]! + lift;
+        const across = stretchModelAcross(points[i + 2]!, size.z / 2, scale);
+        const pz = across.z;
+        const wx = at.x + x.x * px + y.x * py + z.x * pz;
+        const wy = at.y + x.y * px + y.y * py + z.y * pz;
+        const wz = at.z + x.z * px + y.z * py + z.z * pz;
+        data[o + P] = wx;
+        data[o + P + 1] = wy;
+        data[o + P + 2] = wz;
+        if (wx < low.x) low.x = wx;
+        if (wy < low.y) low.y = wy;
+        if (wz < low.z) low.z = wz;
+        if (wx > high.x) high.x = wx;
+        if (wy > high.y) high.y = wy;
+        if (wz > high.z) high.z = wz;
+        // A stretched model's normals, squeezed the other way.
+        let nx = from[i]! / sx;
+        let ny = from[i + 1]!;
+        let nz = from[i + 2]! / across.stretch;
+        const length = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+        nx /= length;
+        ny /= length;
+        nz /= length;
+        data[o + N] = x.x * nx + y.x * ny + z.x * nz;
+        data[o + N + 1] = x.y * nx + y.y * ny + z.y * nz;
+        data[o + N + 2] = x.z * nx + y.z * ny + z.z * nz;
+        for (let c = 0; c < 4; c++) data[o + C + c] = colors[v * 4 + c]!;
+        data[o + U] = uvs[v * 2]!;
+        data[o + U + 1] = uvs[v * 2 + 1]!;
+        data[o + V] = uvs1[v * 2]!;
+        data[o + V + 1] = uvs1[v * 2 + 1]!;
+      }
+      next += added;
+      for (const at of source.indices) indices[index++] = first + at;
+      // A step ends after a few thousand vertices.
+      written += added;
+      if (written >= NEAR_STEP_VERTICES) {
+        written = 0;
+        yield;
+      }
+    }
+    starts[models.length] = index;
+    yield;
+    nearStep = `${list} ${finish} mesh`;
+    const mesh = new pc.Mesh(device);
+    mesh.vertexBuffer = new pc.VertexBuffer(device, format, vertices, { data: data.buffer });
+    mesh.indexBuffer[0] = new pc.IndexBuffer(device, indices instanceof Uint32Array ? pc.INDEXFORMAT_UINT32 : pc.INDEXFORMAT_UINT16, count, pc.BUFFER_STATIC, indices.buffer);
+    Object.assign(mesh.primitive[0]!, { base: 0, baseVertex: 0, count, indexed: true, type: pc.PRIMITIVE_TRIANGLES });
+    const bounds = new pc.BoundingBox();
+    bounds.setMinMax(low, high);
+    mesh.aabb = bounds;
+    meshes.push(mesh);
+    const entity = new pc.Entity(`course-river-road-${list}-${finish}`);
+    entity.addComponent("render", { castShadows: list === "near", meshInstances: [new pc.MeshInstance(mesh, finish === "mineral" ? mineral : coat)] });
+    entity.enabled = false;
+    root!.addChild(entity);
+    nearDrawings.push({ ahead, entity, models, reach, starts });
+    nearSeen.x = Number.NaN;
+  }
+  const buildNear = () => {
+    const started = performance.now();
+    if (nearDue[0]!.next().done) nearDue.shift();
+    timings.push(performance.now() - started);
+    timingKinds.push(`near models ${nearStep}`);
+  };
+  // Where the near models were last chosen from, and the kart's heading then.
+  const nearSeen = { x: Number.NaN, y: 0, z: 0, fx: 0, fz: 0 };
+  /** Draws each near drawing's run of models within its reach of the point ahead of the kart. */
+  const showNear = (kartAt: { x: number; y: number; z: number }, kartForward: { x: number; y: number; z: number }) => {
+    if (nearDrawings.length === 0) return;
+    const level = Math.hypot(kartForward.x, kartForward.z) || 1;
+    const [fx, fz] = [kartForward.x / level, kartForward.z / level];
+    const moved = Math.hypot(kartAt.x - nearSeen.x, kartAt.y - nearSeen.y, kartAt.z - nearSeen.z);
+    if (moved < 1 && fx * nearSeen.fx + fz * nearSeen.fz > 0.97) return;
+    Object.assign(nearSeen, { fx, fz, x: kartAt.x, y: kartAt.y, z: kartAt.z });
+    for (const { ahead, entity, models, reach, starts } of nearDrawings) {
+      const [cx, cy, cz] = [kartAt.x + fx * ahead, kartAt.y, kartAt.z + fz * ahead];
+      let [first, last] = [-1, -1];
+      for (let k = 0; k < models.length; k++) {
+        const { at } = models[k]!;
+        if ((at.x - cx) ** 2 + (at.y - cy) ** 2 + (at.z - cz) ** 2 > reach * reach) continue;
+        if (first < 0) first = k;
+        last = k;
+      }
+      // Off, too, where its run has no triangles (lanterns in the other finish only): a draw of nothing.
+      const count = first < 0 ? 0 : starts[last + 1]! - starts[first]!;
+      entity.enabled = count > 0;
+      if (count === 0) continue;
+      const primitive = entity.render!.meshInstances[0]!.mesh.primitive[0]!;
+      primitive.base = starts[first]!;
+      primitive.count = count;
+    }
+  };
 
   // Its beeches (BackRoadBeech), once its ground stands and its trees are
   // planted: each grown in a step, then drawn a finish a step as the park
@@ -588,67 +842,173 @@ export function addCourseBackRoad(
   const crownMaterial = (finish: "bark" | "boughs" | "leaves") => (finish === "boughs" ? (trees!.crowns ?? trees!.boughs!) : trees![finish]!);
   const beechEntities: pc.Entity[] = [];
   const beechesShown: Array<[number, number]> = [];
+  // Each of the river road's groups: its middle, its near and far
+  // drawings, its trees, and where each tree's triangles lie in each
+  // drawing's mesh (first index, count), so a group one of whose trees is
+  // near draws that one near and the other far.
+  const beechGroups: Array<{
+    at: { x: number; y: number; z: number };
+    entities: pc.Entity[];
+    far: pc.Entity[];
+    trees: Array<{ x: number; y: number; z: number }>;
+  }> = [];
+  const beechSpans = new Map<pc.Entity, Array<[number, number]>>();
+  // And all the river road's beeches drawn afar in one mesh a finish, in
+  // order along the road (their spans in beechSpans): the far trees ahead
+  // of the kart, one run of them unless the kart is in the wood, are drawn
+  // from it, a draw a finish, not two a group; those behind it, from their
+  // groups' own, which the camera's view leaves out (a run of one mesh
+  // cannot be left out in part).
+  const beechesAfar: pc.Entity[] = [];
+  /** Beeches' meshes of one finish, grown near or afar (`grown`), merged; with where each tree's triangles lie in it (first index, count). Null if it has none. */
+  const mergeBeeches = (list: readonly BackRoadBeech[], grown: Map<number, ReturnType<typeof buildParkShadeTree>>, finish: "bark" | "boughs" | "leaves") => {
+    const positions: number[] = [];
+    const normals: number[] = [];
+    const uvs: number[] = [];
+    const colors: number[] = [];
+    const indices: number[] = [];
+    const spans: Array<[number, number]> = [];
+    list.forEach(({ at, scale, seed, x, y, z }) => {
+      const source = grown.get(seed)!.meshes[finish];
+      const first = positions.length / 3;
+      spans.push([indices.length, source.indices.length]);
+      for (let i = 0; i < source.positions.length; i += 3) {
+        const [px, py, pz] = [source.positions[i]! * scale, source.positions[i + 1]! * scale, source.positions[i + 2]! * scale];
+        positions.push(at.x + x.x * px + y.x * py + z.x * pz, at.y + x.y * px + y.y * py + z.y * pz, at.z + x.z * px + y.z * py + z.z * pz);
+        const [nx, ny, nz] = [source.normals[i]!, source.normals[i + 1]!, source.normals[i + 2]!];
+        normals.push(x.x * nx + y.x * ny + z.x * nz, x.y * nx + y.y * ny + z.y * nz, x.z * nx + y.z * ny + z.z * nz);
+      }
+      for (const uv of source.uvs ?? []) uvs.push(uv);
+      for (const color of source.colors ?? []) colors.push(color);
+      for (const at of source.indices) indices.push(first + at);
+    });
+    if (indices.length === 0) return null;
+    const mesh = createTreeMesh(app.graphicsDevice, {
+      ...grown.get(list[0]!.seed)!.meshes[finish],
+      ...(colors.length > 0 ? { colors } : {}),
+      ...(uvs.length > 0 ? { uvs } : {}),
+      indices,
+      normals,
+      positions,
+    });
+    meshes.push(mesh);
+    return { mesh, spans };
+  };
+  /** A beeches' drawing of one finish, its mesh made by mergeBeeches, off until shown. */
+  const addBeechEntity = (name: string, mesh: pc.Mesh, finish: "bark" | "boughs" | "leaves") => {
+    const entity = new pc.Entity(name);
+    entity.addComponent("render", { castShadows: finish !== "leaves", meshInstances: [new pc.MeshInstance(mesh, crownMaterial(finish))] });
+    entity.enabled = false;
+    root!.addChild(entity);
+    return entity;
+  };
   const queueBeeches = () => {
-    for (const [index, beech] of road!.beeches.entries()) {
-      const { at, scale, x, y, z } = beech;
-      let grown: ReturnType<typeof buildParkShadeTree>;
+    // The village's a mesh a finish each, for its hill hides them one by
+    // one; the river road's, which stand together in its wood, in groups.
+    const size = river ? RIVER_ROAD_BEECHES : 1;
+    const groups = Array.from({ length: Math.ceil(road!.beeches.length / size) }, (_, k) => road!.beeches.slice(k * size, (k + 1) * size));
+    // Beeches of one seed are one tree, grown once (and the river road's
+    // once more for afar).
+    const bySeed = new Map<number, ReturnType<typeof buildParkShadeTree>>();
+    const farBySeed = new Map<number, ReturnType<typeof buildParkShadeTree>>();
+    const finishes = (["bark", "boughs", "leaves"] as const).filter((finish) => trees![finish]);
+    for (const [index, group] of groups.entries()) {
       const drawn: pc.Entity[] = [];
-      beechesDue.push(() => (grown = buildParkShadeTree(beech.seed)));
-      const finishes = (["bark", "boughs", "leaves"] as const).filter((finish) => trees![finish]);
-      finishes.forEach((finish, k) =>
-        beechesDue.push(() => {
-          const source = grown.meshes[finish];
-          if (source.indices.length > 0) {
-            const positions: number[] = [];
-            const normals: number[] = [];
-            for (let i = 0; i < source.positions.length; i += 3) {
-              const [px, py, pz] = [source.positions[i]! * scale, source.positions[i + 1]! * scale, source.positions[i + 2]! * scale];
-              positions.push(at.x + x.x * px + y.x * py + z.x * pz, at.y + x.y * px + y.y * py + z.y * pz, at.z + x.z * px + y.z * py + z.z * pz);
-              const [nx, ny, nz] = [source.normals[i]!, source.normals[i + 1]!, source.normals[i + 2]!];
-              normals.push(x.x * nx + y.x * ny + z.x * nz, x.y * nx + y.y * ny + z.y * nz, x.z * nx + y.z * ny + z.z * nz);
-            }
-            const mesh = createTreeMesh(app.graphicsDevice, { ...source, normals, positions });
-            meshes.push(mesh);
-            const entity = new pc.Entity(`course-back-road-beech-${index + 1}-${finish}`);
-            entity.addComponent("render", { castShadows: finish !== "leaves", meshInstances: [new pc.MeshInstance(mesh, crownMaterial(finish))] });
-            entity.enabled = false;
-            root!.addChild(entity);
-            drawn.push(entity);
+      const farDrawn: pc.Entity[] = [];
+      for (const { seed } of group) {
+        if (bySeed.has(seed)) continue;
+        bySeed.set(seed, null!);
+        if (river) {
+          // Grown a few lobes a step (growParkShadeTree), each step put back first until it is whole.
+          for (const [grown, far] of [[bySeed, false], [farBySeed, true]] as const) {
+            const growing = growParkShadeTree(seed, far);
+            const grow = () => {
+              beechStep = "growing";
+              const step = growing.next();
+              if (step.done) grown.set(seed, step.value);
+              else beechesDue.unshift(grow);
+            };
+            beechesDue.push(grow);
           }
-          if (k < finishes.length - 1) return;
+        } else
+          beechesDue.push(() => {
+            beechStep = "growing";
+            bySeed.set(seed, buildParkShadeTree(seed));
+          });
+      }
+      const steps = finishes.flatMap((finish) => (river ? [[finish, false], [finish, true]] : [[finish, false]]) as Array<[typeof finish, boolean]>);
+      steps.forEach(([finish, afar], k) =>
+        beechesDue.push(() => {
+          beechStep = "drawing";
+          const merged = mergeBeeches(group, afar ? farBySeed : bySeed, finish);
+          if (merged) {
+            const entity = addBeechEntity(`course-back-road-beech-${index + 1}-${finish}${afar ? "-far" : ""}`, merged.mesh, finish);
+            beechSpans.set(entity, merged.spans);
+            (afar ? farDrawn : drawn).push(entity);
+          }
+          if (k < steps.length - 1) return;
           // Whole: shown, its tree gone from the distant view, and the hill
           // looked at again before this frame draws.
-          drawn.forEach((entity) => (entity.enabled = true));
+          // (The river road's are shown by how near they are, showRiverRoad.)
+          if (!river) drawn.forEach((entity) => (entity.enabled = true));
           beechEntities.push(...drawn);
-          beechesShown.push(beech.tree);
+          const sum = group.reduce((so, { at }) => add(so, at), { x: 0, y: 0, z: 0 });
+          beechGroups.push({ at: { x: sum.x / group.length, y: sum.y / group.length, z: sum.z / group.length }, entities: drawn, far: farDrawn, trees: group.map(({ at }) => at) });
+          // The river road's stand where the distant view has no tree.
+          if (!river) beechesShown.push(...group.map((beech) => beech.tree));
           shown.s = Number.NaN;
         }),
       );
     }
+    // The river road's, all afar, a finish a step once every group is drawn.
+    if (!river) return;
+    for (const finish of finishes) {
+      beechesDue.push(() => {
+        beechStep = "drawing afar";
+        const merged = mergeBeeches(road!.beeches, farBySeed, finish);
+        if (!merged) return;
+        const entity = addBeechEntity(`course-back-road-beeches-far-${finish}`, merged.mesh, finish);
+        beechSpans.set(entity, merged.spans);
+        beechesAfar.push(entity);
+        shown.s = Number.NaN;
+      });
+    }
   };
+  // What the last beech step did, for its timing's label.
+  let beechStep = "growing";
   const buildBeech = () => {
     const started = performance.now();
     beechesDue.shift()!();
     timings.push(performance.now() - started);
-    timingKinds.push("beeches");
+    timingKinds.push(`beeches ${beechStep}`);
   };
 
   const buildSlice = (index: number) => {
     const started = performance.now();
     const { boxes, drawn, slabs } = road!.slice(index);
     const at = road!.slices[index]!.s[0];
-    slabs.forEach((slab, k) => pending.push({ at, body: () => addBody(`course-back-road-ground-${index + 1}-${k + 1}`, slab, true) }));
+    slabs.forEach((slab, k) => pending.push({ at, body: () => addBody(`course-back-road-ground-${index + 1}-${k + 1}`, slab, true), slice: index }));
     const shapes: BackRoadGeometry = { colors: [], indices: [], normals: [], positions: [], uvs: [], uvs1: [] };
-    boxes.forEach((item: BackRoadBox) => {
-      const body = { at, body: () => addBody(`course-${item.name}`, item, item.kind === "drivable") };
-      // A road model's solids wait for its file, and go if it never comes.
-      const waits = item.model !== undefined && isBackRoadModel(item.model) && roadModels !== "loaded";
-      if (item.kind !== "drawn" && !waits) pending.push(body);
-      else if (item.kind !== "drawn" && roadModels === "loading") held.push(body);
-      if (!item.hidden) addBackRoadBox(shapes, item);
-    });
+    const shapesFar: BackRoadGeometry = { colors: [], indices: [], normals: [], positions: [], uvs: [], uvs1: [] };
     const chunk = chunks[road!.chunkOf[index]!]!;
+    boxes.forEach((item: BackRoadBox) => {
+      const body = { at, body: () => addBody(`course-${item.name}`, item, item.kind === "drivable"), slice: index };
+      // A road model's solids wait for its file, and go if it never comes:
+      // but for the pipe's bars, solid at once, so no kart is ever shut in
+      // the pipe when they come; drawn plain from their boxes until their
+      // screen's model is drawn (a mesh of their own, swapped for it), or
+      // with their chunk's own if its file has already failed.
+      const bar = standsWithoutFile(item);
+      const waits = item.model !== undefined && waitsForFile(item.model) && !bar;
+      if (item.kind !== "drawn" && !waits) pending.push(body);
+      else if (item.kind !== "drawn" && roadModels === "loading") held.push({ ...body, item });
+      if (bar && !barsModelled) addBackRoadBox(roadModels === "failed" ? shapes : chunk.bars, item);
+      if (item.hidden) return;
+      if (item.lod !== "far") addBackRoadBox(shapes, item);
+      if (item.lod !== "near" && chunk.far) addBackRoadBox(shapesFar, item);
+    });
     chunk.built.push(drawn.built, shapes);
+    if (chunk.far) chunk.builtFar.push(drawn.built, shapesFar);
     chunk.orchard.push(drawn.orchard);
     chunk.grass.push(drawn.grass);
     chunk.gives.push(drawn.gives);
@@ -670,10 +1030,22 @@ export function addCourseBackRoad(
       return;
     }
     const chunk = chunks[number]!;
-    const keep = (entity: pc.Entity | null) => entity && chunk.entities.push(entity);
+    const keep = (entity: pc.Entity | null) => {
+      if (entity) chunk.entities.push(entity);
+      return entity;
+    };
     if (part === 0) {
-      keep(addMesh(`course-back-road-${number + 1}`, chunk.built, mineral));
+      const near = keep(addMesh(`course-back-road-${number + 1}`, chunk.built, mineral));
+      if (chunk.far) {
+        const far = keep(addMesh(`course-back-road-${number + 1}-far`, chunk.builtFar, mineral));
+        chunk.far = { far, near };
+      }
+      // The pipe's plain bars, unless their screen's model is drawn already.
+      const bars = barsModelled ? null : keep(addMesh(`course-back-road-${number + 1}-bars`, [chunk.bars], mineral));
+      if (bars) plainBars.push(bars);
       chunk.built = [];
+      chunk.builtFar = [];
+      chunk.bars = emptyGeometry();
       meshesDue.unshift([number, 1]);
     } else if (part === 1) {
       keep(addMesh(`course-back-road-orchard-${number + 1}`, chunk.orchard, orchardGrass));
@@ -685,6 +1057,8 @@ export function addCourseBackRoad(
       keep(addMesh(`course-back-road-grass-${number + 1}`, chunk.grass, grass[0]!));
       chunk.grass = [];
     }
+    // What is shown is chosen again for the new meshes, though the kart has not moved.
+    shown.s = Number.NaN;
     meshTimings.push(performance.now() - started);
   };
   const meshTimings: number[] = [];
@@ -692,12 +1066,59 @@ export function addCourseBackRoad(
   // from the gate; drawn as one mesh once it all stands.
   let nextRing = 0;
   // Bodies waiting to be added, a batch a step (adding one costs about a
-  // tenth of a millisecond); each with the road distance it stands at.
-  const pending: Array<{ at: number; body: () => void }> = [];
+  // tenth of a millisecond); each with the road distance it stands at, and its slice.
+  const pending: Array<{ at: number; body: () => void; slice: number }> = [];
   // The road's own models' files (BACK_ROAD_MODELS), loaded once it starts,
   // and the solids of those models held until they come.
   let roadModels: "loading" | "loaded" | "failed" = "loading";
-  const held: typeof pending = [];
+  const held: Array<(typeof pending)[number] & { item: BackRoadBox }> = [];
+  /**
+   * Whether a model's solid stands at once, drawn plain from its box until
+   * the model is, and for good if its file never comes: the pipe's bars
+   * (the river road's, and the village's at the halt), so the pipe is
+   * never left open, nor a kart in it shut in.
+   */
+  const standsWithoutFile = (item: BackRoadBox) => item.name.startsWith("river-road-pipe-bar-") || item.name.startsWith("back-road-pipe-bar-");
+  // Whether the bars' screen's model is drawn; until then, the meshes of their plain look.
+  let barsModelled = false;
+  const plainBars: pc.Entity[] = [];
+  /** Their screen's model drawn: the bars' plain look goes, their solids stay. */
+  const dropPlainBars = () => {
+    barsModelled = true;
+    for (const entity of plainBars.splice(0)) {
+      for (const chunk of chunks) {
+        const at = chunk.entities.indexOf(entity);
+        if (at >= 0) chunk.entities.splice(at, 1);
+      }
+      const mesh = entity.render!.meshInstances[0]!.mesh;
+      entity.destroy();
+      meshes.splice(meshes.indexOf(mesh), 1);
+      mesh.destroy();
+    }
+  };
+  /** Whether a model's file, one of the road's own, has not come: all the river road's are. */
+  const waitsForFile = (model: CourseModel) => (river || isBackRoadModel(model)) && roadModels !== "loaded";
+  /**
+   * Loads the road's own models' files; their solids join with them. If they
+   * fail, neither is there, never a wall no one can see (but for the bars,
+   * which stand drawn plain). Nothing is done once the scene is destroyed.
+   */
+  const loadRoadModels = (load: Promise<void>) => {
+    const own = root;
+    void load.then(
+      () => {
+        if (!own || root !== own) return;
+        roadModels = "loaded";
+        pending.push(...held.splice(0));
+        pending.sort((a, b) => a.at - b.at);
+      },
+      () => {
+        if (!own || root !== own) return;
+        roadModels = "failed";
+        held.length = 0;
+      },
+    );
+  };
   const BODY_BATCH = 20;
   const BODY_BUDGET = 2.5;
   const addPending = () => {
@@ -721,6 +1142,86 @@ export function addCourseBackRoad(
     // Its mesh is a step of its own, after its last slice.
     if (index === road!.ring.slices.length - 1) meshesDue.push([-1, 0]);
   };
+  const buildWater = () => {
+    const started = performance.now();
+    // Worked out in one step, made a mesh in the next.
+    if (!waterMade && water && road?.kind === "river") {
+      const made = road.water();
+      waterMade = { ...made, uvs1: made.uvs };
+    } else {
+      if (waterMade) addMesh("course-river-road-water", [waterMade], water!);
+      waterMade = null;
+      waterDue = false;
+    }
+    timings.push(performance.now() - started);
+    timingKinds.push("water");
+  };
+  // The lamps are two steps: their drawing, then their real lights.
+  let lampsDrawn = false;
+  const buildLamps = () => {
+    const started = performance.now();
+    const on = lampLight?.on ?? 0;
+    const lighting = lampsDrawn;
+    if (road?.kind !== "river" || !lampMaterial) lampsDue = false;
+    else if (!lampsDrawn) {
+      const placed: RiverRoadLamp[] = road.lamps.slice(0, RIVER_ROAD_LAMP_MOST).map(({ foot, low, s, t }) => {
+        const up = road!.upAt(s, t);
+        const headHeight = foot + riverRoadLampHead(low);
+        return { foot: road!.point(s, t, foot), head: road!.point(s, t, headHeight), headHeight, low, s, t, up };
+      });
+      addMesh("course-river-road-lamps", [buildRiverRoadLampGeometry(placed)], lampMaterial);
+      lampHeads = placed.map((lamp) => lamp.head);
+      lampPainted = new Float32Array(placed.length).fill(1);
+      lampDim = Float32Array.from(placed, (lamp) => (lamp.low ? RIVER_ROAD_LAMP.lowLight : 1));
+      placed.forEach((lamp, k) => lampPools.set([lamp.s, lamp.t, lamp.headHeight, lampDim[k]!], k * 4));
+      const ground = grass[0]!;
+      ground.setParameter("uLamps[0]", lampPools);
+      ground.setParameter("uLampCount", placed.length);
+      ground.setParameter("uLampLight", [...riverRoadLampLight((lampLight?.lux ?? 0) * on), on > 0 ? RIVER_ROAD_LAMP.range : 0]);
+      lampsDrawn = true;
+      // By day the lamps are off, and no light is made.
+      if (on <= 0) lampsDue = false;
+    } else {
+      lampsDue = false;
+      for (let k = 0; k < RIVER_ROAD_LAMP.lights; k++) {
+        const entity = new pc.Entity(`course-river-road-lamp-light-${k + 1}`);
+        entity.addComponent("light", {
+          affectDynamic: true,
+          affectLightmapped: false,
+          castShadows: false,
+          color: new pc.Color(0, 0, 0),
+          falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED,
+          intensity: 1,
+          range: RIVER_ROAD_LAMP.range,
+          type: "omni",
+        });
+        root!.addChild(entity);
+        lampLights.push({ entity, hold: { lamp: -1, weight: 0 } });
+      }
+    }
+    timings.push(performance.now() - started);
+    timingKinds.push(lighting ? "lamps lights" : "lamps");
+  };
+  /** Moves the lamps' real lights to those nearest the kart, fading, and paints the rest's pools. */
+  const moveLampLights = (kartAt: { x: number; y: number; z: number }, seconds: number) => {
+    if (lampLights.length === 0) return;
+    const step = Number.isNaN(lampSeconds) ? 0 : Math.min(Math.max(seconds - lampSeconds, 0), 0.1);
+    lampSeconds = seconds;
+    chooseLampLights(lampHeads, kartAt, lampLights.map(({ hold }) => hold), step, lampPainted);
+    const light = riverRoadLampLight((lampLight?.lux ?? 0) * (lampLight?.on ?? 0));
+    for (const { entity, hold } of lampLights) {
+      const share = hold.lamp >= 0 ? hold.weight * lampDim[hold.lamp]! : 0;
+      if (hold.lamp >= 0) {
+        const at = lampHeads[hold.lamp]!;
+        entity.setPosition(at.x, at.y, at.z);
+      }
+      lampColor ??= new pc.Color();
+      lampColor.set(light[0] * share, light[1] * share, light[2] * share);
+      entity.light!.color = lampColor.gamma();
+    }
+    lampPainted.forEach((share, k) => (lampPools[k * 4 + 3] = share * lampDim[k]!));
+    grass[0]!.setParameter("uLamps[0]", lampPools);
+  };
   const buildModels = () => {
     const started = performance.now();
     const [group, finish] = modelsDue.shift()!;
@@ -730,34 +1231,54 @@ export function addCourseBackRoad(
   };
 
   // The meadow (course-back-road-meadow.ts): its ground, a node a metre
-  // over MEADOW_GRID, worked out a few rows a step, nearest the kart
-  // first; each node its course position, its height above the floor, and
-  // how tall the meadow stands there.
-  const gridS = MEADOW_GRID.s[1] - MEADOW_GRID.s[0] + 1;
+  // over its grid (the village's MEADOW_GRID; the river road's from its
+  // start to its end, as wide), worked out a few rows a step, nearest the
+  // kart first; each node its course position, its height above the
+  // floor, and how tall the meadow stands there.
+  let grid: { s: readonly [number, number]; t: readonly [number, number] } = MEADOW_GRID;
+  let gridS = MEADOW_GRID.s[1] - MEADOW_GRID.s[0] + 1;
   const gridT = MEADOW_GRID.t[1] - MEADOW_GRID.t[0] + 1;
   let gridPlace: Float32Array;
   let gridHeight: Float32Array;
   let gridStand: Float32Array;
   let gridRows: Uint8Array;
-  let gridLeft = gridS;
+  let gridLeft = river ? 0 : gridS;
+  /** Sets out the meadow's grid, its ground all still to be worked out. */
+  const setOutGrid = (from: number, to: number) => {
+    grid = { s: [from, to], t: MEADOW_GRID.t };
+    gridS = to - from + 1;
+    gridPlace = new Float32Array(gridS * gridT * 3);
+    gridHeight = new Float32Array(gridS * gridT);
+    gridStand = new Float32Array(gridS * gridT);
+    gridRows = new Uint8Array(gridS);
+    gridLeft = gridS;
+  };
   // Bumped as rows are worked out, so the window takes them.
   let gridVersion = 0;
   const fenceReach = COURSE_CLEARING_FENCE.radius + 0.3;
   const buildGridRow = (row: number) => {
-    const s = MEADOW_GRID.s[0] + row;
+    const s = grid.s[0] + row;
     for (let column = 0; column < gridT; column++) {
-      const t = MEADOW_GRID.t[0] + column;
+      const t = grid.t[0] + column;
       const index = row * gridT + column;
+      if (road?.kind === "river") {
+        const h = road.drawnHeight(s, t);
+        const p = road.point(s, t, h);
+        gridPlace.set([p.x, p.y, p.z], index * 3);
+        gridHeight[index] = h;
+        gridStand[index] = road.meadowStand(s, t);
+        continue;
+      }
       // On the ring, its blades stand on its drawn top.
-      const h = road!.drawnHeight(s, t) + road!.ring.liftAt(s, t);
-      const p = road!.point(s, t, h);
+      const h = lane!.drawnHeight(s, t) + lane!.ring.liftAt(s, t);
+      const p = lane!.point(s, t, h);
       gridPlace.set([p.x, p.y, p.z], index * 3);
       gridHeight[index] = h;
-      const c = road!.clearingAt(s, t);
+      const c = lane!.clearingAt(s, t);
       let stand = 1;
       if (Math.hypot(c.a, c.s) < fenceReach) stand = 0;
       else if (s >= BACK_ROAD.levelAt - BACK_ROAD.blend || Math.abs(t) <= BACK_ROAD.level + BACK_ROAD.blend) {
-        const surface = road!.surfaceAt(s, t);
+        const surface = lane!.surfaceAt(s, t);
         stand = surface === "meadow" ? 1 : surface === "lawn" ? BACK_ROAD_MEADOW.short : 0;
         if (surface === "short-grass" && s < BACK_ROAD.levelAt) stand = BACK_ROAD_MEADOW.short;
       }
@@ -772,7 +1293,7 @@ export function addCourseBackRoad(
     if (gridLeft === 0) return;
     const started = performance.now();
     // Kept on the grid: a kart still in the village is short of its first row, and the search must reach its last.
-    const centre = nearS === null ? 0 : Math.min(gridS - 1, Math.max(0, Math.round(nearS) - MEADOW_GRID.s[0]));
+    const centre = nearS === null ? 0 : Math.min(gridS - 1, Math.max(0, Math.round(nearS) - grid.s[0]));
     do {
       let row = -1;
       for (let reach = 0; reach < gridS && row < 0; reach++) {
@@ -813,9 +1334,9 @@ export function addCourseBackRoad(
     const texels = texture.lock() as Float32Array;
     texels.fill(-1);
     texture.unlock();
-    const material = createMeadowMaterial(document, texture);
+    const material = createMeadowMaterial(document, texture, river);
     drawnWith.push(material);
-    const patch = getMeadowPatchGeometry();
+    const patch = getMeadowPatchGeometry(river ? RIVER_ROAD_MEADOW : BACK_ROAD_MEADOW);
     const mesh = new pc.Mesh(app.graphicsDevice);
     mesh.setPositions(patch.positions);
     // Its normals are the ground's, found in the shader; these only ask for lighting.
@@ -857,44 +1378,48 @@ export function addCourseBackRoad(
     shadeless: Array<[number, number]>;
     treeCells: { box: [number, number, number, number]; texture: pc.Texture };
   } | null = null;
+  /** A road's record of the single trees' cells (getRoadTreeCells), as the texture its shaders read. */
+  const createTreeCells = ({ box, data }: ReturnType<typeof getRoadTreeCells>) => ({
+    box,
+    texture: new pc.Texture(app.graphicsDevice, {
+      addressU: pc.ADDRESS_CLAMP_TO_EDGE,
+      addressV: pc.ADDRESS_CLAMP_TO_EDGE,
+      format: pc.PIXELFORMAT_RGBA8,
+      height: box[3],
+      levels: [data],
+      magFilter: pc.FILTER_NEAREST,
+      minFilter: pc.FILTER_NEAREST,
+      mipmaps: false,
+      name: "course-back-road-tree-cells",
+      width: box[2],
+    }),
+  });
   const plantTrees = (region: (typeof treeStrips)[number]) => {
     const started = performance.now();
-    const run = { ...road!.treeRun, cells: [] as NonNullable<RoadTreePlanting["cells"]> };
+    const run = { ...lane!.treeRun, cells: [] as NonNullable<RoadTreePlanting["cells"]> };
     const planted = plantCourseTrees(document, region, run);
     for (let i = 0; i < planted.length; i += 8) {
-      const { s, t } = road!.toRoadPlan(planted[i]!, planted[i + 1]!);
-      if (!road!.onGround(s, t)) treesBeyond.push(...planted.subarray(i, i + 8));
+      const { s, t } = lane!.toRoadPlan(planted[i]!, planted[i + 1]!);
+      if (!lane!.onGround(s, t)) treesBeyond.push(...planted.subarray(i, i + 8));
     }
     for (const each of run.cells) {
       treeCells.push(each);
       if (each.bare) bareCells.push(each.cell);
     }
     if (treeStrips.length === 0) {
-      const cells = [...road!.shadeless, ...bareCells].filter(
+      const cells = [...lane!.shadeless, ...bareCells].filter(
         (cell, k, all) => all.findIndex((other) => other[0] === cell[0] && other[1] === cell[1]) === k,
       );
       shadeless.cells = cells;
       // Its record of the single trees' cells, so each shade lies under its tree.
-      const { box, data } = getRoadTreeCells(plantedStrips, shadeless.seed, treeCells, cells);
-      const texture = new pc.Texture(app.graphicsDevice, {
-        addressU: pc.ADDRESS_CLAMP_TO_EDGE,
-        addressV: pc.ADDRESS_CLAMP_TO_EDGE,
-        format: pc.PIXELFORMAT_RGBA8,
-        height: box[3],
-        levels: [data],
-        magFilter: pc.FILTER_NEAREST,
-        minFilter: pc.FILTER_NEAREST,
-        mipmaps: false,
-        name: "course-back-road-tree-cells",
-        width: box[2],
-      });
-      shadeless.treeCells = { box, texture };
+      const kept = createTreeCells(getRoadTreeCells(plantedStrips, shadeless.seed, treeCells, cells));
+      shadeless.treeCells = kept;
       for (const material of grass) setShadeless(material, shadeless.seed, cells, shadeless.treeCells);
       if (meadow) setShadeless(meadow.material, shadeless.seed, cells, shadeless.treeCells);
-      const added = new Float32Array(road!.addedTrees.length + treesBeyond.length);
-      added.set(road!.addedTrees);
-      added.set(treesBeyond, road!.addedTrees.length);
-      roadTrees = { added, seed: shadeless.seed, shadeless: cells, treeCells: { box, texture } };
+      const added = new Float32Array(lane!.addedTrees.length + treesBeyond.length);
+      added.set(lane!.addedTrees);
+      added.set(treesBeyond, lane!.addedTrees.length);
+      roadTrees = { added, seed: shadeless.seed, shadeless: cells, treeCells: kept };
     }
     timings.push(performance.now() - started);
     timingKinds.push("trees");
@@ -904,9 +1429,9 @@ export function addCourseBackRoad(
     const { texels, texture } = meadow!;
     texture.lock();
     for (let y = 0; y < MEADOW_WINDOW; y++) {
-      const row = s + y - MEADOW_GRID.s[0];
+      const row = s + y - grid.s[0];
       for (let x = 0; x < MEADOW_WINDOW; x++) {
-        const column = t + x - MEADOW_GRID.t[0];
+        const column = t + x - grid.t[0];
         const texel = (y * MEADOW_WINDOW + x) * 4;
         if (row < 0 || row >= gridS || column < 0 || column >= gridT || gridRows[row] === 0) {
           texels[texel + 3] = -1;
@@ -923,6 +1448,38 @@ export function addCourseBackRoad(
     windowAt.s = s;
     windowAt.t = t;
     windowAt.version = gridVersion;
+  };
+
+  /** Moves the meadow with the kart (its course position and heading) and the chase camera, and sways it. */
+  const moveMeadow = (kartAt: { x: number; y: number; z: number }, kartForward: { x: number; y: number; z: number }, cameraAt: { x: number; y: number; z: number }, seconds: number) => {
+    road!.toRoadInto(kartAt.x, kartAt.y, kartAt.z, here);
+    if (meadow) {
+      const onRoad = here.s > grid.s[0] + 5 && here.s < grid.s[1] - 5 && Math.abs(here.t) < grid.t[1] + 10;
+      meadow.entity.enabled = onRoad;
+      if (onRoad) {
+        const cellS = Math.floor(here.s);
+        const cellT = Math.floor(here.t);
+        const half = MEADOW_WINDOW / 2;
+        if (Number.isNaN(windowAt.s) || Math.abs(cellS - (windowAt.s + half)) > 3 || Math.abs(cellT - (windowAt.t + half)) > 3) fillWindow(cellS - half, cellT - half);
+        else if (windowAt.version !== gridVersion) fillWindow(windowAt.s, windowAt.t);
+        road!.toRoadInto(kartAt.x + kartForward.x * 0.5, kartAt.y + kartForward.y * 0.5, kartAt.z + kartForward.z * 0.5, ahead);
+        road!.toRoadInto(cameraAt.x, cameraAt.y, cameraAt.z, seen);
+        const ds = ahead.s - here.s;
+        const dt = ahead.t - here.t;
+        const heading = Math.hypot(ds, dt) || 1;
+        meadowWindow[0] = windowAt.s;
+        meadowWindow[1] = windowAt.t;
+        meadowWindow[2] = here.s;
+        meadowWindow[3] = here.t;
+        meadowKart[0] = ds / heading;
+        meadowKart[1] = dt / heading;
+        meadowKart[2] = seen.s;
+        meadowKart[3] = seen.t;
+        meadow.material.setParameter("uMeadowWindow", meadowWindow);
+        meadow.material.setParameter("uMeadowKart", meadowKart);
+        meadow.material.setParameter("uMeadowTime", seconds % 1000);
+      }
+    }
   };
 
   // What a kart cannot see: a chunk wholly beyond the hill from the
@@ -945,7 +1502,7 @@ export function addCourseBackRoad(
       let lowest = 0;
       for (let column = 1; column < gridT; column++) if (gridHeight[row * gridT + column]! < gridHeight[row * gridT + lowest]!) lowest = column;
       at.set(gridPlace.subarray((row * gridT + lowest) * 3, (row * gridT + lowest) * 3 + 3), k * 3);
-      const u = road!.upAt(s, 0);
+      const u = lane!.upAt(s, 0);
       up.set([u.x, u.y, u.z], k * 3);
     });
     hill = { at, s: rows, up };
@@ -958,18 +1515,18 @@ export function addCourseBackRoad(
         const row = Math.round(x) - MEADOW_GRID.s[0];
         let highest = 0;
         for (let column = 1; column < gridT; column++) if (gridHeight[row * gridT + column]! > gridHeight[row * gridT + highest]!) highest = column;
-        const p = road!.point(x, MEADOW_GRID.t[0] + highest, gridHeight[row * gridT + highest]! + HIDE.over);
+        const p = lane!.point(x, MEADOW_GRID.t[0] + highest, gridHeight[row * gridT + highest]! + HIDE.over);
         points.set([p.x, p.y, p.z], k * 3);
       });
       return { at: points, s };
     };
     // A beech's: the top of its crown, and its crown's widest round.
-    const crowns = road!.beeches.flatMap(({ at, scale, x, y, z }) =>
+    const crowns = lane!.beeches.flatMap(({ at, scale, x, y, z }) =>
       [[0, 10.4, 0], [3.75, 6.75, 0], [-3.75, 6.75, 0], [0, 6.75, 3.75], [0, 6.75, -3.75]].map(([px, py, pz]) =>
         add(add(add(at, x, px! * scale), y, py! * scale), z, pz! * scale),
       ),
     );
-    const beechTarget = { at: new Float32Array(crowns.flatMap((p) => [p.x, p.y, p.z])), s: crowns.map((p) => road!.toRoad(p).s) };
+    const beechTarget = { at: new Float32Array(crowns.flatMap((p) => [p.x, p.y, p.z])), s: crowns.map((p) => lane!.toRoad(p).s) };
     targets = [...chunks.map((chunk) => pointsOf(chunk.s[0], chunk.s[1])), beechTarget, ...modelEntities.map((models) => pointsOf(models.s[0], models.s[1]))];
     timings.push(performance.now() - started);
     timingKinds.push("hill");
@@ -998,26 +1555,171 @@ export function addCourseBackRoad(
     return true;
   };
 
+  /** Sets out a road's slices to be built, and the chunks they are drawn in. */
+  const setOut = (found: BackRoad | RiverRoad) => {
+    due = Array.from({ length: found.sliceCount }, (_, index) => index);
+    // Those with a far drawing: any of whose boxes is drawn only far.
+    const drawnFar = new Set(found.boxes.filter((box) => box.lod === "far").map((box) => found.chunkOf[found.sliceOfBox(box.s)]));
+    chunks = Array.from({ length: found.chunkCount }, (_, k) => ({
+      bars: emptyGeometry(),
+      built: [],
+      builtFar: [],
+      entities: [],
+      far: drawnFar.has(k) ? { far: null, near: null } : null,
+      gives: [],
+      grass: [],
+      left: 0,
+      orchard: [],
+      s: [Infinity, -Infinity] as [number, number],
+    }));
+    found.chunkOf.forEach((chunk, index) => {
+      const c = chunks[chunk]!;
+      c.left += 1;
+      c.s = [Math.min(c.s[0], found.slices[index]!.s[0]), Math.max(c.s[1], found.slices[index]!.s[1])];
+    });
+  };
+  /**
+   * Works out the river road, a step or a few a frame within its budget, or
+   * at once for a kart set down beyond RIVER_ROAD_MADE; then sets it out to
+   * be built, with its record of the single trees' cells about it.
+   */
+  const makeRiverRoad = (begun: number, budgetMs: number, kartAt?: { x: number; z: number }) => {
+    const now = kartAt !== undefined && Math.hypot(kartAt.x, kartAt.z) > RIVER_ROAD_MADE;
+    let last = 0;
+    do {
+      const stepBegun = performance.now();
+      const step = making!.next();
+      last = performance.now() - stepBegun;
+      timings.push(last);
+      timingKinds.push("working out");
+      if (!step.done) continue;
+      making = null;
+      const found = step.value;
+      road = found;
+      setOut(found);
+      setOutGrid(found.meadowFrom, found.meadowTo);
+      meadowDue = true;
+      lampsDue = true;
+      const { cells, seed, strips } = found.treeCells;
+      // A tree its path leaves no room for goes, and its shade with it.
+      const bare = cells.filter(({ at }) => found.cleared.some((tree) => tree[0] === at[0] && tree[1] === at[1])).map(({ cell }) => cell);
+      beechesShown.push(...found.cleared);
+      const kept = createTreeCells(getRoadTreeCells(strips, seed, cells, bare));
+      Object.assign(shadeless, { cells: bare, seed, treeCells: kept });
+      for (const material of grass) setShadeless(material, seed, bare, kept);
+      // The track widens to the path over its last meters.
+      grass[1]!.setParameter("uGateway", [found.stations.gateway - 8, found.stations.gateway]);
+      grass[0]!.setParameter("uApron", [found.apron.from, found.apron.to, found.apron.right, found.apron.left]);
+      roadTrees = { added: found.addedTrees, seed, shadeless: bare, treeCells: kept };
+      if (trees) queueBeeches();
+    } while (making && (now || performance.now() - begun + last < budgetMs));
+  };
+  // Draws what of the river road the kart is near enough to see, looked at
+  // again each time it has moved 2 m (or turned).
+  const seenFrom = { x: Number.NaN, y: 0, z: 0, fx: 0, fz: 0 };
+  const showRiverRoad = (found: RiverRoad, kartAt: { x: number; y: number; z: number }, kartForward: { x: number; y: number; z: number }) => {
+    const off = (at: { x: number; y: number; z: number }) => Math.hypot(at.x - kartAt.x, at.y - kartAt.y, at.z - kartAt.z);
+    if (Number.isNaN(shown.s)) seenFrom.x = Number.NaN;
+    // Looked at again, too, once the kart has turned (25 degrees), for which beeches are ahead of it.
+    const level = Math.hypot(kartForward.x, kartForward.z) || 1;
+    const [fx, fz] = [kartForward.x / level, kartForward.z / level];
+    if (off(seenFrom) < 2 && fx * seenFrom.fx + fz * seenFrom.fz > 0.9) return;
+    Object.assign(seenFrom, { fx, fz, x: kartAt.x, y: kartAt.y, z: kartAt.z });
+    shown.s = 0;
+    chunks.forEach(({ entities, far }, chunk) => {
+      let nearest = Infinity;
+      found.chunkOf.forEach((of, slice) => {
+        if (of === chunk) nearest = Math.min(nearest, found.awayFrom(slice, kartAt));
+      });
+      for (const entity of entities) entity.enabled = nearest < RIVER_ROAD_SEEN;
+      if (far?.near && far.far) {
+        far.near.enabled = nearest < RIVER_ROAD_DETAIL;
+        far.far.enabled = nearest >= RIVER_ROAD_DETAIL && nearest < RIVER_ROAD_SEEN;
+      }
+    });
+    // A group of models is drawn while the nearest of them is in sight.
+    for (const { entities, group } of modelEntities) {
+      let nearest = Infinity;
+      for (const model of found.models) if (model.group === group) nearest = Math.min(nearest, off(model.at));
+      for (const entity of entities) entity.enabled = nearest < RIVER_ROAD_SEEN;
+    }
+    // Each tree drawn near or afar; the far ones in sight and ahead of the
+    // kart from the drawing of all of them afar, if one run of it.
+    const near: boolean[] = [];
+    const ahead: boolean[] = [];
+    const seen: boolean[] = [];
+    for (const { at, trees } of beechGroups) {
+      for (const tree of trees) {
+        near.push(off(tree) < RIVER_ROAD_BEECH_NEAR);
+        ahead.push((tree.x - kartAt.x) * kartForward.x + (tree.z - kartAt.z) * kartForward.z > 0);
+        seen.push(off(at) < RIVER_ROAD_SEEN);
+      }
+    }
+    const run = near.flatMap((isNear, i) => (!isNear && seen[i] && ahead[i] ? [i] : []));
+    const together = beechesAfar.length > 0 && run.length > 0 && run[run.length - 1]! - run[0]! === run.length - 1;
+    /** Shows the run of `entity`'s trees (the first of which is tree `first`) that `wanted` picks: one run, of a pair or of all. */
+    const show = (entity: pc.Entity, first: number, wanted: (i: number) => boolean) => {
+      const picked = (beechSpans.get(entity) ?? []).filter((_, k) => wanted(first + k));
+      entity.enabled = picked.length > 0;
+      if (!entity.enabled) return;
+      const primitive = entity.render!.meshInstances[0]!.mesh.primitive[0]!;
+      primitive.base = Math.min(...picked.map(([at]) => at));
+      primitive.count = picked.reduce((sum, [, count]) => sum + count, 0);
+    };
+    let first = 0;
+    for (const { entities, far, trees } of beechGroups) {
+      for (const entity of entities) show(entity, first, (i) => near[i]!);
+      for (const entity of far) show(entity, first, (i) => !near[i] && seen[i]! && !(together && ahead[i]));
+      first += trees.length;
+    }
+    for (const entity of beechesAfar) show(entity, 0, (i) => together && !near[i] && seen[i]! && ahead[i]!);
+  };
+
   return {
     /** Whether its building has begun. */
     get started() {
       return root !== null;
     },
-    /** Whether a kart at a course position is near enough its gate to start it. */
+    /** Whether a kart at a course position is near enough its gate to start it; or, in the park, is out past its walls. */
     nears(kartAt: { x: number; z: number }) {
+      if (river) return isOutsideParkWalls(document.enclosure, kartAt);
       return gate !== null && Math.hypot(kartAt.x - gate.x, kartAt.z - gate.z) < BACK_ROAD_NEAR;
+    },
+    /**
+     * Whether an opponent at a course position starts it on this page: the
+     * river road's, once one is out past the park's walls, so it never drives
+     * over nothing drawn though this page's kart stays in the park. A village's
+     * starts by its gate's opening, which every page hears.
+     */
+    opponentNears(opponentAt: { x: number; z: number }) {
+      return river && isOutsideParkWalls(document.enclosure, opponentAt);
     },
     /** Whether all of it stands: its ground, its models (once their files load), and its meadow's ground. */
     get built() {
       return (
-        road !== undefined && road !== null && next >= road.sliceCount && nextRing >= road.ring.slices.length && meshesDue.length === 0 &&
-        pending.length === 0 && (modelsDue.length === 0 || !areCourseModelMeshesLoaded()) && roadModels !== "loading" && gridLeft === 0 && meadow !== null && hill !== null &&
-        roadTrees !== null && beechesDue.length === 0
+        road !== undefined && road !== null && due.length === 0 && nextRing >= road.ring.slices.length && meshesDue.length === 0 &&
+        pending.length === 0 && roadTrees !== null && beechesDue.length === 0 &&
+        !waterDue && !lampsDue &&
+        (river ? (modelsDue.length === 0 && nearDue.length === 0) || roadModels === "failed" : ((modelsDue.length === 0 || !areCourseModelMeshesLoaded()) && roadModels !== "loading" && gridLeft === 0 && meadow !== null && hill !== null))
       );
     },
-    /** How many of its drawn meshes the hill hides from the kart now. */
+    /** How many of its drawn meshes the hill, or their distance, hides from the kart now. */
     get hidden() {
       return [...chunks.flatMap((chunk) => chunk.entities), ...beechEntities, ...modelEntities.flatMap((models) => models.entities)].filter((entity) => !entity.enabled).length;
+    },
+    /** For tests: each of its meshes drawn last frame (in view), and its triangles. */
+    get drawn() {
+      const out: Array<[string, number]> = [];
+      root?.forEach((node) => {
+        if (!(node instanceof pc.Entity) || !node.enabled || !node.render) return;
+        const seen = node.render.meshInstances.filter((instance) => instance.visibleThisFrame);
+        if (seen.length > 0) out.push([node.name, seen.reduce((sum, instance) => sum + (instance.mesh.primitive[0]?.count ?? 0) / 3, 0)]);
+      });
+      return out;
+    },
+    /** The real lights on the river road's lamps now: each one's lamp (−1 for none) and how far it is faded in. */
+    get lampLights() {
+      return lampLights.map(({ hold }) => ({ ...hold }));
     },
     /**
      * Once its ground stands, drawn, and its trees are planted: the trees
@@ -1026,7 +1728,7 @@ export function addCourseBackRoad(
      */
     get trees() {
       const ground =
-        road !== undefined && road !== null && next >= road.sliceCount && nextRing >= road.ring.slices.length && meshesDue.length === 0 && pending.length === 0;
+        road !== undefined && road !== null && due.length === 0 && nextRing >= road.ring.slices.length && meshesDue.length === 0 && pending.length === 0;
       return ground ? roadTrees : null;
     },
     /**
@@ -1050,41 +1752,41 @@ export function addCourseBackRoad(
      */
     start() {
       if (root) return;
-      road = getBackRoad(document);
-      ({ coat, mineral } = kit());
       axes = new pc.Mat4();
       rotation = new pc.Quat();
       root = new pc.Entity("course-back-road");
       app.root.addChild(root);
+      if (river) {
+        making = riverRoadSteps(document);
+        grass.push(...createRiverRoadMaterials(document, app.graphicsDevice));
+        ({ coat, mineral } = kit());
+        water = riverWater?.() ?? null;
+        lampMaterial = createRiverRoadLampMaterial(lampLight?.on ?? 0, lampLight?.exposure ?? 1);
+        drawnWith.push(...grass, coat, mineral, lampMaterial, ...(water ? [water] : []));
+        linkUnseen();
+        modelsDue.push(["landing", "mineral"], ["landing", "coat"], ["lawn", "mineral"], ["lawn", "coat"], ["end", "mineral"], ["end", "coat"]);
+        nearDue.push(
+          drawNear("near", "coat", RIVER_ROAD_NEAR.reach, RIVER_ROAD_NEAR.ahead),
+          drawNear("near", "mineral", RIVER_ROAD_NEAR.reach, RIVER_ROAD_NEAR.ahead),
+          drawNear("reeds", "coat", RIVER_ROAD_REEDS.reach, RIVER_ROAD_REEDS.ahead),
+        );
+        loadRoadModels(riverModels());
+        return;
+      }
+      road = lane = getBackRoad(document);
+      ({ coat, mineral } = kit());
       if (!road) return;
       grass.push(createBackRoadGrassMaterial(document, false, app.graphicsDevice), createBackRoadGrassMaterial(document, true, app.graphicsDevice));
       drawnWith.push(...grass, asphalt, coat, mineral, orchardGrass);
       linkUnseen();
-      ({ seed: shadeless.seed, strips: treeStrips } = getRoadTreeStrips(document, road.treeRun, ROAD_TREE_STRIPS));
+      ({ seed: shadeless.seed, strips: treeStrips } = getRoadTreeStrips(document, lane!.treeRun, ROAD_TREE_STRIPS));
       plantedStrips = [...treeStrips];
-      chunks = Array.from({ length: road.chunkCount }, () => ({ built: [], entities: [], gives: [], grass: [], left: 0, orchard: [], s: [Infinity, -Infinity] as [number, number] }));
-      road.chunkOf.forEach((chunk, index) => {
-        const c = chunks[chunk]!;
-        c.left += 1;
-        c.s = [Math.min(c.s[0], road!.slices[index]!.s[0]), Math.max(c.s[1], road!.slices[index]!.s[1])];
-      });
-      addMesh("course-back-road-asphalt", [road.asphalt()], asphalt);
+      setOut(road);
+      addMesh("course-back-road-asphalt", [lane!.asphalt()], asphalt);
       modelsDue.push(["crest", "mineral"], ["crest", "coat"], ["halt", "mineral"], ["halt", "coat"]);
       // The models' mesh files: the village's kit has loaded them; if not, they load now and are drawn once they have.
       if (!areCourseModelMeshesLoaded()) void loadCourseModelMeshes().catch(() => undefined);
-      // The road's own load now, and their solids join with them; if they
-      // fail, neither is there, never a wall no one can see.
-      void loadBackRoadModelMeshes().then(
-        () => {
-          roadModels = "loaded";
-          pending.push(...held.splice(0));
-          pending.sort((a, b) => a.at - b.at);
-        },
-        () => {
-          roadModels = "failed";
-          held.length = 0;
-        },
-      );
+      loadRoadModels(backRoadModels());
       gridPlace = new Float32Array(gridS * gridT * 3);
       gridHeight = new Float32Array(gridS * gridT);
       gridStand = new Float32Array(gridS * gridT);
@@ -1098,43 +1800,72 @@ export function addCourseBackRoad(
      * kart's course position; and its meadow's ground, a row at least.
      */
     grow(budgetMs: number, kartAt?: { x: number; y: number; z: number }) {
-      if (!road) return;
       const begun = performance.now();
+      if (making) makeRiverRoad(begun, budgetMs, kartAt);
+      if (!road) return;
       const place = kartAt ? road.toRoadInto(kartAt.x, kartAt.y, kartAt.z, here) : null;
       const ring = road.ring.slices;
-      const modelsReady = () => modelsDue.length > 0 && areCourseModelMeshesLoaded() && roadModels !== "loading";
+      const modelsReady = () => modelsDue.length > 0 && (river || areCourseModelMeshesLoaded()) && roadModels !== "loading";
+      const nearReady = () => nearDue.length > 0 && roadModels === "loaded";
       const left = () =>
-        next < road!.sliceCount || nextRing < ring.length || meshesDue.length > 0 || pending.length > 0 || modelsReady() || meadowDue || treeStrips.length > 0 || beechesDue.length > 0;
+        lampsDue || due.length > 0 || nextRing < ring.length || meshesDue.length > 0 || pending.length > 0 || modelsReady() || nearReady() || meadowDue || waterDue || treeStrips.length > 0 || beechesDue.length > 0;
       if (left()) {
         const ahead = place ? place.s + BACK_ROAD_AHEAD : -Infinity;
         const ringAhead = place ? Math.hypot(place.s, place.t) + BACK_ROAD_AHEAD : -Infinity;
-        const roadNeeded = () => next < road!.sliceCount && road!.slices[next]!.s[0] < ahead;
+        // The river road's next slice is the one nearest the kart, wherever
+        // along it that lies.
+        const away = road.kind === "river" && kartAt ? road.awayFrom : null;
+        // All the slices within BACK_ROAD_AHEAD go first, nearest first, and their bodies before any others.
+        const near = away ? nearSlices(road.sliceCount, (slice) => away(slice, kartAt!)) : null;
+        const nearBodiesFirst = () => {
+          if (near) pending.splice(0, pending.length, ...pending.filter(({ slice }) => near.has(slice)), ...pending.filter(({ slice }) => !near.has(slice)));
+        };
+        if (away) nearFirst(due, (slice) => away(slice, kartAt!));
+        nearBodiesFirst();
+        const needed = (slice: number, at: number) => (near ? near.has(slice) : at < ahead);
+        const roadNeeded = () => due.length > 0 && needed(due[0]!, road!.slices[due[0]!]!.s[0]);
         const ringNeeded = () => nextRing < ring.length && ring[nextRing]!.key < ringAhead;
-        const bodiesNeeded = () => pending.length > 0 && pending[0]!.at < ahead;
+        const bodiesNeeded = () => pending.length > 0 && needed(pending[0]!.slice, pending[0]!.at);
         let last = 0;
         // One step a call at least, and another only while the last one's
         // time still fits the budget; ground the kart nears always.
         do {
           const stepBegun = performance.now();
-          const roadKey = next < road.sliceCount ? road.slices[next]!.s[0] - road.slices[0]!.s[0] : Infinity;
+          const roadKey = due.length > 0 ? road.slices[due[0]!]!.s[0] - road.slices[0]!.s[0] : Infinity;
           const ringKey = nextRing < ring.length ? ring[nextRing]!.key : Infinity;
-          if (pending.length > 0) addPending();
+          if (lampsDue) buildLamps();
+          else if (pending.length > 0) addPending();
           else if (ringNeeded() && (!roadNeeded() || ringKey < roadKey)) buildRing(nextRing++);
-          else if (roadNeeded()) buildSlice(next++);
+          else if (roadNeeded()) {
+            buildSlice(due.shift()!);
+            nearBodiesFirst();
+          }
+          else if (waterDue) buildWater();
           else if (meshesDue.length > 0) buildMeshes(meshesDue.shift()!);
           else if (meadowDue) {
             meadowDue = false;
             buildMeadow();
           } else if (ringKey < roadKey) buildRing(nextRing++);
-          else if (next < road.sliceCount) buildSlice(next++);
+          else if (due.length > 0) buildSlice(due.shift()!);
           else if (treeStrips.length > 0) plantTrees(treeStrips.shift()!);
+          else if (nearReady()) buildNear();
           else if (beechesDue.length > 0) buildBeech();
           else if (modelsReady()) buildModels();
           last = performance.now() - stepBegun;
         } while (left() && (bodiesNeeded() || roadNeeded() || ringNeeded() || performance.now() - begun + last < budgetMs));
       }
       if (gridLeft > 0) growGrid(Math.max(0.3, budgetMs - (performance.now() - begun)), place ? place.s : null);
-      else if (!hill && !left()) buildHill();
+      else if (lane && !hill && !left()) buildHill();
+    },
+    /**
+     * For a kart set down at a course position (a reset, or a debug pose):
+     * the river road's ground about it, built at once if it stands out
+     * there, so it never falls through ground not yet built.
+     */
+    settle(kartAt: { x: number; y: number; z: number }) {
+      if (!river) return;
+      if (!root && this.nears(kartAt)) this.start();
+      if (root) this.grow(0, kartAt);
     },
     /**
      * Each frame, once started: moves the meadow with the kart (its course
@@ -1143,34 +1874,14 @@ export function addCourseBackRoad(
      */
     frame(kartAt: { x: number; y: number; z: number }, kartForward: { x: number; y: number; z: number }, cameraAt: { x: number; y: number; z: number }, seconds: number) {
       if (!road) return;
-      road.toRoadInto(kartAt.x, kartAt.y, kartAt.z, here);
-      if (meadow) {
-        const onRoad = here.s > MEADOW_GRID.s[0] + 5 && here.s < MEADOW_GRID.s[1] - 5 && Math.abs(here.t) < MEADOW_GRID.t[1] + 10;
-        meadow.entity.enabled = onRoad;
-        if (onRoad) {
-          const cellS = Math.floor(here.s);
-          const cellT = Math.floor(here.t);
-          const half = MEADOW_WINDOW / 2;
-          if (Number.isNaN(windowAt.s) || Math.abs(cellS - (windowAt.s + half)) > 3 || Math.abs(cellT - (windowAt.t + half)) > 3) fillWindow(cellS - half, cellT - half);
-          else if (windowAt.version !== gridVersion) fillWindow(windowAt.s, windowAt.t);
-          road.toRoadInto(kartAt.x + kartForward.x * 0.5, kartAt.y + kartForward.y * 0.5, kartAt.z + kartForward.z * 0.5, ahead);
-          road.toRoadInto(cameraAt.x, cameraAt.y, cameraAt.z, seen);
-          const ds = ahead.s - here.s;
-          const dt = ahead.t - here.t;
-          const heading = Math.hypot(ds, dt) || 1;
-          meadowWindow[0] = windowAt.s;
-          meadowWindow[1] = windowAt.t;
-          meadowWindow[2] = here.s;
-          meadowWindow[3] = here.t;
-          meadowKart[0] = ds / heading;
-          meadowKart[1] = dt / heading;
-          meadowKart[2] = seen.s;
-          meadowKart[3] = seen.t;
-          meadow.material.setParameter("uMeadowWindow", meadowWindow);
-          meadow.material.setParameter("uMeadowKart", meadowKart);
-          meadow.material.setParameter("uMeadowTime", seconds % 1000);
-        }
+      if (road.kind === "river") {
+        showRiverRoad(road, kartAt, kartForward);
+        showNear(kartAt, kartForward);
+        moveLampLights(kartAt, seconds);
+        moveMeadow(kartAt, kartForward, cameraAt, seconds);
+        return;
       }
+      moveMeadow(kartAt, kartForward, cameraAt, seconds);
       // What the hill hides, looked at again each time the kart has moved 2 m.
       if (hill && (Number.isNaN(shown.s) || Math.hypot(here.s - shown.s, here.t - shown.t) > 2)) {
         shown.s = here.s;
@@ -1194,6 +1905,9 @@ export function addCourseBackRoad(
       meshes.length = 0;
       grass.forEach((material) => material.destroy());
       grass.length = 0;
+      lampMaterial?.destroy();
+      lampMaterial = null;
+      lampLights.length = 0;
       if (meadow) {
         meadow.material.destroy();
         meadow.texture.destroy();
@@ -1203,6 +1917,40 @@ export function addCourseBackRoad(
       shadeless.treeCells = null;
     },
   };
+}
+
+/** The slices whose ground lies within BACK_ROAD_AHEAD of a kart, by `away` (RiverRoad's `awayFrom`). */
+function nearSlices(count: number, away: (slice: number) => number) {
+  const near = new Set<number>();
+  for (let slice = 0; slice < count; slice++) if (away(slice) < BACK_ROAD_AHEAD) near.add(slice);
+  return near;
+}
+
+/** Puts every one of `items` within BACK_ROAD_AHEAD by `of` first, nearest first; then the least of the rest, the others left in their order. */
+function nearFirst(items: number[], of: (item: number) => number) {
+  const at = new Map(items.map((item) => [item, of(item)]));
+  const near = items.filter((item) => at.get(item)! < BACK_ROAD_AHEAD).sort((p, q) => at.get(p)! - at.get(q)!);
+  const far = items.filter((item) => at.get(item)! >= BACK_ROAD_AHEAD);
+  sortNearest(far, (item) => at.get(item)!);
+  items.splice(0, items.length, ...near, ...far);
+}
+
+/** Puts the least of `items` by `of` first, the rest left in their order. */
+function sortNearest(items: number[], of: (item: number) => number) {
+  let first = 0;
+  let least = Infinity;
+  items.forEach((item, k) => {
+    const at = of(item);
+    if (at >= least) return;
+    least = at;
+    first = k;
+  });
+  if (first > 0) items.unshift(...items.splice(first, 1));
+}
+
+/** A mesh's parts with nothing in them yet. */
+function emptyGeometry(): BackRoadGeometry {
+  return { colors: [], indices: [], normals: [], positions: [], uvs: [], uvs1: [] };
 }
 
 /** The bench's road distance, for the crest's models. */

@@ -38,6 +38,27 @@ export const BACK_ROAD_MEADOW = {
   width: [0.012, 0.022] as const,
 } as const;
 
+/** A meadow's density and blades, as BACK_ROAD_MEADOW. */
+export type Meadow = {
+  readonly [K in keyof typeof BACK_ROAD_MEADOW]: (typeof BACK_ROAD_MEADOW)[K] extends number ? number : readonly [number, number];
+};
+
+/**
+ * The river road's tall grass (PR 8.9.2), the village's blades in a far
+ * smaller patch: as dense at the kart's feet, gone by a few metres, so the
+ * meadow beside the path reads tall where the kart is and the ground's own
+ * paint carries it beyond.
+ */
+export const RIVER_ROAD_MEADOW: Meadow = {
+  ...BACK_ROAD_MEADOW,
+  dense: 16,
+  fall: 3,
+  gone: 9,
+  headReach: 5,
+  near: 2.5,
+  triangles: 3_000,
+};
+
 /** Triangles in a leaf (one tapered blade) and a seeding stem (its stalk and its head's two). */
 export const MEADOW_LEAF_TRIANGLES = 1;
 export const MEADOW_HEAD_TRIANGLES = 3;
@@ -48,15 +69,13 @@ const smoothstep = (from: number, to: number, x: number) => {
 };
 
 /** Blades a square metre at `distance` metres from the kart. */
-export function meadowDensity(distance: number) {
-  const M = BACK_ROAD_MEADOW;
+export function meadowDensity(distance: number, M: Meadow = BACK_ROAD_MEADOW) {
   return M.dense * (1 - smoothstep(M.near, M.gone, distance)) ** M.fall;
 }
 
 /** Seeding stems a square metre at `distance` metres from the kart. */
-export function meadowHeadDensity(distance: number) {
-  const M = BACK_ROAD_MEADOW;
-  return distance < M.headReach ? meadowDensity(distance) / M.headEvery : 0;
+export function meadowHeadDensity(distance: number, M: Meadow = BACK_ROAD_MEADOW) {
+  return distance < M.headReach ? meadowDensity(distance, M) / M.headEvery : 0;
 }
 
 /**
@@ -72,16 +91,15 @@ export function meadowCellNearest(ci: number, cj: number) {
  * t) with leaves and seeding stems enough for the densest the meadow can be
  * there, so a blade the meadow keeps is always drawn.
  */
-export function getMeadowSlots() {
-  const M = BACK_ROAD_MEADOW;
+export function getMeadowSlots(M: Meadow = BACK_ROAD_MEADOW) {
   const reach = Math.ceil(M.gone) + 1;
   const cells: Array<{ ci: number; cj: number; heads: number; leaves: number }> = [];
   for (let ci = -reach; ci <= reach; ci++) {
     for (let cj = -reach; cj <= reach; cj++) {
       const nearest = meadowCellNearest(ci, cj);
-      const density = meadowDensity(nearest);
+      const density = meadowDensity(nearest, M);
       if (density < M.least) continue;
-      cells.push({ ci, cj, heads: Math.ceil(meadowHeadDensity(nearest) - 1e-9), leaves: Math.ceil(density - 1e-9) });
+      cells.push({ ci, cj, heads: Math.ceil(meadowHeadDensity(nearest, M) - 1e-9), leaves: Math.ceil(density - 1e-9) });
     }
   }
   return cells;
@@ -93,8 +111,8 @@ export function getMeadowSlots() {
  * or a stalk and 1 to 2 up a head; side, −1 to 1 across it; 1 for a
  * seeding stem; 0). The vertex shader places and shapes it.
  */
-export function getMeadowPatchGeometry() {
-  const slots = getMeadowSlots();
+export function getMeadowPatchGeometry(M: Meadow = BACK_ROAD_MEADOW) {
+  const slots = getMeadowSlots(M);
   let leaves = 0;
   let heads = 0;
   for (const slot of slots) {

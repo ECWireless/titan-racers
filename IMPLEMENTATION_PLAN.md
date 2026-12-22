@@ -20,7 +20,7 @@ accepted; the app, README, and durable docs take over from there.
   the Phase 6 closeout, the Phase 6 addendum #71–#76, and #77–#80 with
   Phase 7's integration review).
 - **Now:** Phase 8's second official course, Longeron Crossing; PR 8.9,
-  the back road: PR 8.9.1 built, next PR 8.9.2, the river road.
+  the back road: PRs 8.9.1 and 8.9.2 built, next PR 8.9.3, the pipe.
 - **Next:** Phase 9, starting with PR 9.1, Steam Deck.
 
 ## Guiding Decisions
@@ -1033,9 +1033,67 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
       out. A gate leaf moved in the editor parts from its solid. On a
       browser that cannot prepare shaders in the background, the road's
       start stops the picture once: checked on the phone with the rest.
-  - [ ] PR 8.9.2: The river road. The park's gateway, the path through
-        the trees, the footbridge, the river walk, and the banks and
-        water, to the same pipe from the other end.
+  - [x] PR 8.9.2: The river road, from the park to the same pipe's other
+        end, still barred. Debriefed and approved 2026-12-21. Laid out and
+        painted, blocked out, dressed, and driven by the feature lead alone
+        at each step; the lead chose to skip the drive in a room of two.
+    - **As built.** As planned below, behind `NEXT_PUBLIC_RIVER_ROAD`.
+      Twelve Blender models: the footbridge's railing bays, the
+      boardwalk's bays (widened for the jetty and its head), the outlet's
+      five arches, two rowing boats with solids shaped to their hulls,
+      tall and low path lamps, the gateway's posts, the life ring's post,
+      and three reed clumps. Reeds show within about 22 m of the kart and
+      tall grass within 9 m. The boardwalk's and jetty's edge timbers can
+      be climbed and sound as wood when struck. In a room, a page whose
+      kart stays in the park builds the road when a rival goes out.
+    - **Cost on a desktop.** Falls View Park's start with the road open:
+      76 draw calls and 374,943 triangles (closed: exactly `main`). On the
+      road at its worst, looking either way: 19 more draw calls and
+      19,322 more triangles. Six new shaders link as the road appears,
+      52–228 ms each on the test machine's GPU; build steps take up to
+      about 6.3 ms.
+    - **Left.** Build steps over 4 ms and the shader links are checked on
+      the phone at the end of PR 8.9.3. The footbridge's pickets appear at
+      about 40 m; the outlet's two end piers are plain; the corner lamp is
+      a speck from the chute; the river is dark under the wood at dusk;
+      karts run wide at the square turn at full speed; the feature lead
+      has a few small glitches to address later.
+    - **Closed on the live site until PR 8.10.** One build switch opens it
+      on QA builds. With it off, the park's fence, land, and drawing stay
+      exactly as they are on `main`.
+    - **The way out.** The storm drain, then a worn service track (the
+      drain's keepers come by small electric cart) along the north wall
+      and over the lawn to an open gateway, two posts and no gate, beside
+      the gap in the ring of trees. A solo race ends into the free drive
+      about 45 m past the gateway, at the ring's far side. The walls'
+      corner hides the gateway from the drain, so a lamp stands at that
+      corner, and the road starts building once a kart is out on the lawn.
+      The chute stays the only way back inside the walls.
+    - **The route,** a riverside path 2.5 m wide in pale firm gravel that
+      drives as paving: a meadow path in one long S (about 200 m); a
+      rust-red footbridge about 52 m long, 2 m wide, and 2.5 m high at its
+      middle, then a square turn; an open bank (150 m); a wood, the path
+      bending round old trees (200 m); a boardwalk through a reed bed
+      (about 80 m, 1.5 m wide); a rowing boats' landing (about 100 m); and
+      a stone channel into the pipe (about 150 m).
+    - **The river.** The path stands on a low bank about 0.5 m above the
+      water, which stays at the level the valley already draws. Real water
+      across the river, an edge that slopes about 1 in 3, and five low stone
+      arches with grilles where the river comes out from under the park. A kart that goes under is set back on the path
+      beside where it went in after about a second, by a plain move the
+      room server accepts (to be proved first); Reset is unchanged.
+    - **From the village's half:** the far trees' second drawing, the
+      road's own trees, and soft shade. The land needs no finer mesh and no
+      cut-out band, for this road never dips below it. The woods' canopy is
+      kept down near the path, where it would stand as a green hill.
+    - **Light.** The park's deep dusk stays. The picture brightens gently
+      on the way out through the trees, and warm path lamps stand along the
+      road, only those nearest the kart casting real light.
+    - **Limits.** The race's start within one draw call of `main` (76); on
+      the road, at most 20 more draw calls and 20,000 more triangles in
+      view. Reeds and tall grass are drawn only near the kart.
+    - **New models:** footbridge, boardwalk, boat landing, rowing boat,
+      reeds, path lamp, gateway posts, river outlet, and life ring.
   - [ ] PR 8.9.3: The pipe. The swap both ways, the other course fetched
         on the way, rooms across the swap, the light fixes each course
         needs at the other's time of day (the orchard glows at dusk; the

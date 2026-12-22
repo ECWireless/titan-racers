@@ -3,20 +3,24 @@
 // frame (blender/ writes them; see course-models.ts). The files are large, so
 // a course that draws them loads them first (course-model-mesh-files.ts); a
 // village's back road loads its own once it starts
-// (course-back-road-mesh-files.ts).
+// (course-back-road-mesh-files.ts), and Falls View Park's river road its few
+// (course-river-road-mesh-files.ts).
 import {
   createEmptyKitMeshes,
   type KitMeshes,
   type KitShadowData,
 } from "./course-building-kit-geometry";
 import { isDrawnByCourseKit, type CourseDocument } from "./course-document";
-import { BACK_ROAD_MODELS, type BackRoadCourseModel, type CourseModel } from "./course-models";
+import { BACK_ROAD_MODELS, RIVER_ROAD_OWN_MODELS, type BackRoadCourseModel, type CourseModel, type RiverRoadModel, type RiverRoadOwnModel } from "./course-models";
+import type { ModelMeshFile } from "./course-model-mesh-files";
 import { getCourseMovingModels } from "./course-moving-models";
 
 let files: typeof import("./course-model-mesh-files").COURSE_MODEL_MESH_FILES | undefined;
 let loading: Promise<void> | undefined;
 let roadFiles: typeof import("./course-back-road-mesh-files").BACK_ROAD_MODEL_MESH_FILES | undefined;
 let loadingRoad: Promise<void> | undefined;
+let riverFiles: typeof import("./course-river-road-mesh-files").RIVER_ROAD_MODEL_MESH_FILES | undefined;
+let loadingRiver: Promise<void> | undefined;
 
 /**
  * Loads the mesh files once per page. Rejects if they fail to load; the next
@@ -36,7 +40,7 @@ export function loadCourseModelMeshes() {
   return loading;
 }
 
-/** Whether `getCourseModelMesh` can be called, for any but BACK_ROAD_MODELS. */
+/** Whether `getCourseModelMesh` can be called, for any but BACK_ROAD_MODELS and RIVER_ROAD_OWN_MODELS. */
 export function areCourseModelMeshesLoaded() {
   return files !== undefined;
 }
@@ -58,9 +62,32 @@ export function loadBackRoadModelMeshes() {
   return loadingRoad;
 }
 
+/** Loads the river road's models' files once per page, when it starts. Rejects as `loadCourseModelMeshes` does. */
+export function loadRiverRoadModelMeshes() {
+  loadingRiver ??= import("./course-river-road-mesh-files").then(
+    (module) => {
+      riverFiles = module.RIVER_ROAD_MODEL_MESH_FILES;
+    },
+    (error: unknown) => {
+      loadingRiver = undefined;
+      throw error;
+    },
+  );
+  return loadingRiver;
+}
+
+/** One of the river road's models' meshes, as `getCourseModelMesh` gives them. Throws until its files have loaded. */
+export function getRiverRoadModelMesh(model: RiverRoadModel) {
+  return decode(model, riverFiles?.[model]);
+}
+
 /** Whether a model is one of the back road's own (BACK_ROAD_MODELS). */
 export const isBackRoadModel = (model: CourseModel): model is BackRoadCourseModel =>
   (BACK_ROAD_MODELS as readonly CourseModel[]).includes(model);
+
+/** Whether a model is one only the river road draws (RIVER_ROAD_OWN_MODELS). */
+export const isRiverRoadOwnModel = (model: CourseModel): model is RiverRoadOwnModel =>
+  (RIVER_ROAD_OWN_MODELS as readonly CourseModel[]).includes(model);
 
 /**
  * Whether drawing a course takes the mesh files: it has a piece of the
@@ -86,13 +113,17 @@ const decoded = new Map<CourseModel, { meshes: KitMeshes; standIn: KitShadowData
 
 /**
  * A model's mesh in metres, by kit finish, with its shadow stand-in; callers
- * never change it. Throws until `loadCourseModelMeshes` has finished (and
- * for BACK_ROAD_MODELS, `loadBackRoadModelMeshes`).
+ * never change it. Throws until `loadCourseModelMeshes` has finished (for
+ * BACK_ROAD_MODELS, `loadBackRoadModelMeshes`; for RIVER_ROAD_OWN_MODELS,
+ * `loadRiverRoadModelMeshes`).
  */
 export function getCourseModelMesh(model: CourseModel) {
+  return decode(model, isBackRoadModel(model) ? roadFiles?.[model] : isRiverRoadOwnModel(model) ? riverFiles?.[model] : files?.[model]);
+}
+
+function decode(model: CourseModel, file: ModelMeshFile | undefined) {
   let mesh = decoded.get(model);
   if (!mesh) {
-    const file = isBackRoadModel(model) ? roadFiles?.[model] : files?.[model];
     if (!file) throw new Error(`Course model meshes are not loaded: "${model}" was asked for before its files loaded`);
     const meshes = createEmptyKitMeshes();
     for (const finish of ["mineral", "coat"] as const) {

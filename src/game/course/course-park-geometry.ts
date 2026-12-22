@@ -365,13 +365,40 @@ function addLobe(
   }
 }
 
+/** How many of a near beech's leaf cards a far one has (buildParkShadeTree). */
+const FAR_LEAF_SHARE = 0.3;
+
 /**
  * A European beech (Fagus sylvatica) grown in the open, 10.5 m high: a
  * short, smooth grey trunk on spreading root buttresses, forking at about
  * 3 m into rising limbs that carry a broad dome down to 3 m above the lawn.
+ *
+ * `far`: the same tree drawn for afar (the river road's, beyond
+ * RIVER_ROAD_BEECH_NEAR in course-back-road-scene.ts), its limbs and lobes where the near one has them,
+ * but its trunk and limbs with fewer sides, no twigs, and FAR_LEAF_SHARE of
+ * the leaf cards, each larger, so its crown covers as much.
  */
-export function buildParkShadeTree(seed: number): ParkGeometry {
+export function buildParkShadeTree(seed: number, far = false): ParkGeometry {
+  const growing = growParkShadeTree(seed, far);
+  for (;;) {
+    const step = growing.next();
+    if (step.done) return step.value;
+  }
+}
+
+/** How many of a beech's lobes of leaf cards are grown in one step of growParkShadeTree. */
+const SHADE_TREE_LOBES_A_STEP = 4;
+
+/**
+ * buildParkShadeTree in steps, the same tree: it stops after its trunk,
+ * its limbs, its twigs, and every SHADE_TREE_LOBES_A_STEP lobes of its crown, so a race growing
+ * one beside its road (course-back-road-scene.ts) spends a few
+ * milliseconds a frame on it, not ten at once.
+ */
+export function* growParkShadeTree(seed: number, far = false): Generator<void, ParkGeometry> {
   const p = piece();
+  // The near tree's wood, counted aside for a far one's leaf cards.
+  const nearWood = far ? piece().meshes.bark : null;
   const rng = random(seed);
   const { bark, boughs } = p.meshes;
   const crown: Crown = {
@@ -393,16 +420,14 @@ export function buildParkShadeTree(seed: number): ParkGeometry {
   const heights = [0, 0.3, 1.5, 3, 5.2, 7.6];
   const radii = [1.35, 1.05, 0.95, 0.85, 0.5, 0.15];
   const flare = [0.22, 0.08];
-  tube(
-    bark,
-    heights.map(leader),
-    (ring, angle) =>
-      girth *
-      radii[ring]! *
-      // Five buttresses stand out at the lawn and die away up the trunk.
-      (1 + (flare[ring] ?? 0) * Math.cos(angle * 5)),
-    10,
-  );
+  const trunkRadius = (ring: number, angle: number) =>
+    girth *
+    radii[ring]! *
+    // Five buttresses stand out at the lawn and die away up the trunk.
+    (1 + (flare[ring] ?? 0) * Math.cos(angle * 5));
+  tube(bark, heights.map(leader), trunkRadius, far ? 6 : 10);
+  if (nearWood) tube(nearWood, heights.map(leader), trunkRadius, 10);
+  yield;
 
   // Where a branch can grow from, and each lobe of foliage it ends in.
   const nodes: V[] = [leader(3), leader(5.2), leader(7.6)];
@@ -424,15 +449,13 @@ export function buildParkShadeTree(seed: number): ParkGeometry {
     const start = leader(2.75 + limb * 0.36);
     const end = place(azimuth, -0.4 + 0.18 * (limb % 3), 0.9 + 0.1 * rng());
     const elbow = add(add(start, mul(sub(end, start), 0.45)), [0, 0.45, 0]);
-    tube(
-      bark,
-      [start, elbow, end],
-      (ring) => [girth * 0.42, girth * 0.27, 0.035][ring]!,
-      6,
-    );
+    const limbRadius = (ring: number) => [girth * 0.42, girth * 0.27, 0.035][ring]!;
+    tube(bark, [start, elbow, end], limbRadius, far ? 4 : 6);
+    if (nearWood) tube(nearWood, [start, elbow, end], limbRadius, 6);
     nodes.push(elbow, end);
     lobes.push({ centre: end, radius: 1.05 + 0.2 * rng() });
   }
+  yield;
   const rest: Array<[number, number, number, number]> = [];
   // The skirt hanging below the limbs, the shoulders above them, the top,
   // and the shaded middle.
@@ -456,16 +479,26 @@ export function buildParkShadeTree(seed: number): ParkGeometry {
           : best,
       );
     const length = Math.hypot(...sub(centre, from));
-    tube(bark, [from, centre], (ring) => (ring ? 0.02 : 0.03 + 0.022 * length), 4);
+    const twigRadius = (ring: number) => (ring ? 0.02 : 0.03 + 0.022 * length);
+    tube(nearWood ?? bark, [from, centre], twigRadius, 4);
     lobes.push({ centre, radius });
   }
-  const wood = Object.values(p.meshes).reduce(
-    (sum, mesh) => sum + mesh.indices.length / 3,
-    0,
-  );
-  const each = Math.floor((1500 - wood) / 2 / lobes.length);
-  for (const lobe of lobes) {
-    addLobe(boughs, crown, lobe.centre, lobe.radius, each, 1.5, rng);
+  const wood = nearWood
+    ? nearWood.indices.length / 3
+    : Object.values(p.meshes).reduce(
+        (sum, mesh) => sum + mesh.indices.length / 3,
+        0,
+      );
+  const nearEach = Math.floor((1500 - wood) / 2 / lobes.length);
+  const each = far
+    ? Math.max(4, Math.round(nearEach * FAR_LEAF_SHARE))
+    : nearEach;
+  // Cards as large as cover the same crown between them.
+  const size = 1.5 * Math.sqrt(nearEach / each);
+  yield;
+  for (const [k, lobe] of lobes.entries()) {
+    addLobe(boughs, crown, lobe.centre, lobe.radius, each, size, rng);
+    if (k % SHADE_TREE_LOBES_A_STEP === SHADE_TREE_LOBES_A_STEP - 1 && k < lobes.length - 1) yield;
   }
   p.colliders.push(getParkShadeTreeTrunk(seed));
   return p;

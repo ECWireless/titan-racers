@@ -203,6 +203,25 @@ test.describe("race audio mapping", () => {
     expect(hit("course-clearing-gate-post-1")).toBe("wood");
     expect(hit("course-bicycle-collider-2")).toBe("metal");
     expect(hit("course-clearing-fence-4")).toBe("metal");
+    // The river road's railing and lamps, its outlet, and its timber; its reeds have no solids, and its decks are ground.
+    expect(hit("course-river-road-bridge-wall-left-3")).toBe("metal");
+    expect(hit("course-river-road-lamp-12")).toBe("metal");
+    expect(hit("course-river-road-outlet-wall-2")).toBe("concrete");
+    expect(hit("course-river-road-boardwalk-1-post-1-0-2")).toBe("wood");
+    expect(hit("course-river-road-jetty-1-post-2-1-1")).toBe("wood");
+    expect(hit("course-river-road-boat-3-bow-1")).toBe("wood");
+    expect(hit("course-river-road-ring")).toBe("wood");
+    expect(hit("course-river-road-ring-post")).toBe("wood");
+    expect(hit("course-river-road-bench-leg-1")).toBe("wood");
+    expect(hit("course-river-road-boardwalk-1-deck-3")).toBeNull();
+    expect(hit("course-river-road-boardwalk-1-edge-0-3")).toBe("wood");
+    expect(hit("course-river-road-boardwalk-1-edge-1-start")).toBe("wood");
+    expect(hit("course-river-road-jetty-edge-1-2")).toBe("wood");
+    expect(hit("course-river-road-jetty-edge--1-start")).toBe("wood");
+    expect(hit("course-river-road-jetty-head-far-2-1")).toBe("wood");
+    expect(hit("course-river-road-jetty-head-west-1")).toBe("wood");
+    expect(hit("course-river-road-jetty-head-1-deck-2")).toBeNull();
+    expect(hit("course-river-road-bridge-deck-7")).toBeNull();
     // Drivable ground, including a deck the chassis bottoms out on.
     expect(hit("deck-1")).toBeNull();
     expect(hit("ground")).toBeNull();

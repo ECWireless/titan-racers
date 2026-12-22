@@ -54,6 +54,7 @@ import { loadTreeImages, type TreeImages } from "./tree-images";
 import { createDistantLights } from "./distant-lights";
 import { getCourseLand, getCourseReliefGrid } from "./course-hill";
 import { ORCHARD_GLSL } from "./orchard-glsl";
+import { hasRiverRoad, RIVER_ROAD_CANOPY, RIVER_SHORE_GLSL, RIVER_SHORE_NEAR } from "../course/course-river-road-plan";
 import { BACK_ROAD, BACK_ROAD_HALT } from "../course/course-back-road";
 
 // The falls are floodlit at dusk like a landmark, to about this many lux.
@@ -411,29 +412,73 @@ vec3 parkClearing(vec3 albedo, vec2 offset, float pixel, Land l, vec2 q, float s
 
 type ClearingSetting = "park" | "village";
 
+// Beside Falls View Park's river road, once it is open, the land's painted
+// woods rise no canopy (RIVER_ROAD_CANOPY): over the drawn land's wide
+// spacing it would stand as a smooth green hill beside the path, and as one
+// behind the far bank across the river from it. The trees there are the
+// road's own and the distant view's.
+const RIVER_ROAD_CANOPY_GLSL = /* glsl */ `
+float riverRoadCanopy(vec2 q, Land l) {
+  float beyond = uClearing.x - q.x;
+  float along = smoothstep(${glslFloat(RIVER_ROAD_CANOPY.along[0] - RIVER_ROAD_CANOPY.fade)}, ${glslFloat(RIVER_ROAD_CANOPY.along[0])}, beyond)
+    * (1.0 - smoothstep(${glslFloat(RIVER_ROAD_CANOPY.along[1])}, ${glslFloat(RIVER_ROAD_CANOPY.along[1] + RIVER_ROAD_CANOPY.fade)}, beyond));
+  float inland = abs(l.river) - l.riverHalfWidth;
+  return 1.0 - along * (1.0 - smoothstep(${glslFloat(RIVER_ROAD_CANOPY.from)}, ${glslFloat(RIVER_ROAD_CANOPY.to)}, inland));
+}
+`;
+
+/** Replaces `from` in a shader's text, which must hold it. */
+function swapText(text: string, from: string, to: string) {
+  if (!text.includes(from)) throw new Error("The river road's land no longer matches the land's shader text");
+  return text.replace(from, () => to);
+}
+
+/** The shell's vertex source: the land's, or that of Falls View Park with its river road (RIVER_ROAD_CANOPY). */
+export function getEnclosureShellVS(riverRoad = false) {
+  if (!riverRoad) return SHELL_VS;
+  return swapText(
+    swapText(SHELL_VS, `${HABITAT_COURSE_GLSL}\n`, `${HABITAT_COURSE_GLSL}\n${RIVER_ROAD_CANOPY_GLSL}\n`),
+    "float height = landRelief(landAt(q, seed), q, seed, coursesKeep(c.x, c.y), canopyKeep(c.x, c.y)).x;",
+    "Land l = landAt(q, seed);\n    float height = landRelief(l, q, seed, coursesKeep(c.x, c.y), canopyKeep(c.x, c.y) * riverRoadCanopy(q, l)).x;",
+  );
+}
+
 /**
  * The shell's fragment source, carrying only what its course and the other
  * course of its valley need: the course's own clearing (a park's lawn and
  * belt, or a village's orchard and lane), and the other's clearing, painted
  * as its own race paints it, where the land's lamps stop as they do at the
- * course's own. Without another course it paints no other clearing.
+ * course's own. Without another course it paints no other clearing. With
+ * its `riverRoad` open, a park's paints no canopy beside it and, as a
+ * village's, each single tree's shade only where its tree stands.
  */
-export function getEnclosureShellPS(own: ClearingSetting, other: ClearingSetting | null) {
+export function getEnclosureShellPS(own: ClearingSetting, other: ClearingSetting | null, riverRoad = false) {
   const uses = (setting: ClearingSetting) => own === setting || other === setting;
   const clearing = (setting: ClearingSetting, offset: string, lane: string) =>
     setting === "park"
       ? `    albedo = parkClearing(albedo, ${offset}, pixel, l, q, seed);\n`
       : `    albedo = orchard(albedo, ${offset}, pixel, l.road, ${lane}, ${lane}Road);\n`;
-  // A village's land paints no shade where its back road leaves no tree.
-  const land = own === "village" ? HABITAT_LAND_GLSL.replace(HABITAT_PARKLAND_GLSL, SHADELESS_PARKLAND_GLSL) : HABITAT_LAND_GLSL;
+  // A village's land, or a park's with a road, paints no shade where its back road leaves no tree.
+  const roaded = own === "village" || riverRoad;
+  const painted = roaded ? HABITAT_LAND_GLSL.replace(HABITAT_PARKLAND_GLSL, SHADELESS_PARKLAND_GLSL) : HABITAT_LAND_GLSL;
+  // Near the river road the land's river has a ragged, gravelly edge, as the road's own ground has.
+  const land = riverRoad
+    ? swapText(
+        swapText(painted, "Land landAt(vec2 q, float seed) {", `${RIVER_SHORE_GLSL}\nLand landAt(vec2 q, float seed) {`),
+        "  color = mix(color, SHORE, shore);\n",
+        `  float shoreNear = (1.0 - smoothstep(${glslFloat(RIVER_SHORE_NEAR[0])}, ${glslFloat(RIVER_SHORE_NEAR[1])}, distance(vWorld, view_position)))
+    * (1.0 - inside(l.lake.x - 10.0, pixel));
+  color = mix(mix(color, SHORE, shore), riverShore(color, q, abs(l.river) - l.riverHalfWidth), shoreNear);\n`,
+      )
+    : painted;
   return /* glsl */ `
 ${other ? "#define OTHER_COURSE\n" : ""}${land}
 ${HABITAT_COURSE_GLSL}
 ${uses("park") ? PARK_CLEARING_GLSL : ""}${
     // A village's land carries its shades' wandering edge; a park's view of
     // the village's orchard brings it with the orchard.
-    uses("village") ? `${own === "village" ? "" : SHADE_WANDER_GLSL}${ORCHARD_GLSL}` : ""
-  }${
+    uses("village") ? `${roaded ? "" : SHADE_WANDER_GLSL}${ORCHARD_GLSL}` : ""
+  }${riverRoad ? RIVER_ROAD_CANOPY_GLSL : ""}${
     own === "village" ? `uniform vec4 uLane;\nuniform float uLaneRoad;\n${ROAD_BAND_GLSL}` : ""
   }${other === "village" ? "uniform vec4 uOtherLane;\nuniform float uOtherLaneRoad;\n" : ""}${own === "village" ? "varying float vRelief;\n" : ""}
 void main(void) {
@@ -472,7 +517,7 @@ ${clearing(other, "otherOffset", "uOtherLane")}`
     : ""
 }    // Relief shades every valley; the course valley's also rises.
     // The canopy's edges shade it only while wider than a few pixels.
-    float canopy = canopyKeep(c.x, c.y) * (1.0 - smoothstep(4.0, 12.0, pixel));
+    float canopy = canopyKeep(c.x, c.y)${riverRoad ? " * riverRoadCanopy(q, l)" : ""} * (1.0 - smoothstep(4.0, 12.0, pixel));
     vec3 relief = landRelief(l, q, seed, coursesKeep(c.x, c.y), canopy);
     vec3 up = -outwardAt(c.y);
     normal = normalize(up - relief.y * uSunward - relief.z * cross(up, uSunward));
@@ -767,21 +812,22 @@ export function createEnclosureView(
     beeches,
   }: {
     /**
-     * Where a village's back road stands trees on its own ground: each
+     * Where a back road stands trees on its own ground: each
      * tree's place in the valley and its foot's rise above the hills, once
      * the road has worked them out (course-back-road.ts).
      */
     treeFeet?: () => ReadonlyArray<{ at: readonly [number, number]; rise: number }> | null;
     /**
-     * A village's back road, once its ground stands (course-back-road.ts):
-     * its own ground along it (`band`), where the relief is left to it; the
+     * A course's back road, once its ground stands (course-back-road.ts,
+     * course-river-road.ts): its own ground along it (`band`), where the
+     * relief is left to it (null where it lies on the land); the
      * trees it adds, as instances to append; and the single trees' cells,
      * in the valleys of `seed`, it leaves with no tree, so no shade; and
      * its record of all its single trees' cells (getRoadTreeCells), so each
      * shade lies under its tree.
      */
     backRoad?: () => {
-      band: { first: number; halt: number; end: number };
+      band: { first: number; halt: number; end: number } | null;
       added: Float32Array;
       seed: number;
       shadeless: ReadonlyArray<readonly [number, number]>;
@@ -923,6 +969,9 @@ export function createEnclosureView(
   };
   // A village's clearing is an orchard, its lane running on to the road.
   const lane = getVillageLane(enclosure);
+  // Falls View Park's river road runs out into this view as a village's back road does.
+  const riverRoad = hasRiverRoad(enclosure);
+  const roaded = lane !== null || riverRoad;
   // The other course of the valley shows in its own clearing.
   const other = getOtherCourseSite(course);
   const otherLane = other && getVillageLane(other.enclosure);
@@ -933,9 +982,9 @@ export function createEnclosureView(
   const otherDefines = other ? ["OTHER_COURSE"] : [];
   const seesOther = other ? "-sees-other" : "";
   const shellMaterial = createMaterial(
-    `${lane ? "shell-village" : "shell"}${otherSetting ? `-sees-${otherSetting}` : ""}`,
-    SHELL_VS,
-    getEnclosureShellPS(lane ? "village" : "park", otherSetting),
+    `${lane ? "shell-village" : riverRoad ? "shell-river-road" : "shell"}${otherSetting ? `-sees-${otherSetting}` : ""}`,
+    getEnclosureShellVS(riverRoad),
+    getEnclosureShellPS(lane ? "village" : "park", otherSetting, riverRoad),
     constants,
     {
       attributes: { vertex_relief: pc.SEMANTIC_ATTR8 },
@@ -954,8 +1003,8 @@ export function createEnclosureView(
     );
   };
   setLane("uLane", clearing, lane);
-  if (lane) {
-    shellMaterial.setParameter("uRoadBand", [0, 0, 0, 0]);
+  if (lane) shellMaterial.setParameter("uRoadBand", [0, 0, 0, 0]);
+  if (roaded) {
     setShadeless(shellMaterial, courseSeed, [], getBlankTreeCells(device));
   }
   if (otherPlace) setLane("uOtherLane", otherPlace, otherLane);
@@ -999,14 +1048,14 @@ export function createEnclosureView(
   lightsMaterial.blendType = pc.BLEND_ADDITIVE;
   lightsMaterial.depthWrite = false;
   glassMaterial.depthWrite = false;
-  // A village's back road runs out among the hills and trees of this view,
+  // A back road runs out among the hills and trees of this view,
   // which the race draws over whatever of its own is nearer or not. So
   // where the view shows a tree, its fragments mark the stencil 1, and the
   // buildings and land drawn after them clear it to 0 where they stand in
   // front of one; the race keeps the mark (raceView keeps its stencil) and
   // draws the trees again over it (raceTrees), sorted by depth among its
-  // own things. A park has no road out: its view draws as it always has.
-  if (lane) {
+  // own things. A park with no road out has a view that draws as it always has.
+  if (roaded) {
     const mark = (ref: number) => new pc.StencilParameters({ func: pc.FUNC_ALWAYS, ref, zpass: pc.STENCILOP_REPLACE });
     treeMaterial.stencilFront = treeMaterial.stencilBack = mark(1);
     instancedMaterial.stencilFront = instancedMaterial.stencilBack = mark(0);
@@ -1157,7 +1206,7 @@ export function createEnclosureView(
       receiveShadows: false,
     });
     app.root.addChild(forest);
-    if (!lane) return;
+    if (!roaded) return;
     // The trees again, in the race's own pass, only where this view showed
     // one (the stencil's mark): the same mesh, instances, and shader, so
     // the same pixels, now hidden by the race's nearer things and hiding
@@ -1237,7 +1286,7 @@ export function createEnclosureView(
   view.camera!.toneMapping = raceView.toneMapping;
   raceCamera.addChild(view);
   raceView.clearColorBuffer = false;
-  if (lane) raceView.clearStencilBuffer = false;
+  if (roaded) raceView.clearStencilBuffer = false;
   // The clearing's centre, and how far out the race camera must be for the
   // trees to draw again (every tree stands beyond the orchard).
   const clearingCentre = frame.point(axial, azimuth, radius);
@@ -1254,12 +1303,12 @@ export function createEnclosureView(
         Math.hypot(at.x - clearingCentre.x, at.y - clearingCentre.y, at.z - clearingCentre.z) > TREES_AGAIN_BEYOND;
     }
     if (feet && !feet.stood) standTrees(feet);
-    if (lane && !roadDone) {
+    if (roaded && !roadDone) {
       const road = backRoad?.();
       if (road) {
         roadDone = true;
         const { band, seed, shadeless, treeCells } = road;
-        shellMaterial.setParameter("uRoadBand", [band.first, band.halt, band.end, 1]);
+        if (band) shellMaterial.setParameter("uRoadBand", [band.first, band.halt, band.end, 1]);
         setShadeless(shellMaterial, seed, shadeless, treeCells);
         roadTrees = road.added;
       }

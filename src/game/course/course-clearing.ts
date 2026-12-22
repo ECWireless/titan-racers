@@ -9,6 +9,7 @@ import {
 } from "../enclosure/island-three";
 import { getVillageLane } from "../enclosure/village-orchard";
 import type { CourseDocument } from "./course-document";
+import { hasRiverRoad, RIVER_ROAD_GATEWAY } from "./course-river-road-plan";
 
 /**
  * The habitat floor around a course in its clearing, out to the clearing's
@@ -293,7 +294,24 @@ function getGateLayout(enclosure: CourseDocument["enclosure"]) {
   const across = { a: -out.s, s: out.a };
   const half = COURSE_CLEARING_GATE.postSpacing / 2;
   const post = (sign: number) => ({ a: middle.a + across.a * half * sign, s: middle.s + across.s * half * sign });
-  return { across, hinge: post(1), latch: post(-1), middle, out };
+  const { post: size, postSpacing: spacing } = COURSE_CLEARING_GATE;
+  return { across, hinge: post(1), latch: post(-1), middle, out, reach: spacing / 2 + size / 2 + COURSE_CLEARING_FENCE.gateClear };
+}
+
+/**
+ * The gateway the river road leaves Falls View Park's clearing by, in the
+ * same shape as a village's gate, with no gate in it (RIVER_ROAD_GATEWAY).
+ * Null for any other clearing, and while the road is closed. The plan's x
+ * runs against the clearing's `a`.
+ */
+function getGatewayLayout(enclosure: CourseDocument["enclosure"]) {
+  if (!hasRiverRoad(enclosure)) return null;
+  const g = RIVER_ROAD_GATEWAY;
+  const middle = { a: -g.middle[0], s: g.middle[1] };
+  const out = { a: -g.out[0], s: g.out[1] };
+  const across = { a: -out.s, s: out.a };
+  const post = (sign: number) => ({ a: middle.a + (across.a * g.spacing * sign) / 2, s: middle.s + (across.s * g.spacing * sign) / 2 });
+  return { across, hinge: post(1), latch: post(-1), middle, out, reach: g.spacing / 2 + g.post / 2 + g.clear };
 }
 
 let cachedGround: { key: string; ground: ReturnType<typeof buildClearingGround> } | undefined;
@@ -853,7 +871,9 @@ function addQuad(
  * longer than `gateRun`. Where a course's `objects` hang the gate as a door
  * (hasCourseClearingGateDoor), its leaf is drawn apart, to swing with the
  * door, and its posts are solids; otherwise the gate is drawn shut and one
- * collider closes it from post to post.
+ * collider closes it from post to post. Falls View Park's gateway, once the
+ * river road is open (getGatewayLayout), is made the same way: two timber
+ * posts, both solids, and nothing between them.
  */
 export function getCourseClearingFence(
   enclosure: CourseDocument["enclosure"],
@@ -877,7 +897,8 @@ export function getCourseClearingFence(
   const posts = geometry();
   const panels = geometry();
   const colliders: CourseClearingPiece[] = [];
-  const gate = getGateLayout(enclosure);
+  const gateway = getGatewayLayout(enclosure);
+  const gate = gateway ?? getGateLayout(enclosure);
   const hung = gate !== null && hasCourseClearingGateDoor(objects);
   // The steel posts left out for the gate lie strictly between `skipFrom`,
   // the last kept on its latch side, and `skipTo`, the first kept on its
@@ -886,8 +907,7 @@ export function getCourseClearingFence(
   let skipFrom = 0;
   let skipTo = 0;
   if (gate) {
-    const g = COURSE_CLEARING_GATE;
-    const reach = g.postSpacing / 2 + g.post / 2 + fence.gateClear;
+    const { reach } = gate;
     const near = (index: number) => {
       const p = point((2 * Math.PI * index) / count);
       const d = { a: p.a - gate.middle.a, s: p.s - gate.middle.s };
@@ -1014,15 +1034,17 @@ export function getCourseClearingFence(
     run(point((2 * Math.PI * skipFrom) / count), gate.latch);
     run(gate.hinge, point((2 * Math.PI * skipTo) / count));
     // A gate only drawn, shut, is closed by one solid from post to post.
-    if (!hung) collider(ground(gate.latch), ground(gate.hinge));
+    if (!hung && !gateway) collider(ground(gate.latch), ground(gate.hinge));
   }
-  const timber = gate ? getGateGeometry(getGateFrame(enclosure, gate), hung) : null;
+  const timber = gateway
+    ? getGatewayGeometry(getGateFrame(enclosure, gateway))
+    : gate ? getGateGeometry(getGateFrame(enclosure, gate), hung) : null;
   return {
     colliders,
     gate: timber?.timber ?? null,
     /** A hung gate's leaves, shut, each to swing with its door; none if not hung. */
     gateLeaves: timber?.leaves ?? [],
-    /** A hung gate's posts' solids; none if not hung. */
+    /** A hung gate's posts' solids, or the gateway's; none if not hung. */
     gatePosts: timber?.posts ?? [],
     panels,
     posts,
@@ -1082,22 +1104,12 @@ function getGateLeaves(hung: boolean) {
 }
 
 /**
- * The field gate's timber, in course coordinates: its two posts, and its
- * pair of half gates, each of five laths across a heel and a head stile,
- * braced from the foot of its heel to the top of its head, so the two
- * braces rise toward the middle. UVs are metres, u along each piece's
- * grain. A gate only drawn is one mesh, the pair shut. A gate hung as doors
- * (COURSE_CLEARING_GATE_DOOR) draws each leaf apart, and its posts are
- * solids.
+ * Lays beams in a gate's frame: each centred at (x, y, z) about the gate's
+ * middle, `long` along its grain at `angle` from level, `tall` across it in
+ * the gate's plane, and `deep` through it.
  */
-function getGateGeometry(frame: ReturnType<typeof getGateFrame>, hung: boolean) {
-  const g = COURSE_CLEARING_GATE;
-  const { across, local, tangent, up } = frame;
-  const timber = geometry();
-  // A beam centred at (x, y, z) about the gate's middle, `long` along its
-  // grain at `angle` from level, `tall` across it in the gate's plane, and
-  // `deep` through it.
-  const beam = (target: CourseClearingGeometry, x: number, y: number, angle: number, long: number, tall: number, deep: number, z = 0) => {
+function createGateBeam({ across, local, tangent, up }: ReturnType<typeof getGateFrame>) {
+  return (target: CourseClearingGeometry, x: number, y: number, angle: number, long: number, tall: number, deep: number, z = 0) => {
     const u = [Math.cos(angle), Math.sin(angle)];
     const v = [-Math.sin(angle), Math.cos(angle)];
     const point = (along: number, upward: number, through: number) =>
@@ -1116,6 +1128,47 @@ function getGateGeometry(frame: ReturnType<typeof getGateFrame>, hung: boolean) 
     side(direction(-1, 0, 0), [point(-l, -t, -d), point(-l, t, -d), point(-l, t, d), point(-l, -t, d)], tall, deep);
     side(direction(1, 0, 0), [point(l, -t, -d), point(l, t, -d), point(l, t, d), point(l, -t, d)], tall, deep);
   };
+}
+
+/**
+ * The river road's gateway: its two square timber posts, set into the
+ * ground, and their solids. Each is drawn plain, `drawn` square and up to
+ * `drawnTop`, inside the modelled post the road draws over it
+ * (gateway-post: its wood 0.12 m square, its lead cap from 1.32 m), so the
+ * plain one shows only from beyond where the model is drawn.
+ */
+function getGatewayGeometry(frame: ReturnType<typeof getGateFrame>) {
+  const { height, post, spacing } = RIVER_ROAD_GATEWAY;
+  const [drawn, drawnTop] = [0.11, 1.33];
+  const timber = geometry();
+  const beam = createGateBeam(frame);
+  const posts = [-spacing / 2, spacing / 2].map((x): CourseClearingPiece => {
+    beam(timber, x, (drawnTop - 0.1) / 2, Math.PI / 2, drawnTop + 0.1, drawn, drawn);
+    return {
+      center: frame.local(x, height / 2, 0),
+      forward: frame.across,
+      halfExtents: { x: post / 2, y: height / 2, z: post / 2 },
+      right: frame.tangent,
+      up: frame.up,
+    };
+  });
+  return { leaves: [], posts, timber };
+}
+
+/**
+ * The field gate's timber, in course coordinates: its two posts, and its
+ * pair of half gates, each of five laths across a heel and a head stile,
+ * braced from the foot of its heel to the top of its head, so the two
+ * braces rise toward the middle. UVs are metres, u along each piece's
+ * grain. A gate only drawn is one mesh, the pair shut. A gate hung as doors
+ * (COURSE_CLEARING_GATE_DOOR) draws each leaf apart, and its posts are
+ * solids.
+ */
+function getGateGeometry(frame: ReturnType<typeof getGateFrame>, hung: boolean) {
+  const g = COURSE_CLEARING_GATE;
+  const { across, local, tangent, up } = frame;
+  const timber = geometry();
+  const beam = createGateBeam(frame);
   const half = g.postSpacing / 2;
   const upright = Math.PI / 2;
   // Posts, set into the ground.

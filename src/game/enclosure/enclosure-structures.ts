@@ -760,6 +760,25 @@ export function getRoadTreeCells(
   return { box: [x0, y0, width, height] as [number, number, number, number], data };
 }
 
+const BROADLEAVES = TREE_SPECIES.map((_, index) => index).filter((index) => index !== CONIFER_SPECIES);
+
+/**
+ * One distant tree at a valley point, as createTreeInstances plants it: its
+ * species, height, and shade drawn from its place, for its `kind` of ground
+ * (the belt about a clearing, open parkland, or a wood). Its eight values.
+ */
+export function plantTree(qx: number, qy: number, kind: "belt" | "park" | "wood") {
+  const r = (n: number) => hash(qx * 0.37 + n * 17.1, qy * 0.53 - n * 9.3);
+  const conifer = r(1) < (kind === "wood" ? 0.3 : kind === "belt" ? 0.2 : 0.08);
+  const species = conifer
+    ? CONIFER_SPECIES
+    : BROADLEAVES[Math.min(Math.floor(r(3) * BROADLEAVES.length), BROADLEAVES.length - 1)]!;
+  const height =
+    kind === "belt" ? 12 + 12 * r(2) : kind === "wood" ? 11 + 11 * r(2) : 10 + 8 * r(2);
+  const side = height * TREE_SPECIES[species]!.span;
+  return [qx, qy, height, r(5), side, species, 0, 0.8 + 0.4 * r(6)];
+}
+
 /**
  * Real trees within reach of the course, where the land shader paints them:
  * the belt around its clearing, the woods, and single park trees, each a
@@ -795,24 +814,12 @@ export function createTreeInstances(
     (cx + cell >= region.axial[0] && cx <= region.axial[1] && cy + cell >= region.across[0] && cy <= region.across[1]);
   const within = (qx: number, qy: number) =>
     !region || (qx >= region.axial[0] && qx <= region.axial[1] && qy >= region.across[0] && qy <= region.across[1]);
-  const broadleaves = TREE_SPECIES.map((_, index) => index).filter(
-    (index) => index !== CONIFER_SPECIES,
-  );
   const plant = (
     qx: number,
     qy: number,
     kind: "belt" | "park" | "wood",
   ) => {
-    if (!within(qx, qy)) return;
-    const r = (n: number) => hash(qx * 0.37 + n * 17.1, qy * 0.53 - n * 9.3);
-    const conifer = r(1) < (kind === "wood" ? 0.3 : kind === "belt" ? 0.2 : 0.08);
-    const species = conifer
-      ? CONIFER_SPECIES
-      : broadleaves[Math.min(Math.floor(r(3) * broadleaves.length), broadleaves.length - 1)]!;
-    const height =
-      kind === "belt" ? 12 + 12 * r(2) : kind === "wood" ? 11 + 11 * r(2) : 10 + 8 * r(2);
-    const side = height * TREE_SPECIES[species]!.span;
-    trees.push(qx, qy, height, r(5), side, species, 0, 0.8 + 0.4 * r(6));
+    if (within(qx, qy)) trees.push(...plantTree(qx, qy, kind));
   };
   const clear = (qx: number, qy: number, margin: number) =>
     waterEdge(qx, qy, seed) > 12 + margin &&
