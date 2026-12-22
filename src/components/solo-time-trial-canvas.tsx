@@ -135,10 +135,13 @@ import {
 import {
   type BackRoadMarker,
   crossesBackRoadLine,
-  getBackRoadMarkers,
   passedBackRoadMarker,
 } from "@/game/course/course-back-road";
 import { addCourseBackRoad } from "@/game/course/course-back-road-scene";
+import { riverRoadEyeGain } from "@/game/course/course-river-road-lamps";
+import { hasRiverRoad } from "@/game/course/course-river-road-plan";
+import { isOutsideParkWalls } from "@/game/course/course-river-road";
+import { createRiverReturn, seeRiverReturn } from "@/game/course/course-river-road-return";
 import { addCourseOrchard, loadCourseOrchardImages } from "@/game/course/course-orchard-scene";
 import {
   type CourseDocument,
@@ -250,7 +253,6 @@ import {
 } from "@/game/kart/kart-reference-construction";
 import { PHYSICS_GROUP, PHYSICS_MASK } from "@/game/physics/collision-groups";
 import {
-  BACK_ROAD_FALL_DEPTH,
   COURSE_LEVEL_REACH,
   getLevelRotation,
   getRaceUp,
@@ -267,6 +269,7 @@ import {
 import {
   applySceneLook,
   applyShadowPolicy,
+  EXPOSURE,
   getNearShadowCascadeReach,
   steadyShadowFit,
 } from "@/game/render/scene-look";
@@ -1420,18 +1423,30 @@ export function SoloTimeTrialCanvas({
       }
       // A village's back road, beyond its field gate: nothing of it until
       // a kart nears the gate (or the gate gives), then a few slices a
-      // frame, nearest first, so nothing is left to do at the hit.
+      // frame, nearest first, so nothing is left to do at the hit. Falls
+      // View Park's half, the river road, once it is open: nothing until a
+      // kart is out past the park's walls.
       const backRoad =
-        clearing && hasCourseClearingGateDoor(COURSE_DOCUMENT.objects)
+        clearing && (hasCourseClearingGateDoor(COURSE_DOCUMENT.objects) || hasRiverRoad(COURSE_DOCUMENT.enclosure))
           ? addCourseBackRoad(app, COURSE_DOCUMENT, {
               asphalt: courseSurfaces.materials.asphalt,
               kit: () => courseSurfaces.kitMaterials(),
               orchardGrass: courseSurfaces.materials.orchardGrass,
+              riverWater: () => courseSurfaces.riverWater(),
+              lamps: enclosureDefinition
+                ? { exposure: EXPOSURE * habitatLight.adaptation, lux: sceneLux(enclosureDefinition), on: habitatLight.lampsOn }
+                : undefined,
               surfaceResolver,
               trees: treeMaterials,
             })
           : null;
       if (backRoad) runtime.addCleanup(() => backRoad.destroy());
+      // The course's own water, and the river beside the river road once it stands.
+      const river = () => (backRoad?.road?.kind === "river" ? backRoad.road : null);
+      const isUnderWater = (point: { x: number; y: number; z: number }) =>
+        isUnderCourseWater(courseWater, point) || (river()?.isUnderWater(point) ?? false);
+      const getWaterDistance = (point: { x: number; y: number; z: number }) =>
+        Math.min(getCourseWaterDistance(courseWater, point), river()?.waterDistance(point) ?? Infinity);
       // Behind the loading screen, from the second frame on, one batch a
       // frame is drawn (and cast) wherever it stands, so its shaders compile
       // then, a frame's worth at a time, and not all at once on the first
@@ -2015,6 +2030,8 @@ export function SoloTimeTrialCanvas({
       };
       runtime.onRender(castKartShadow);
       runtime.addCleanup(applySceneLook(app, camera.camera!, habitatLight));
+      // The exposure the look sets, which the river road's eyes ease up from.
+      const lookExposure = app.scene.exposure;
       if (initialGhost) {
         installRaceGhost({
           fromDevice: initialGhostFromDevice,
@@ -2068,7 +2085,8 @@ export function SoloTimeTrialCanvas({
               backRoad: () => {
                 const trees = backRoad?.trees;
                 const road = backRoad?.road;
-                return trees && road ? { ...trees, band: road.band } : null;
+                // The river road's ground lies on the land, which gives way to it nowhere.
+                return trees && road ? { ...trees, band: road.kind === "lane" ? road.band : null } : null;
               },
               treeFeet: () => backRoad?.road?.trees ?? null,
               // Its beeches take their trees' places.
@@ -2397,25 +2415,22 @@ export function SoloTimeTrialCanvas({
 
       // A solo race left on the back road for a free drive: the road's
       // markers, and the last one its kart passed (null in a race).
-      let backRoadMarkers: ReturnType<typeof getBackRoadMarkers> | null = null;
+      let backRoadMarkers: ReadonlyArray<{ s: number; t: number }> | null = null;
       let freeDriveMarker: BackRoadMarker | null = null;
 
       /**
-       * In a free drive, a recovered kart is set at the last road marker it
-       * passed, facing the way it was going along the lane then, and tilted
-       * to the ground there; null in a race (a room's included), where the
-       * course's own recovery points serve.
+       * A kart set down on the back road at (s, t), facing `way` along it
+       * (+1 out, −1 home), tilted to the ground there: on the ground the
+       * road works out (the clearing's floor inside the gate), found exactly
+       * by a ray along its up from `over` above it to 1.5 m below; on the
+       * river road from over its bridge's crown, so it finds the deck.
        */
-      function getBackRoadRecovery() {
-        const road = backRoad?.road;
-        if (!road || !raceSession.isFreeDrive || !freeDriveMarker) return null;
-        const { s, t, way } = freeDriveMarker;
+      function getBackRoadPose(s: number, t: number, way: 1 | -1, over = 1.5) {
+        const road = backRoad!.road!;
         const up = road.upAt(s, t);
         const upVector = new pc.Vec3(up.x, up.y, up.z);
-        // The ground the road works out (the clearing's floor inside the
-        // gate), found exactly by a ray along its up.
         const expected = s >= 0 ? road.height(s, t) : 0;
-        const above = road.point(s, t, expected + 1.5);
+        const above = road.point(s, t, expected + over);
         const below = road.point(s, t, expected - 1.5);
         const hit = activeRigidBodySystem.raycastFirst(
           new pc.Vec3(above.x, above.y, above.z),
@@ -2454,6 +2469,96 @@ export function SoloTimeTrialCanvas({
       }
 
       /**
+       * In a free drive, a recovered kart is set at the last road marker it
+       * passed, facing the way it was going along the road then; null in a
+       * race (a room's included), where the course's own recovery points
+       * serve.
+       */
+      function getBackRoadRecovery() {
+        const road = backRoad?.road;
+        if (!road || !raceSession.isFreeDrive || !freeDriveMarker) return null;
+        const { s, t, way } = freeDriveMarker;
+        return getBackRoadPose(s, t, way, road.kind === "river" ? 4.5 : 1.5);
+      }
+
+      // Out of the river road's water (course-river-road-return.ts): a kart
+      // under it, or fallen off the road's edge, held, then set back beside
+      // where it went in by a plain move.
+      const riverReturn = createRiverReturn();
+      /** The way a kart is going along the river road: +1 out, −1 home. */
+      const riverWay = (): 1 | -1 => {
+        const road = river();
+        const velocity = kart.rigidbody?.linearVelocity;
+        if (!road || !velocity) return 1;
+        const { s, t } = road.toRoad(kart.getPosition());
+        const here = road.point(s, t);
+        const ahead = road.point(s + 1, t);
+        return velocity.x * (ahead.x - here.x) + velocity.y * (ahead.y - here.y) + velocity.z * (ahead.z - here.z) < 0 ? -1 : 1;
+      };
+      /** What the water return needs to know of a kart at `position` (seeRiverReturn). */
+      const riverSeen = (position: pc.Vec3) => {
+        const road = river();
+        return road ? seeRiverReturn(road, position, riverReturn.holding) : { below: false, fallen: false, sunk: false, under: false };
+      };
+      /**
+       * One step of the water return: once a move is due and keeps to the
+       * checks' pace, the kart is set on the path's middle beside where it
+       * went in (its bridge, boardwalk, or the landing beside its jetty),
+       * upright and at rest, facing the way it was going, as a reset sets
+       * it, but with no reset: its recording and the room take it as a
+       * move. Until then it is held still where it is.
+       */
+      function stepRiverReturn(seconds: number) {
+        const road = river();
+        if (!road || !raceSession.acceptsDriving) {
+          riverReturn.clear();
+          return;
+        }
+        const position = kart.getPosition();
+        if (!riverReturn.step(raceSession.raceMicroseconds, seconds, position, riverSeen(position), riverWay())) return;
+        const { at, way } = riverReturn.entry!;
+        const { s, t } = road.returnPlace(at);
+        // The ground there built at once, the first step the move is due: not again each step it waits.
+        if (riverReturn.firstDue()) backRoad?.settle(road.point(s, t, road.height(s, t)));
+        const pose = getBackRoadPose(s, t, way, Math.max(0, 0.5 - road.height(s, t)) + 4);
+        // A free drive keeps no recording, and has no room.
+        if (!raceSession.isFreeDrive && !riverReturn.allows(raceSession.raceMicroseconds, pose.datum)) {
+          kart.rigidbody?.teleport(position, kart.getRotation());
+          if (kart.rigidbody) {
+            kart.rigidbody.linearVelocity = pc.Vec3.ZERO;
+            kart.rigidbody.angularVelocity = pc.Vec3.ZERO;
+          }
+          return;
+        }
+        riverReturn.clear();
+        setKartDown(pose);
+      }
+
+      /** Sets the kart down at a pose (a datum and its turn), at rest, and the views with it. */
+      function setKartDown({ datum, rotation }: { datum: pc.Vec3; rotation: pc.Quat }) {
+        kart.rigidbody?.teleport(
+          getKartRootPosition(datum, rotation, KART_CENTER_OF_MASS_OFFSET),
+          getKartPhysicsRotation(rotation, KART_PRINCIPAL_TO_ASSEMBLY_ROTATION),
+        );
+        if (kart.rigidbody) {
+          kart.rigidbody.linearVelocity = new pc.Vec3();
+          kart.rigidbody.angularVelocity = new pc.Vec3();
+          kart.rigidbody.activate();
+        }
+        kartController.reset();
+        manualRightingCapturePending = false;
+        manualRightingSettling = false;
+        manualRightingSettlingRemainingSeconds = 0;
+        driftSmoke?.stop();
+        resetSuspensionMetrics();
+        resetCollisionMetrics();
+        snapKartPresentationState();
+        previousRacePosition.copy(kart.getPosition());
+        latestCameraImpact = null;
+        snapCameras(getChaseCameraSnapshot(dynamicWheels.length));
+      }
+
+      /**
        * Ends a solo race quietly into a free drive: nothing shows or
        * sounds. The run is recorded as a race the player left (it ends as
        * exited, and its ticket is never used); the ghost goes, and the
@@ -2464,7 +2569,7 @@ export function SoloTimeTrialCanvas({
         if (!road || !raceSession.enterFreeDrive()) return;
         gameplayTelemetry.exit();
         runTicketRef.current = null;
-        backRoadMarkers ??= getBackRoadMarkers(road);
+        backRoadMarkers ??= road.freeDrive.markers;
         freeDriveMarker = { ...backRoadMarkers[0]!, way: 1 };
         lastRaceAnnouncementResult = { kind: "none" };
         ghostVisual?.update(null, 0);
@@ -2532,6 +2637,7 @@ export function SoloTimeTrialCanvas({
         }
         kartController.reset();
         ghostRecorder.markReset();
+        riverReturn.clear();
         roomResetPending = true;
         kartGhostPending = true;
         manualRightingCapturePending = false;
@@ -2542,6 +2648,7 @@ export function SoloTimeTrialCanvas({
         resetCollisionMetrics();
         snapKartPresentationState();
         previousRacePosition.copy(kart.getPosition());
+        if (sceneReady) backRoad?.settle(kart.getPosition());
         latestCameraImpact = null;
         inputManager?.clear();
         clearTouchPresentation();
@@ -2866,7 +2973,7 @@ export function SoloTimeTrialCanvas({
               wheel.surfaceMaterial?.id ?? null,
               wheel.surfaceName ? courseLooks.get(wheel.surfaceName) : undefined,
               wheel.contactPoint
-                ? isUnderCourseWater(courseWater, wheel.contactPoint)
+                ? isUnderWater(wheel.contactPoint)
                 : false,
             )
           : null;
@@ -3559,6 +3666,7 @@ export function SoloTimeTrialCanvas({
           setCopyNote(null);
           gameplayTelemetry.markRuntimeLoaded();
           ghostRecorder.reset();
+          riverReturn.clear();
           freeDriveMarker = null;
           raceStartReported = false;
           lastRaceProgressionResult = { kind: "none" };
@@ -3600,7 +3708,11 @@ export function SoloTimeTrialCanvas({
           backRoad: backRoad
             ? {
                 built: backRoad.built,
+                drawn: backRoad.drawn,
+                exposure: app.scene.exposure,
                 hidden: backRoad.hidden,
+                lampLights: backRoad.lampLights,
+                riverReturn: { due: riverReturn.due, holding: riverReturn.holding },
                 meshTimings: [...backRoad.meshTimings],
                 slices: backRoad.timings.length,
                 started: backRoad.started,
@@ -3973,6 +4085,7 @@ export function SoloTimeTrialCanvas({
 
         snapKartPresentationState();
         previousRacePosition.copy(kart.getPosition());
+        riverReturn.clear();
         snapCameras(
           getChaseCameraSnapshot(
             pose.position.y > KART_ROOT_HEIGHT + scaleReferenceKartLength(0.5)
@@ -3981,6 +4094,8 @@ export function SoloTimeTrialCanvas({
           ),
         );
         // A paused frame runs no render listeners: the back road's meadow and hiding follow the pose here.
+        // Set down on the river road, it finds the ground about it there at once.
+        if (sceneReady) backRoad?.settle(kart.getPosition());
         if (backRoad?.started) backRoad.frame(kartVisual.getPosition(), kartVisual.forward, camera.getPosition(), performance.now() / 1000);
       };
 
@@ -4790,6 +4905,8 @@ export function SoloTimeTrialCanvas({
         if (
           !ROOM &&
           !raceSession.isFreeDrive &&
+          // Held under the river's water, it records nothing (course-river-road-return.ts).
+          !riverReturn.holding &&
           (lifecycle === "racing" ||
             lifecycle === "recovering" ||
             finishedThisStep)
@@ -4809,25 +4926,29 @@ export function SoloTimeTrialCanvas({
         // On the back road in a solo race: across the line at the orchard's
         // edge the race ends into a free drive, whose resets then go to the
         // last road marker passed. A room's race has no line.
+        // The same past the river road's line, 45 m beyond its gateway.
         const road = backRoad?.road;
         if (road && !ROOM && raceSession.acceptsDriving) {
           const from = road.toRoad(previousRacePosition);
           const to = road.toRoad(currentRacePosition);
           if (!raceSession.isFreeDrive) {
-            if (crossesBackRoadLine(from, to, { room: false })) enterFreeDrive();
+            if (crossesBackRoadLine(from, to, { room: false }, road.freeDrive)) enterFreeDrive();
           } else if (backRoadMarkers) {
             freeDriveMarker =
-              passedBackRoadMarker(backRoadMarkers, from, to) ?? freeDriveMarker;
+              passedBackRoadMarker(backRoadMarkers, from, to, road.freeDrive) ?? freeDriveMarker;
           }
         }
         previousRacePosition.copy(currentRacePosition);
-        // A 1:10 kart whose centre of mass goes under water is drowned, as a
-        // real one would be; recover it as if the player had reset.
+        // A 1:10 kart whose centre of mass goes under the course's water is
+        // drowned, as a real one would be; recover it as if the player had
+        // reset. The river road's river keeps it a second, then sets it back.
         if (
           raceSession.acceptsDriving &&
           isUnderCourseWater(courseWater, currentRacePosition)
         ) {
           requestRaceRecovery();
+        } else {
+          stepRiverReturn(dt);
         }
 
         if (pauseAfterFixedStep) {
@@ -4918,6 +5039,9 @@ export function SoloTimeTrialCanvas({
           if (
             now - lastRoomStateAt < ROOM_STATE_INTERVAL_MS ||
             roomStepsSinceState === 0 ||
+            // Held under the river's water, it sends nothing until it is
+            // set back (course-river-road-return.ts).
+            riverReturn.holding ||
             // The countdown holds race time at zero.
             t <= lastRoomStateMicroseconds ||
             t > ROOM_RACE_LIMIT_MS * 1_000
@@ -5067,7 +5191,7 @@ export function SoloTimeTrialCanvas({
           raceAudio.updateAmbience(
             indoorAudio,
             getStreamLevel(
-              getCourseWaterDistance(courseWater, kart.getPosition()),
+              getWaterDistance(kart.getPosition()),
             ),
             courseInteriorKind,
           );
@@ -5288,11 +5412,26 @@ export function SoloTimeTrialCanvas({
           // Off the back road's edge: put back once 3 m below its ground.
           const road = backRoad.road;
           if (road && raceSession.acceptsDriving && Math.hypot(kartPosition.x, kartPosition.z) > COURSE_LEVEL_REACH.from) {
-            const here = road.toRoad(kartPosition);
-            // Only past the band's edge (and the bank's, at the halt) is there no ground.
-            const past = Math.abs(here.t) > 15 && (here.s < 740 || here.t < -30 || here.t > 34);
-            if (past && here.s > 0 && here.s < 800 && here.above < road.height(here.s, here.t) - BACK_ROAD_FALL_DEPTH) {
-              requestRaceRecovery();
+            // The river road's own: set back beside it (stepRiverReturn).
+            if (road.kind === "lane" && road.fallen(road.toRoad(kartPosition))) requestRaceRecovery();
+          }
+        }
+        // Out on the river road at dusk eyes adjust, by place (RIVER_ROAD_EYES):
+        // on this page only, near its path, and the ghost with them.
+        {
+          const road = river();
+          let gain = 1;
+          if (road && isOutsideParkWalls(COURSE_DOCUMENT.enclosure, kartVisual.getPosition())) {
+            const { s, t } = road.toRoad(kartVisual.getPosition());
+            const near = 1 - Math.min(1, Math.max(0, (Math.abs(t) - 25) / 35));
+            gain = 1 + (riverRoadEyeGain(s, habitatLight.lampsOn) - 1) * near;
+          }
+          const exposure = lookExposure * gain;
+          if (Math.abs(app.scene.exposure - exposure) > 1e-4) {
+            app.scene.exposure = exposure;
+            if (ghostMaterial) {
+              ghostMaterial.emissiveIntensity = 1 / exposure;
+              ghostMaterial.update();
             }
           }
         }

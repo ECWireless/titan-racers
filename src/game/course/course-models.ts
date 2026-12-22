@@ -186,6 +186,8 @@ export type CourseModel = keyof typeof COURSE_MODELS;
  */
 export const BACK_ROAD_MODELS = ["fingerpost", "halt-shelter", "fruit-carrier", "pipe-headwall", "pipe-screen"] as const;
 export type BackRoadCourseModel = (typeof BACK_ROAD_MODELS)[number];
+/** The models Falls View Park's river road draws, their files loaded once it starts (course-river-road-mesh-files.ts). */
+export type RiverRoadModel = "bench" | "pipe-headwall" | "pipe-screen";
 /** A model that collides as its own box: every one not marked `solid: false`. */
 export type SolidCourseModel = {
   [Model in CourseModel]: (typeof COURSE_MODELS)[Model] extends { solid: false } ? never : Model;

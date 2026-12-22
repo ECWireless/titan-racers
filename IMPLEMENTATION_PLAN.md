@@ -1033,9 +1033,45 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
       out. A gate leaf moved in the editor parts from its solid. On a
       browser that cannot prepare shaders in the background, the road's
       start stops the picture once: checked on the phone with the rest.
-  - [ ] PR 8.9.2: The river road. The park's gateway, the path through
-        the trees, the footbridge, the river walk, and the banks and
-        water, to the same pipe from the other end.
+  - [ ] PR 8.9.2: The river road, from the park to the same pipe's other
+        end, still barred. Debriefed and approved 2026-12-21. Commits: the
+        blockout, the dressing, then review fixes and closing docs.
+    - **Closed on the live site until PR 8.10.** One build switch opens it
+      on QA builds. With it off, the park's fence, land, and drawing stay
+      exactly as they are on `main`.
+    - **The way out.** The storm drain, then a worn service track (the
+      drain's keepers come by small electric cart) along the north wall
+      and over the lawn to an open gateway, two posts and no gate, beside
+      the gap in the ring of trees. A solo race ends into the free drive
+      about 45 m past the gateway, at the ring's far side. The walls'
+      corner hides the gateway from the drain, so a lamp stands at that
+      corner, and the road starts building once a kart is out on the lawn.
+      The chute stays the only way back inside the walls.
+    - **The route,** a riverside path 2.5 m wide in pale firm gravel that
+      drives as paving: a meadow path in one long S (about 200 m); a
+      rust-red footbridge about 52 m long, 2 m wide, and 2.5 m high at its
+      middle, then a square turn; an open bank (150 m); a wood, the path
+      bending round old trees (200 m); a boardwalk through a reed bed
+      (about 80 m, 1.5 m wide); a rowing boats' landing (about 100 m); and
+      a stone channel into the pipe (about 150 m).
+    - **The river.** The path stands on a low bank about 0.5 m above the
+      water, which stays at the level the valley already draws. Real water
+      across the river, an edge that slopes about 1 in 3, and five low stone
+      arches with grilles where the river comes out from under the park. A kart that goes under is set back on the path
+      beside where it went in after about a second, by a plain move the
+      room server accepts (to be proved first); Reset is unchanged.
+    - **From the village's half:** the far trees' second drawing, the
+      road's own trees, and soft shade. The land needs no finer mesh and no
+      cut-out band, for this road never dips below it. The woods' canopy is
+      kept down near the path, where it would stand as a green hill.
+    - **Light.** The park's deep dusk stays. The picture brightens gently
+      on the way out through the trees, and warm path lamps stand along the
+      road, only those nearest the kart casting real light.
+    - **Limits.** The race's start within one draw call of `main` (76); on
+      the road, at most 20 more draw calls and 20,000 more triangles in
+      view. Reeds and tall grass are drawn only near the kart.
+    - **New models:** footbridge, boardwalk, boat landing, rowing boat,
+      reeds, path lamp, gateway posts, river outlet, and life ring.
   - [ ] PR 8.9.3: The pipe. The swap both ways, the other course fetched
         on the way, rooms across the swap, the light fixes each course
         needs at the other's time of day (the orchard glows at dusk; the

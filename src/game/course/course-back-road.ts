@@ -18,6 +18,7 @@ import {
   getClearingFootprint,
   getCourseClearingLane,
 } from "./course-clearing";
+import { BACK_ROAD_FALL_DEPTH } from "../physics/rotating-habitat";
 import { CONCRETE, KIT_MINERAL_CODE, linear } from "./course-building-kit-geometry";
 import type { CourseDocument } from "./course-document";
 import { COURSE_MODELS, type CourseModel } from "./course-models";
@@ -164,6 +165,37 @@ export type BackRoadMarker = { s: number; t: number; way: 1 | -1 };
 type RoadPlace = { s: number; t: number };
 
 /**
+ * A half of the back road's free drive, in its own frame: the `line` a solo
+ * race ends at going out, how far across the road (`half`) a move counts as
+ * on its ground, the places a reset returns to, and the `gate` back in:
+ * where the road passes through it, how far across that counts, and the
+ * place just inside it a kart that comes back in is set, facing home.
+ */
+export type BackRoadFreeDriveRule = {
+  gate: { half: number; inside: number; s: number };
+  half: number;
+  line: number;
+  markers: ReadonlyArray<RoadPlace>;
+};
+
+/**
+ * The village's free drive: BACK_ROAD_FREE_DRIVE's line and markers, and
+ * the halt's marker, mid-way across its apron from the lane's level to the
+ * bank's foot (`footR`).
+ */
+export function getBackRoadFreeDrive(road: { footR: number }): BackRoadFreeDriveRule {
+  const { half, inside, line } = BACK_ROAD_FREE_DRIVE;
+  return { gate: { half, inside: -inside, s: 0 }, half, line, markers: getBackRoadMarkers(road) };
+}
+
+/** The village's free drive, before the road is worked out: all but its markers. */
+const VILLAGE_FREE_DRIVE: Omit<BackRoadFreeDriveRule, "markers"> = {
+  gate: { half: BACK_ROAD_FREE_DRIVE.half, inside: -BACK_ROAD_FREE_DRIVE.inside, s: 0 },
+  half: BACK_ROAD_FREE_DRIVE.half,
+  line: BACK_ROAD_FREE_DRIVE.line,
+};
+
+/**
  * The road's markers, from the gate out: those of BACK_ROAD_FREE_DRIVE, and
  * the halt's, mid-way across its apron from the lane's level to the bank's
  * foot (`footR`).
@@ -180,10 +212,16 @@ export function getBackRoadMarkers(road: { footR: number }) {
 /**
  * Whether a kart's move from `from` to `to` crosses the free drive's line
  * outward, on the road's ground. A room's race has no line: a kart on the
- * road there is a racer who has not finished.
+ * road there is a racer who has not finished. The village's line unless
+ * another half's `rule` is given.
  */
-export function crossesBackRoadLine(from: RoadPlace, to: RoadPlace, { room }: { room: boolean }) {
-  const { half, line } = BACK_ROAD_FREE_DRIVE;
+export function crossesBackRoadLine(
+  from: RoadPlace,
+  to: RoadPlace,
+  { room }: { room: boolean },
+  rule: Omit<BackRoadFreeDriveRule, "markers"> = VILLAGE_FREE_DRIVE,
+) {
+  const { half, line } = rule;
   return !room && from.s < line && to.s >= line && Math.abs(acrossAt(from, to, line)) <= half;
 }
 
@@ -194,17 +232,19 @@ function acrossAt(from: RoadPlace, to: RoadPlace, s: number) {
 
 /**
  * The marker a kart's move from `from` to `to` passes, on the road's ground,
- * facing the way it went; the place inside the gate, facing the village,
- * when it passes in through the gate; null when it passes none.
+ * facing the way it went; the place inside the gate, facing home, when it
+ * passes in through the gate; null when it passes none. The village's gate
+ * unless another half's `rule` is given.
  */
 export function passedBackRoadMarker(
   markers: readonly RoadPlace[],
   from: RoadPlace,
   to: RoadPlace,
+  rule: Omit<BackRoadFreeDriveRule, "markers"> = VILLAGE_FREE_DRIVE,
 ): BackRoadMarker | null {
-  const { half, inside } = BACK_ROAD_FREE_DRIVE;
-  const onGround = (s: number) => Math.abs(acrossAt(from, to, s)) <= half;
-  if (from.s >= 0 && to.s < 0) return onGround(0) ? { s: -inside, t: 0, way: -1 } : null;
+  const { gate, half } = rule;
+  const onGround = (s: number, reach = half) => Math.abs(acrossAt(from, to, s)) <= reach;
+  if (from.s >= gate.s && to.s < gate.s) return onGround(gate.s, gate.half) ? { s: gate.inside, t: 0, way: -1 } : null;
   // Of several passed in one move (never, at a kart's speed), the farthest along it.
   let passed: BackRoadMarker | null = null;
   for (const marker of markers) {
@@ -251,9 +291,21 @@ export type BackRoadFinish = "concrete" | "stucco" | "timber";
 export type BackRoadBox = BackRoadSlab & {
   color: readonly [number, number, number];
   finish: BackRoadFinish;
+  /**
+   * The faces drawn, by bit: its top 1, bottom 2, right 4, left 8, front
+   * 16, back 32; all when left out. Faces no one sees (a plank's ends
+   * against its neighbors') cost triangles for nothing.
+   */
+  faces?: number;
   /** A solid only, drawn by a model in its place. */
   hidden?: true;
   kind: "drawn" | "drivable" | "solid";
+  /**
+   * Drawn only near (planks, posts) or only far (a plain deck for them),
+   * as the river road's scene draws its stretch's near or far drawing;
+   * always when left out.
+   */
+  lod?: "far" | "near";
   /** The model that draws it, which it stands or falls with. */
   model?: CourseModel;
   name: string;
@@ -289,7 +341,7 @@ export type BackRoadBeech = {
 
 export type BackRoadModel = {
   at: Vector3;
-  group: "crest" | "halt";
+  group: "crest" | "end" | "halt" | "landing";
   model: CourseModel;
   s: number;
   x: Vector3;
@@ -368,7 +420,7 @@ export const BACK_ROAD_MOWN = [1.16, 1.14, 1.06] as const;
 // little warmer and paler than the tracks, so their ends read; the dock
 // wall in the village's buff wash under the kit's own concrete cap; the
 // channel's precast units darker with the wet; the pipe's bore near black.
-const COLORS = {
+export const BACK_ROAD_COLORS = {
   apron: [0.29, 0.27, 0.23],
   cap: CONCRETE,
   channel: [0.2, 0.19, 0.17],
@@ -380,13 +432,13 @@ const COLORS = {
 } as const satisfies Record<string, readonly [number, number, number]>;
 
 /** Each finish's code for the kit's mineral shader (KIT_MINERAL_CODE). */
-const FINISH_CODES: Record<BackRoadFinish, number> = {
+export const BACK_ROAD_FINISH_CODES: Record<BackRoadFinish, number> = {
   concrete: KIT_MINERAL_CODE.concrete,
   stucco: KIT_MINERAL_CODE.stucco,
   timber: KIT_MINERAL_CODE.timber,
 };
 /** The road's seed in its finishes' codes: one for all of it (the kit's seeds vary only a house's tones). */
-const FINISH_SEED = 0.37;
+export const BACK_ROAD_FINISH_SEED = 0.37;
 /**
  * The concrete tracks, cast in bays `bay` metres long, each its own tone;
  * a soft shade `edge` metres in from each edge, where the grass's fringe
@@ -904,12 +956,12 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
     (s > H.forebay.from && Math.abs(t - forebayT) < H.forebay.width / 2 + 0.8);
   const builtOf = (surface: BackRoadSurface, s: number, t: number, sMid: number, tMid: number) => {
     if (surface === "asphalt") return { color: [0.0932, 0.1122, 0.126], u: s, units: 0, v: t };
-    if (surface === "paving") return { color: [...COLORS.paving], u: t, units: 4, v: s };
-    if (inChannel(sMid, tMid)) return { color: [...COLORS.channel], u: s, units: 1, v: t };
+    if (surface === "paving") return { color: [...BACK_ROAD_COLORS.paving], u: t, units: 4, v: s };
+    if (inChannel(sMid, tMid)) return { color: [...BACK_ROAD_COLORS.channel], u: s, units: 1, v: t };
     // A shade under its tint, as the tracks' bays are: the kit's concrete lights brighter close to.
     const mottle = 0.8 + 0.16 * valueNoise(s / 5 + 3.1, t / 5 + 7.7);
-    if (sMid >= R.levelAt) return { color: COLORS.apron.map((c) => c * mottle), u: s, units: 3, v: t };
-    return { color: COLORS.concrete.map((c) => c * mottle), u: s, units: BACK_ROAD_TRACKS.bay, v: t };
+    if (sMid >= R.levelAt) return { color: BACK_ROAD_COLORS.apron.map((c) => c * mottle), u: s, units: 3, v: t };
+    return { color: BACK_ROAD_COLORS.concrete.map((c) => c * mottle), u: s, units: BACK_ROAD_TRACKS.bay, v: t };
   };
   /** Whether a piece of the given surface, at its middle, is a track's concrete (drawn in bays). */
   const isTrack = (surface: BackRoadSurface, sMid: number, tMid: number) =>
@@ -923,7 +975,7 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
     };
     // A shade under the land's far paint of them: the kit's concrete lights brighter close to.
     const tone = 0.84 + 0.1 * draw(0);
-    const [r, g, b] = COLORS.concrete;
+    const [r, g, b] = BACK_ROAD_COLORS.concrete;
     if (draw(1) < 0.11) return [r * 0.98, g * 0.97, b * 0.93];
     if (draw(2) < 0.14) return [r * tone * 0.98, g * tone, b * tone * 0.94];
     return [r * tone, g * tone, b * tone];
@@ -1048,7 +1100,7 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
     const middle = [0, 1, 2].map((k) => (low[k]! + high[k]!) / 2) as [number, number, number];
     boxes.push({
       center: add(add(add(placed.at, placed.x, middle[0]), placed.y, middle[1]), placed.z, middle[2]),
-      color: COLORS.concrete,
+      color: BACK_ROAD_COLORS.concrete,
       finish: "concrete",
       forward: placed.z,
       halfExtents: { x: (high[0] - low[0]) / 2, y: (high[1] - low[1]) / 2, z: (high[2] - low[2]) / 2 },
@@ -1079,8 +1131,8 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
     const OAK = linear("#bcb5a6");
     const CUT = linear("#deceb5");
     const STEEL = [0.025, 0.027, 0.03] as const;
-    const barCode = FINISH_CODES.timber + FINISH_SEED;
-    const concreteCode = FINISH_CODES.concrete + FINISH_SEED;
+    const barCode = BACK_ROAD_FINISH_CODES.timber + BACK_ROAD_FINISH_SEED;
+    const concreteCode = BACK_ROAD_FINISH_CODES.concrete + BACK_ROAD_FINISH_SEED;
     const [tFrom, tTo] = [-(R.tracks[1] + B.overhang), F.drain.t[0]];
     const tEnd = tTo - B.short;
     // The runs it crosses: grass, a track, grass, a track, grass.
@@ -1181,9 +1233,9 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
     const seatTop = 0.45;
     const seatUnder = 0.35;
     const base = height(F.bench.s, F.bench.t);
-    box("back-road-bench-seat", { s: F.bench.s, t: F.bench.t }, base + seatUnder, [0.3, 1.8, seatTop - seatUnder], COLORS.timber, "solid", { hidden: true });
+    box("back-road-bench-seat", { s: F.bench.s, t: F.bench.t }, base + seatUnder, [0.3, 1.8, seatTop - seatUnder], BACK_ROAD_COLORS.timber, "solid", { hidden: true });
     for (const side of [-1, 1]) {
-      box(`back-road-bench-leg-${side > 0 ? 1 : 2}`, { s: F.bench.s, t: F.bench.t + side * 0.85 }, base, [0.3, 0.1, seatUnder], COLORS.timber, "solid", { hidden: true });
+      box(`back-road-bench-leg-${side > 0 ? 1 : 2}`, { s: F.bench.s, t: F.bench.t + side * 0.85 }, base, [0.3, 0.1, seatUnder], BACK_ROAD_COLORS.timber, "solid", { hidden: true });
     }
   }
 
@@ -1262,7 +1314,7 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
         const trunk = getParkShadeTreeTrunk(grown);
         boxes.push({
           center: add(beech.at, y, trunk.center[1] * scale),
-          color: COLORS.timber,
+          color: BACK_ROAD_COLORS.timber,
           finish: "timber",
           forward: z,
           halfExtents: { x: trunk.halfExtents[0] * scale, y: trunk.halfExtents[1] * scale, z: trunk.halfExtents[2] * scale },
@@ -1300,8 +1352,8 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
       const level = wayLevel(middle);
       const run = ((to - from) / count) * stretch;
       const u0 = (middle - H.wallT[0]) * stretch - run / 2 + 0.3;
-      box(`${name}-${k + 1}`, along(s, t), base, [run, H.wall, level - base], COLORS.stucco, "solid", { finish: "stucco", u0, yaw: wallYaw });
-      box(`${name}-${k + 1}-cap`, along(s, t), level, [run, H.wall + 0.06, 0.06], COLORS.cap, "drawn", { u0, units: 1, yaw: wallYaw });
+      box(`${name}-${k + 1}`, along(s, t), base, [run, H.wall, level - base], BACK_ROAD_COLORS.stucco, "solid", { finish: "stucco", u0, yaw: wallYaw });
+      box(`${name}-${k + 1}-cap`, along(s, t), level, [run, H.wall + 0.06, 0.06], BACK_ROAD_COLORS.cap, "drawn", { u0, units: 1, yaw: wallYaw });
     }
   };
   const headHalf = H.headwall.width / 2;
@@ -1315,7 +1367,7 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
       const depth = (count - k + 1) * H.steps.tread;
       const s = footR + waySlope * H.steps.t - (depth / 2) / stretch;
       const t = H.steps.t + (depth / 2) * (waySlope / stretch);
-      box(`back-road-steps-${k}`, along(s, t), haltLevel - 0.1, [depth, H.steps.width, 0.1 + (rise * k) / count], COLORS.apron, "solid", {
+      box(`back-road-steps-${k}`, along(s, t), haltLevel - 0.1, [depth, H.steps.width, 0.1 + (rise * k) / count], BACK_ROAD_COLORS.apron, "solid", {
         yaw: wallYaw - 90,
       });
     }
@@ -1381,12 +1433,12 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
       // A plank turned about the pipe's axis: drawn as a box whose up is
       // the plank's inward normal, tilted by its angle.
       const drawn = pipeFrame(H.pipe.length / 2, across, rise);
-      boxes.push({ ...tubePlank(drawn, angle, H.pipe.length), color: COLORS.pipe, finish: "concrete", kind: "drawn", name: `back-road-pipe-drawn-${k + 1}`, s: drawn.s, surface: "concrete" });
+      boxes.push({ ...tubePlank(drawn, angle, H.pipe.length), color: BACK_ROAD_COLORS.pipe, finish: "concrete", kind: "drawn", name: `back-road-pipe-drawn-${k + 1}`, s: drawn.s, surface: "concrete" });
       // Its solid runs on through both headwalls, and at the halt's end on
       // round the screen's frame too.
       const screenReach = H.pipe.screen + H.pipe.screenDepth;
       const solid = pipeFrame(H.pipe.length / 2 - screenReach / 2, across, rise);
-      boxes.push({ ...tubePlank(solid, angle, H.pipe.length + 2 * reach + screenReach), color: COLORS.pipe, finish: "concrete", hidden: true, kind: "drivable", name: `back-road-pipe-${k + 1}`, s: solid.s, surface: "concrete" });
+      boxes.push({ ...tubePlank(solid, angle, H.pipe.length + 2 * reach + screenReach), color: BACK_ROAD_COLORS.pipe, finish: "concrete", hidden: true, kind: "drivable", name: `back-road-pipe-${k + 1}`, s: solid.s, surface: "concrete" });
     }
     function tubePlank(at: { s: number; t: number; h: number }, angle: number, long: number) {
       const e = 0.05;
@@ -1493,7 +1545,7 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
           into.normals.push(n.x, n.y, n.z);
           into.colors.push(...tint, j === 0 || j === 3 ? 0.8 : 1);
           into.uvs.push(s, t);
-          into.uvs1.push(FINISH_CODES.concrete + FINISH_SEED, bay * 100);
+          into.uvs1.push(BACK_ROAD_FINISH_CODES.concrete + BACK_ROAD_FINISH_SEED, bay * 100);
         });
       }
       for (let j = 0; j < 3; j++) {
@@ -1548,7 +1600,7 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
     const cuts = barCuts.filter((cut) => cut.sRange[1] > from - 1 && cut.sRange[0] < to + 1);
     if (cuts.length === 0) return;
     const EARTH = { dry: [0.085, 0.07, 0.048], wet: [0.04, 0.032, 0.024] } as const;
-    const concreteCode = FINISH_CODES.concrete + FINISH_SEED;
+    const concreteCode = BACK_ROAD_FINISH_CODES.concrete + BACK_ROAD_FINISH_SEED;
     // A corner: its weights on its face's three corners, and its road point.
     type Corner = { s: number; t: number; w: [number, number, number] };
     type Cut = (typeof cuts)[number];
@@ -1828,7 +1880,7 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
               const built = builtOf(surface, c.s, c.t, sMid, tMid);
               into.colors.push(built.color[0]!, built.color[1]!, built.color[2]!, 1);
               into.uvs.push(built.u, built.v);
-              into.uvs1.push(FINISH_CODES.concrete + FINISH_SEED, built.units * 100);
+              into.uvs1.push(BACK_ROAD_FINISH_CODES.concrete + BACK_ROAD_FINISH_SEED, built.units * 100);
             } else {
               into.colors.push(1, 1, 1, 0.05);
               into.uvs.push(...vertex.uv);
@@ -1872,9 +1924,9 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
             target.positions.push(q.x, q.y, q.z);
             target.normals.push(facing.x, facing.y, facing.z);
             if (target === drawn.built) {
-              target.colors.push(...COLORS.channel, 0.85);
+              target.colors.push(...BACK_ROAD_COLORS.channel, 0.85);
               target.uvs.push(a[0].s + a[0].t + (k === 1 || k === 2 ? run : 0), k < 2 ? 0 : 0.1);
-              target.uvs1.push(FINISH_CODES.concrete + FINISH_SEED, 0);
+              target.uvs1.push(BACK_ROAD_FINISH_CODES.concrete + BACK_ROAD_FINISH_SEED, 0);
             } else {
               target.colors.push(1, 1, 1, 0.05);
               target.uvs.push(0, 0);
@@ -2172,9 +2224,20 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
   })();
 
   return {
+    /** Which of the two halves of the back road it is: the village's lane, or the park's river road (course-river-road.ts). */
+    kind: "lane" as const,
+    /** Its free drive: the line, its markers, and its gate (getBackRoadFreeDrive). */
+    freeDrive: getBackRoadFreeDrive({ footR }),
     ring,
     asphalt,
     toRoad,
+    /**
+     * Whether a kart at a road place has gone off its edge and fallen:
+     * BACK_ROAD_FALL_DEPTH below its ground, past its band's edge (and the
+     * banks', at the halt), where there is none.
+     */
+    fallen: ({ above, s, t }: { above: number; s: number; t: number }) =>
+      Math.abs(t) > 15 && (s < 740 || t < -30 || t > 34) && s > 0 && s < 800 && above < height(s, t) - BACK_ROAD_FALL_DEPTH,
     /** The bench's place, for the village's bench model. */
     bench,
     /** The modelled objects it draws, each over solids of its own among `boxes`. */
@@ -2301,9 +2364,10 @@ export function addBackRoadBox(target: BackRoadGeometry, item: BackRoadBox) {
     [forward, [[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]], (x, y) => [u0 + (x + 1) * hx, v0 + (y + 1) * hy]],
     [scaled(forward, -1), [[-1, -1, -1], [-1, 1, -1], [1, 1, -1], [1, -1, -1]], (x, y) => [u0 + (x + 1) * hx, v0 + (y + 1) * hy]],
   ];
-  const code = FINISH_CODES[item.finish] + FINISH_SEED;
+  const code = BACK_ROAD_FINISH_CODES[item.finish] + BACK_ROAD_FINISH_SEED;
   const units = item.finish === "concrete" ? (item.units ?? 0) * 100 : 0;
   faces.forEach(([normal, corners, uvOf], face) => {
+    if (item.faces !== undefined && (item.faces & (1 << face)) === 0) return;
     const first = target.positions.length / 3;
     const points = corners.map(([x, y, z]) => corner(x, y, z));
     points.forEach((p, k) => {
