@@ -1,6 +1,6 @@
 // The river road's models' mesh files (blender/ writes them): its own
-// (RIVER_ROAD_OWN_MODELS), and the landing's bench and the pipe's headwall
-// and bar screen, each a thing the village has too. Imported only by
+// (RIVER_ROAD_OWN_MODELS), and the landing's bench and the pipe's headwall,
+// bar screen, and section, each a thing the village has too. Imported only by
 // course-model-meshes.ts's third dynamic import, which the road loads when
 // it starts, so Falls View Park's race never waits for them, or for the
 // rest of the village's.
@@ -15,6 +15,7 @@ import pathLampLowJson from "./model-meshes/path-lamp-low.json";
 import pathLampJson from "./model-meshes/path-lamp.json";
 import pipeHeadwallJson from "./model-meshes/pipe-headwall.json";
 import pipeScreenJson from "./model-meshes/pipe-screen.json";
+import pipeSectionJson from "./model-meshes/pipe-section.json";
 import reedsAJson from "./model-meshes/reeds-a.json";
 import reedsBJson from "./model-meshes/reeds-b.json";
 import reedsCJson from "./model-meshes/reeds-c.json";
@@ -32,6 +33,7 @@ export const RIVER_ROAD_MODEL_MESH_FILES: Record<RiverRoadModel, ModelMeshFile> 
   "path-lamp-low": pathLampLowJson,
   "pipe-headwall": pipeHeadwallJson,
   "pipe-screen": pipeScreenJson,
+  "pipe-section": pipeSectionJson,
   "reeds-a": reedsAJson,
   "reeds-b": reedsBJson,
   "reeds-c": reedsCJson,

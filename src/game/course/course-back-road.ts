@@ -23,6 +23,7 @@ import { CONCRETE, KIT_MINERAL_CODE, linear } from "./course-building-kit-geomet
 import type { CourseDocument } from "./course-document";
 import { COURSE_MODELS, type CourseModel } from "./course-models";
 import { getParkShadeTreeTrunk } from "./course-park-geometry";
+import { layPipe, type PipeFrame } from "./course-pipe";
 
 // The back road (PR 8.9): a village's lane on past its orchard's gate, over
 // the land's hills to a halt on the valley's way, and under the way's bank
@@ -1460,6 +1461,8 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
     const sideways = { s: -pipeAlong.t, t: pipeAlong.s };
     return { s: s + sideways.s * across, t: t + sideways.t * across, h: pipeFloor + rise };
   };
+  /** The frame its longer inside is laid in, from the halt's mouth (course-pipe.ts). */
+  let pipeInside: PipeFrame;
   {
     const sides = H.pipe.sides;
     const plank = 2 * apothem * Math.tan(Math.PI / sides);
@@ -1503,6 +1506,11 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
     for (const [end, alongPipe, front] of [["halt", -T / 2, -1], ["river", H.pipe.length + T / 2, 1]] as const) {
       const at = pipeFrame(alongPipe, 0, 0);
       const wall = placeModel("pipe-headwall", "halt", at, at.h, { s: front * pipeAlong.s, t: front * pipeAlong.t });
+      if (end === "halt") {
+        // Behind this headwall, along the line of the planks: the floor's plank faces up.
+        const { forward, up } = boxes.find(({ name }) => name === "back-road-pipe-drawn-1")!;
+        pipeInside = layPipe({ foot: wall.at, forward, thickness: T, up, wallUp: wall.y });
+      }
       for (const side of [-1, 1]) {
         const x: [number, number] = side < 0 ? [-headHalf, -apothem] : [apothem, headHalf];
         modelSolid(`back-road-headwall-${end}-${side > 0 ? "left" : "right"}`, wall, [x[0], -0.3, -T / 2], [x[1], H.headwall.height, T / 2]);
@@ -2338,7 +2346,7 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
     haltLevel,
     height,
     natural,
-    pipe: { floor: pipeFloor, length: H.pipe.length, mouth: { s: mouthS, t: forebayT } },
+    pipe: { floor: pipeFloor, inside: pipeInside!, length: H.pipe.length, mouth: { s: mouthS, t: forebayT } },
     point,
     rows,
     slice,

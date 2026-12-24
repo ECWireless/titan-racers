@@ -634,8 +634,8 @@ export function getContactObjectId(entityName: string) {
 /**
  * The material of whatever a chassis contact names: a solid course object, a
  * tree, a parked bicycle, the clearing's steel fence, its gate's timber
- * posts, or the river road's railing, lamps, outlet, posts, boats and life
- * ring. Null for anything else, such as drivable ground: an upright chassis
+ * posts, the river road's railing, lamps, outlet, posts, boats and life
+ * ring, or the inside of the pipe between the roads. Null for anything else, such as drivable ground: an upright chassis
  * bottoming out there is a landing, and only a tipped kart's body sounds on
  * it (see the race canvas).
  */
@@ -659,6 +659,8 @@ export function resolveImpactMaterial(
   if (/^course-river-road-(bridge-wall|lamp)-/.test(entityName)) return "metal";
   if (entityName.startsWith("course-river-road-outlet-")) return "concrete";
   if (/^course-river-road-((boat|bench)-|ring(-post)?$|(boardwalk|jetty)-.*-post-)/.test(entityName)) return "wood";
+  // The bed, wall, and roof of the pipe between the two courses.
+  if (/^course-(back|river)-road-pipe-(bed$|wall-)/.test(entityName)) return "concrete";
   // The walks' and the jetty's edge timbers: drivable, so a kart can climb
   // them, but a kart striking one strikes timber.
   if (/^course-river-road-(boardwalk-.*-edge-|jetty-edge-|jetty-head-(near|far|west|east)(-\d+)*$)/.test(entityName)) return "wood";

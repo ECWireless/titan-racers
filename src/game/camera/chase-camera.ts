@@ -2,6 +2,7 @@ import * as pc from "playcanvas";
 
 import type { Position3 } from "../contracts";
 import { scaleReferenceKartLength } from "../kart/kart-reference-construction";
+import { CameraRail, type CameraRailLine } from "./camera-rail";
 
 const DESKTOP_SETTINGS = {
   distance: scaleReferenceKartLength(7.5),
@@ -280,6 +281,9 @@ export class ChaseCamera {
   private readonly east = new pc.Vec3(1, 0, 0);
   private readonly north = new pc.Vec3(0, 0, 1);
   private readonly planarScratch = new pc.Vec3();
+  // The rail it rides in the back roads' pipe, and what that follows.
+  private rail: CameraRail | null = null;
+  private readonly trackedRotation = new pc.Quat();
 
   constructor(
     private readonly camera: pc.Entity,
@@ -291,6 +295,20 @@ export class ChaseCamera {
   /** Counts snaps, so a camera following this one knows to snap too. */
   get snaps() {
     return this.snapCount;
+  }
+
+  /**
+   * Gives it a rail (camera-rail.ts) that takes over from the chase view
+   * inside the walls about it, where nothing then pulls the view in; null
+   * takes it away.
+   */
+  setRail(line: CameraRailLine | null) {
+    this.rail = line && new CameraRail(line);
+  }
+
+  /** How far a rail has taken over from the chase view, 0 to 1. */
+  get railWeight() {
+    return this.rail?.weight ?? 0;
   }
 
   /** The current hit nudge, world metres; read only. */
@@ -336,13 +354,13 @@ export class ChaseCamera {
     this.snapCount += 1;
     this.enforceReverseFraming(settings);
     if (this.lookingBehind) this.updateRearShot(snapshot, settings, null);
-    this.applyCameraTransform();
+    this.applyCameraTransform(0);
   }
 
   /** Cuts to the forward shot at once, as when a race pauses. */
   lookForward() {
     this.lookingBehind = false;
-    this.applyCameraTransform();
+    this.applyCameraTransform(0);
   }
 
   update(deltaSeconds: number, snapshot: ChaseCameraSnapshot) {
@@ -410,7 +428,7 @@ export class ChaseCamera {
     if (this.lookingBehind) {
       this.updateRearShot(snapshot, settings, cutBehind ? null : frameSeconds);
     }
-    this.applyCameraTransform();
+    this.applyCameraTransform(frameSeconds);
   }
 
   // The rear shot mirrors the chase: ahead of the kart, looking back past it
@@ -535,6 +553,7 @@ export class ChaseCamera {
   private updateMotionState(snapshot: ChaseCameraSnapshot) {
     this.updateLevel(snapshot);
     snapshot.rotation.transformVector(pc.Vec3.FORWARD, this.kartForward);
+    this.trackedRotation.copy(snapshot.rotation);
     this.up.copy(snapshot.up);
     snapshot.rotation.transformVector(pc.Vec3.UP, this.kartUp);
     this.uprightness = clamp(this.kartUp.dot(this.up), -1, 1);
@@ -685,10 +704,7 @@ export class ChaseCamera {
     this.cameraPivot.add(
       this.scaledUp.copy(this.up).mulScalar(CAMERA_PIVOT_HEIGHT),
     );
-    const obstruction = this.queryObstruction(
-      this.cameraPivot,
-      this.desiredPosition,
-    );
+    const obstruction = this.findObstruction(this.desiredPosition);
 
     this.correctedPosition.copy(this.desiredPosition);
     this.obstructed = obstruction !== null;
@@ -714,6 +730,11 @@ export class ChaseCamera {
     this.obstructionDistance = correctedDistance;
   }
 
+  /** What stands between the pivot and a place for the view; on a rail, nothing does. */
+  private findObstruction(position: pc.Vec3) {
+    return this.rail?.railed ? null : this.queryObstruction(this.cameraPivot, position);
+  }
+
   // Probes the margin past `position`, so a wall just beyond it holds it
   // the margin short, as one it has crossed does.
   private holdShortOfObstruction(position: pc.Vec3) {
@@ -725,7 +746,7 @@ export class ChaseCamera {
       .copy(this.desiredDirection)
       .mulScalar(reach + OBSTRUCTION_MARGIN)
       .add(this.cameraPivot);
-    const obstruction = this.queryObstruction(this.cameraPivot, this.pivotToHit);
+    const obstruction = this.findObstruction(this.pivotToHit);
     if (!obstruction) return;
     const hitDistance = this.pivotToHit
       .copy(obstruction.point)
@@ -798,7 +819,7 @@ export class ChaseCamera {
     this.impactCooldown = IMPACT_COOLDOWN_SECONDS;
   }
 
-  private applyCameraTransform() {
+  private applyCameraTransform(frameSeconds: number) {
     const cameraComponent = this.camera.camera;
 
     if (cameraComponent) {
@@ -812,6 +833,13 @@ export class ChaseCamera {
       this.lookingBehind ? this.rearLookTarget : this.smoothedLookTarget,
       this.up,
     );
+    this.rail?.apply(frameSeconds, this.camera, {
+      distance: this.getSettings().distance,
+      lookBehind: this.lookingBehind,
+      position: this.trackedPosition,
+      rotation: this.trackedRotation,
+      snaps: this.snapCount,
+    });
   }
 
   private getDesiredFov(settings: CameraSettings) {

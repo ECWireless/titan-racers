@@ -138,6 +138,17 @@ import {
   passedBackRoadMarker,
 } from "@/game/course/course-back-road";
 import { addCourseBackRoad } from "@/game/course/course-back-road-scene";
+import {
+  fromPipe,
+  passedPipeMarker,
+  PIPE_INSIDE,
+  PIPE_START_BEFORE,
+  type PipeMarker,
+  pipeSpeedLimit,
+  readPipeSwitch,
+  toPipe,
+} from "@/game/course/course-pipe";
+import { createPipeInside, type PipeInside } from "@/game/course/course-pipe-scene";
 import { riverRoadEyeGain } from "@/game/course/course-river-road-lamps";
 import { hasRiverRoad } from "@/game/course/course-river-road-plan";
 import { isOutsideParkWalls } from "@/game/course/course-river-road";
@@ -1426,12 +1437,16 @@ export function SoloTimeTrialCanvas({
       // frame, nearest first, so nothing is left to do at the hit. Falls
       // View Park's half, the river road, once it is open: nothing until a
       // kart is out past the park's walls.
+      // The pipe between the two roads, open only for QA in a solo race.
+      const pipeSwitch = ROOM ? { open: false, start: false } : readPipeSwitch();
+      let pipeInside: PipeInside | null = null;
       const backRoad =
         clearing && (hasCourseClearingGateDoor(COURSE_DOCUMENT.objects) || hasRiverRoad(COURSE_DOCUMENT.enclosure))
           ? addCourseBackRoad(app, COURSE_DOCUMENT, {
               asphalt: courseSurfaces.materials.asphalt,
               kit: () => courseSurfaces.kitMaterials(),
               orchardGrass: courseSurfaces.materials.orchardGrass,
+              pipe: () => pipeInside,
               riverWater: () => courseSurfaces.riverWater(),
               lamps: enclosureDefinition
                 ? { exposure: EXPOSURE * habitatLight.adaptation, lux: sceneLux(enclosureDefinition), on: habitatLight.lampsOn }
@@ -2032,6 +2047,17 @@ export function SoloTimeTrialCanvas({
       runtime.addCleanup(applySceneLook(app, camera.camera!, habitatLight));
       // The exposure the look sets, which the river road's eyes ease up from.
       const lookExposure = app.scene.exposure;
+      // How many times brighter than that the river road's eyes have it now.
+      let eyeGain = 1;
+      if (backRoad && pipeSwitch.open) {
+        const inside = createPipeInside(app, camera, {
+          daylight: () => EXPOSURE / (lookExposure * eyeGain),
+          dusk: habitatLight.lampsOn,
+          kartFinishes: kartVisualMaterials.values(),
+        });
+        runtime.addCleanup(() => inside.destroy());
+        pipeInside = inside;
+      }
       if (initialGhost) {
         installRaceGhost({
           fromDevice: initialGhostFromDevice,
@@ -2192,6 +2218,7 @@ export function SoloTimeTrialCanvas({
         surfaceEffects?.clear();
         snapKartPresentationState();
         previousRacePosition.copy(kart.getPosition());
+        setDownAtPipe();
         latestCameraImpact = null;
         inputManager?.clear();
         snapCameras(getChaseCameraSnapshot(dynamicWheels.length));
@@ -2417,6 +2444,12 @@ export function SoloTimeTrialCanvas({
       // markers, and the last one its kart passed (null in a race).
       let backRoadMarkers: ReadonlyArray<{ s: number; t: number }> | null = null;
       let freeDriveMarker: BackRoadMarker | null = null;
+      // The last of the pipe's own markers it passed, while it is in the pipe.
+      let pipeMarker: PipeMarker | null = null;
+      let kartInPipe = false;
+      // Whether `?pipe=open,start` has yet to set the kart down before the pipe.
+      let pipeStartDue = pipeSwitch.start;
+      let pipeRailed = false;
 
       /**
        * A kart set down on the back road at (s, t), facing `way` along it
@@ -2446,37 +2479,83 @@ export function SoloTimeTrialCanvas({
         const ground = hit?.point ?? new pc.Vec3(fallback.x, fallback.y, fallback.z);
         const ahead = road.point(s + way, t, expected);
         const here = road.point(s, t, expected);
-        const forward = new pc.Vec3(ahead.x - here.x, ahead.y - here.y, ahead.z - here.z);
+        return getStandingPose(ground, upVector, new pc.Vec3(ahead.x - here.x, ahead.y - here.y, ahead.z - here.z));
+      }
+
+      /** A kart standing at a point of the ground, whose up is `up`, facing as nearly along `ahead` as that lets it. */
+      function getStandingPose(ground: pc.Vec3, up: pc.Vec3, ahead: pc.Vec3) {
         // Square to the ground's up.
-        forward.sub(upVector.clone().mulScalar(forward.dot(upVector))).normalize();
-        const right = new pc.Vec3().cross(forward, upVector).normalize();
+        const forward = ahead.clone().sub(up.clone().mulScalar(ahead.dot(up))).normalize();
+        const right = new pc.Vec3().cross(forward, up).normalize();
         // The kart's nose is its local −z.
         const basis = new pc.Mat4();
         basis.data.set([
           right.x, right.y, right.z, 0,
-          upVector.x, upVector.y, upVector.z, 0,
+          up.x, up.y, up.z, 0,
           -forward.x, -forward.y, -forward.z, 0,
           0, 0, 0, 1,
         ]);
         return {
-          datum: new pc.Vec3(
-            ground.x + upVector.x * KART_DATUM_HEIGHT,
-            ground.y + upVector.y * KART_DATUM_HEIGHT,
-            ground.z + upVector.z * KART_DATUM_HEIGHT,
-          ),
+          datum: ground.clone().add(up.clone().mulScalar(KART_DATUM_HEIGHT)),
+          ground,
           rotation: new pc.Quat().setFromMat4(basis),
         };
       }
 
+      /** On the pipe's bed, at its marker `z` meters in, facing `way` along it (+1 in, −1 out). */
+      function getPipePose({ way, z }: PipeMarker) {
+        const frame = pipeInside!.frame!;
+        const ground = fromPipe(frame, 0, -PIPE_INSIDE.bed, z);
+        const { forward, up } = frame;
+        return getStandingPose(
+          new pc.Vec3(ground.x, ground.y, ground.z),
+          new pc.Vec3(up.x, up.y, up.z),
+          new pc.Vec3(forward.x, forward.y, forward.z).mulScalar(way),
+        );
+      }
+
+      /** Tells the pipe the kart has been set down where it is: its solids and its light are right there at once. */
+      function setDownAtPipe() {
+        kartInPipe = pipeInside?.setKart(kart.getPosition()) ?? false;
+        if (!kartInPipe) pipeMarker = null;
+      }
+
+      /**
+       * `?pipe=open,start` (readPipeSwitch): builds the road, the race
+       * waiting at its start line, then leaves the race for a free drive
+       * and sets the kart down on the road before the pipe, facing along it.
+       */
+      function startAtPipe() {
+        backRoad!.start();
+        backRoad!.grow(12);
+        const road = backRoad!.road;
+        const frame = pipeInside!.frame;
+        if (!road || !frame || !backRoad!.built) return;
+        pipeStartDue = false;
+        enterFreeDrive();
+        const s = road.toRoad(frame.origin).s - PIPE_START_BEFORE;
+        const passed = backRoadMarkers?.filter((marker) => marker.s <= s).at(-1);
+        if (passed) freeDriveMarker = { ...passed, way: 1 };
+        // Its wheels on the slope there, so it runs straight.
+        const { ground } = getBackRoadPose(s, 0, 1);
+        const along = getBackRoadPose(s + 0.4, 0, 1).ground.clone().sub(ground);
+        const { x, y, z } = road.upAt(s, 0);
+        const side = new pc.Vec3().cross(along, new pc.Vec3(x, y, z));
+        const up = new pc.Vec3().cross(side, along).normalize();
+        setKartDown(getStandingPose(ground, up, along));
+      }
+
       /**
        * In a free drive, a recovered kart is set at the last road marker it
-       * passed, facing the way it was going along the road then; null in a
+       * passed, or the pipe's own while it is in the pipe, facing the way it
+       * was going along the road then; null in a
        * race (a room's included), where the course's own recovery points
        * serve.
        */
       function getBackRoadRecovery() {
         const road = backRoad?.road;
         if (!road || !raceSession.isFreeDrive || !freeDriveMarker) return null;
+        if (pipeMarker) return getPipePose(pipeMarker);
         const { s, t, way } = freeDriveMarker;
         return getBackRoadPose(s, t, way, road.kind === "river" ? 4.5 : 1.5);
       }
@@ -2557,6 +2636,7 @@ export function SoloTimeTrialCanvas({
         resetCollisionMetrics();
         snapKartPresentationState();
         previousRacePosition.copy(kart.getPosition());
+        setDownAtPipe();
         latestCameraImpact = null;
         snapCameras(getChaseCameraSnapshot(dynamicWheels.length));
       }
@@ -2652,6 +2732,7 @@ export function SoloTimeTrialCanvas({
         snapKartPresentationState();
         previousRacePosition.copy(kart.getPosition());
         if (sceneReady) backRoad?.settle(kart.getPosition());
+        setDownAtPipe();
         latestCameraImpact = null;
         inputManager?.clear();
         clearTouchPresentation();
@@ -4100,6 +4181,7 @@ export function SoloTimeTrialCanvas({
         // A paused frame runs no render listeners: the back road's meadow and hiding follow the pose here.
         // Set down on the river road, it finds the ground about it there at once.
         if (sceneReady) backRoad?.settle(kart.getPosition());
+        setDownAtPipe();
         if (backRoad?.started) backRoad.frame(kartVisual.getPosition(), kartVisual.forward, camera.getPosition(), performance.now() / 1000);
       };
 
@@ -4621,6 +4703,33 @@ export function SoloTimeTrialCanvas({
             })
         : null;
 
+      /**
+       * One step of a kart at the pipe, once it has moved: the solids right
+       * for where it is now, the marker it passed, and, toward the far end,
+       * its pace eased down to a stop.
+       */
+      const stepPipe = (position: pc.Vec3) => {
+        kartInPipe = pipeInside?.holdKart(position) ?? false;
+        if (!pipeInside?.frame || !kartInPipe) {
+          pipeMarker = null;
+          return;
+        }
+        const { end, frame, kartDepth } = pipeInside;
+        pipeMarker = passedPipeMarker(toPipe(frame, previousRacePosition).z, kartDepth) ?? pipeMarker;
+        if (kart.rigidbody) {
+          const { forward } = frame;
+          const velocity = kart.rigidbody.linearVelocity;
+          const over = velocity.x * forward.x + velocity.y * forward.y + velocity.z * forward.z - pipeSpeedLimit(kartDepth, end);
+          if (over > 0) {
+            kart.rigidbody.linearVelocity = new pc.Vec3(
+              velocity.x - over * forward.x,
+              velocity.y - over * forward.y,
+              velocity.z - over * forward.z,
+            );
+          }
+        }
+      };
+
       runtime.onFixedStep((dt) => {
         collisionObserver.beginStep();
         manualRightingCooldownSeconds = Math.max(
@@ -4932,7 +5041,8 @@ export function SoloTimeTrialCanvas({
         // last road marker passed. A room's race has no line.
         // The same past the river road's line, 45 m beyond its gateway.
         const road = backRoad?.road;
-        if (road && !ROOM && raceSession.acceptsDriving) {
+        stepPipe(currentRacePosition);
+        if (road && !ROOM && !kartInPipe && raceSession.acceptsDriving) {
           const from = road.toRoad(previousRacePosition);
           const to = road.toRoad(currentRacePosition);
           if (!raceSession.isFreeDrive) {
@@ -4946,7 +5056,10 @@ export function SoloTimeTrialCanvas({
         // A 1:10 kart whose centre of mass goes under the course's water is
         // drowned, as a real one would be; recover it as if the player had
         // reset. The river road's river keeps it a second, then sets it back.
-        if (
+        // In the pipe it is under the ground, but in no water.
+        if (kartInPipe) {
+          riverReturn.clear();
+        } else if (
           raceSession.acceptsDriving &&
           isUnderCourseWater(courseWater, currentRacePosition)
         ) {
@@ -5411,6 +5524,7 @@ export function SoloTimeTrialCanvas({
         // another page has opened it (or, the river road, an opponent is out
         // on it), and only when the race is ready;
         // then its next slices, a few milliseconds' worth a frame.
+        if (pipeStartDue && pipeInside && sceneReady && raceSession.acceptsDriving) startAtPipe();
         if (backRoad && !backRoad.started && sceneReady && (backRoadDue || backRoad.nears(kart.getPosition()))) backRoad.start();
         if (backRoad?.started) {
           const kartPosition = kart.getPosition();
@@ -5419,7 +5533,13 @@ export function SoloTimeTrialCanvas({
           backRoad.frame(kartVisual.getPosition(), kartVisual.forward, camera.getPosition(), performance.now() / 1000);
           // Off the back road's edge: put back once 3 m below its ground.
           const road = backRoad.road;
-          if (road && raceSession.acceptsDriving && Math.hypot(kartPosition.x, kartPosition.z) > COURSE_LEVEL_REACH.from) {
+          // The chase view takes to the pipe's rail once the pipe is laid.
+          if (pipeInside?.rail && !pipeRailed) {
+            pipeRailed = true;
+            chaseCamera.setRail(pipeInside.rail);
+          }
+          // Not in the pipe, which runs on under it.
+          if (road && !kartInPipe && raceSession.acceptsDriving && Math.hypot(kartPosition.x, kartPosition.z) > COURSE_LEVEL_REACH.from) {
             // The river road's own: set back beside it (stepRiverReturn).
             if (road.kind === "lane" && road.fallen(road.toRoad(kartPosition))) requestRaceRecovery();
           }
@@ -5434,6 +5554,9 @@ export function SoloTimeTrialCanvas({
             const near = 1 - Math.min(1, Math.max(0, (Math.abs(t) - 25) / 35));
             gain = 1 + (riverRoadEyeGain(s, habitatLight.lampsOn) - 1) * near;
           }
+          eyeGain = gain;
+          // In the pipe they adjust to the dark.
+          if (pipeInside) gain *= pipeInside.update(frameSeconds, kartVisual.getPosition(), kart.rigidbody?.linearVelocity ?? pc.Vec3.ZERO);
           const exposure = lookExposure * gain;
           if (Math.abs(app.scene.exposure - exposure) > 1e-4) {
             app.scene.exposure = exposure;

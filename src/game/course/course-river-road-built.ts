@@ -1,6 +1,7 @@
 import { add, cross, dot, scaled, type Vector3 } from "../enclosure/island-three";
 import { BACK_ROAD_COLORS, BACK_ROAD_HALT, type BackRoadBox, type BackRoadModel } from "./course-back-road";
 import { COURSE_MODELS, type CourseModel } from "./course-models";
+import { layPipe, type PipeFrame } from "./course-pipe";
 import {
   getRiverRoadDeckRise,
   RIVER_ROAD_BOARDWALK,
@@ -115,6 +116,8 @@ export function* buildRiverRoadThings({ fromEnd, lawnEnd, nearBank, placeOf, poi
   // and those drawn only near the kart, over plain stand-ins.
   const models: BackRoadModel[] = [];
   const near: BackRoadModel[] = [];
+  // The frame the pipe's longer inside is laid in, from its mouth here (course-pipe.ts).
+  let pipeInside: PipeFrame;
   const bankTop = 0.5;
   const { edge } = RIVER_ROAD_BOARDWALK;
 
@@ -560,6 +563,7 @@ export function* buildRiverRoadThings({ fromEnd, lawnEnd, nearBank, placeOf, poi
       });
     };
     const wall = place("pipe-headwall", -T / 2, floor);
+    pipeInside = layPipe({ foot: wall.at, forward: axis, thickness: T, up: y, wallUp: wall.y });
     const headHalf = H.headwall.width / 2;
     const footX = 0.7 * apothem;
     for (const side of [1, -1]) {
@@ -637,5 +641,5 @@ export function* buildRiverRoadThings({ fromEnd, lawnEnd, nearBank, placeOf, poi
     }
   }
 
-  return { boxes, bridge: { ...bridge, deckAt }, models, near };
+  return { boxes, bridge: { ...bridge, deckAt }, models, near, pipeInside };
 }

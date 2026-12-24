@@ -1,0 +1,541 @@
+import * as pc from "playcanvas";
+
+import type { CameraRailLine } from "../camera/camera-rail";
+import { glslFloat } from "../enclosure/habitat-glsl";
+import type { Vector3 } from "../enclosure/island-three";
+import { PHYSICS_GROUP, PHYSICS_MASK } from "../physics/collision-groups";
+import { createJoinedSolids } from "./course-joined-solids";
+import { isBeforeMouth, isInBore, passesPipe, PIPE_INSIDE, type PipeFrame, pipeEnd, pipeSolids, toPipe } from "./course-pipe";
+
+// The pipe's inside (course-pipe.ts), drawn and lit. A camera in the dark
+// opens to it as an eye does, so everything is drawn brighter and the mouths
+// go white; over the last meters before its own mouth it closes down again,
+// and the real view comes up in the white. Nothing is ever drawn over the
+// whole picture. The bore is lit only by what the two mouths let in, worked
+// out in its own shader, and the kart's own finishes take the same share.
+
+/** How long the eye takes to open to the dark, going in, and at least takes to close, in seconds. */
+const OPEN_SECONDS = 0.6;
+const CLOSE_SECONDS = 0.2;
+/** How far in, going in, it has opened, in meters. */
+const DARK_BY = 2;
+/** How many times brighter than daylight's the dark's exposure is. */
+const DARK_EXPOSURE = 14;
+/** How far from the mouth the white starts to give way to the view, going out, and has gone, in meters. */
+const CLEAR = { from: 8, to: 2.5 } as const;
+/** The same for a view turned away from the mouth, which has nothing bright in it until it is out. */
+const CLEAR_TURNED = { from: 2.5, to: 0.2 } as const;
+/** The rail's height over the bore's axis, in meters: as high as the chase view stands over a kart on the bed. */
+const RAIL_HEIGHT = 0.26;
+/** How far in from an open end the white in it stands, in meters: at the very end, so no strip of wall past it shows. */
+const CARD_IN = 0.02;
+/** Daylight on the ground outside in scene units, at the exposure a race by day is drawn at (scene-look.ts). */
+const DAYLIGHT = 0.5;
+/** How much less of it there is at dusk, as drawn, chosen by eye: an eye opened to the dark makes it up. */
+const DUSK = 0.5;
+/** Light bounced about the whole bore, as a share of daylight, chosen by eye. */
+const BOUNCED = 0.017;
+/** Where the bore starts to go black to a camera outside, and is, in meters from the first section's edge: a meter before the last section it is shown ends. */
+const DUSKY = { from: 1, to: PIPE_INSIDE.outside * PIPE_INSIDE.section - 1 } as const;
+/** The inside is drawn for a camera outside only this near its mouth, in meters. */
+const SEEN = 150;
+/** How many frames it is drawn once made, wherever the camera is, so the first drive in waits for no shader. */
+const WARM_FRAMES = 20;
+
+const clamp = (value: number) => Math.min(1, Math.max(0, value));
+const smooth = (value: number) => {
+  const t = clamp(value);
+  return t * t * (3 - 2 * t);
+};
+
+/** The one section, moved in from the mouth by its instance's number. */
+const SECTION_VS = /* glsl */ `
+attribute vec3 vertex_position;
+uniform mat4 matrix_model;
+uniform mat4 matrix_viewProjection;
+varying vec3 vAt;
+void main(void) {
+  // From the model's middle to the bore's axis, and to its place in the pipe.
+  vAt = vertex_position + vec3(0.0, 0.01, ${glslFloat(PIPE_INSIDE.section)} * (float(gl_InstanceID) + 0.5));
+  gl_Position = matrix_viewProjection * matrix_model * vec4(vAt, 1.0);
+}
+`;
+
+const PLACED_VS = /* glsl */ `
+attribute vec3 vertex_position;
+uniform mat4 matrix_model;
+uniform mat4 matrix_viewProjection;
+void main(void) {
+  gl_Position = matrix_viewProjection * matrix_model * vec4(vertex_position, 1.0);
+}
+`;
+
+// The sections' concrete, by its place in the bore (vAt: x across, y up from
+// the axis, z from the first section's edge): every section a slightly
+// different shade, a dark line and a damp band at each joint, the old water
+// line, and silt on the bed. Each line and grain fades before it is thinner
+// than a pixel, so far joints never shimmer.
+const SECTION_PS = /* glsl */ `
+#include "gammaPS"
+#include "tonemappingPS"
+varying vec3 vAt;
+uniform float uLength;
+uniform float uDark;
+uniform float uDaylight;
+uniform float uIn;
+const float SECTION = ${glslFloat(PIPE_INSIDE.section)};
+float hash(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+// Smooth noise that comes round again every \`around\` grains across.
+float noise(vec2 p, float around) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  vec2 x = mod(vec2(i.x, i.x + 1.0), around);
+  return mix(
+    mix(hash(vec2(x.x, i.y)), hash(vec2(x.y, i.y)), f.x),
+    mix(hash(vec2(x.x, i.y + 1.0)), hash(vec2(x.y, i.y + 1.0)), f.x), f.y);
+}
+// Daylight reaching the wall d meters in from an open mouth, as a share of
+// what falls on the ground outside: F, how much of its view the mouth
+// fills, is exact for a round pipe; the rest, light bounced from wall to
+// wall, is chosen by eye.
+float mouthLight(float d) {
+  float x = max(d, 0.0) / ${glslFloat(PIPE_INSIDE.radius * 2)};
+  float F = (x * x + 0.5) / sqrt(x * x + 1.0) - x;
+  return F + 0.07 * exp(-max(d, 0.0) / 1.5) + 0.035 * exp(-max(d, 0.0) / 6.0);
+}
+// A line at each whole number of \`at\`, \`wide\` across; where that is less than a pixel, a pixel wide and as much fainter.
+float line(float at, float wide) {
+  float pixel = max(fwidth(at), 1.0e-5);
+  float across = max(wide, pixel);
+  return (1.0 - smoothstep(across * 0.5, across * 0.5 + pixel, abs(fract(at + 0.5) - 0.5))) * wide / across;
+}
+// Noise with \`around\` grains round the pipe, as long as they are wide, gone to its mean where they are under a pixel.
+float grain(vec2 at, float around, float pixel) {
+  float fine = around / ${glslFloat(PIPE_INSIDE.radius * 2 * Math.PI)};
+  return mix(noise(at * fine, around), 0.5, smoothstep(0.35, 1.0, pixel * fine));
+}
+void main(void) {
+  float along = vAt.z;
+  bool bed = vAt.y < ${glslFloat(-PIPE_INSIDE.bed + 0.0015)};
+  // Meters round the wall, or across the bed, and along it.
+  vec2 at = bed ? vec2(vAt.x + 1.0, along + 90.0) : vec2(atan(vAt.x, -vAt.y) * ${glslFloat(PIPE_INSIDE.radius)} + 1.885, along);
+  float pixel = length(fwidth(vAt));
+  // Each section's seal lies in the first 15 mm of it.
+  float joints = (along - 0.0075) / SECTION;
+  float section = floor(joints);
+  float tone = 0.36 * (0.88 + 0.24 * hash(vec2(section, 3.0)));
+  tone *= 0.8 + 0.4 * grain(at + vec2(0.0, section * 7.0), 8.0, pixel);
+  tone *= 0.84 + 0.32 * grain(at, 37.0, pixel);
+  tone *= 0.8 + 0.4 * grain(at, 171.0, pixel);
+  // Air holes left in the casting.
+  tone *= 1.0 - 0.3 * smoothstep(0.88, 0.96, grain(at + 3.0, 290.0, pixel));
+  // The first section's seal, at the headwall's ring, is mortared over: dark, it would show past the ring's corners.
+  float joint = 0.85 * line(joints, 0.016 / SECTION) * step(0.5, joints);
+  float damp = 0.22 * smoothstep(0.12, 0.0, abs(fract(joints + 0.5) - 0.5) * SECTION);
+  if (bed) {
+    // Silt over the floor, its joints faint through it, and a dark line down it where water has run.
+    float off = (vAt.x - 0.1 * (noise(vec2(along * 0.6, 2.0), 1.0e4) - 0.5)) / 0.085;
+    tone *= 1.12 * (1.0 - 0.34 * exp(-off * off)) * (1.0 - 0.4 * smoothstep(0.05, 0.0, ${glslFloat(PIPE_INSIDE.bedHalf)} - abs(vAt.x)));
+    joint *= 0.5;
+  } else {
+    // Darker up to where water once stood, and again at its foot.
+    tone *= 1.0 - 0.2 * smoothstep(0.03, 0.0, vAt.y + 0.36 + 0.03 * noise(vec2(along * 1.5, 9.0), 1.0e4))
+      - 0.2 * smoothstep(0.04, 0.0, vAt.y + ${glslFloat(PIPE_INSIDE.bed)});
+  }
+  tone *= (1.0 - joint) * (1.0 - damp);
+  float light = mouthLight(along) + mouthLight(uLength - along) + ${glslFloat(BOUNCED)};
+  // To an eye opened to the dark the wall next to the white burns out with it, softly.
+  float near = max(min(along, uLength - along) - ${glslFloat(CARD_IN)}, 0.0);
+  light += uDark * (1.6 * exp(-near / 0.22) + 0.2 * exp(-near / 0.8));
+  // To a camera outside the last section it is shown fades into the black that closes it.
+  light *= mix(1.0 - smoothstep(${glslFloat(DUSKY.from)}, ${glslFloat(DUSKY.to)}, along), 1.0, uIn);
+  vec3 color = tone * vec3(1.0, 0.97, 0.91) * light * uDaylight;
+  // So its dark gradients do not band.
+  float dither = (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+  gl_FragColor = vec4(gammaCorrectOutput(toneMap(color)) + dither, 1.0);
+}
+`;
+
+/** The white in the pipe's own mouth: how much of it is left. */
+const MOUTH_PS = /* glsl */ `
+uniform float uWhite;
+void main(void) { gl_FragColor = vec4(1.0, 1.0, 1.0, uWhite); }
+`;
+/** Its far end, which nothing is seen past: white, but black to a camera outside. */
+const END_PS = /* glsl */ `
+uniform float uWhite;
+void main(void) { gl_FragColor = vec4(vec3(uWhite), 1.0); }
+`;
+
+type SectionMesh = { indices: ArrayLike<number>; positions: ArrayLike<number> };
+
+/** A section drawn plain, for a model that has not come or never does: the same round wall and flat bed, in the model's own places, without its seal. */
+export function plainPipeSection(): SectionMesh {
+  const { bed, radius, section } = PIPE_INSIDE;
+  const sides = 50;
+  const limit = Math.acos(bed / radius);
+  const edge = Array.from({ length: sides + 1 }, (_, k) => {
+    // Round the wall from one edge of the bed over the top to the other.
+    const angle = limit + ((2 * Math.PI - 2 * limit) * k) / sides;
+    return [Math.sin(angle) * radius, -Math.cos(angle) * radius - 0.01] as const;
+  });
+  const positions: number[] = [];
+  const indices: number[] = [];
+  // The bed closes the ring, from its last corner to its first.
+  [...edge, edge[0]!].forEach(([x, y]) => positions.push(x, y, -section / 2, x, y, section / 2));
+  for (let k = 0; k <= sides; k++) {
+    const at = 2 * k;
+    // Facing in.
+    indices.push(at, at + 1, at + 3, at, at + 3, at + 2);
+  }
+  return { indices, positions };
+}
+
+/**
+ * The shader text a kart's finish is tone mapped by while a pipe is open:
+ * the engine's own chunk (`neutral`, with the race's grading), its exposure
+ * taken times the kart's share of daylight. Nothing in the chunk is
+ * replaced; null if it no longer reads the exposure as it did.
+ */
+export function kartToneMapping(neutral: string | undefined) {
+  if (!neutral?.includes("getExposure()")) return null;
+  return `uniform float uPipeLight[1];
+float getPipeExposure() { return getExposure() * uPipeLight[0]; }
+#define getExposure getPipeExposure
+${neutral}
+#undef getExposure
+`;
+}
+
+/**
+ * The pipe's inside in the race. Made only where the pipe is open
+ * (readPipeSwitch); the back road's scene then lays it in its own sliced
+ * build (`lay`), and the race moves its light each frame (`update`) and
+ * tells it where the kart is each step (`holdKart`) and wherever it is set
+ * down (`setKart`).
+ *
+ * Whether the kart is in the pipe is kept here alone (`kartIn`): a state,
+ * begun and ended at the mouth's ring or by a set-down, never read from a
+ * place. The solids, the view's rail, and the light all follow it.
+ *
+ * `shell` and `beyond` are the road's to fill: what stands (solids) and what
+ * is drawn across the bore outside. The solids go while a kart is in or at
+ * the pipe, and the inside's own stand instead; the drawings go while the
+ * camera is in it.
+ */
+export function createPipeInside(
+  app: pc.AppBase,
+  camera: pc.Entity,
+  {
+    daylight,
+    dusk,
+    kartFinishes,
+  }: {
+    /** Daylight's brightness as drawn, against a race by day: 1, or for a dimmer habitat, whose exposure is raised, that much less. */
+    daylight: () => number;
+    /** How far on the habitat's lamps are: 0 by day, 1 at dusk, when the bore is as dim as the ground about it to a camera outside. */
+    dusk: number;
+    kartFinishes: Iterable<pc.StandardMaterial>;
+  },
+) {
+  const device = app.graphicsDevice;
+  const root = new pc.Entity("course-pipe");
+  const solids = new pc.Entity("course-pipe-solids");
+  const shell = new pc.Entity("course-pipe-shell");
+  const beyond = new pc.Entity("course-pipe-beyond");
+  app.root.addChild(root);
+  for (const entity of [solids, shell, beyond]) root.addChild(entity);
+
+  let frame: PipeFrame | null = null;
+  let sections: number = PIPE_INSIDE.sections;
+  let end = pipeEnd(sections);
+  let joined: ReturnType<typeof createJoinedSolids> | null = null;
+  let rail: CameraRailLine | null = null;
+
+  const material = (name: string, vertexGLSL: string, fragmentGLSL: string) =>
+    new pc.ShaderMaterial({ attributes: { vertex_position: pc.SEMANTIC_POSITION }, fragmentGLSL, uniqueName: `course-pipe-${name}`, vertexGLSL });
+  const concrete = material("section", SECTION_VS, SECTION_PS);
+  const white = material("mouth", PLACED_VS, MOUTH_PS);
+  white.blendType = pc.BLEND_NORMAL;
+  white.depthWrite = false;
+  white.cull = pc.CULLFACE_NONE;
+  const far = material("end", PLACED_VS, END_PS);
+  far.cull = pc.CULLFACE_NONE;
+  const materials = [concrete, white, far];
+  const meshes: pc.Mesh[] = [];
+  let section: pc.MeshInstance | null = null;
+  let mouthCard: pc.Entity | null = null;
+  let endCard: pc.Entity | null = null;
+  const drawn = new pc.Entity("course-pipe-drawn");
+  root.addChild(drawn);
+  // Drawn before the rest of the course, so what it hides (looking home, the
+  // whole village) fails the depth test and costs no shading.
+  const first = new pc.Layer({ name: "course-pipe-first" });
+  app.scene.layers.insert(first, 0);
+  camera.camera!.layers = [first.id, ...camera.camera!.layers];
+
+  // The kart's share of daylight, written in place: its batches draw with
+  // copies of its finishes, which share this array.
+  const kartShare = new Float32Array([1]);
+  const toneMapping = kartToneMapping(pc.ShaderChunks.get(device, pc.SHADERLANGUAGE_GLSL).get("tonemappingNeutralPS"));
+  if (toneMapping) {
+    for (const finish of kartFinishes) {
+      finish.shaderChunks.version = "2.20";
+      finish.shaderChunks.glsl.set("tonemappingNeutralPS", toneMapping);
+      finish.setParameter("uPipeLight[0]", kartShare);
+      finish.update();
+    }
+  } else {
+    // Plain but whole: the kart is then drawn in the pipe as it is by day.
+    console.error("The engine's tone mapping has changed: the kart is not lit by the pipe (kartToneMapping).");
+  }
+
+  const eye = new pc.Vec3();
+  const looking = new pc.Vec3();
+  const kart = new pc.Vec3();
+  // Where the kart is in the pipe's frame, nowhere until it is told; and was a step before.
+  const place = { x: 0, y: 0, z: Number.NaN };
+  const before = { x: 0, y: 0, z: 0 };
+  const { farClip } = camera.camera!;
+  // How far the eye has opened: 0 in daylight, 1 in the dark.
+  let open = 0;
+  // Whether the kart is going out toward the mouth.
+  let leaving = false;
+  // Whether the kart was set down since the last frame.
+  let cut = false;
+  // Whether the kart is in the pipe; whether its solids stand for it, there or just before the mouth; and whether the camera came in with it.
+  let kartIn = false;
+  let kartAt = false;
+  let cameraIn = false;
+  let warm = WARM_FRAMES;
+
+  const makeMesh = ({ indices, positions }: SectionMesh) => {
+    const mesh = new pc.Mesh(device);
+    mesh.setPositions(Array.from(positions));
+    mesh.setIndices(Array.from(indices));
+    mesh.update();
+    meshes.push(mesh);
+    return mesh;
+  };
+  const addDrawing = (name: string, mesh: pc.Mesh, finish: pc.Material, layer: number) => {
+    const entity = new pc.Entity(name);
+    const instance = new pc.MeshInstance(mesh, finish);
+    instance.cull = false;
+    entity.addComponent("render", { castShadows: false, layers: [layer], meshInstances: [instance], receiveShadows: false });
+    drawn.addChild(entity);
+    return { entity, instance };
+  };
+  /** Lays the inside's solids, all of them, for its present length: some forty boxes in three bodies. */
+  const laySolids = (road: "back" | "river", surface: string, friction: number, rollingFriction: number) => {
+    joined?.destroy();
+    // A body is made in the scene, so as if a kart were there.
+    solids.enabled = true;
+    joined = createJoinedSolids(app, solids);
+    for (const { center, forward, halfExtents, kind, name: own, right, up } of pipeSolids(frame!, road, sections)) {
+      const drivable = kind === "drivable";
+      const name = `course-${own}`;
+      const stop = own.endsWith("-stop");
+      joined.add({ center, forward, halfExtents, name, right, ...(drivable ? { surface } : {}), up }, drivable ? "bed" : stop ? "stop" : "wall", () => ({
+        // No grip on the walls: a nose that rubs one is not caught by it and swung across the bore.
+        friction: drivable ? friction : 0,
+        group: drivable ? PHYSICS_GROUP.drivableSurface : PHYSICS_GROUP.solidObstacle,
+        mask: drivable ? PHYSICS_MASK.drivableSurface : PHYSICS_MASK.solidObstacle,
+        name,
+        rollingFriction,
+        tag: drivable ? "drivable-surface" : "obstacle",
+      }));
+    }
+    solids.enabled = kartAt;
+  };
+  /** Shows as many sections as the camera may see, and the far end's card behind the last. */
+  const showSections = () => {
+    if (!section || !endCard) return;
+    const count = cameraIn ? sections : PIPE_INSIDE.outside;
+    section.instancingCount = count;
+    endCard.setLocalPosition(0, 0, count * PIPE_INSIDE.section - CARD_IN);
+    concrete.setParameter("uLength", sections * PIPE_INSIDE.section);
+  };
+  let relay: (() => void) | null = null;
+  /** Takes the kart as in the pipe or not, at `place`: the inside's solids stand for it, or the shell's do. */
+  const takeKart = (now: boolean) => {
+    kartIn = now;
+    const at = now || isBeforeMouth(place, kartAt);
+    if (rail) rail.taking = at;
+    if (at === kartAt) return;
+    kartAt = at;
+    if (joined) solids.enabled = at;
+    shell.enabled = !at;
+  };
+
+  return {
+    beyond,
+    materials,
+    shell,
+    /** The rail its chase view rides (CameraRailLine), once it is laid. */
+    get rail() {
+      return rail;
+    },
+    /** Its frame, once it is laid. */
+    get frame() {
+      return frame;
+    },
+    /** How far in from the mouth it ends now, in meters. */
+    get end() {
+      return end;
+    },
+    /** Whether the camera is in it. */
+    get cameraIn() {
+      return cameraIn;
+    },
+    /**
+     * The steps that lay it, for the road's sliced build: its solids, then
+     * its drawing, plain until its model comes (`useModel`).
+     */
+    lay({ friction, inside, road, rollingFriction, surface }: { friction: number; inside: PipeFrame; road: "back" | "river"; rollingFriction: number; surface: string }) {
+      frame = inside;
+      const { forward, origin, right, up } = inside;
+      rail = { forward, height: RAIL_HEIGHT, length: end, origin, reach: PIPE_INSIDE.radius, right, taking: false, up };
+      const turn = new pc.Mat4();
+      turn.data.set([right.x, right.y, right.z, 0, up.x, up.y, up.z, 0, forward.x, forward.y, forward.z, 0, 0, 0, 0, 1]);
+      const { through } = PIPE_INSIDE;
+      drawn.setPosition(origin.x + forward.x * through, origin.y + forward.y * through, origin.z + forward.z * through);
+      drawn.setRotation(new pc.Quat().setFromMat4(turn));
+      relay = () => laySolids(road, surface, friction, rollingFriction);
+      return [
+        relay,
+        () => {
+          const drawing = addDrawing("course-pipe-sections", makeMesh(plainPipeSection()), concrete, first.id);
+          section = drawing.instance;
+          section.setInstancing(true as never);
+          // Each card a disk of the bore's own width.
+          const sides = 50;
+          const disk = {
+            indices: Array.from({ length: sides - 2 }, (_, k) => [0, k + 1, k + 2]).flat(),
+            positions: Array.from({ length: sides }, (_, k) => [Math.sin((2 * Math.PI * k) / sides), Math.cos((2 * Math.PI * k) / sides), 0].map((v) => v * (PIPE_INSIDE.radius + 0.005))).flat(),
+          };
+          mouthCard = addDrawing("course-pipe-mouth-white", makeMesh(disk), white, pc.LAYERID_WORLD).entity;
+          mouthCard.setLocalPosition(0, 0, CARD_IN);
+          endCard = addDrawing("course-pipe-end-white", makeMesh(disk), far, first.id).entity;
+          showSections();
+        },
+      ];
+    },
+    /** Draws it by its model, pipe-section, once its file has come. */
+    useModel(model: SectionMesh) {
+      if (!section) return;
+      const plain = section.mesh;
+      section.mesh = makeMesh(model);
+      meshes.splice(meshes.indexOf(plain), 1);
+      plain.destroy();
+    },
+    /**
+     * Makes it so many sections long, at once: the solids laid again whole,
+     * with no seam where it grew, its end and the stop before it moved out
+     * with them, and its last sections drawn. For a load that runs late
+     * while a kart drives toward the end.
+     */
+    setSections(count: number) {
+      if (count === sections) return;
+      sections = count;
+      end = pipeEnd(count);
+      if (rail) rail.length = end;
+      if (joined) relay?.();
+      showSections();
+    },
+    /** Each step: where the kart has gone. Whether it is in the pipe. */
+    holdKart(position: Vector3) {
+      if (!frame) return false;
+      Object.assign(before, place);
+      toPipe(frame, position, place);
+      takeKart(passesPipe(kartIn, before, place, end));
+      return kartIn;
+    },
+    /**
+     * The kart has been set down: in the pipe if that is in the bore, and
+     * out of it anywhere else, at once; and the next frame's eye is as open
+     * as it should be there. Whether it is in the pipe.
+     */
+    setKart(position: Vector3) {
+      cut = true;
+      if (!frame) return false;
+      toPipe(frame, position, place);
+      takeKart(isInBore(place, end));
+      return kartIn;
+    },
+    /** How far in from the mouth the kart was at the last `holdKart` or `setKart`, in meters. */
+    get kartDepth() {
+      return place.z;
+    },
+    /**
+     * One frame, once the camera and the kart are placed: lights the bore
+     * and the kart, and shows what the camera may see. Returns how many
+     * times daylight's exposure to draw the frame at.
+     */
+    update(seconds: number, kartPosition: pc.Vec3, velocity: pc.Vec3) {
+      if (!frame || !section || !mouthCard || !endCard) return 1;
+      toPipe(frame, camera.getPosition(), eye);
+      toPipe(frame, kartPosition, kart);
+      const { forward } = frame;
+      // The camera is in it only with a kart that is in it or at its mouth, and then until it is out itself.
+      const inside = (cameraIn || kartAt) && eye.z > 0 && eye.z < end && Math.hypot(eye.x, eye.y) < 0.9;
+      if (inside !== cameraIn) {
+        cameraIn = inside;
+        beyond.enabled = !inside;
+        showSections();
+      }
+      // Going in, the eye opens as fast as it can from the mouth, but only
+      // once the kart is in: a kart backing toward the mouth sends its view
+      // in first, and one stopped there is still in daylight. Going out, it
+      // closes by place alone, so the view is clear by the time the kart
+      // drives into it.
+      const outward = -(velocity.x * forward.x + velocity.y * forward.y + velocity.z * forward.z);
+      if (!inside) leaving = false;
+      else if (Math.abs(outward) > 0.3) leaving = outward > 0;
+      looking.copy(camera.forward);
+      if (cut) leaving = inside && looking.x * forward.x + looking.y * forward.y + looking.z * forward.z < 0;
+      const toMouth = smooth(0.5 - (looking.x * forward.x + looking.y * forward.y + looking.z * forward.z));
+      const from = pc.math.lerp(CLEAR_TURNED.from, CLEAR.from, toMouth);
+      const to = pc.math.lerp(CLEAR_TURNED.to, CLEAR.to, toMouth);
+      const called = !inside ? 0 : clamp(leaving ? (eye.z - to) / (from - to) : kartIn ? eye.z / DARK_BY : 0);
+      const step = seconds / (called > open ? OPEN_SECONDS : CLOSE_SECONDS);
+      open = cut ? called : open + Math.min(step, Math.max(-step, called - open));
+      cut = false;
+      const dark = smooth(open);
+      // The kart sees each mouth as a disk before or behind it, and the bore's own bounced light.
+      const mouth = (away: number) => (away <= 0 ? 1 : 1 - away / Math.hypot(away, PIPE_INSIDE.radius));
+      kartShare[0] = kartIn ? Math.min(1, mouth(kart.z) + mouth(end - kart.z) + BOUNCED * 1.3) : 1;
+
+      warm = Math.max(0, warm - 1);
+      drawn.enabled = warm > 0 || inside || (eye.z < 1 && eye.length() < SEEN);
+      concrete.setParameter("uDark", dark);
+      concrete.setParameter("uDaylight", DAYLIGHT * daylight() * pc.math.lerp(1 - DUSK * dusk, 1, dark));
+      white.setParameter("uWhite", dark);
+      // The mouth's white shows only to a camera on its inner side.
+      mouthCard.enabled = warm > 0 || (dark > 0.001 && eye.z > PIPE_INSIDE.through + CARD_IN);
+      // The far end is always white, but black from outside, and the bore fades into it: both come up over the first meter in.
+      const come = inside ? smooth(eye.z) : 0;
+      far.setParameter("uWhite", come);
+      concrete.setParameter("uIn", come);
+      // While the mouth is wholly white nothing outside is seen, so nothing
+      // past the pipe's farther end is drawn.
+      camera.camera!.farClip = dark > 0.999 ? Math.max(eye.z, end - eye.z) + 2 : farClip;
+      return DARK_EXPOSURE ** dark;
+    },
+    destroy() {
+      if (camera.camera) camera.camera.farClip = farClip;
+      joined?.destroy();
+      joined = null;
+      root.destroy();
+      app.scene?.layers.remove(first);
+      meshes.forEach((mesh) => mesh.destroy());
+      materials.forEach((made) => made.destroy());
+    },
+  };
+}
+
+export type PipeInside = ReturnType<typeof createPipeInside>;

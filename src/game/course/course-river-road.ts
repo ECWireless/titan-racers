@@ -1581,6 +1581,8 @@ export function* riverRoadSteps(course: RiverRoadCourse) {
     /** The plan point of a place in the pipe's frame at the road's end (RIVER_ROAD_END), and back. */
     fromEnd,
     toPipe: toEnd,
+    /** The pipe under the valley's way: the frame of its longer inside (course-pipe.ts). */
+    pipe: { inside: things.pipeInside },
     /** The river's top, to be drawn. */
     water: () => buildRiverRoadWater({ edges: (x) => ({ far: parkBank(x), near: nearBank(x) + shift(x) }), fall: R.fall, floorAt: ending.floorAt, fromEnd, point, up: (x, z) => up(-x, z) }),
     /** Whether a course point is under the river, or under the skin of water in the pipe's channel. */
