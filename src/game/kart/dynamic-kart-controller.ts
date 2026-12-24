@@ -14,7 +14,7 @@ import {
 } from "../physics/rotating-habitat";
 import type { CourseEnclosure } from "../enclosure/island-three";
 import type { CourseSurfaceResolver } from "../course/course-surface-resolver";
-import { isDrivableSurfaceTopContact } from "../physics/drivable-surface-support";
+import { getDrivableTop } from "../physics/drivable-surface-support";
 import {
   allocateDriveForce,
   getRequestedDriveForce,
@@ -463,19 +463,21 @@ export class DynamicKartController implements KartController {
         continue;
       }
 
-      if (!isDrivableSurfaceTopContact(hit.entity, hit.point)) {
+      const top = getDrivableTop(hit.entity, hit.point);
+      if (!top) {
         // Stable authored support axes prevent finite-wheel edge normals from
         // manufacturing suspension spikes, but only an actual top/cap hit may
         // opt into that replacement. Primitive sides and undersides remain
         // non-drivable.
         continue;
       }
+      const contactNormal = top.up;
 
       // Demo drivable primitives expose their intended top face through the
-      // entity transform. Ammo's finite-cylinder sweep normal can come from a
-      // wheel edge even on a flat box, so use the authored support axis for
-      // boxes, ramps, and cylinder caps; their side faces are non-supporting.
-      const contactNormal = hit.entity.up.clone().normalize();
+      // entity transform, and joined ground through its boxes'. Ammo's
+      // finite-cylinder sweep normal can come from a wheel edge even on a flat
+      // box, so use the authored support axis for boxes, ramps, and cylinder
+      // caps; their side faces are non-supporting.
       if (contactNormal.dot(suspensionDirection) > 0) {
         // Drivable support is one-sided. Ammo can alternate the normal of a
         // thin box when a finite sweep begins close to its top face, so orient
@@ -499,7 +501,7 @@ export class DynamicKartController implements KartController {
         .sub(contactNormal.clone().mulScalar(wheel.radius));
       telemetry.contactPoint = stableContactPoint.clone();
       const surface = this.options.surfaceResolver.resolve(
-        hit.entity.name, hit.point, contactNormal,
+        top.surface, hit.point, contactNormal,
       );
       const material = surface?.collision.surfaceMaterial;
       telemetry.surfaceMaterial = material ?? null;

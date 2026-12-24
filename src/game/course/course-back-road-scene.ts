@@ -1,5 +1,6 @@
 import * as pc from "playcanvas";
 
+import { type ImpactMaterial, resolveImpactMaterial } from "../audio/race-audio-mapping";
 import {
   CYLINDER_GLSL,
   glslFloat,
@@ -13,6 +14,7 @@ import { add } from "../enclosure/island-three";
 import { ORCHARD_GLSL } from "../enclosure/orchard-glsl";
 import { PHYSICS_GROUP, PHYSICS_MASK } from "../physics/collision-groups";
 import { registerDrivableSurfaceSupportShape } from "../physics/drivable-surface-support";
+import type { JoinedPiece } from "../physics/joined-body";
 import { COURSE_ROLLING_FRICTION } from "./build-rough-course";
 import {
   addBackRoadBox,
@@ -38,6 +40,7 @@ import {
   isCourseClearingGateDoor,
 } from "./course-clearing";
 import type { CourseDocument } from "./course-document";
+import { createJoinedSolids, type JoinedBodyKind } from "./course-joined-solids";
 import {
   areCourseModelMeshesLoaded,
   getCourseModelMesh,
@@ -73,6 +76,9 @@ export const COURSE_MEADOW_SURFACE = {
   restitution: 0,
   surfaceMaterial: { id: "surface.meadow-grass", version: 1 },
 } as const;
+
+/** No solids of the course's own: the road's sound by their names (resolveImpactMaterial). */
+const NO_SOLIDS: ReadonlyMap<string, ImpactMaterial> = new Map();
 
 /** How each surface of the road drives: paving and concrete as the village's smooth asphalt. */
 const PHYSICS: Record<BackRoadSurface, { friction: number; restitution: number; surfaceMaterial: { id: string; version: number } }> = {
@@ -364,6 +370,20 @@ function createMeadowMaterial(document: CourseDocument, ground: pc.Texture, rive
 export const BACK_ROAD_AHEAD = 40;
 
 /**
+ * The tiles the road's ground and still boxes are joined into bodies by
+ * (createJoinedSolids), in meters. Every body costs each physics step, and
+ * every box of a body whose bounds a wheel's sweep meets costs the sweep, so
+ * the tiles are set for the least of the two together: a strip `middle`
+ * either side of the road's line, one out to `beside`, and past that, where
+ * karts seldom are, strips `acrossFar` wide, each `along` long in turn; and
+ * `solids` long for what only a kart's body meets. As measured, the road
+ * then adds about a tenth to its course's physics, but up to a sixth while
+ * a kart drives the river road, whose park costs little to begin with:
+ * smaller tiles cost the steps more, larger ones the sweeps.
+ */
+const BACK_ROAD_TILE = { acrossFar: 48, along: [24, 16, 64], beside: 16, middle: 1, solids: 128 } as const;
+
+/**
  * How near its gate a kart inside the fence starts the road (metres): a
  * few seconds short of the gate at any kart's speed, and well clear of the
  * village, so a race that never leaves it builds nothing.
@@ -568,32 +588,78 @@ export function addCourseBackRoad(
       } as const,
     ]),
   );
+  // Its ground's slabs and still boxes, joined into a few bodies.
+  let joined: ReturnType<typeof createJoinedSolids> | null = null;
+  let groundBodies = 0;
+  const pieceAt = { above: 0, s: 0, t: 0 };
+  const tileOf = ({ center }: BackRoadSlab) => {
+    const { acrossFar, along, beside, middle } = BACK_ROAD_TILE;
+    const { s, t } = road!.toRoadInto(center.x, center.y, center.z, pieceAt);
+    const out = Math.abs(t);
+    // 0 down the middle, then 1, 2... out to one side and -1, -2... to the other.
+    const strip = out < middle ? 0 : Math.sign(t) * (out < beside ? 1 : 2 + Math.floor((out - beside) / acrossFar));
+    return `${strip} ${Math.floor(s / along[Math.min(Math.abs(strip), 2)]!)}`;
+  };
+  /** What a body of its is: ground wheels ride, driven as its `surface`; or a solid (one of a `tree` the camera looks past). */
+  const bodyKind = (name: string, { surface, tree }: { surface: BackRoadSurface; tree?: true }, drivable: boolean): JoinedBodyKind => ({
+    friction: drivable ? PHYSICS[surface].friction : 0.6,
+    group: drivable ? PHYSICS_GROUP.drivableSurface : PHYSICS_GROUP.solidObstacle,
+    mask: drivable ? PHYSICS_MASK.drivableSurface : PHYSICS_MASK.solidObstacle,
+    name,
+    rollingFriction: COURSE_ROLLING_FRICTION,
+    // The chase camera keeps clear of what is tagged, and looks past trees.
+    tag: drivable ? "drivable-surface" : tree ? null : "obstacle",
+  });
+  /** The name a surface of the road's goes by with the resolver, wherever it lies. */
+  const surfaceName = (surface: BackRoadSurface) => `course-back-road-${surface}`;
+  const addSlab = (slab: BackRoadSlab) => {
+    const { center, forward, halfExtents, right, surface, up } = slab;
+    addGround({ center, forward, halfExtents, right, surface: surfaceName(surface), up }, slab, null);
+  };
+  /** Joins a box wheels ride with those near it, whatever its surface: a body's friction is one for all, and a wheel drives on the box it meets. */
+  const addGround = (piece: JoinedPiece, item: BackRoadSlab, impact: ImpactMaterial | null) =>
+    joined!.add(piece, `ground ${PHYSICS[item.surface].friction} ${impact} ${tileOf(item)}`, () =>
+      bodyKind(impact ? piece.name! : `course-back-road-ground-${++groundBodies}`, item, true));
+  /**
+   * A still box of its: joined with those near it that a kart drives, hits,
+   * and hears alike, each keeping its own name for a hit (JoinedPiece). Some
+   * of the pipe's stand alone (standsAlone).
+   */
+  const addBoxSolid = (item: BackRoadBox) => {
+    if (standsAlone(item)) return addAlone(item);
+    const name = `course-${item.name}`;
+    const { center, forward, halfExtents, right, surface, up } = item;
+    const impact = resolveImpactMaterial(name, NO_SOLIDS);
+    if (item.kind === "drivable") return addGround({ center, forward, halfExtents, name, right, surface: surfaceName(surface), up }, item, impact);
+    const { s } = road!.toRoadInto(center.x, center.y, center.z, pieceAt);
+    joined!.add({ center, forward, halfExtents, name, right, up }, `${item.tree ? "tree" : "solid"} ${impact} ${Math.floor(s / BACK_ROAD_TILE.solids)}`, () =>
+      bodyKind(name, item, false));
+  };
+  /**
+   * What of the pipe is not joined: its screen's bars, for the screen to
+   * move, and the planks round its inside, each tilted 15 degrees against
+   * the next, where a wheel must know just which it met.
+   */
+  const standsAlone = (item: BackRoadBox) => standsWithoutFile(item) || /^(river|back)-road-pipe-(plank-)?\d+$/.test(item.name);
   // Made on first use: nothing of the road is made before it starts.
   let axes: pc.Mat4;
   let rotation: pc.Quat;
-  const addBody = (name: string, item: BackRoadSlab & { tree?: true }, drivable: boolean) => {
+  /** A still box with a body of its own. */
+  const addAlone = (item: BackRoadBox) => {
     const { center, forward, halfExtents, right, up } = item;
+    const drivable = item.kind === "drivable";
+    const { friction, group, mask, name, rollingFriction, tag } = bodyKind(`course-${item.name}`, item, drivable);
     const entity = new pc.Entity(name);
     axes.data.set([right.x, right.y, right.z, 0, up.x, up.y, up.z, 0, forward.x, forward.y, forward.z, 0, 0, 0, 0, 1]);
     entity.setPosition(center.x, center.y, center.z);
     entity.setRotation(rotation.setFromMat4(axes));
-    // The chase camera keeps clear of what is tagged, and looks past trees.
-    if (drivable || !item.tree) entity.tags.add(drivable ? "drivable-surface" : "obstacle");
+    if (tag) entity.tags.add(tag);
     entity.addComponent("collision", { halfExtents: new pc.Vec3(halfExtents.x, halfExtents.y, halfExtents.z), type: "box" });
-    const physics = PHYSICS[item.surface];
-    entity.addComponent("rigidbody", {
-      friction: drivable ? physics.friction : 0.6,
-      group: drivable ? PHYSICS_GROUP.drivableSurface : PHYSICS_GROUP.solidObstacle,
-      mask: drivable ? PHYSICS_MASK.drivableSurface : PHYSICS_MASK.solidObstacle,
-      restitution: 0,
-      rollingFriction: COURSE_ROLLING_FRICTION,
-      type: pc.BODYTYPE_STATIC,
-    });
+    entity.addComponent("rigidbody", { friction, group, mask, restitution: 0, rollingFriction, type: pc.BODYTYPE_STATIC });
     root!.addChild(entity);
-    if (drivable) {
-      registerDrivableSurfaceSupportShape(entity, { angularOffset: zero, halfExtents, linearOffset: zero, shape: "box" });
-      surfaceResolver.addStandaloneSurface(name, surfaces.get(item.surface)!);
-    }
+    if (!drivable) return;
+    registerDrivableSurfaceSupportShape(entity, { angularOffset: zero, halfExtents, linearOffset: zero, shape: "box" });
+    surfaceResolver.addStandaloneSurface(name, surfaces.get(item.surface)!);
   };
   /** A mesh of the given parts, in the kit's streams, drawn as an entity of the road's; null if empty. */
   const addMesh = (name: string, parts: BackRoadGeometry[], material: pc.Material, castShadows = false) => {
@@ -987,12 +1053,12 @@ export function addCourseBackRoad(
     const started = performance.now();
     const { boxes, drawn, slabs } = road!.slice(index);
     const at = road!.slices[index]!.s[0];
-    slabs.forEach((slab, k) => pending.push({ at, body: () => addBody(`course-back-road-ground-${index + 1}-${k + 1}`, slab, true), slice: index }));
+    for (const slab of slabs) pending.push({ at, body: () => addSlab(slab), slice: index });
     const shapes: BackRoadGeometry = { colors: [], indices: [], normals: [], positions: [], uvs: [], uvs1: [] };
     const shapesFar: BackRoadGeometry = { colors: [], indices: [], normals: [], positions: [], uvs: [], uvs1: [] };
     const chunk = chunks[road!.chunkOf[index]!]!;
     boxes.forEach((item: BackRoadBox) => {
-      const body = { at, body: () => addBody(`course-${item.name}`, item, item.kind === "drivable"), slice: index };
+      const body = { at, body: () => addBoxSolid(item), slice: index };
       // A road model's solids wait for its file, and go if it never comes:
       // but for the pipe's bars, solid at once, so no kart is ever shut in
       // the pipe when they come; drawn plain from their boxes until their
@@ -1065,8 +1131,8 @@ export function addCourseBackRoad(
   // The ring outside the fence: its slices among the road's, by distance
   // from the gate; drawn as one mesh once it all stands.
   let nextRing = 0;
-  // Bodies waiting to be added, a batch a step (adding one costs about a
-  // tenth of a millisecond); each with the road distance it stands at, and its slice.
+  // The ground's slabs and the boxes' bodies waiting to be added, a batch a
+  // step; each with the road distance it stands at, and its slice.
   const pending: Array<{ at: number; body: () => void; slice: number }> = [];
   // The road's own models' files (BACK_ROAD_MODELS), loaded once it starts,
   // and the solids of those models held until they come.
@@ -1136,7 +1202,7 @@ export function addCourseBackRoad(
   };
   const buildRing = (index: number) => {
     const started = performance.now();
-    road!.ring.slices[index]!.slabs.forEach((slab, k) => addBody(`course-back-road-ring-${index + 1}-${k + 1}`, slab, true));
+    road!.ring.slices[index]!.slabs.forEach(addSlab);
     timings.push(performance.now() - started);
     timingKinds.push(`ring ${index}`);
     // Its mesh is a step of its own, after its last slice.
@@ -1756,6 +1822,8 @@ export function addCourseBackRoad(
       rotation = new pc.Quat();
       root = new pc.Entity("course-back-road");
       app.root.addChild(root);
+      joined = createJoinedSolids(app, root);
+      surfaces.forEach((surface, kind) => surfaceResolver.addStandaloneSurface(surfaceName(kind as BackRoadSurface), surface));
       if (river) {
         making = riverRoadSteps(document);
         grass.push(...createRiverRoadMaterials(document, app.graphicsDevice));
@@ -1899,6 +1967,8 @@ export function addCourseBackRoad(
     destroy() {
       linkSeen?.();
       linkSeen = null;
+      joined?.destroy();
+      joined = null;
       root?.destroy();
       root = null;
       meshes.forEach((mesh) => mesh.destroy());

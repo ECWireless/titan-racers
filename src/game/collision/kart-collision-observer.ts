@@ -1,6 +1,7 @@
 import type * as pc from "playcanvas";
 
 import type { Position3 } from "../contracts";
+import { findJoinedPiece } from "../physics/joined-body";
 
 type ContactResult = {
   a: pc.Entity;
@@ -179,6 +180,9 @@ export class KartCollisionObserver {
 
     const point = copyVector(kartIsA ? result.pointA : result.pointB);
     const normal = orientKartContactNormal(result.normal, kartIsB);
+    const other = kartIsA ? result.b : result.a;
+    // In a body joined from many boxes, the one it met.
+    const met = findJoinedPiece(other, kartIsA ? result.pointB : result.pointA);
 
     this.contacts.push({
       approachSpeed: calculateContactApproachSpeed(
@@ -190,7 +194,7 @@ export class KartCollisionObserver {
       ),
       impulse: result.impulse,
       normal,
-      otherEntityName: (kartIsA ? result.b : result.a).name,
+      otherEntityName: met?.piece.name ?? other.name,
       point,
     });
   };

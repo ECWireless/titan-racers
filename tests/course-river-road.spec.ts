@@ -22,6 +22,8 @@ import {
 import { getValleyPlace } from "../src/game/enclosure/course-sites";
 import { CLEARING_RADIUS } from "../src/game/enclosure/habitat-land";
 import type { Vector3 } from "../src/game/enclosure/island-three";
+import { PHYSICS_GROUP, PHYSICS_MASK } from "../src/game/physics/collision-groups";
+import { loadAmmoForNode, startPhysics } from "./helpers/node-ammo";
 import { loadPlayCanvasForNode } from "./helpers/node-playcanvas";
 
 const PARK = FALLS_VIEW_PARK_DOCUMENT;
@@ -641,9 +643,10 @@ test("shares one pipe with the village's road: its bore, its length, and its lin
 /**
  * PlayCanvas's own module in a node spec (loadPlayCanvasForNode), and the
  * road's scene and materials loaded against it, and an app with no screen
- * (its null device) with the systems the scene uses.
+ * (its null device) with the systems the scene uses; with `physics`, in a
+ * world of the vendored Ammo's.
  */
-async function headless() {
+async function headless(physics = false) {
   // Without the Ammo another file of the worker's may leave on the global,
   // which would half-wake PlayCanvas's rigid bodies: as in a worker of its
   // own, until the app is destroyed.
@@ -659,9 +662,14 @@ async function headless() {
   options.graphicsDevice = new engine.NullGraphicsDevice(canvas);
   options.componentSystems = [engine.RenderComponentSystem, engine.CollisionComponentSystem, engine.RigidBodyComponentSystem, engine.LightComponentSystem];
   app.init(options);
+  if (physics) {
+    global.Ammo = await loadAmmoForNode();
+    startPhysics(app);
+  }
   const destroy = app.destroy.bind(app);
   app.destroy = () => {
     destroy();
+    delete global.Ammo;
     if (ammo !== undefined) global.Ammo = ammo;
   };
   return { addScene, app, createRiverRoadMaterials, engine };
@@ -670,7 +678,7 @@ async function headless() {
 type RoadScene = NonNullable<ReturnType<typeof addCourseBackRoad>>;
 
 /** The river road's scene in a headless app, its models' files failing to load (as offline), while `run` runs. */
-async function withRoadScene(run: (app: pc.AppBase, scene: RoadScene) => Promise<void>, riverModels: () => Promise<void> = () => Promise.reject(new Error("No model files offline."))) {
+async function withRoadScene(run: (app: pc.AppBase, scene: RoadScene) => Promise<void>, riverModels: () => Promise<void> = () => Promise.reject(new Error("No model files offline.")), physics = false) {
   const before = process.env.NEXT_PUBLIC_RIVER_ROAD;
   process.env.NEXT_PUBLIC_RIVER_ROAD = "1";
   const extensions = (Module as unknown as { _extensions: Record<string, (module: unknown, file: string) => void> })._extensions;
@@ -680,7 +688,7 @@ async function withRoadScene(run: (app: pc.AppBase, scene: RoadScene) => Promise
     json(module, file);
   };
   try {
-    const { addScene, app, engine } = await headless();
+    const { addScene, app, engine } = await headless(physics);
     const material = () => new engine.StandardMaterial();
     const scene = addScene(app, PARK, {
       asphalt: material(),
@@ -715,10 +723,15 @@ test("builds at once all the ground within reach of a kart set down far along it
     // Every slice whose ground lies within BACK_ROAD_AHEAD stands, all its pieces solid: not only the nearest.
     const near = Array.from({ length: road.sliceCount }, (_, k) => k).filter((k) => road.awayFrom(k, kart) < BACK_ROAD_AHEAD);
     expect(near.length).toBeGreaterThan(3);
+    const wheels = { filterCollisionGroup: PHYSICS_GROUP.wheelProbe, filterCollisionMask: PHYSICS_MASK.wheelSupport };
     for (const k of near) {
-      const pieces = road.slice(k).slabs.length;
-      const solid = Array.from({ length: pieces }, (_, j) => app.root.findByName(`course-back-road-ground-${k + 1}-${j + 1}`)).filter(Boolean);
-      expect(solid.length, `slice ${k}`).toBe(pieces);
+      for (const { center, halfExtents, up } of road.slice(k).slabs) {
+        // Its top, or a neighbor's lapping it by under a centimeter: enough here, where a slice's
+        // slabs come all together or not at all; course-joined-solids.spec.ts counts them.
+        const at = (h: number) => ({ x: center.x + up.x * (halfExtents.y + h), y: center.y + up.y * (halfExtents.y + h), z: center.z + up.z * (halfExtents.y + h) });
+        const hits = app.systems.rigidbody!.raycastAll(at(0.05) as pc.Vec3, at(-0.05) as pc.Vec3, wheels);
+        expect(hits.some(({ hitFraction }) => hitFraction > 0.4 && hitFraction < 0.52), `slice ${k}`).toBe(true);
+      }
     }
     // The model files have failed by now.
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -736,7 +749,7 @@ test("builds at once all the ground within reach of a kart set down far along it
     const drawn = app.root.find((node) => node.name.endsWith("-bars"));
     expect(drawn).toHaveLength(1);
     expect((drawn[0] as pc.Entity).render!.meshInstances[0]!.mesh.vertexBuffer.numVertices).toBe(24 * BACK_ROAD_HALT.pipe.bars.length);
-  });
+  }, undefined, true);
 });
 
 test("bars the pipe with plain solid bars when its model fails before the road's end is built", async () => {
