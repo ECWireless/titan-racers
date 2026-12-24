@@ -58,8 +58,6 @@ type DriftSmokeEmitter = {
   component: pc.ParticleSystemComponent;
   entity: pc.Entity;
   level: 1 | 2;
-  // Unlit, so the smoke dims with the course's light.
-  lightLevel: number;
   wheelName: string;
 };
 
@@ -153,7 +151,6 @@ export function shouldEmitDriftSmoke(
 function createSmokeEmitter(
   mount: DriftSmokeWheelMount,
   level: 1 | 2,
-  lightLevel: number,
 ): DriftSmokeEmitter {
   const layerName = level === 1 ? "light" : "heavy";
   const entity = new pc.Entity(`kart-drift-smoke-${layerName}-${mount.name}`);
@@ -242,7 +239,6 @@ function createSmokeEmitter(
     component,
     entity,
     level,
-    lightLevel,
     wheelName: mount.name,
   };
 }
@@ -251,7 +247,12 @@ function getEmitterIntensity(level: number, layer: 1 | 2) {
   return layer === 1 ? clamp(level, 0, 1) : clamp(level - 1, 0, 1);
 }
 
-function setEmitterIntensity(emitter: DriftSmokeEmitter, intensity: number) {
+/** `lightLevel` dims the smoke, which is unlit, with the course's light. */
+function setEmitterIntensity(
+  emitter: DriftSmokeEmitter,
+  intensity: number,
+  lightLevel: number,
+) {
   const shouldEmit = intensity > 0;
 
   if (shouldEmit) {
@@ -264,7 +265,7 @@ function setEmitterIntensity(emitter: DriftSmokeEmitter, intensity: number) {
     // is linearised.
     emitter.component.emitter?.material?.setParameter(
       "colorMult",
-      intensity * emitter.lightLevel,
+      intensity * lightLevel,
     );
   }
 
@@ -286,12 +287,19 @@ export class KartDriftSmoke {
   private readonly currentLevels = new Map<string, number>();
   private countdownLifted = false;
 
-  /** `lightLevel` is the course's light relative to a low sun's (at most 1). */
+  private lightLevel = 1;
+
   constructor(wheels: readonly DriftSmokeWheelMount[], lightLevel = 1) {
+    this.setLightLevel(lightLevel);
     this.emitters = wheels.flatMap((wheel) => [
-      createSmokeEmitter(wheel, 1, lightLevel),
-      createSmokeEmitter(wheel, 2, lightLevel),
+      createSmokeEmitter(wheel, 1),
+      createSmokeEmitter(wheel, 2),
     ]);
+  }
+
+  /** The course's light relative to a low sun's (at most 1); smoke out now takes it as its next step sets it. */
+  setLightLevel(lightLevel: number) {
+    this.lightLevel = lightLevel;
   }
 
   get activeWheelNames() {
@@ -313,7 +321,7 @@ export class KartDriftSmoke {
   }
 
   stop() {
-    this.emitters.forEach((emitter) => setEmitterIntensity(emitter, 0));
+    this.emitters.forEach((emitter) => setEmitterIntensity(emitter, 0, this.lightLevel));
     this.currentLevels.clear();
   }
 
@@ -360,6 +368,7 @@ export class KartDriftSmoke {
           nextLevels.get(emitter.wheelName) ?? 0,
           emitter.level,
         ),
+        this.lightLevel,
       ),
     );
   }

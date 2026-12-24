@@ -517,7 +517,6 @@ export class KartSurfaceEffects {
   // compiles then instead of stalling the first slide.
   private warmUp: "pending" | "drawn" | "done" = "pending";
 
-  /** `lightLevel` is the course's light relative to a low sun's (at most 1). */
   constructor(
     app: pc.AppBase,
     private readonly wheels: readonly SurfaceEffectWheelMount[],
@@ -535,8 +534,6 @@ export class KartSurfaceEffects {
       material.useSkybox = false;
       material.diffuse = new pc.Color(0, 0, 0);
       material.emissive = new pc.Color(0.02, 0.02, 0.02);
-      // Colours are linearised; intensity scales the linear light.
-      material.emissiveIntensity = lightLevel;
       material.opacityVertexColor = true;
       material.opacityVertexColorChannel = "a";
       material.blendType = pc.BLEND_NORMAL;
@@ -560,6 +557,7 @@ export class KartSurfaceEffects {
         trails,
       };
     });
+    this.setLightLevel(lightLevel);
 
     const flakeMaterial = new pc.StandardMaterial();
     flakeMaterial.diffuseVertexColor = true;
@@ -586,6 +584,15 @@ export class KartSurfaceEffects {
     this.flakePositions = new Float32Array(policy.sprayCapacity * 12);
     this.flakeNormals = new Float32Array(policy.sprayCapacity * 12);
     this.flakeColors = new Uint8Array(policy.sprayCapacity * 16);
+  }
+
+  /** The course's light relative to a low sun's (at most 1), which the marks dim with. */
+  setLightLevel(lightLevel: number) {
+    this.markLayers.forEach(({ material }) => {
+      // Colours are linearised; intensity scales the linear light.
+      material.emissiveIntensity = lightLevel;
+      material.update();
+    });
   }
 
   /** Habitat gravity near the kart and the spin vector, rad/s. */

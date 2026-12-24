@@ -199,7 +199,10 @@ export class DynamicKartController implements KartController {
 
   private physicalProfile: KartPhysicalProfile;
   private environment: WorldEnvironment;
-  private habitatField: HabitatField;
+  // The course the kart is on (setCourse).
+  private enclosure!: CourseEnclosure;
+  private habitatField!: HabitatField;
+  private surfaceResolver!: CourseSurfaceResolver;
   private readonly localGravityVector = new pc.Vec3(0, -9.81, 0);
   private tireSurfaceInteraction: TireSurfaceInteractionProfile;
   private readonly drivenWheelCount: number;
@@ -210,10 +213,6 @@ export class DynamicKartController implements KartController {
   constructor(private readonly options: DynamicKartControllerOptions) {
     this.physicalProfile = options.physicalProfile;
     this.environment = options.environment;
-    this.habitatField = createHabitatField(
-      options.enclosure,
-      options.environment.gravity,
-    );
     this.tireSurfaceInteraction = options.tireSurfaceInteraction;
     this.drivenWheelCount = options.wheels.filter(
       (wheel) => wheel.driven,
@@ -243,7 +242,14 @@ export class DynamicKartController implements KartController {
         ),
       );
     }
-    this.applyHabitatGravity(options.kart.getPosition());
+    this.setCourse(options.enclosure, options.surfaceResolver);
+  }
+
+  /** Puts the kart on a course: its habitat, whose gravity acts at once, and its ground. */
+  setCourse(enclosure: CourseEnclosure, surfaceResolver: CourseSurfaceResolver) {
+    this.enclosure = enclosure;
+    this.surfaceResolver = surfaceResolver;
+    this.setEnvironment(this.environment);
   }
 
   get habitat() {
@@ -292,7 +298,7 @@ export class DynamicKartController implements KartController {
   setEnvironment(environment: WorldEnvironment) {
     this.environment = environment;
     this.habitatField = createHabitatField(
-      this.options.enclosure,
+      this.enclosure,
       environment.gravity,
     );
     this.applyHabitatGravity(this.options.kart.getPosition());
@@ -500,7 +506,7 @@ export class DynamicKartController implements KartController {
         .clone()
         .sub(contactNormal.clone().mulScalar(wheel.radius));
       telemetry.contactPoint = stableContactPoint.clone();
-      const surface = this.options.surfaceResolver.resolve(
+      const surface = this.surfaceResolver.resolve(
         top.surface, hit.point, contactNormal,
       );
       const material = surface?.collision.surfaceMaterial;
