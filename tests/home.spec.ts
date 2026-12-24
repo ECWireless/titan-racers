@@ -4152,7 +4152,12 @@ test.describe("home screen", () => {
         BALANCED_KART_SNAPSHOT.massProperties.centerOfMass.z,
       2,
     );
-    expect(resetState.y).toBeCloseTo(BALANCED_KART_UPRIGHT_ROOT_HEIGHT, 2);
+    // The page reports the kart's height to the nearest centimeter, so a
+    // centimeter is the finest this can hold: the upright height sits just
+    // under a half centimeter (0.0649), where a hair's rise rounds up.
+    expect(
+      Math.abs(resetState.y - BALANCED_KART_UPRIGHT_ROOT_HEIGHT),
+    ).toBeLessThan(0.01);
     expect(resetState.z).toBeCloseTo(0, 2);
     // Euler angles are degenerate at 90° yaw, so compare quaternions.
     expect(angleFromYawDegrees(resetState.rotation, 90)).toBeLessThan(0.05);
