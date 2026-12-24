@@ -979,6 +979,8 @@ export function addCourseClearing(
     return {
       batched,
       destroy,
+      /** What draws its fence, for the back road's own by the valley's way. */
+      fence: { mesh: meshMaterial, steel },
       /** A gate hung as doors: each leaf, drawn shut, for its door to carry. */
       gateLeaves,
       /**

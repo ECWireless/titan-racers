@@ -23,7 +23,8 @@ import { CONCRETE, KIT_MINERAL_CODE, linear } from "./course-building-kit-geomet
 import type { CourseDocument } from "./course-document";
 import { COURSE_MODELS, type CourseModel } from "./course-models";
 import { getParkShadeTreeTrunk } from "./course-park-geometry";
-import { layPipe, type PipeFrame } from "./course-pipe";
+import { isInBore, layPipe, pipeEnd, type PipeFrame, toPipe } from "./course-pipe";
+import { layWayFence, PAST_WAY_FENCE } from "./course-way-fence";
 
 // The back road (PR 8.9): a village's lane on past its orchard's gate, over
 // the land's hills to a halt on the valley's way, and under the way's bank
@@ -106,7 +107,11 @@ export const BACK_ROAD_BEECH = { scale: 1.43, seed: 7, sink: 0.15, yaw: 0 } as c
  * bore's ring `headwall.ring` proud of its face), and a screen of upright
  * round bars, `pipe.bar` across at `pipe.bars` from the bore's middle, is
  * shut across the halt's, `pipe.screen` in front of the ring (its model's
- * box `pipe.screenDepth` deep).
+ * box `pipe.screenDepth` deep). The way's fence (course-way-fence.ts)
+ * stands `fence.before` the bank's foot, from the dock wall to each edge of
+ * the bank's real ground; about each end of the wall it goes out round the
+ * foot of the earth heaped there, in `fence.bays` bays that keep
+ * `fence.clear` of the wall's end, each to a post against the wall's face.
  */
 export const BACK_ROAD_HALT = {
   apron: [-8, 10] as const,
@@ -114,6 +119,7 @@ export const BACK_ROAD_HALT = {
   bankT: [-30, 34] as const,
   endRound: 1,
   endSlope: 2,
+  fence: { bays: 4, before: 0.03, clear: 3.05 },
   forebay: { from: 760, side: 3, width: 1.5 },
   headwall: {
     height: COURSE_MODELS["pipe-headwall"].size.y,
@@ -1536,6 +1542,26 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
     });
   }
 
+  // The way's fence, either side of the dock wall, in the bank's own plan:
+  // across the road, and square out from the bank's foot.
+  const wayFence = (() => {
+    const { bays, before, clear } = H.fence;
+    const out = clear / Math.cos(Math.PI / bays / 2);
+    const lines = [0, 1].map((end) => {
+      const side = end === 0 ? -1 : 1;
+      const round = Array.from({ length: bays + 1 }, (_, k): [number, number] => {
+        const turn = (Math.PI * k) / bays;
+        return [H.wallT[end]! - side * out * Math.cos(turn), -before - out * Math.sin(turn)];
+      });
+      return [...round, [H.bankT[end]!, -before] as [number, number]];
+    });
+    return layWayFence("back-road-way-fence", footR - 1, lines, ([t, d]) => {
+      const s = footR + waySlope * t + d * stretch;
+      return { base: point(s, t, height(s, t)), up: upAt(s, t) };
+    });
+  })();
+  boxes.push(...wayFence.boxes);
+
   /** The bench's place: its seat's middle, facing +s (the model's own front, +z, turned to it). */
   const bench = {
     at: point(F.bench.s, F.bench.t, height(F.bench.s, F.bench.t)),
@@ -2269,6 +2295,10 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
     return { drawn, gapsLawn, gapsMeadow, liftAt, slices };
   })();
 
+  /** Whether a kart at a road place is past the way's fence, over the bank's foot by PAST_WAY_FENCE, and not in the pipe under it. */
+  const pastFence = ({ above, s, t }: { above: number; s: number; t: number }) =>
+    (s - footR - waySlope * t) / stretch > PAST_WAY_FENCE && !isInBore(toPipe(pipeInside, point(s, t, above)), pipeEnd());
+
   return {
     /** Which of the two halves of the back road it is: the village's lane, or the park's river road (course-river-road.ts). */
     kind: "lane" as const,
@@ -2280,10 +2310,14 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
     /**
      * Whether a kart at a road place has gone off its edge and fallen:
      * BACK_ROAD_FALL_DEPTH below its ground, past its band's edge (and the
-     * banks', at the halt), where there is none.
+     * banks', at the halt), where there is none. One past the way's fence
+     * counts as fallen too, wherever it is there: on the bank or the dock,
+     * on the way, or off its far side.
      */
-    fallen: ({ above, s, t }: { above: number; s: number; t: number }) =>
-      Math.abs(t) > 15 && (s < 740 || t < -30 || t > 34) && s > 0 && s < 800 && above < height(s, t) - BACK_ROAD_FALL_DEPTH,
+    fallen: (at: { above: number; s: number; t: number }) => {
+      const { above, s, t } = at;
+      return (Math.abs(t) > 15 && (s < 740 || t < -30 || t > 34) && s > 0 && s < 800 && above < height(s, t) - BACK_ROAD_FALL_DEPTH) || pastFence(at);
+    },
     /** The bench's place, for the village's bench model. */
     bench,
     /** The modelled objects it draws, each over solids of its own among `boxes`. */
@@ -2356,6 +2390,8 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
     surfaceAt,
     upAt,
     way: { level: wayLevel, s: wayS, slope: waySlope },
+    /** The fence along the way's bank, drawn; its solids are among `boxes`. */
+    wayFence: wayFence.fence,
     /** The run down to the halt: its held slope, its foot's length, where it starts. */
     run: { departure, foot: chosen.foot, held: chosen.held },
   };

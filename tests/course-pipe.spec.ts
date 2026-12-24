@@ -201,6 +201,7 @@ async function withScene(world: World, open: boolean, run: (parts: { app: Pc.App
     const scene = addCourseBackRoad(app, world.document, {
       asphalt: material(),
       backRoadModels: () => Promise.reject(new Error("None here.")),
+      fence: { mesh: material(), steel: material() },
       kit: () => ({ coat: material(), mineral: material() }),
       orchardGrass: material(),
       pipe: () => pipe,

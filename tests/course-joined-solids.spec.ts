@@ -62,6 +62,7 @@ for (const { document, edges, limits, most, name } of [
       const scene = addCourseBackRoad(app, document, {
         asphalt: material(),
         backRoadModels: () => Promise.reject(new Error("None here.")),
+        fence: { mesh: material(), steel: material() },
         kit: () => ({ coat: material(), mineral: material() }),
         orchardGrass: material(),
         riverModels: () => Promise.reject(new Error("None here.")),
@@ -172,6 +173,7 @@ for (const { document, edges, limits, most, name } of [
       const scene = addCourseBackRoad(app, document, {
         asphalt: material(),
         backRoadModels: () => Promise.reject(new Error("None here.")),
+        fence: { mesh: material(), steel: material() },
         kit: () => ({ coat: material(), mineral: material() }),
         orchardGrass: material(),
         riverModels: () => Promise.reject(new Error("None here.")),

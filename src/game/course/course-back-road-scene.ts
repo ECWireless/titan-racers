@@ -34,6 +34,7 @@ import {
 import { BACK_ROAD_MEADOW, getMeadowPatchGeometry, type Meadow, MEADOW_SURFACE_GLSL, RIVER_ROAD_MEADOW } from "./course-back-road-meadow";
 import {
   COURSE_CLEARING_FENCE,
+  type CourseClearingGeometry,
   COURSE_CLEARING_LANE_SURFACE,
   COURSE_CLEARING_SURFACE,
   COURSE_VILLAGE_GRASS_SURFACE,
@@ -462,6 +463,7 @@ export function addCourseBackRoad(
   {
     asphalt,
     backRoadModels = loadBackRoadModelMeshes,
+    fence,
     kit,
     lamps: lampLight,
     orchardGrass,
@@ -474,6 +476,8 @@ export function addCourseBackRoad(
     asphalt: pc.Material;
     /** Loads a village's road's own models' files (loadBackRoadModelMeshes); a test's may never come. */
     backRoadModels?: () => Promise<void>;
+    /** The clearing's fence's steel and its weld mesh (addCourseClearing), which draw the way's fence too. */
+    fence: { mesh: pc.Material; steel: pc.Material };
     /** The river road's lamps: scene light per lux (sceneLux), how far the habitat's lamps are on (0 by day), and the race's exposure before the eyes adjust. */
     lamps?: { exposure: number; lux: number; on: number };
     /** The kit's coat and mineral finishes, asked for only once it starts. */
@@ -670,6 +674,25 @@ export function addCourseBackRoad(
     if (!drivable) return;
     registerDrivableSurfaceSupportShape(entity, { angularOffset: zero, halfExtents, linearOffset: zero, shape: "box" });
     surfaceResolver.addStandaloneSurface(name, surfaces.get(item.surface)!);
+  };
+  /**
+   * One part of the way's fence, in the clearing's fence's own streams, so
+   * its shaders draw it. It casts no shadow, which would cost two more draw
+   * calls by day for its posts' thin lines on the grass.
+   */
+  const addFenceMesh = (name: string, geometry: CourseClearingGeometry, material: pc.Material) => {
+    const mesh = new pc.Mesh(app.graphicsDevice);
+    mesh.setPositions(geometry.positions);
+    mesh.setNormals(geometry.normals);
+    mesh.setUvs(0, geometry.uvs);
+    mesh.setUvs(1, geometry.uvs);
+    mesh.setIndices(geometry.indices);
+    mesh.update();
+    meshes.push(mesh);
+    const entity = new pc.Entity(name);
+    entity.addComponent("render", { castShadows: false, meshInstances: [new pc.MeshInstance(mesh, material)] });
+    root!.addChild(entity);
+    return entity;
   };
   /** A mesh of the given parts, in the kit's streams, drawn as an entity of the road's; null if empty. */
   const addMesh = (name: string, parts: BackRoadGeometry[], material: pc.Material, castShadows = false, parent = root!) => {
@@ -1154,7 +1177,7 @@ export function addCourseBackRoad(
   };
   const meshesDue: Array<[number, number]> = [];
   // A chunk's meshes are a step each (its built things', its orchard lawn's
-  // and the lawn giving way, its grass's last), so none takes a frame's budget.
+  // and the lawn giving way, its grass's, the way's fence's), so none takes a frame's budget.
   const buildMeshes = ([number, part]: [number, number]) => {
     const started = performance.now();
     if (number < 0) {
@@ -1189,9 +1212,15 @@ export function addCourseBackRoad(
       chunk.orchard = [];
       chunk.gives = [];
       meshesDue.unshift([number, 2]);
-    } else {
+    } else if (part === 2) {
       keep(addMesh(`course-back-road-grass-${number + 1}`, chunk.grass, grass[0]!));
       chunk.grass = [];
+      if (road!.chunkOf[road!.sliceOfBox(road!.wayFence.s)] === number) meshesDue.unshift([number, 3]);
+    } else {
+      // The way's fence, shown and hidden with the chunk its solids stand in.
+      const { panels, posts } = road!.wayFence;
+      keep(addFenceMesh("course-back-road-way-fence-posts", posts, fence.steel));
+      keep(addFenceMesh("course-back-road-way-fence-mesh", panels, fence.mesh));
     }
     // What is shown is chosen again for the new meshes, though the kart has not moved.
     shown.s = Number.NaN;
@@ -1914,7 +1943,7 @@ export function addCourseBackRoad(
         ({ coat, mineral } = kit());
         water = riverWater?.() ?? null;
         lampMaterial = createRiverRoadLampMaterial(lampLight?.on ?? 0, lampLight?.exposure ?? 1);
-        drawnWith.push(...grass, coat, mineral, lampMaterial, ...(water ? [water] : []));
+        drawnWith.push(...grass, coat, mineral, lampMaterial, fence.mesh, fence.steel, ...(water ? [water] : []));
         linkUnseen();
         modelsDue.push(["landing", "mineral"], ["landing", "coat"], ["lawn", "mineral"], ["lawn", "coat"], ["end", "mineral"], ["end", "coat"]);
         nearDue.push(
@@ -1929,7 +1958,7 @@ export function addCourseBackRoad(
       ({ coat, mineral } = kit());
       if (!road) return;
       grass.push(createBackRoadGrassMaterial(document, false, app.graphicsDevice), createBackRoadGrassMaterial(document, true, app.graphicsDevice));
-      drawnWith.push(...grass, asphalt, coat, mineral, orchardGrass);
+      drawnWith.push(...grass, asphalt, coat, mineral, orchardGrass, fence.mesh, fence.steel);
       linkUnseen();
       ({ seed: shadeless.seed, strips: treeStrips } = getRoadTreeStrips(document, lane!.treeRun, ROAD_TREE_STRIPS));
       plantedStrips = [...treeStrips];

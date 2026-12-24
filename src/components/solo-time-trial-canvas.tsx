@@ -1444,6 +1444,7 @@ export function SoloTimeTrialCanvas({
         clearing && (hasCourseClearingGateDoor(COURSE_DOCUMENT.objects) || hasRiverRoad(COURSE_DOCUMENT.enclosure))
           ? addCourseBackRoad(app, COURSE_DOCUMENT, {
               asphalt: courseSurfaces.materials.asphalt,
+              fence: clearing.fence,
               kit: () => courseSurfaces.kitMaterials(),
               orchardGrass: courseSurfaces.materials.orchardGrass,
               pipe: () => pipeInside,
@@ -2561,8 +2562,8 @@ export function SoloTimeTrialCanvas({
       }
 
       // Out of the river road's water (course-river-road-return.ts): a kart
-      // under it, or fallen off the road's edge, held, then set back beside
-      // where it went in by a plain move.
+      // under it, fallen off the road's edge, or past the way's fence, held,
+      // then set back beside where it went in by a plain move.
       const riverReturn = createRiverReturn();
       /** The way a kart is going along the river road: +1 out, −1 home. */
       const riverWay = (): 1 | -1 => {
@@ -5531,7 +5532,8 @@ export function SoloTimeTrialCanvas({
           backRoad.grow(3, kartPosition);
           // Its meadow about the kart as drawn, and what the hill hides from it.
           backRoad.frame(kartVisual.getPosition(), kartVisual.forward, camera.getPosition(), performance.now() / 1000);
-          // Off the back road's edge: put back once 3 m below its ground.
+          // Off the back road's edge, or past the way's fence: put back once
+          // 3 m below its ground, or at once.
           const road = backRoad.road;
           // The chase view takes to the pipe's rail once the pipe is laid.
           if (pipeInside?.rail && !pipeRailed) {

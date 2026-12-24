@@ -861,70 +861,21 @@ function addQuad(
   );
 }
 
-/**
- * A course's clearing fence, from the habitat model: its posts' and mesh
- * panels' geometry, in course coordinates, and its colliders. Null for a
- * course without a clearing. A village's gate stands square across its
- * lane (getGateLayout); the steel posts that would stand within its reach
- * are left out, and the mesh comes to the gate's posts from the nearest
- * steel posts clear of them in straight runs, a steel post in any run
- * longer than `gateRun`. Where a course's `objects` hang the gate as a door
- * (hasCourseClearingGateDoor), its leaf is drawn apart, to swing with the
- * door, and its posts are solids; otherwise the gate is drawn shut and one
- * collider closes it from post to post. Falls View Park's gateway, once the
- * river road is open (getGatewayLayout), is made the same way: two timber
- * posts, both solids, and nothing between them.
- */
-export function getCourseClearingFence(
-  enclosure: CourseDocument["enclosure"],
-  objects?: readonly Pick<CourseDocument["objects"][number], "door" | "id">[],
-) {
-  if (!enclosure.clearing) return null;
-  const { floor, up } = getClearingFloor(enclosure);
-  const fence = COURSE_CLEARING_FENCE;
-  // An even count, so colliders span whole pairs of panels.
-  const count =
-    fence.colliderPanels *
-    Math.round((2 * Math.PI * fence.radius) / fence.postSpacing / fence.colliderPanels);
-  const step = (2 * Math.PI) / count;
-  const point = (angle: number) => ({ a: fence.radius * Math.cos(angle), s: fence.radius * Math.sin(angle) });
-  const ground = (p: { a: number; s: number }) => ({ base: floor(p.a, p.s), up: up(p.a, p.s) });
-  const stations = Array.from({ length: count }, (_, index) => ground(point((2 * Math.PI * index) / count)));
-  const wrap = (index: number) => ((index % count) + count) % count;
-  const station = (index: number) => stations[wrap(index)]!;
-  const at = (p: Vector3, direction: Vector3, distance: number) => add(p, scaled(direction, distance));
+/** Where a fence's post stands: its foot, and the way up there. */
+export type FenceStation = { base: Vector3; up: Vector3 };
 
+/**
+ * A fence of COURSE_CLEARING_FENCE's make, begun with nothing in it: its
+ * square steel posts and weld-mesh panels, each added to one geometry, and
+ * its solids. The clearing's own, and the one at the foot of the valley's
+ * way (course-way-fence.ts).
+ */
+export function startCourseFence() {
+  const fence = COURSE_CLEARING_FENCE;
+  const at = (p: Vector3, direction: Vector3, distance: number) => add(p, scaled(direction, distance));
   const posts = geometry();
   const panels = geometry();
   const colliders: CourseClearingPiece[] = [];
-  const gateway = getGatewayLayout(enclosure);
-  const gate = gateway ?? getGateLayout(enclosure);
-  const hung = gate !== null && hasCourseClearingGateDoor(objects);
-  // The steel posts left out for the gate lie strictly between `skipFrom`,
-  // the last kept on its latch side, and `skipTo`, the first kept on its
-  // hinge side: kept posts stand beyond its timber posts across the lane,
-  // clear of the lane and of the leaf's swing either way.
-  let skipFrom = 0;
-  let skipTo = 0;
-  if (gate) {
-    const { reach } = gate;
-    const near = (index: number) => {
-      const p = point((2 * Math.PI * index) / count);
-      const d = { a: p.a - gate.middle.a, s: p.s - gate.middle.s };
-      const u = d.a * gate.across.a + d.s * gate.across.s;
-      const v = d.a * gate.out.a + d.s * gate.out.s;
-      return Math.abs(u) < reach && Math.abs(v) < 2 * reach;
-    };
-    skipTo = Math.ceil(Math.atan2(gate.middle.s, gate.middle.a) / step);
-    while (near(skipTo)) skipTo++;
-    skipFrom = skipTo - 1;
-    while (near(skipFrom)) skipFrom--;
-  }
-  const fromGate = (index: number) => wrap(index - skipFrom);
-  const skipped = (index: number) => gate !== null && fromGate(index) > 0 && fromGate(index) < skipTo - skipFrom;
-  // The panel from a post to the next is left out across the gate.
-  const panelSkipped = (index: number) => gate !== null && fromGate(index) < skipTo - skipFrom;
-
   const steelPost = (base: Vector3, postUp: Vector3, along: Vector3) => {
     // A square post, its faces along and across the fence.
     const tangent = scaled(along, 1 / length(along));
@@ -958,7 +909,7 @@ export function getCourseClearingFence(
     );
   };
   const repeat = COURSE_FENCE_MESH.size;
-  const panel = (from: { base: Vector3; up: Vector3 }, to: { base: Vector3; up: Vector3 }, offset = 0) => {
+  const panel = (from: FenceStation, to: FenceStation, offset = 0) => {
     // The mesh panel between two posts, its UVs in mesh repeats down from
     // its top wire.
     const span = length(sub(to.base, from.base));
@@ -981,24 +932,88 @@ export function getCourseClearingFence(
       ],
     );
   };
-  const collider = (from: { base: Vector3; up: Vector3 }, to: { base: Vector3; up: Vector3 }) => {
+  /** A solid from one post to another, from `sunk` under their feet to their tops. */
+  const collider = (from: FenceStation, to: FenceStation, sunk = 0) => {
     const chord = sub(to.base, from.base);
     const right = scaled(chord, 1 / length(chord));
     const middleUp = add(from.up, to.up);
     const colliderUp = sub(middleUp, scaled(right, dot(middleUp, right)));
     const unitUp = scaled(colliderUp, 1 / length(colliderUp));
     colliders.push({
-      center: at(at(from.base, chord, 0.5), unitUp, fence.postHeight / 2),
+      center: at(at(from.base, chord, 0.5), unitUp, (fence.postHeight - sunk) / 2),
       forward: cross(right, unitUp),
       halfExtents: {
         x: length(chord) / 2,
-        y: fence.postHeight / 2,
+        y: (fence.postHeight + sunk) / 2,
         z: fence.colliderThickness / 2,
       },
       right,
       up: unitUp,
     });
   };
+  return { collider, colliders, panel, panels, posts, steelPost };
+}
+
+/**
+ * A course's clearing fence, from the habitat model: its posts' and mesh
+ * panels' geometry, in course coordinates, and its colliders. Null for a
+ * course without a clearing. A village's gate stands square across its
+ * lane (getGateLayout); the steel posts that would stand within its reach
+ * are left out, and the mesh comes to the gate's posts from the nearest
+ * steel posts clear of them in straight runs, a steel post in any run
+ * longer than `gateRun`. Where a course's `objects` hang the gate as a door
+ * (hasCourseClearingGateDoor), its leaf is drawn apart, to swing with the
+ * door, and its posts are solids; otherwise the gate is drawn shut and one
+ * collider closes it from post to post. Falls View Park's gateway, once the
+ * river road is open (getGatewayLayout), is made the same way: two timber
+ * posts, both solids, and nothing between them.
+ */
+export function getCourseClearingFence(
+  enclosure: CourseDocument["enclosure"],
+  objects?: readonly Pick<CourseDocument["objects"][number], "door" | "id">[],
+) {
+  if (!enclosure.clearing) return null;
+  const { floor, up } = getClearingFloor(enclosure);
+  const fence = COURSE_CLEARING_FENCE;
+  // An even count, so colliders span whole pairs of panels.
+  const count =
+    fence.colliderPanels *
+    Math.round((2 * Math.PI * fence.radius) / fence.postSpacing / fence.colliderPanels);
+  const step = (2 * Math.PI) / count;
+  const point = (angle: number) => ({ a: fence.radius * Math.cos(angle), s: fence.radius * Math.sin(angle) });
+  const ground = (p: { a: number; s: number }) => ({ base: floor(p.a, p.s), up: up(p.a, p.s) });
+  const stations = Array.from({ length: count }, (_, index) => ground(point((2 * Math.PI * index) / count)));
+  const wrap = (index: number) => ((index % count) + count) % count;
+  const station = (index: number) => stations[wrap(index)]!;
+
+  const { collider, colliders, panel, panels, posts, steelPost } = startCourseFence();
+  const gateway = getGatewayLayout(enclosure);
+  const gate = gateway ?? getGateLayout(enclosure);
+  const hung = gate !== null && hasCourseClearingGateDoor(objects);
+  // The steel posts left out for the gate lie strictly between `skipFrom`,
+  // the last kept on its latch side, and `skipTo`, the first kept on its
+  // hinge side: kept posts stand beyond its timber posts across the lane,
+  // clear of the lane and of the leaf's swing either way.
+  let skipFrom = 0;
+  let skipTo = 0;
+  if (gate) {
+    const { reach } = gate;
+    const near = (index: number) => {
+      const p = point((2 * Math.PI * index) / count);
+      const d = { a: p.a - gate.middle.a, s: p.s - gate.middle.s };
+      const u = d.a * gate.across.a + d.s * gate.across.s;
+      const v = d.a * gate.out.a + d.s * gate.out.s;
+      return Math.abs(u) < reach && Math.abs(v) < 2 * reach;
+    };
+    skipTo = Math.ceil(Math.atan2(gate.middle.s, gate.middle.a) / step);
+    while (near(skipTo)) skipTo++;
+    skipFrom = skipTo - 1;
+    while (near(skipFrom)) skipFrom--;
+  }
+  const fromGate = (index: number) => wrap(index - skipFrom);
+  const skipped = (index: number) => gate !== null && fromGate(index) > 0 && fromGate(index) < skipTo - skipFrom;
+  // The panel from a post to the next is left out across the gate.
+  const panelSkipped = (index: number) => gate !== null && fromGate(index) < skipTo - skipFrom;
 
   stations.forEach(({ base, up: postUp }, index) => {
     if (index % fence.colliderPanels === 0) {

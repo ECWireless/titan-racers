@@ -692,6 +692,7 @@ async function withRoadScene(run: (app: pc.AppBase, scene: RoadScene) => Promise
     const material = () => new engine.StandardMaterial();
     const scene = addScene(app, PARK, {
       asphalt: material(),
+      fence: { mesh: material(), steel: material() },
       kit: () => ({ coat: material(), mineral: material() }),
       orchardGrass: material(),
       // Failing even where another file of the worker's has loaded them.

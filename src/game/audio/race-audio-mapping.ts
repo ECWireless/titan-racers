@@ -633,7 +633,8 @@ export function getContactObjectId(entityName: string) {
 
 /**
  * The material of whatever a chassis contact names: a solid course object, a
- * tree, a parked bicycle, the clearing's steel fence, its gate's timber
+ * tree, a parked bicycle, the clearing's steel fence or its like by the
+ * valley's way, the clearing's gate's timber
  * posts, the river road's railing, lamps, outlet, posts, boats and life
  * ring, or the inside of the pipe between the roads. Null for anything else, such as drivable ground: an upright chassis
  * bottoming out there is a landing, and only a tipped kart's body sounds on
@@ -649,7 +650,8 @@ export function resolveImpactMaterial(
   if (entityName.startsWith("course-tree-collider-") || entityName.startsWith("course-clearing-gate-post-")) return "wood";
   if (
     entityName.startsWith("course-bicycle-collider-") ||
-    entityName.startsWith("course-clearing-fence-")
+    entityName.startsWith("course-clearing-fence-") ||
+    /^course-(back|river)-road-way-fence-/.test(entityName)
   ) {
     return "metal";
   }

@@ -7,6 +7,7 @@ import {
   BACK_ROAD_COLORS,
   BACK_ROAD_FINISH_CODES,
   BACK_ROAD_FINISH_SEED,
+  BACK_ROAD_HALT,
   type BackRoadBeech,
   type BackRoadBox,
   type BackRoadFreeDriveRule,
@@ -16,10 +17,11 @@ import {
   type BackRoadSurface,
 } from "./course-back-road";
 import { RIVER_ROAD_MEADOW } from "./course-back-road-meadow";
-import { COURSE_CLEARING_GROUND, getClearingFloor, getClearingFootprint } from "./course-clearing";
+import { COURSE_CLEARING_FENCE, COURSE_CLEARING_GROUND, getClearingFloor, getClearingFootprint } from "./course-clearing";
 import type { CourseDocument } from "./course-document";
 import { hashString, random } from "./course-math";
 import { getParkShadeTreeTrunk } from "./course-park-geometry";
+import { isInBore, pipeEnd, toPipe } from "./course-pipe";
 import { buildRiverRoadThings } from "./course-river-road-built";
 import { type Corners, E_JOIN, getRiverRoadEnd, layFrom, type PlanPoint } from "./course-river-road-end";
 import { getRiverRoadLampPlaces, RIVER_ROAD_LAMP } from "./course-river-road-lamps";
@@ -36,6 +38,7 @@ import {
   RIVER_ROAD_WATER,
 } from "./course-river-road-plan";
 import { buildRiverRoadWater } from "./course-river-road-water";
+import { layWayFence, PAST_WAY_FENCE } from "./course-way-fence";
 
 /**
  * The river road's cross-section and its stretches (course-river-road-plan.ts
@@ -1349,6 +1352,30 @@ export function* riverRoadSteps(course: RiverRoadCourse) {
   ownBoxes.push(...things.boxes);
 
   yield;
+  /** The way's bank's foot on the level ground about the pipe, along `b`. */
+  const wayFoot = RIVER_ROAD_END.way.b - BACK_ROAD_HALT.wayWidth / 2 - (RIVER_ROAD_END.way.level - R.bank) * BACK_ROAD_HALT.bankSlope;
+  // The way's fence: from the pipe's stone past the channel, and from its
+  // other side to the steps and on from them past the path.
+  const wayFence = (() => {
+    const { fence, steps } = RIVER_ROAD_END;
+    const half = COURSE_CLEARING_FENCE.post / 2;
+    const foot = wayFoot - fence.before;
+    const stone = BACK_ROAD_HALT.headwall.width / 2 + half;
+    const [near, far] = [1, -1].map((side) => steps.a + side * (steps.width / 2 + half));
+    const lines: PlanPoint[][] = [
+      [[stone, foot], ...fence.channel],
+      [[-stone, foot], [near!, foot]],
+      [[far!, foot], ...fence.path],
+    ];
+    return layWayFence("river-road-way-fence", endPlace(0, 0), lines, ([a, b]) => {
+      const [x, z] = fromEnd(a, b);
+      const { s, t } = toPlace(x, z);
+      return { base: point(x, z, height(s, t)), up: up(-x, z) };
+    });
+  })();
+  ownBoxes.push(...wayFence.boxes);
+
+  yield;
   // A course point's place on the road.
   const axis = frame.point(enclosure.placement.axial, enclosure.placement.azimuth, 0);
   const { spinward, sunward } = frame;
@@ -1369,6 +1396,18 @@ export function* riverRoadSteps(course: RiverRoadCourse) {
     toPlace(at.x, at.z, out);
     out.above = at.above;
     return out;
+  };
+  /**
+   * Whether a place in the pipe's plan is past the way's fence, by
+   * PAST_WAY_FENCE: over the bank's foot along the whole of the way, or,
+   * between the stone's sides, over its face.
+   */
+  const pastFence = (a: number, b: number) => {
+    const { way } = RIVER_ROAD_END;
+    // The way's length and its ramps', and a little over at each end.
+    const run = way.level * way.ramp + 2;
+    const line = Math.abs(a) < BACK_ROAD_HALT.headwall.width / 2 ? 0 : wayFoot;
+    return a > way.a[0] - run && a < way.a[1] + run && b > line + PAST_WAY_FENCE;
   };
   /** How far outside the river a plan point lies, across it and past its ends: 0 on it. */
   const offRiver = (x: number, z: number) =>
@@ -1529,9 +1568,17 @@ export function* riverRoadSteps(course: RiverRoadCourse) {
     onGround,
     /**
      * Whether a kart at a road place has gone off its edge and fallen: past
-     * its band, and BACK_ROAD_FALL_DEPTH below its ground.
+     * its band, and BACK_ROAD_FALL_DEPTH below its ground. One past the
+     * way's fence, and not in the pipe under it, counts as fallen too,
+     * wherever it is there: on the bank or the stone about the pipe, on the
+     * way, or off its far side.
      */
-    fallen: ({ above, s, t }: { above: number; s: number; t: number }) => s > 0 && !onGround(s, t) && above < -BACK_ROAD_FALL_DEPTH,
+    fallen: ({ above, s, t }: { above: number; s: number; t: number }) => {
+      if (s <= 0) return false;
+      if (!onGround(s, t) && above < -BACK_ROAD_FALL_DEPTH) return true;
+      const [x, z] = planAt(s, t);
+      return pastFence(...toEnd(x, z)) && !isInBore(toPipe(things.pipeInside, point(x, z, above)), pipeEnd());
+    },
     /**
      * How far a slice's ground is from a kart, at its nearest: less than
      * nothing over it. The scene builds the nearest first, by this, and all
@@ -1600,13 +1647,13 @@ export function* riverRoadSteps(course: RiverRoadCourse) {
      * where the river leaves the path), the nearest of the road's ground on
      * its line across that is within `reach` of it, or nearer the middle,
      * `inset` in from that ground's edge: so a move is never too far to
-     * keep to the checks' pace once it is due.
+     * keep to the checks' pace once it is due. Never past the way's fence.
      */
     returnPlace: ({ x, y, z }: Vector3) => {
       const at = toRoadInto(x, y, z, { above: 0, s: 0, t: 0 });
       const s = clamp(at.s, offLawn + 1, S.end - 3);
       const side = at.t < 0 ? -1 : 1;
-      const dry = (t: number) => onGround(s, side * t) && height(s, side * t) > 0.05;
+      const dry = (t: number) => onGround(s, side * t) && height(s, side * t) > 0.05 && !pastFence(...toEnd(...planAt(s, side * t)));
       let t = Math.max(0, Math.abs(at.t) - RETURN.reach);
       while (t > 0 && !(dry(t) && dry(t + RETURN.inset))) t = Math.max(0, t - 0.25);
       return { s, t: side * t };
@@ -1626,6 +1673,8 @@ export function* riverRoadSteps(course: RiverRoadCourse) {
     /** The single trees' cells about it, over `strips` of the valley, in the valleys of `seed`. */
     treeCells: { cells: treeCells, seed, strips: treeStrips },
     boxes: ownBoxes,
+    /** The fence along the way's bank, drawn; its solids are among `boxes`. */
+    wayFence: wayFence.fence,
     chunkOf,
     chunkCount: Math.max(...chunkOf) + 1,
     slices,

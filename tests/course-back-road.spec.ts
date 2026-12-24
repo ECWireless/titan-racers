@@ -176,6 +176,7 @@ test("builds nothing until it starts, and a kart starts it only near its gate", 
   const app = new Proxy({}, { get: () => (touched += 1) });
   const backRoad = addCourseBackRoad(app as never, LONGERON_CROSSING_DOCUMENT, {
     asphalt: {} as never,
+    fence: {} as never,
     kit: () => {
       touched += 1;
       return { coat: {} as never, mineral: {} as never };
@@ -267,6 +268,7 @@ test("bars its pipe solid at once, drawn plain, while its models' files load", a
       asphalt: material(),
       // Never come.
       backRoadModels: () => new Promise<void>(() => undefined),
+      fence: { mesh: material(), steel: material() },
       kit: () => ({ coat: material(), mineral: material() }),
       orchardGrass: material(),
       surfaceResolver: { addStandaloneSurface: () => undefined } as never,
