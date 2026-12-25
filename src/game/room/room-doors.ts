@@ -44,3 +44,16 @@ export function dueRoomDoorOpenings(
     return nowUs - t > ROOM_DOOR_AT_REST_US ? [{ by, door, swing: null, t }] : [];
   });
 }
+
+/**
+ * The room's course stands again, built with its doors shut: every one that
+ * was open on this page as its kart left it is open once more, at rest, its
+ * own openings with the rest, which `dueRoomDoorOpenings` never applies.
+ * Those opened meanwhile come by the room's records, as ever.
+ */
+export function reopenRoomDoors(
+  doors: { open(id: string, swing: number | null): void } | null,
+  applied: Iterable<string>,
+) {
+  for (const door of applied) doors?.open(door, null);
+}

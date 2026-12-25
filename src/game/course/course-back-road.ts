@@ -170,7 +170,7 @@ export const BACK_ROAD_FREE_DRIVE = {
 export type BackRoadMarker = { s: number; t: number; way: 1 | -1 };
 
 /** A point in the road's frame, as `toRoad` gives it. */
-type RoadPlace = { s: number; t: number };
+export type RoadPlace = { s: number; t: number };
 
 /**
  * A half of the back road's free drive, in its own frame: the `line` a solo
