@@ -1,4 +1,4 @@
-import { type FrameJobs, NEXT_FRAME, type Steps } from "../runtime/frame-jobs";
+import { type FrameJobs, NEXT_FRAME, sliceSteps, type Steps } from "../runtime/frame-jobs";
 import { BUNDLED_COURSE_DOCUMENTS, type CourseDocument } from "./course-document";
 import { FALLS_VIEW_PARK_COURSE_ID, LONGERON_CROSSING_COURSE_ID } from "./course-ids";
 import { loadBackRoadModelMeshes, loadRiverRoadModelMeshes } from "./course-model-meshes";
@@ -9,8 +9,9 @@ import { hasBackRoad } from "./course-world";
 import { CourseNotPublishedError, loadPublishedCourse, type RaceCourse } from "./published-course";
 
 // How a solo race's kart goes from one course to the other (PR 8.9.3): the
-// other course fetched as the kart drives out on the back road, the screen
-// across the pipe opened once it is here, and, past the pipe's middle, the
+// other course fetched as the kart drives out on the back road, and all of it
+// worked out that can be while the first still stands, the screen across the
+// pipe opened once that is done, and, past the pipe's middle, the
 // one course taken away and the other built while the kart drives on. When
 // each happens is decided here; what it does to the race is the race's own
 // (solo-time-trial-canvas.tsx), handed in.
@@ -81,6 +82,10 @@ export type CrossingRace = {
    * away whatever the last try left.
    */
   build: (course: CrossingCourse) => Steps;
+  /** Whether all that `prepare` asked of the graphics card is done. */
+  isSettled: () => boolean;
+  /** Works out what it can of a course to be built, while the one the kart is on still stands. */
+  prepare: (course: CrossingCourse) => Steps;
   /** It cannot be built: the race cannot go on. */
   fail: (error: unknown) => void;
   /** A frame has been drawn in the new course: its mouth may be seen. */
@@ -118,6 +123,11 @@ export function createCourseCrossing({
   let failures = 0;
   let wait = 0;
   let destroyed = false;
+  // The working out of the other course, now that it is here: part done, or
+  // all; and whether the pipe has been opened for it, once and for all.
+  let preparing: ReturnType<typeof sliceSteps> | null = null;
+  let prepared = false;
+  let opened = false;
   // Between the two courses; and whether the kart has been taken into the new one.
   let changing = false;
   let arrived = false;
@@ -132,20 +142,48 @@ export function createCourseCrossing({
   const putAt = (depth: number | null) => {
     middle = depth === null ? PIPE_CHANGE.middle : Math.max(middle, depth + PIPE_CHANGE.past);
   };
-  const failLoad = () => {
-    loading = null;
-    // Nothing is said: the screen stays shut, and it is tried again.
+  /** Nothing is said: the screen stays shut, and it is tried again. */
+  const waitAgain = () => {
     wait = RETRY_SECONDS[Math.min(failures, RETRY_SECONDS.length - 1)]!;
     failures += 1;
+  };
+  const failLoad = () => {
+    loading = null;
+    waitAgain();
+  };
+  /** Works at the other course for about `budgetMs`, and opens the pipe once it is ready. */
+  const prepareFor = (course: CrossingCourse, budgetMs: number) => {
+    if (!prepared) {
+      try {
+        preparing ??= sliceSteps(race.prepare(course));
+        if (!preparing.advance(budgetMs)) return;
+      } catch (error) {
+        console.error("Unable to prepare the course across; trying again", error);
+        preparing = null;
+        waitAgain();
+        return;
+      }
+      preparing = null;
+      prepared = true;
+    }
+    if (race.isSettled()) opened = true;
   };
 
   function* cross(): Steps {
     const to = across!;
+    // A kart that turned round at once has come back sooner than that was done.
+    if (!prepared) {
+      const { steps } = preparing ?? sliceSteps(race.prepare(to));
+      preparing = null;
+      yield* steps;
+      prepared = true;
+    }
     yield* race.build(to);
     yield "handover";
     arrived = true;
     const depth = race.arrive();
     [here, across] = [to, here];
+    prepared = false;
     middle = depth === null ? PIPE_CHANGE.middle : Math.max(PIPE_CHANGE.middle, depth + PIPE_CHANGE.past);
     yield NEXT_FRAME;
     race.uncover();
@@ -179,10 +217,22 @@ export function createCourseCrossing({
       // Or the next race would wait for the same pictures.
       if (loading) letGo();
       loading = null;
+      preparing?.steps.return();
+      preparing = null;
     },
-    /** Each frame drawn, `seconds` after the last: out on the back road, the other course is fetched, and fetched again until it comes. */
-    frame(seconds: number, onRoad: boolean) {
-      if (across || destroyed) return;
+    /**
+     * Each frame drawn, `seconds` after the last: out on the back road, the
+     * other course is fetched, and fetched again until it comes, and then
+     * prepared, for up to `budgetMs` of the frame, none if it has none left.
+     */
+    frame(seconds: number, onRoad: boolean, budgetMs: number) {
+      if (destroyed) return;
+      if (across) {
+        if (!onRoad || changing) return;
+        wait -= seconds;
+        if (wait <= 0 && budgetMs > 0) prepareFor(across, budgetMs);
+        return;
+      }
       if (loading) {
         waited += seconds;
         // It may never answer at all, which is a failure like any other.
@@ -201,7 +251,10 @@ export function createCourseCrossing({
         (course) => {
           if (loading === own) loading = null;
           // One given up that comes after all is as good.
-          if (!destroyed) across ??= course;
+          if (destroyed) return;
+          across ??= course;
+          wait = 0;
+          failures = 0;
         },
         () => {
           if (loading === own) failLoad();
@@ -212,9 +265,9 @@ export function createCourseCrossing({
     get here() {
       return here;
     },
-    /** Whether the other course is here, so the pipe may be driven through. */
+    /** Whether the other course is here and prepared, so the pipe may be driven through: from the first time on, for the rest of the race. */
     get ready() {
-      return across !== null;
+      return opened;
     },
     /** Where to set down a kart that is `depth` in, meant for `place`: there, but on the side of the middle it is on. */
     keepSide(depth: number, place: number) {
@@ -228,7 +281,7 @@ export function createCourseCrossing({
     step(depth: number | null) {
       if (changing) return;
       if (depth === null) middle = PIPE_CHANGE.middle;
-      else if (depth >= middle && across) {
+      else if (depth >= middle && across && opened) {
         changing = true;
         arrived = false;
         tries = 0;

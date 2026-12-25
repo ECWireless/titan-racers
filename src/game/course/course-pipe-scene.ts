@@ -199,46 +199,6 @@ export function plainPipeSection(): SectionMesh {
   return { indices, positions };
 }
 
-/**
- * The shader text a kart's finish is tone mapped by while a pipe is open:
- * the engine's own chunk (`neutral`, with the race's grading), its exposure
- * taken times the kart's share of daylight. Nothing in the chunk is
- * replaced; null if it no longer reads the exposure as it did.
- */
-export function kartToneMapping(neutral: string | undefined) {
-  if (!neutral?.includes("getExposure()")) return null;
-  return `uniform float uPipeLight[1];
-float getPipeExposure() { return getExposure() * uPipeLight[0]; }
-#define getExposure getPipeExposure
-${neutral}
-#undef getExposure
-`;
-}
-
-/**
- * Lets the kart be drawn in a pipe's light: how much of daylight its finishes
- * are drawn in (0 to 1), written in place by the pipe's inside each frame,
- * since the kart's batches draw with copies of its finishes, which share the
- * array. The kart's for the whole race, whichever course's pipe it is in, so
- * it is made once, before the kart is first drawn.
- */
-export function createKartPipeShare(device: pc.GraphicsDevice, kartFinishes: Iterable<pc.StandardMaterial>) {
-  const share = new Float32Array([1]);
-  const toneMapping = kartToneMapping(pc.ShaderChunks.get(device, pc.SHADERLANGUAGE_GLSL).get("tonemappingNeutralPS"));
-  if (!toneMapping) {
-    // Plain but whole: the kart is then drawn in the pipe as it is by day.
-    console.error("The engine's tone mapping has changed: the kart is not lit by the pipe (kartToneMapping).");
-    return share;
-  }
-  for (const finish of kartFinishes) {
-    finish.shaderChunks.version = "2.20";
-    finish.shaderChunks.glsl.set("tonemappingNeutralPS", toneMapping);
-    finish.setParameter("uPipeLight[0]", share);
-    finish.update();
-  }
-  return share;
-}
-
 /** A world's own mouth of the pipe, made with its back road. */
 export type PipeMouth = {
   /** What is drawn across the inside, outside: hidden while the camera is in the pipe. */
@@ -282,7 +242,7 @@ export function createPipeInside(
     daylight: () => number;
     /** How far on the habitat's lamps are: 0 by day, 1 at dusk, when the bore is as dim as the ground about it to a camera outside. */
     dusk: () => number;
-    /** The kart's share of daylight (createKartPipeShare), 1 again once this is gone. */
+    /** The kart's share of daylight (kart-pipe-light.ts), 1 again once this is gone. */
     kartShare: Float32Array;
   },
 ) {
@@ -433,6 +393,8 @@ export function createPipeInside(
 
   return {
     materials,
+    /** All of it: what is drawn, and the solids about the kart. */
+    root,
     /** Whether it is drawn by its model yet (`useModel`). */
     get modelled() {
       return modelled;

@@ -124,6 +124,55 @@ vec3 combineColor(vec3 albedo, vec3 sheenSpecularity, float clearcoatSpecularity
 }
 `;
 
+/** What an orchard's cards are drawn in, given the baked apple tree's two images. */
+export function createOrchardCardFinish(document: CourseDocument, colour: pc.Texture, shape: pc.Texture) {
+  const material = new pc.StandardMaterial();
+  material.diffuseMap = colour;
+  // Colours carry each tree's tint and its crown's shade.
+  material.diffuseVertexColor = true;
+  material.normalMap = shape;
+  material.opacityMap = shape;
+  material.opacityMapChannel = "b";
+  // A low cut keeps far crowns, their leaves sub-pixel, as full as near
+  // ones; alpha to coverage softens every edge.
+  material.alphaTest = 0.35;
+  material.alphaToCoverage = true;
+  material.cull = pc.CULLFACE_NONE;
+  material.useMetalness = true;
+  material.metalness = 0;
+  material.gloss = 0.25;
+  material.shaderChunks.version = "2.20";
+  material.shaderChunks.glsl.set("normalMapPS", CARD_NORMAL);
+  material.shaderChunks.glsl.set("combinePS", CARD_COMBINE);
+  material.shaderChunks.glsl.set("opacityPS", CARD_OPACITY);
+  // The sun as the course's light draws it, and the fill as its
+  // environment does, brightened as eyes adapt.
+  const sun = projectCourseLighting(document).directionalLights[0];
+  const toSun = new pc.Vec3(0, 1, 0);
+  if (sun) {
+    new pc.Quat().setFromEulerAngles(sun.rotation.x, sun.rotation.y, sun.rotation.z).transformVector(toSun, toSun);
+  }
+  const habitat = getHabitatLight(document.enclosure, courseLampLux(document));
+  material.setParameter("courseOrchardToSun", [toSun.x, toSun.y, toSun.z]);
+  material.setParameter("courseOrchardSun", sun
+    ? [sun.color.r * sun.intensity, sun.color.g * sun.intensity, sun.color.b * sun.intensity]
+    : [0, 0, 0]);
+  material.setParameter("courseOrchardFill",
+    [habitat.fill.r, habitat.fill.g, habitat.fill.b].map((value) => value * habitat.adaptation));
+  material.update();
+  return material;
+}
+
+/** Lays an orchard's shade on its grass: its crowns keep sky and sun off the grass beneath them. */
+export function shadeOrchardGrass(grass: pc.StandardMaterial, shade: pc.Texture) {
+  grass.aoMap = shade;
+  grass.aoMapUv = 1;
+  grass.aoMapChannel = "r";
+  // Typed as a number, read as a flag.
+  (grass as unknown as { occludeDirect: boolean }).occludeDirect = true;
+  grass.update();
+}
+
 /**
  * A village's orchard for a race: its trees as one mesh of cards, and its
  * shade on the orchard grass, and its trunks inside the fence, which stop a
@@ -168,13 +217,7 @@ export function addCourseOrchard(
     : null;
   if (shade) {
     textures.push(shade);
-    // The crowns keep sky and sun off the grass beneath them.
-    grass.aoMap = shade;
-    grass.aoMapUv = 1;
-    grass.aoMapChannel = "r";
-    // Typed as a number, read as a flag.
-    (grass as unknown as { occludeDirect: boolean }).occludeDirect = true;
-    grass.update();
+    shadeOrchardGrass(grass, shade);
   }
   const texture = (name: string, image: HTMLImageElement, format: number) => {
     const result = createLeafTexture(device, name, image, format);
@@ -182,6 +225,7 @@ export function addCourseOrchard(
     return result;
   };
   let cardFinish: pc.StandardMaterial | null = null;
+  let shape: pc.Texture | null = null;
   const steps = [
     () => {
       orchard = getCourseOrchard(document.enclosure, document.objects);
@@ -194,42 +238,12 @@ export function addCourseOrchard(
       shade.unlock();
     },
     () => {
-      if (!images) return;
-      const shape = texture("course-orchard-shape", images.shape, pc.PIXELFORMAT_RGBA8);
-      const material = new pc.StandardMaterial();
-      material.diffuseMap = texture("course-orchard-colour", images.colour, pc.PIXELFORMAT_SRGBA8);
-      // Colours carry each tree's tint and its crown's shade.
-      material.diffuseVertexColor = true;
-      material.normalMap = shape;
-      material.opacityMap = shape;
-      material.opacityMapChannel = "b";
-      // A low cut keeps far crowns, their leaves sub-pixel, as full as near
-      // ones; alpha to coverage softens every edge.
-      material.alphaTest = 0.35;
-      material.alphaToCoverage = true;
-      material.cull = pc.CULLFACE_NONE;
-      material.useMetalness = true;
-      material.metalness = 0;
-      material.gloss = 0.25;
-      material.shaderChunks.version = "2.20";
-      material.shaderChunks.glsl.set("normalMapPS", CARD_NORMAL);
-      material.shaderChunks.glsl.set("combinePS", CARD_COMBINE);
-      material.shaderChunks.glsl.set("opacityPS", CARD_OPACITY);
-      // The sun as the course's light draws it, and the fill as its
-      // environment does, brightened as eyes adapt.
-      const sun = projectCourseLighting(document).directionalLights[0];
-      const toSun = new pc.Vec3(0, 1, 0);
-      if (sun) {
-        new pc.Quat().setFromEulerAngles(sun.rotation.x, sun.rotation.y, sun.rotation.z).transformVector(toSun, toSun);
-      }
-      const habitat = getHabitatLight(document.enclosure, courseLampLux(document));
-      material.setParameter("courseOrchardToSun", [toSun.x, toSun.y, toSun.z]);
-      material.setParameter("courseOrchardSun", sun
-        ? [sun.color.r * sun.intensity, sun.color.g * sun.intensity, sun.color.b * sun.intensity]
-        : [0, 0, 0]);
-      material.setParameter("courseOrchardFill",
-        [habitat.fill.r, habitat.fill.g, habitat.fill.b].map((value) => value * habitat.adaptation));
-      material.update();
+      if (images) shape = texture("course-orchard-shape", images.shape, pc.PIXELFORMAT_RGBA8);
+    },
+    () => {
+      if (!images || !shape) return;
+      const colour = texture("course-orchard-colour", images.colour, pc.PIXELFORMAT_SRGBA8);
+      const material = createOrchardCardFinish(document, colour, shape);
       materials.push(material);
       cardFinish = material;
     },

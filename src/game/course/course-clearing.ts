@@ -8,7 +8,7 @@ import {
   type Vector3,
 } from "../enclosure/island-three";
 import { getVillageLane } from "../enclosure/village-orchard";
-import { keepLast } from "../runtime/keep-last";
+import { growLast } from "../runtime/keep-last";
 import type { CourseDocument } from "./course-document";
 import { hasRiverRoad, RIVER_ROAD_GATEWAY } from "./course-river-road-plan";
 
@@ -316,7 +316,13 @@ function getGatewayLayout(enclosure: CourseDocument["enclosure"]) {
 }
 
 // Two, one for each of the courses a back road joins.
-const keepGround = keepLast<ReturnType<typeof buildClearingGround>>(2);
+const growGround = growLast(2, {
+  grow: (enclosure: CourseDocument["enclosure"], objects: CourseDocument["objects"]) =>
+    buildClearingGround(enclosure, isVillageClearing(enclosure) ? getFootprintGround(enclosure, objects) : null),
+  key: (enclosure, objects) =>
+    isVillageClearing(enclosure) ? `${JSON.stringify(enclosure)}|${JSON.stringify(getFootprintGround(enclosure, objects))}` : JSON.stringify(enclosure),
+});
+const isVillageClearing = (enclosure: CourseDocument["enclosure"]) => enclosure.clearing?.setting === "village";
 
 /**
  * The floor of a course's clearing, from the habitat model: the colliding
@@ -335,13 +341,11 @@ export function getCourseClearingGround(
   enclosure: CourseDocument["enclosure"],
   objects: CourseDocument["objects"],
 ) {
-  const village = enclosure.clearing?.setting === "village";
-  const footprintGround = village ? getFootprintGround(enclosure, objects) : null;
-  const key = footprintGround
-    ? `${JSON.stringify(enclosure)}|${JSON.stringify(footprintGround)}`
-    : JSON.stringify(enclosure);
-  return keepGround(key, () => buildClearingGround(enclosure, footprintGround));
+  return growGround([enclosure, objects])!;
 }
+
+/** The same, for up to `budgetMs`: undefined until it is whole. */
+export const growCourseClearingGround = ({ enclosure, objects }: Pick<CourseDocument, "enclosure" | "objects">, budgetMs: number) => growGround([enclosure, objects], budgetMs);
 
 /** A rectangle of the clearing, in clearing coordinates (a along, s around). */
 type ClearingRect = { a: [number, number]; s: [number, number] };
@@ -537,7 +541,8 @@ function clearOfSunk(cell: ClearingRect, sunk: readonly SunkGround[]): ClearingR
   );
 }
 
-function buildClearingGround(
+/** It pauses after each strip across the clearing. */
+function* buildClearingGround(
   enclosure: CourseDocument["enclosure"],
   footprintGround: ReturnType<typeof getFootprintGround> | null,
 ) {
@@ -668,6 +673,7 @@ function buildClearingGround(
   };
 
   for (let strip = 0; strip < acrossBreaks.length - 1; strip++) {
+    yield;
     const sFrom = acrossBreaks[strip]!;
     const sTo = acrossBreaks[strip + 1]!;
     // The strip's slabs reach as far as its nearer edge does; its mesh
@@ -756,6 +762,7 @@ function buildClearingGround(
       );
     };
     for (let row = 0; row < cellS.length - 1; row++) {
+      yield;
       const sFrom = cellS[row]!;
       const sTo = cellS[row + 1]!;
       let run: number | null = null;
@@ -971,6 +978,30 @@ export function getCourseClearingFence(
   enclosure: CourseDocument["enclosure"],
   objects?: readonly Pick<CourseDocument["objects"][number], "door" | "id">[],
 ) {
+  return growFence([enclosure, objects, hasRiverRoad(enclosure)])!.fence;
+}
+
+/** The same, for up to `budgetMs`: undefined until it is whole. The last two courses' are kept. */
+export const growCourseClearingFence = ({ enclosure, objects }: Pick<CourseDocument, "enclosure" | "objects">, budgetMs: number) =>
+  growFence([enclosure, objects, hasRiverRoad(enclosure)], budgetMs);
+
+type FenceObjects = Parameters<typeof getCourseClearingFence>[1];
+const growFence = growLast(2, {
+  *grow(...[enclosure, objects]: [CourseDocument["enclosure"], FenceObjects, boolean]) {
+    return { fence: yield* buildClearingFence(enclosure, objects) };
+  },
+  // `roaded`: with the river road open, or not.
+  key: (enclosure, objects, roaded) => JSON.stringify([enclosure, hasCourseClearingGateDoor(objects), roaded]),
+});
+
+/** How many of the fence's posts stand between pauses. */
+const FENCE_POSTS_A_PART = 40;
+
+/** It pauses after every few posts. */
+function* buildClearingFence(
+  enclosure: CourseDocument["enclosure"],
+  objects: readonly Pick<CourseDocument["objects"][number], "door" | "id">[] | undefined,
+) {
   if (!enclosure.clearing) return null;
   const { floor, up } = getClearingFloor(enclosure);
   const fence = COURSE_CLEARING_FENCE;
@@ -981,6 +1012,7 @@ export function getCourseClearingFence(
   const step = (2 * Math.PI) / count;
   const point = (angle: number) => ({ a: fence.radius * Math.cos(angle), s: fence.radius * Math.sin(angle) });
   const ground = (p: { a: number; s: number }) => ({ base: floor(p.a, p.s), up: up(p.a, p.s) });
+  yield;
   const stations = Array.from({ length: count }, (_, index) => ground(point((2 * Math.PI * index) / count)));
   const wrap = (index: number) => ((index % count) + count) % count;
   const station = (index: number) => stations[wrap(index)]!;
@@ -1014,7 +1046,8 @@ export function getCourseClearingFence(
   // The panel from a post to the next is left out across the gate.
   const panelSkipped = (index: number) => gate !== null && fromGate(index) < skipTo - skipFrom;
 
-  stations.forEach(({ base, up: postUp }, index) => {
+  for (const [index, { base, up: postUp }] of stations.entries()) {
+    if (index % FENCE_POSTS_A_PART === 0) yield;
     if (index % fence.colliderPanels === 0) {
       // A collider spans `colliderPanels` panels, or beside the gate each
       // panel that stands: also where the span's first post is left out
@@ -1023,11 +1056,12 @@ export function getCourseClearingFence(
       if (spans.every((k) => !panelSkipped(k))) collider({ base, up: postUp }, station(index + fence.colliderPanels));
       else spans.filter((k) => !panelSkipped(k)).forEach((k) => collider(station(k), station(k + 1)));
     }
-    if (skipped(index)) return;
+    if (skipped(index)) continue;
     const next = station(index + 1);
     steelPost(base, postUp, sub(next.base, station(index - 1).base));
     if (!panelSkipped(index)) panel({ base, up: postUp }, next);
-  });
+  }
+  yield;
 
   if (gate) {
     // Straight runs of mesh from the kept steel posts to the gate's posts,

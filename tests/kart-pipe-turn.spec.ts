@@ -126,7 +126,7 @@ async function driveThrough([from, to]: readonly [PipeFrame, PipeFrame], enclosu
     const effects = new KartSurfaceEffects(app, wheels, LIGHT[0]);
     const { markLayers, spray } = effects as unknown as { markLayers: { material: pc.StandardMaterial; trails: { positions: Float32Array; sample(wheel: number, point: Vector3, normal: Vector3, halfWidth: number, strength: number): boolean; trails: { point: Vector3 }[] } }[]; spray: { positions: Float32Array; spawn(point: Vector3, normal: Vector3, velocity: Vector3, color: { b: number; g: number; r: number }, size: { length: number; width: number }): boolean } };
     const shadow = new KartContactShadow(app, { centerX: 0, centerZ: 0, contactPlaneY: -0.05, length: 0.4, width: 0.25 });
-    const smoke = { level: LIGHT[0] as number, setLightLevel(level: number) { this.level = level; } };
+    const smoke = { level: LIGHT[0] as number, setLightLevel(level: number) { this.level = level; }, turn: () => undefined };
     const presentation = { currentPosition: new engine.Vec3(), currentRotation: new engine.Quat(), previousPosition: new engine.Vec3(), previousRotation: new engine.Quat() };
     const previousRacePosition = new engine.Vec3();
     const impact = { normal: new engine.Vec3() };

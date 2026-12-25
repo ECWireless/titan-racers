@@ -19,6 +19,45 @@ export function finishSteps<Result>(steps: Steps<Result>): Result {
   }
 }
 
+/** Work done a part at a time (keep-last.ts) as steps, each part one of this name. */
+export function* named<Made>(name: string, parts: Generator<unknown, Made>): Steps<Made> {
+  for (;;) {
+    const part = parts.next();
+    if (part.done) return part.value;
+    yield name;
+  }
+}
+
+/**
+ * Does a piece of work a few steps at a time for whoever has time to spare:
+ * `advance` does its next steps for about `budgetMs`, one at least, and
+ * leaves one that, going by the last of its name, would not fit. True once
+ * all are done. `steps` are those still to do, for one who would do the rest.
+ */
+export function sliceSteps(steps: Steps, now: () => number = () => performance.now()) {
+  const costs = new Map<string, number>();
+  let next: string | null = null;
+  return {
+    advance(budgetMs: number) {
+      const start = now();
+      for (let first = true; ; ) {
+        const began = now();
+        if (!first && next !== null && began - start + (costs.get(next) ?? 0) > budgetMs) return false;
+        const step = steps.next();
+        // The call before the first step only finds its name.
+        if (next !== null) {
+          costs.set(next, now() - began);
+          first = false;
+        }
+        if (step.done) return true;
+        next = step.value;
+        if (now() - start >= budgetMs) return false;
+      }
+    },
+    steps,
+  };
+}
+
 /** The name of a step that is not to be done before another frame has been drawn: for one that looks at what drawing did. */
 export const NEXT_FRAME = "after a frame";
 

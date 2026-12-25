@@ -2,7 +2,8 @@ import * as pc from "playcanvas";
 
 import { PHYSICS_GROUP, PHYSICS_MASK } from "../physics/collision-groups";
 import { finishSteps, type Steps } from "../runtime/frame-jobs";
-import { createBicycleGeometry } from "./course-bicycle-geometry";
+import { growLast } from "../runtime/keep-last";
+import { type createBicycleGeometry, growBicycleGeometry } from "./course-bicycle-geometry";
 import type { CourseBicycle, CourseDocument } from "./course-document";
 import { createCourseHedgeCutGeometry, growCourseHedgeGeometry } from "./course-hedge-geometry";
 import { growCourseKitGeometry, KIT_INDOORS } from "./course-building-kit";
@@ -266,35 +267,27 @@ const BICYCLE_PARTS: Record<CourseBicycle, BicyclePart[]> = {
   ],
 };
 
-function span(values: number[]) {
-  let [low, high] = [Infinity, -Infinity];
-  for (const value of values) {
-    low = Math.min(low, value);
-    high = Math.max(high, value);
-  }
-  return [low, high] as const;
-}
-
 // Each bicycle variant's geometry, built once (it takes 5 to 40 ms) and
 // only for the variants a course parks, with its footprint's centre.
 const bicycleGeometry = new Map<
   CourseBicycle,
   ReturnType<typeof createBicycleGeometry> & { centre: [number, number] }
 >();
-function getBicycleGeometry(bicycle: CourseBicycle) {
+function* growBicycle(bicycle: CourseBicycle) {
   let geometry = bicycleGeometry.get(bicycle);
   if (!geometry) {
-    const built = createBicycleGeometry(bicycle);
-    const meshes = [built.dielectric, built.metal];
-    const along = (axis: number) =>
-      span(
-        meshes.flatMap(({ positions }) =>
-          positions.filter((_, index) => index % 3 === axis),
-        ),
-      );
-    const [left, right] = along(0);
-    const [near, far] = along(2);
-    const centre: [number, number] = [(left + right) / 2, (near + far) / 2];
+    const built = yield* growBicycleGeometry(bicycle);
+    const extent = { far: -Infinity, left: Infinity, near: Infinity, right: -Infinity };
+    for (const { positions } of [built.dielectric, built.metal]) {
+      yield;
+      for (let index = 0; index < positions.length; index += 3) {
+        extent.left = Math.min(extent.left, positions[index]!);
+        extent.right = Math.max(extent.right, positions[index]!);
+        extent.near = Math.min(extent.near, positions[index + 2]!);
+        extent.far = Math.max(extent.far, positions[index + 2]!);
+      }
+    }
+    const centre: [number, number] = [(extent.left + extent.right) / 2, (extent.near + extent.far) / 2];
     geometry = { ...built, centre };
     bicycleGeometry.set(bicycle, geometry);
   }
@@ -329,6 +322,20 @@ export function getCourseBicycleColliders(document: CourseDocument) {
  * space: a bicycle stands centred in its box, on its floor, turned with it.
  */
 export function createCourseBicycleGeometry(document: CourseDocument) {
+  return growCourseBicycleGeometry([document])!;
+}
+
+/**
+ * The same for up to so many milliseconds; undefined until they are all
+ * built. Kept for the last two courses, as the park and hedges are.
+ */
+export const growCourseBicycleGeometry = growLast(2, {
+  grow: buildCourseBicycles,
+  key: ({ objects }: CourseDocument) =>
+    JSON.stringify(objects.flatMap(({ bicycle, transform, visual }) => (bicycle ? [[bicycle, transform, visual]] : []))),
+});
+
+function* buildCourseBicycles(document: CourseDocument) {
   const merged = {
     coat: {
       colors: [],
@@ -343,9 +350,10 @@ export function createCourseBicycleGeometry(document: CourseDocument) {
       positions: [],
     } as TreeMeshData,
   };
-  document.objects.forEach(({ bicycle, transform, visual }) => {
-    if (!bicycle || visual.shape !== "box") return;
-    const bike = getBicycleGeometry(bicycle);
+  for (const { bicycle, transform, visual } of document.objects) {
+    if (!bicycle || visual.shape !== "box") continue;
+    const bike = yield* growBicycle(bicycle);
+    yield;
     const [cx, cz] = bike.centre;
     const yaw = (transform.rotation.y * Math.PI) / 180;
     const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
@@ -375,8 +383,9 @@ export function createCourseBicycleGeometry(document: CourseDocument) {
       }
       for (const value of colors!) part.colors!.push(value);
       for (const corner of indices) part.indices.push(corner + first);
+      yield;
     }
-  });
+  }
   return merged;
 }
 
@@ -587,6 +596,7 @@ function* plantSteps(
   yield "bicycles";
   const bicycles = createCourseBicycleGeometry(document);
   addDraw("course-bicycle-coat", bicycles.coat, materials.bicycleCoat);
+  yield "bicycles";
   // Spokes and chain are too fine for a shadow map to draw.
   addDraw(
     "course-bicycle-metal",
@@ -621,16 +631,15 @@ function* plantSteps(
     root.addChild(collider);
   };
   if (colliders) {
-    yield "tree solids";
-    getCourseBicycleColliders(document).forEach((box, index) =>
-      addCollider(`course-bicycle-collider-${index + 1}`, box),
-    );
-    trees.forEach((tree, index) =>
-      addCollider(
-        `course-tree-collider-${index + 1}`,
-        getCourseTreeCollider(tree),
-      ),
-    );
+    yield "bicycle solids";
+    for (const [index, box] of getCourseBicycleColliders(document).entries()) {
+      yield "tree solid";
+      addCollider(`course-bicycle-collider-${index + 1}`, box);
+    }
+    for (const [index, tree] of trees.entries()) {
+      yield "tree solid";
+      addCollider(`course-tree-collider-${index + 1}`, getCourseTreeCollider(tree));
+    }
   }
 
   // The park's furniture and planting, one mesh per finish. Its slats,

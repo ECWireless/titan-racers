@@ -17,6 +17,7 @@ import { createShaderLinks, type ShaderLinks } from "../render/shader-links";
 import { registerDrivableSurfaceSupportShape } from "../physics/drivable-surface-support";
 import type { JoinedPiece } from "../physics/joined-body";
 import { finishSteps, type Steps } from "../runtime/frame-jobs";
+import type { Parts } from "../runtime/keep-last";
 import { COURSE_ROLLING_FRICTION } from "./build-rough-course";
 import {
   addBackRoadBox,
@@ -72,6 +73,7 @@ import {
 import { createRiverRoadMaterials } from "./course-river-road-materials";
 import { hasRiverRoad } from "./course-river-road-plan";
 import { isOutsideParkWalls, type RiverRoad, riverRoadSteps } from "./course-river-road";
+import { takeRoadAhead } from "./course-road-plan";
 import { buildParkShadeTree, growParkShadeTree } from "./course-park-geometry";
 import type { CourseSurfaceResolver } from "./course-surface-resolver";
 import { createMesh as createTreeMesh, type CourseTreeMaterials } from "./course-trees";
@@ -176,7 +178,7 @@ void getAlbedo() {
  * The material the road's grass is drawn in (GRASS_ALBEDO), for a village
  * course: `gives` for where the old lane's lawn gives way to it.
  */
-function createBackRoadGrassMaterial(document: CourseDocument, gives: boolean, device: pc.GraphicsDevice) {
+export function createBackRoadGrassMaterial(document: CourseDocument, gives: boolean, device: pc.GraphicsDevice) {
   const paint = getLandPaint(document);
   const material = new pc.StandardMaterial();
   material.diffuse = new pc.Color(1, 1, 1);
@@ -348,7 +350,7 @@ vec3 getWorldPosition() {
 `;
 
 /** The meadow's blades' material (meadowVertex), lit as the ground is, both sides drawn. */
-function createMeadowMaterial(document: CourseDocument, ground: pc.Texture, river: boolean) {
+export function createMeadowMaterial(document: CourseDocument, ground: pc.Texture, river: boolean) {
   const paint = getLandPaint(document);
   const material = new pc.StandardMaterial();
   material.diffuse = new pc.Color(1, 1, 1);
@@ -511,7 +513,7 @@ export function addCourseBackRoad(
   // The village's road, with all that it alone has (a lane's meadow, its
   // hill, and its models); and the river road's working out, while it lasts.
   let lane: BackRoad | null = null;
-  let making: ReturnType<typeof riverRoadSteps> | null = null;
+  let making: Parts<RiverRoad> | null = null;
   // The single trees' cells no shade is painted in, once found.
   const shadeless: {
     cells: Array<[number, number]>;
@@ -2001,7 +2003,8 @@ export function addCourseBackRoad(
       }
       surfaces.forEach((surface, kind) => surfaceResolver.addStandaloneSurface(surfaceName(kind as BackRoadSurface), surface));
       if (river) {
-        making = riverRoadSteps(document);
+        const ahead = takeRoadAhead(document) as RiverRoad | null;
+        making = ahead ? handOver(ahead) : riverRoadSteps(document);
         grass.push(...createRiverRoadMaterials(document, app.graphicsDevice));
         ({ coat, mineral } = kit());
         water = riverWater?.() ?? null;
@@ -2016,7 +2019,7 @@ export function addCourseBackRoad(
         loadRoadModels(riverModels());
         return;
       }
-      road = lane = getBackRoad(document);
+      road = lane = (takeRoadAhead(document) as BackRoad | null) ?? getBackRoad(document);
       ({ coat, mineral } = kit());
       if (!road) return;
       grass.push(createBackRoadGrassMaterial(document, false, app.graphicsDevice), createBackRoadGrassMaterial(document, true, app.graphicsDevice));
@@ -2219,6 +2222,11 @@ function sortNearest(items: number[], of: (item: number) => number) {
 }
 
 /** A mesh's parts with nothing in them yet. */
+/** A road worked out already, as one whose working out is done at its first step. */
+function* handOver(road: RiverRoad): Parts<RiverRoad> {
+  return road;
+}
+
 function emptyGeometry(): BackRoadGeometry {
   return { colors: [], indices: [], normals: [], positions: [], uvs: [], uvs1: [] };
 }

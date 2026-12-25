@@ -26,6 +26,7 @@
 // shade along its length, so under MSAA a thin part fades to a faint even
 // line with distance instead of breaking into dashed highlights.
 // Everything here is plain geometry; the course draws it.
+import { finishParts, type Parts } from "../runtime/keep-last";
 import type { TreeMeshData } from "./course-tree-geometry";
 
 type Vec3 = [number, number, number];
@@ -996,7 +997,7 @@ function steerer(geometry: FrameGeometry, steer: number) {
 }
 
 // --- Variant 0: the hardtail.
-function buildHardtail(draft: Draft, pose: Pose): BuiltBicycle {
+function* buildHardtail(draft: Draft, pose: Pose): Parts<BuiltBicycle> {
   const spec = BICYCLE[0];
   const g = frameGeometry(spec);
   const {
@@ -1015,6 +1016,7 @@ function buildHardtail(draft: Draft, pose: Pose): BuiltBicycle {
   const rearHalf = spec.hubs.rear / 2;
 
   // Frame: hydroformed alloy, Rust powder coat.
+  yield;
   setStyle(draft, {
     colour: COLOUR.rust,
     metal: false,
@@ -1081,6 +1083,7 @@ function buildHardtail(draft: Draft, pose: Pose): BuiltBicycle {
   mass(2, lerp(lerp(bb, headTop, 0.5), seatTop, 0.3));
 
   // Headset cups, seatpost, collar, and saddle.
+  yield;
   setStyle(draft, { colour: COLOUR.black, tag: "frame" });
   tube(draft, [headTop, along(headTop, up, 0.01)], 0.025, 10, { caps: true });
   tube(draft, [along(headBottom, up, -0.012), headBottom], 0.026, 10, {
@@ -1098,6 +1101,7 @@ function buildHardtail(draft: Draft, pose: Pose): BuiltBicycle {
   );
   const postTop = along(bb, seatDirection, spec.saddleHeight - 0.045);
   tube(draft, [seatTop, postTop], 0.0155, 10);
+  yield;
   setStyle(draft, { colour: COLOUR.alloy, metal: true });
   bar(
     draft,
@@ -1107,6 +1111,7 @@ function buildHardtail(draft: Draft, pose: Pose): BuiltBicycle {
     0.01,
     0.004,
   );
+  yield;
   setStyle(draft, { colour: COLOUR.black, metal: false });
   box(draft, add(postTop, [0, 0.012, 0]), AXES, [0.025, 0.012, 0.02]);
   saddle(
@@ -1121,6 +1126,7 @@ function buildHardtail(draft: Draft, pose: Pose): BuiltBicycle {
   mass(0.6, postTop);
 
   // Fork (steered): black lowers and crown, chromed stanchions.
+  yield;
   setStyle(draft, {
     colour: COLOUR.black,
     metal: false,
@@ -1173,6 +1179,7 @@ function buildHardtail(draft: Draft, pose: Pose): BuiltBicycle {
   const clamp = along(headTop, up, 0.035);
   const stemDirection = rotate(forward, [0, 0, 1], spec.bar.stemAngle * DEG);
   const barCentre = along(clamp, stemDirection, spec.bar.stem);
+  yield;
   setStyle(draft, { colour: COLOUR.black, metal: false, tag: "bars" });
   tube(draft, [along(clamp, up, -0.022), along(clamp, up, 0.022)], 0.019, 10, {
     caps: true,
@@ -1243,6 +1250,7 @@ function buildHardtail(draft: Draft, pose: Pose): BuiltBicycle {
     sidewall: COLOUR.rubber,
     spoke: COLOUR.stainless,
   };
+  yield;
   setStyle(draft, { steered: false });
   wheel(
     draft,
@@ -1254,6 +1262,7 @@ function buildHardtail(draft: Draft, pose: Pose): BuiltBicycle {
   );
   rotor(draft, rearAxle, -(rearHalf - 0.0151));
   mass(2.4, rearAxle);
+  yield;
   setStyle(draft, { steered: true });
   wheel(
     draft,
@@ -1266,6 +1275,7 @@ function buildHardtail(draft: Draft, pose: Pose): BuiltBicycle {
   rotor(draft, frontAxle, -(spec.hubs.front / 2 - 0.0151));
   mass(2.1, frontAxle, true);
   // Calipers: front behind the left leg, rear between the left stays.
+  yield;
   setStyle(draft, { colour: COLOUR.black, metal: false, tag: "brake" });
   const caliper = (centre: Vec3, angle: number, z: number) => {
     const radial: Vec3 = [Math.cos(angle), Math.sin(angle), 0];
@@ -1277,12 +1287,14 @@ function buildHardtail(draft: Draft, pose: Pose): BuiltBicycle {
     );
   };
   caliper(frontAxle, 120 * DEG, -0.042);
+  yield;
   setStyle(draft, { steered: false });
   caliper(rearAxle, 18 * DEG, -0.054);
 
   // Drivetrain: 32T ring on a 50 mm chainline, cassette, derailleur, chain.
   const chainline = 0.05;
   const pitch = (teeth: number) => 0.0127 / (2 * Math.sin(Math.PI / teeth));
+  yield;
   setStyle(draft, { colour: COLOUR.black, metal: false, tag: "drive" });
   sprocket(
     draft,
@@ -1320,6 +1332,7 @@ function buildHardtail(draft: Draft, pose: Pose): BuiltBicycle {
   mass(1.3, bb);
   // Cassette, 11–34: eight cogs stepping inboard.
   const cogs = [11, 13, 15, 18, 21, 24, 28, 34];
+  yield;
   setStyle(draft, { colour: COLOUR.stainless, metal: true, tag: "drive" });
   const cogZ = (index: number) => 0.0585 - index * 0.0048;
   const cassette: Array<Array<[number, number]>> = [];
@@ -1349,6 +1362,7 @@ function buildHardtail(draft: Draft, pose: Pose): BuiltBicycle {
   // Derailleur: hanger, body, cage plates, jockey wheels.
   const upper = add(rearAxle, [0.006, -0.088, chainZ]);
   const lower = add(rearAxle, [0.042, -0.152, chainZ]);
+  yield;
   setStyle(draft, { colour: COLOUR.black, metal: false });
   bar(
     draft,
@@ -1380,6 +1394,7 @@ function buildHardtail(draft: Draft, pose: Pose): BuiltBicycle {
       0.002,
     );
   });
+  yield;
   setStyle(draft, { colour: COLOUR.black, metal: false });
   [upper, lower].forEach((centre) =>
     cylinder(draft, centre, [0, 0, 1], 0.026, -0.0035, 0.0035, 8, 0.006),
@@ -1387,6 +1402,7 @@ function buildHardtail(draft: Draft, pose: Pose): BuiltBicycle {
   mass(0.9, add(rearAxle, [0, -0.05, 0.05]));
   // The kickstand, folded.
   mass(0.4, add(bb, [-0.21, 0, -0.055]));
+  yield;
   setStyle(draft, { colour: COLOUR.chain, metal: true, tag: "chain" });
   const chain = chainPath([
     {
@@ -1462,7 +1478,7 @@ function buildHardtail(draft: Draft, pose: Pose): BuiltBicycle {
 }
 
 // --- Variant 1: the BMX.
-function buildBmx(draft: Draft, pose: Pose): BuiltBicycle {
+function* buildBmx(draft: Draft, pose: Pose): Parts<BuiltBicycle> {
   const spec = BICYCLE[1];
   const g = frameGeometry(spec);
   const {
@@ -1481,6 +1497,7 @@ function buildBmx(draft: Draft, pose: Pose): BuiltBicycle {
   const rearHalf = spec.hubs.rear / 2;
 
   // Frame: chromoly, Muted powder coat.
+  yield;
   setStyle(draft, {
     colour: COLOUR.muted,
     metal: false,
@@ -1538,6 +1555,7 @@ function buildBmx(draft: Draft, pose: Pose): BuiltBicycle {
   mass(1, [0.17, (rearAxle[1] + bb[1]) / 2 + 0.05, 0]);
 
   // Pivotal post and a padded seat, nose up 8°.
+  yield;
   setStyle(draft, { colour: COLOUR.black, tag: "frame" });
   tube(
     draft,
@@ -1564,6 +1582,7 @@ function buildBmx(draft: Draft, pose: Pose): BuiltBicycle {
   mass(0.55, postTop);
 
   // Rigid fork and its dropouts and axle bolts (steered).
+  yield;
   setStyle(draft, {
     colour: COLOUR.muted,
     metal: false,
@@ -1604,6 +1623,7 @@ function buildBmx(draft: Draft, pose: Pose): BuiltBicycle {
 
   // Top-load stem and two-piece bars with a crossbar.
   const clamp = add(along(headTop, up, 0.05), scale(forward, spec.bar.stem));
+  yield;
   setStyle(draft, { colour: COLOUR.black, tag: "bars" });
   box(
     draft,
@@ -1612,6 +1632,7 @@ function buildBmx(draft: Draft, pose: Pose): BuiltBicycle {
     [0.035, 0.018, 0.03],
   );
   cylinder(draft, clamp, [0, 0, 1], 0.019, -0.03, 0.03, 10);
+  yield;
   setStyle(draft, { colour: COLOUR.chrome, metal: true });
   const back = Math.sin(12 * DEG);
   const half = spec.bar.width / 2;
@@ -1651,8 +1672,10 @@ function buildBmx(draft: Draft, pose: Pose): BuiltBicycle {
   });
   // Rear brake lever on the right.
   const leverRoot = gripAt(1, 0.165);
+  yield;
   setStyle(draft, { colour: COLOUR.black });
   cylinder(draft, leverRoot, [0, 0, 1], 0.017, -0.009, 0.009, 8);
+  yield;
   setStyle(draft, { colour: COLOUR.alloy, metal: true });
   bar(
     draft,
@@ -1675,6 +1698,7 @@ function buildBmx(draft: Draft, pose: Pose): BuiltBicycle {
     sidewall: COLOUR.gumwall,
     spoke: COLOUR.chrome,
   };
+  yield;
   setStyle(draft, { steered: false });
   wheel(
     draft,
@@ -1686,6 +1710,7 @@ function buildBmx(draft: Draft, pose: Pose): BuiltBicycle {
   );
   // 20" wheels with tyres and tubes; the rear carries the driver.
   mass(2.3, rearAxle);
+  yield;
   setStyle(draft, { steered: true });
   wheel(
     draft,
@@ -1697,6 +1722,7 @@ function buildBmx(draft: Draft, pose: Pose): BuiltBicycle {
   );
   mass(2, frontAxle, true);
   // Rear axle nuts, 17 mm.
+  yield;
   setStyle(draft, {
     colour: COLOUR.chrome,
     metal: true,
@@ -1725,6 +1751,7 @@ function buildBmx(draft: Draft, pose: Pose): BuiltBicycle {
     );
     return add(stay, [0, 0, side * 0.05]);
   };
+  yield;
   setStyle(draft, { colour: COLOUR.black, metal: false, tag: "brake" });
   [1, -1].forEach((side) => {
     const base = brakeAt(side);
@@ -1737,6 +1764,7 @@ function buildBmx(draft: Draft, pose: Pose): BuiltBicycle {
       0.008,
     );
   });
+  yield;
   setStyle(draft, { colour: COLOUR.stainless, metal: true });
   tube(
     draft,
@@ -1752,6 +1780,7 @@ function buildBmx(draft: Draft, pose: Pose): BuiltBicycle {
   // Drivetrain: Orange anodized 25T sprocket, 9T driver, chain, cranks.
   const chainline = 0.047;
   const pitch = (teeth: number) => 0.0127 / (2 * Math.sin(Math.PI / teeth));
+  yield;
   setStyle(draft, { colour: COLOUR.orange, metal: false, tag: "drive" });
   sprocket(
     draft,
@@ -1761,6 +1790,7 @@ function buildBmx(draft: Draft, pose: Pose): BuiltBicycle {
     0.03,
     0.005,
   );
+  yield;
   setStyle(draft, { colour: COLOUR.stainless, metal: true });
   sprocket(
     draft,
@@ -1781,6 +1811,7 @@ function buildBmx(draft: Draft, pose: Pose): BuiltBicycle {
     COLOUR.black,
     pose.pedal,
   );
+  yield;
   setStyle(draft, { colour: COLOUR.chain, metal: true, tag: "chain" });
   tube(
     draft,
@@ -1882,7 +1913,7 @@ function kickstand(draft: Draft, plate: Vec3, mount: Vec3, foot: Vec3) {
   });
 }
 
-function buildBicycle(bicycle: Bicycle) {
+function* growBicycle(bicycle: Bicycle) {
   const draft: Draft = {
     indices: [],
     normals: [],
@@ -1893,13 +1924,14 @@ function buildBicycle(bicycle: Bicycle) {
   const index = BICYCLE.findIndex(({ name }) => name === bicycle);
   const pose = REST[index]!;
   const built =
-    index === 0 ? buildHardtail(draft, pose) : buildBmx(draft, pose);
+    index === 0 ? yield* buildHardtail(draft, pose) : yield* buildBmx(draft, pose);
   const { geometry } = built;
 
   // Turn every vertex into its resting pose and set it on the ground.
   const { normal, point } = poser(geometry, pose);
   const place = (p: Vec3, steered: boolean) =>
     add(point(p, steered), pose.offset);
+  yield;
   draft.positions = draft.positions.map((p, i) => {
     const placed = place(p, draft.styles[i]!.steered);
     // A housing that reaches the ground lies on it.
@@ -1907,6 +1939,7 @@ function buildBicycle(bicycle: Bicycle) {
       placed[1] = Math.max(placed[1], 0.0005);
     return placed;
   });
+  yield;
   draft.normals = draft.normals.map((n, i) =>
     normal(n, draft.styles[i]!.steered),
   );
@@ -1941,7 +1974,13 @@ function buildBicycle(bicycle: Bicycle) {
  * (dielectric) and its bare metal (metal), each coloured per vertex.
  */
 export function createBicycleGeometry(bicycle: Bicycle) {
-  const { draft } = buildBicycle(bicycle);
+  return finishParts(growBicycleGeometry(bicycle));
+}
+
+/** The same a part of the bicycle at a time, for a race that cannot stop for all of it. */
+export function* growBicycleGeometry(bicycle: Bicycle) {
+  const { draft } = yield* growBicycle(bicycle);
+  yield;
   const groups = {
     dielectric: {
       colors: [],
@@ -1966,6 +2005,7 @@ export function createBicycleGeometry(bicycle: Bicycle) {
     mesh.normals.push(n[0], n[1], n[2]);
     mesh.colors!.push(colour[0], colour[1], colour[2], 1);
   });
+  yield;
   const { indices } = draft;
   for (let i = 0; i < indices.length; i += 3) {
     const mesh = draft.styles[indices[i]!]!.metal
@@ -1985,6 +2025,6 @@ export function createBicycleGeometry(bicycle: Bicycle) {
  * centre of mass, and its resting pose (radians and metres).
  */
 export function getBicycleRest(bicycle: Bicycle) {
-  const { centreOfMass, pose, supports } = buildBicycle(bicycle);
+  const { centreOfMass, pose, supports } = finishParts(growBicycle(bicycle));
   return { centreOfMass, pose, supports };
 }

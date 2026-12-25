@@ -95,7 +95,11 @@ import { ENCLOSURE_SUN_ID } from "@/game/course/build-course-lighting";
 import { type CourseParts, loadCourseParts } from "@/game/course/course-parts";
 import { type CrossingCourse, createCourseCrossing, getCourseAcross, loadCourseAcross } from "@/game/course/course-crossing";
 import { drawFirstSteps } from "@/game/course/course-first-drawing";
-import { createKartPipeShare, createPipeInside, type PipeInside } from "@/game/course/course-pipe-scene";
+import { prepareCourseSteps } from "@/game/course/course-prepare";
+import { dropRoadAhead } from "@/game/course/course-road-plan";
+import { createKartInPipe } from "@/game/course/kart-in-pipe";
+import { createKartPipeShare, kartPipeLightSteps, type LightKartByPipe } from "@/game/course/kart-pipe-light";
+import { createPipeInside, type PipeInside } from "@/game/course/course-pipe-scene";
 import { createCourseTextures } from "@/game/course/course-textures";
 import { type CourseLightBefore, type CourseWorld, createCourseWorld } from "@/game/course/course-world";
 import {
@@ -111,12 +115,8 @@ import {
 } from "@/game/course/course-back-road";
 import {
   fromPipe,
-  holdPipeSpeed,
-  lengthenPipe,
-  passedPipeMarker,
   PIPE_INSIDE,
   type PipeMarker,
-  toPipe,
 } from "@/game/course/course-pipe";
 import { createRiverReturn, seeRiverReturn } from "@/game/course/course-river-road-return";
 import {
@@ -211,6 +211,7 @@ import {
   type KartReferenceVector,
 } from "@/game/kart/kart-reference-construction";
 import { PHYSICS_GROUP, PHYSICS_MASK } from "@/game/physics/collision-groups";
+import { type BodyWorld, holdBodies, takeOutBodies } from "@/game/physics/held-bodies";
 import {
   COURSE_LEVEL_REACH,
   createHabitatField,
@@ -222,13 +223,14 @@ import {
   createPlayCanvasRuntime,
   loadAmmoPhysics,
 } from "@/game/runtime/playcanvas-application";
-import { createFrameJobs, NEXT_FRAME, type Steps } from "@/game/runtime/frame-jobs";
+import { createFrameJobs, type Steps } from "@/game/runtime/frame-jobs";
 import {
   configureRigidBodyCcd,
   getRigidBodyCcdConfiguration,
   setExplicitRigidBodyInertia,
 } from "@/game/runtime/ammo-rigid-body";
 import { EXPOSURE, steadyShadowFit } from "@/game/render/scene-look";
+import { askForShaders } from "@/game/render/ask-for-shaders";
 import { letGoOfImages } from "@/game/render/decode-image";
 import { createShaderLinks, type ShaderLinks } from "@/game/render/shader-links";
 import { FrameBudgetRecorder } from "@/game/runtime/frame-budget";
@@ -278,6 +280,7 @@ import {
   fetchRaceGhost,
   type RaceGhost,
 } from "@/game/ghost/board-ghost";
+import { takeNextGhost } from "@/game/ghost/next-ghost";
 import {
   createGhostKartVisual,
   createGhostMaterial,
@@ -601,8 +604,17 @@ const OPPONENT_SHADOW_METRES = 40;
 const LOOSE_KART_REACH_METRES = 1.5;
 /** How long, in the pipe, one course's light takes to give way to the other's on the kart, in seconds. */
 const PIPE_LIGHT_SECONDS = 0.3;
-/** How much of a frame the back road of a course built under a race takes, in milliseconds. */
-const ROAD_BUILD_MS = 6;
+/** How many finishes of a course no part of which has been drawn in the race are first drawn in one frame. */
+const FIRST_FINISHES_A_FRAME = 2;
+/** How many of the kart's finishes are put in a pipe's light in one frame, on the road to it: each is then first drawn with a shader of its own. */
+const KART_FINISHES_A_FRAME = 1;
+/**
+ * How much of a frame goes to the back road under a kart out on it and, once
+ * that is laid, to preparing the course at its end, in milliseconds: less for
+ * a fast kart, whose physics steps are each worked out in more than
+ * `easySubsteps` parts and take the longer for it.
+ */
+const PREPARE_MS = { easySubsteps: 2, fast: 4, slow: 8 } as const;
 
 type RoomKartStateMessage = Extract<RoomClientMessage, { type: "state" }>;
 
@@ -1250,6 +1262,17 @@ export function SoloTimeTrialCanvas({
       // (buildAcross). Until it is, `world` is what is left of the one the
       // kart came from, which has nothing for it to touch, hear, or be near.
       let nextWorld: CourseWorld | null = null;
+      // Those whose shaders the graphics card has drawn with in this race.
+      const coursesDrawn = new Set([RACE_COURSE.courseId]);
+      // Its solids, until all of it stands.
+      let heldBodies: ReturnType<typeof holdBodies> | null = null;
+      /** The physics world takes bodies as ever again: every way out of a building ends here. */
+      const letGoOfBodies = () => {
+        heldBodies?.letGo();
+        heldBodies = null;
+      };
+      // Once what it held has been taken away.
+      runtime.addCleanup(letGoOfBodies);
       runtime.addCleanup(() => nextWorld?.destroy());
       /** The course whose light is on. */
       const getLitWorld = () => (nextWorld && nextWorld.lights.size > 0 ? nextWorld : world);
@@ -1257,8 +1280,13 @@ export function SoloTimeTrialCanvas({
       // race's, from the first road it is laid with to the race's end.
       let pipe: PipeInside | null = null;
       runtime.addCleanup(() => pipe?.destroy());
-      // The kart's share of its light, made before the kart is first drawn.
-      let kartPipeShare: Float32Array | null = null;
+      // The kart's share of its light, and what has the kart drawn by it, once
+      // the shaders for that are ready.
+      const kartPipeShare = createKartPipeShare();
+      let lightKartByPipe: LightKartByPipe | null = null;
+      let kartPipeLightAsked = false;
+      // How many parts the last physics step was worked out in: more the faster the kart.
+      let physicsSubsteps = 1;
       // The exposure the course has set, as eyes have adjusted to it so far.
       let shownExposure = 0;
       function getPipe() {
@@ -1266,7 +1294,7 @@ export function SoloTimeTrialCanvas({
         pipe = createPipeInside(app, camera, {
           daylight: () => EXPOSURE / shownExposure,
           dusk: () => getLitWorld().lampsOn,
-          kartShare: kartPipeShare!,
+          kartShare: kartPipeShare,
         });
         getShaderLinks().add(pipe.materials);
         return pipe;
@@ -1775,7 +1803,6 @@ export function SoloTimeTrialCanvas({
         visual: kartVisual,
       };
       runtime.onRender(() => getLitWorld().lightKart());
-      if (courseAcross) kartPipeShare = createKartPipeShare(app.graphicsDevice, kartVisualMaterials.values());
       world.light(litKart);
       shownExposure = world.lookExposure;
       if (firstGhost.ghost) {
@@ -2111,8 +2138,7 @@ export function SoloTimeTrialCanvas({
       let backRoadMarkers: ReadonlyArray<{ s: number; t: number }> | null = null;
       let freeDriveMarker: BackRoadMarker | null = null;
       // The last of the pipe's own markers it passed, while it is in the pipe.
-      let pipeMarker: PipeMarker | null = null;
-      let kartInPipe = false;
+      const kartInPipe = createKartInPipe({ crossing: () => crossing, pipe: () => pipe });
       let pipeRailed = false;
 
       /**
@@ -2180,16 +2206,31 @@ export function SoloTimeTrialCanvas({
 
       /** Tells the pipe the kart has been set down where it is: its solids and its light are right there at once. */
       function setDownAtPipe() {
-        kartInPipe = pipe?.setKart(kart.getPosition()) ?? false;
-        crossing?.setDown(kartInPipe ? pipe!.kartDepth : null);
-        if (!kartInPipe) pipeMarker = null;
+        kartInPipe.setDown(kart.getPosition());
+      }
+
+      /**
+       * Works out what it can of the course across while the kart is out on
+       * the road to it (CrossingRace's `prepare`), and, before the first
+       * crossing, what the kart itself needs for the pipe.
+       */
+      function* prepareAcross(course: CrossingCourse): Steps {
+        const links = getShaderLinks();
+        const race = { camera, keepTexture: courseTextures.keep, links };
+        yield* driftSmoke!.turnSteps((instance) => askForShaders(app, links, camera, instance));
+        if (!kartPipeLightAsked) {
+          lightKartByPipe = yield* kartPipeLightSteps(app, { batchGroupId: kartBatchGroup.id, camera, finishes: kartVisualMaterials.values(), links, share: kartPipeShare });
+          kartPipeLightAsked = true;
+        }
+        yield* prepareCourseSteps(app, course, race);
       }
 
       /**
        * Builds the course across (CrossingRace's `build`) while the kart
        * drives on in the pipe, in the old course's coordinates, where nothing
        * of the new one comes near it. The old course's light stays on the
-       * kart until the new one's takes its place.
+       * kart until the new one's takes its place, and the new one's solids
+       * are put into the physics world last, all together.
        */
       function* buildAcross({ document, parts }: CrossingCourse): Steps {
         pipe!.leaveMouth();
@@ -2203,27 +2244,39 @@ export function SoloTimeTrialCanvas({
         backRoadDue = false;
         riverReturn.clear();
         const { lightNow } = nextWorld ?? world;
+        yield* takeOutBodies(app.root, pipe!.root);
         if (nextWorld) yield* nextWorld.dropSteps();
         yield* world.dropSteps();
         yield "habitat light";
         const next = createWorld(document, parts, { lightBefore: lightNow, parkLater: true });
         nextWorld = next;
-        yield* next.groundSteps();
-        yield* next.surroundSteps(litKart);
-        yield* next.growSteps();
-        // Its whole back road, the screen there open already.
+        // One for the change, kept if it fails: what the next try takes away may be in it.
+        const held = (heldBodies ??= holdBodies(app.systems.rigidbody!.dynamicsWorld as unknown as BodyWorld));
+        yield* held.during(standAcross(next));
         const road = next.backRoad!;
-        road.openScreen(true);
-        road.start();
-        while (!road.built) {
-          yield NEXT_FRAME;
-          road.grow(ROAD_BUILD_MS);
-        }
         // Drawn as it stands to a kart coming out.
         const { forward, origin } = road.mouth!.frame;
         const outward = { x: -forward.x, y: -forward.y, z: -forward.z };
         yield* drawFirstSteps(app, getShaderLinks(), () =>
-          road.frame(origin, outward, origin, performance.now() / 1000));
+          road.frame(origin, outward, origin, performance.now() / 1000), coursesDrawn.has(document.courseId) ? Infinity : FIRST_FINISHES_A_FRAME);
+        coursesDrawn.add(document.courseId);
+        yield* held.addSteps();
+        letGoOfBodies();
+      }
+
+      /** All of a course and its whole back road, the screen there open already. */
+      function* standAcross(next: CourseWorld): Steps {
+        yield* next.groundSteps();
+        yield* next.surroundSteps(litKart);
+        yield* next.growSteps();
+        const road = next.backRoad!;
+        road.openScreen(true);
+        road.start();
+        while (!road.built) {
+          yield "back road";
+          // One part of it.
+          road.grow(0);
+        }
       }
 
       /**
@@ -2235,7 +2288,7 @@ export function SoloTimeTrialCanvas({
       function arriveAcross() {
         const next = nextWorld!;
         const { mouth, road } = next.backRoad!;
-        pipeMarker = turnKartAcross(
+        kartInPipe.marker = turnKartAcross(
           {
             chaseCamera,
             contactShadow,
@@ -2243,7 +2296,7 @@ export function SoloTimeTrialCanvas({
             driftSmoke,
             firstPersonCamera,
             impact: latestCameraImpact,
-            marker: pipeMarker,
+            marker: kartInPipe.marker,
             pipe: pipe!,
             presentation: kartPresentation,
             previousRacePosition,
@@ -2259,7 +2312,7 @@ export function SoloTimeTrialCanvas({
         world = next;
         nextWorld = null;
         fitWheelPushers();
-        return kartInPipe ? pipe!.kartDepth : null;
+        return kartInPipe.depth;
       }
 
       /** The new course has been drawn from where the kart is: its mouth may come. */
@@ -2281,16 +2334,22 @@ export function SoloTimeTrialCanvas({
           race: {
             arrive: arriveAcross,
             build: buildAcross,
+            isSettled: () => getShaderLinks().left === 0,
+            prepare: prepareAcross,
             fail: (error) => {
               // Too late to matter: the scene it was for has gone.
               if (cancelled || !activeRuntime) return;
               console.error("Unable to change the course", error);
               failGraphicsRuntime("scene_initialization_failed");
+              letGoOfBodies();
             },
             uncover: uncoverAcross,
           },
         });
-        runtime.addCleanup(() => made.destroy());
+        runtime.addCleanup(() => {
+          made.destroy();
+          dropRoadAhead();
+        });
         return made;
       }
 
@@ -2304,11 +2363,8 @@ export function SoloTimeTrialCanvas({
       function getBackRoadRecovery() {
         if (!raceSession.isFreeDrive) return null;
         // The pipe's bed is there whatever becomes of the course outside.
-        if (pipeMarker) {
-          const { way, z } = pipeMarker;
-          // On its own side of the middle, whichever marker it passed last.
-          return getPipePose({ way, z: crossing?.keepSide(pipe!.kartDepth, z) ?? z });
-        }
+        const inPipe = kartInPipe.getResetPlace();
+        if (inPipe) return getPipePose(inPipe);
         const road = world.backRoad?.road;
         if (!road || !freeDriveMarker) return null;
         const { s, t, way } = freeDriveMarker;
@@ -3397,45 +3453,38 @@ export function SoloTimeTrialCanvas({
       });
 
       /** The ghost of the race a restart begins: one chosen in the pause menu, or a new best, or the one raced before. */
-      const takeNextGhost = () => {
+      const putOnNextGhost = () => {
         const nextGhost = nextGhostRef.current;
+        let chosen: RaceGhost | undefined;
         if (nextGhost && nextGhost.boardGhost !== undefined) {
-          // The best chosen in the pause menu, unless a run just finished
-          // faster than it, which is raced as a faster run always is.
           nextGhostRef.current = null;
           setNextGhostChoice(null);
           const { courseId, courseRevision } = raceIdentityRef.current;
-          const chosen = boardGhostOrDeviceBest(
+          chosen = boardGhostOrDeviceBest(
             nextGhost.boardGhost,
             courseId,
             courseRevision,
           );
-          installRaceGhost(
-            pendingGhost &&
-              pendingGhost.timeMicroseconds <
-                (chosen.ghost?.timeMicroseconds ?? Infinity)
-              ? { fromDevice: true, ghost: pendingGhost, kind: "own_best" }
-              : chosen,
-          );
-          pendingGhost = null;
-          // The racer chosen again shows, whatever the saved setting;
-          // anything else follows it, and the menu shows it again.
-          const racerRunning = isRacerGhostKind(activeGhostKind);
-          if (!racerRunning) setRacerChosen(false);
-          const on = racerRunning || readGhostSetting() !== "off";
-          ghostOnRef.current = on;
-          setGhostOn(on);
-        } else if (pendingGhost) {
-          installGhost(pendingGhost);
-          pendingGhost = null;
-          // A beaten racer's ghost made way for your own best, which
-          // follows your Ghost setting again, and the menu shows it.
-          if (activeGhostKind !== "own_best" && readGhostSetting() === "off") {
-            ghostOnRef.current = false;
-            setGhostOn(false);
-          }
-          if (isRacerGhostKind(activeGhostKind)) setRacerChosen(false);
-          activeGhostKind = "own_best";
+        }
+        const next = takeNextGhost(
+          {
+            chosen,
+            install: (ghost) => {
+              installRaceGhost(ghost);
+              return activeGhostKind;
+            },
+            installOwn: installGhost,
+            kind: activeGhostKind,
+            pending: pendingGhost,
+          },
+          readGhostSetting,
+        );
+        pendingGhost = null;
+        activeGhostKind = next.kind;
+        if (next.followsSetting) setRacerChosen(false);
+        if (next.shown !== null) {
+          ghostOnRef.current = next.shown;
+          setGhostOn(next.shown);
         }
         setRunningGhostKind(activeGhostKind);
         raceGhostRef.current = {
@@ -3468,7 +3517,7 @@ export function SoloTimeTrialCanvas({
           // between the two: all of it is made again, as it was first.
           if (isAway()) {
             gameplayTelemetry.exit();
-            takeNextGhost();
+            putOnNextGhost();
             gameplayTelemetry.start(raceIdentityRef.current, {
               ghost: activeGhost && ghostOnRef.current ? activeGhostKind : "none",
               raceAgain: false,
@@ -3490,7 +3539,7 @@ export function SoloTimeTrialCanvas({
           }
           if (abandoned) gameplayTelemetry.exit();
 
-          takeNextGhost();
+          putOnNextGhost();
           gameplayTelemetry.start(raceIdentityRef.current, {
             ghost: activeGhost && ghostOnRef.current ? activeGhostKind : "none",
             raceAgain: !abandoned,
@@ -4129,7 +4178,7 @@ export function SoloTimeTrialCanvas({
       );
       runtime.setPhysicsSubsteps((stepSeconds) => {
         const body = kart.rigidbody;
-        const substeps = body
+        const substeps = physicsSubsteps = body
           ? selectKartPhysicsSubsteps({
               angularSpeed: body.angularVelocity.length(),
               linearSpeed: body.linearVelocity.length(),
@@ -4463,40 +4512,6 @@ export function SoloTimeTrialCanvas({
             })
         : null;
 
-      /**
-       * One step of a kart at the pipe, once it has moved: the solids right
-       * for where it is now, the marker it passed, and, toward an end it is
-       * not to reach, its pace eased down to a stop.
-       */
-      const stepPipe = (position: pc.Vec3) => {
-        kartInPipe = pipe?.holdKart(position) ?? false;
-        crossing?.step(kartInPipe ? pipe!.kartDepth : null);
-        if (!pipe?.frame || !kartInPipe) {
-          pipeMarker = null;
-          // What was put on for a change is taken off behind it.
-          if (pipe && !pipe.cameraIn) pipe.setSections(PIPE_INSIDE.sections);
-          return;
-        }
-        // Between the two courses neither end is to be reached: the far one is kept ahead, and the near one stopped short of.
-        const between = crossing?.between ?? false;
-        if (between) pipe.setSections(lengthenPipe(pipe.kartDepth, pipe.sections));
-        const { end, frame, kartDepth } = pipe;
-        pipeMarker = passedPipeMarker(toPipe(frame, previousRacePosition).z, kartDepth) ?? pipeMarker;
-        if (kart.rigidbody) {
-          const { forward } = frame;
-          const velocity = kart.rigidbody.linearVelocity;
-          const along = velocity.x * forward.x + velocity.y * forward.y + velocity.z * forward.z;
-          const over = along - holdPipeSpeed(along, kartDepth, end, between);
-          if (over !== 0) {
-            kart.rigidbody.linearVelocity = new pc.Vec3(
-              velocity.x - over * forward.x,
-              velocity.y - over * forward.y,
-              velocity.z - over * forward.z,
-            );
-          }
-        }
-      };
-
       runtime.onFixedStep((dt) => {
         collisionObserver.beginStep();
         manualRightingCooldownSeconds = Math.max(
@@ -4815,8 +4830,9 @@ export function SoloTimeTrialCanvas({
         // last road marker passed. A room's race has no line.
         // The same past the river road's line, 45 m beyond its gateway.
         const road = world.backRoad?.road;
-        stepPipe(currentRacePosition);
-        if (road && !ROOM && !kartInPipe && raceSession.acceptsDriving) {
+        const held = kartInPipe.step(previousRacePosition, currentRacePosition, kart.rigidbody?.linearVelocity ?? null);
+        if (held) kart.rigidbody!.linearVelocity = new pc.Vec3(held.x, held.y, held.z);
+        if (road && !ROOM && !kartInPipe.inside && raceSession.acceptsDriving) {
           const from = road.toRoad(previousRacePosition);
           const to = road.toRoad(currentRacePosition);
           if (!raceSession.isFreeDrive) {
@@ -4831,7 +4847,7 @@ export function SoloTimeTrialCanvas({
         // drowned, as a real one would be; recover it as if the player had
         // reset. The river road's river keeps it a second, then sets it back.
         // In the pipe it is under the ground, but in no water.
-        if (kartInPipe) {
+        if (kartInPipe.inside) {
           riverReturn.clear();
         } else if (
           raceSession.acceptsDriving &&
@@ -5299,9 +5315,13 @@ export function SoloTimeTrialCanvas({
         // on it), and only when the race is ready;
         // then its next slices, a few milliseconds' worth a frame.
         if (world.backRoad && !world.backRoad.started && sceneReady && (backRoadDue || world.backRoad.nears(kart.getPosition()))) world.backRoad.start();
+        // What a frame has for the road, and then for the course at its end.
+        let prepareMs: number = physicsSubsteps > PREPARE_MS.easySubsteps ? PREPARE_MS.fast : PREPARE_MS.slow;
         if (world.backRoad?.started) {
           const kartPosition = kart.getPosition();
+          const growing = performance.now();
           world.backRoad.grow(3, kartPosition);
+          prepareMs -= performance.now() - growing;
           // Its meadow about the kart as drawn, and what the hill hides from it.
           world.backRoad.frame(kartVisual.getPosition(), kartVisual.forward, camera.getPosition(), performance.now() / 1000);
           // Off the back road's edge, or past the way's fence: put back once
@@ -5313,17 +5333,27 @@ export function SoloTimeTrialCanvas({
             chaseCamera.setRail(pipe.rail);
           }
           // Not in the pipe, which runs on under it.
-          if (road && !kartInPipe && raceSession.acceptsDriving && Math.hypot(kartPosition.x, kartPosition.z) > COURSE_LEVEL_REACH.from) {
+          if (road && !kartInPipe.inside && raceSession.acceptsDriving && Math.hypot(kartPosition.x, kartPosition.z) > COURSE_LEVEL_REACH.from) {
             // The river road's own: set back beside it (stepRiverReturn).
             if (road.kind === "lane" && road.fallen(road.toRoad(kartPosition))) requestRaceRecovery();
           }
         }
         // Out on the back road, past the race's line, the course at the
-        // other end is fetched; the screen across the pipe opens once it has
-        // come.
+        // other end is fetched and prepared; the screen across the pipe opens
+        // once it is ready and the kart's finishes are in the pipe's light,
+        // which out here looks as before.
         if (crossing) {
-          crossing.frame(frameSeconds, raceSession.isFreeDrive && world.backRoad?.started === true);
-          if (crossing.ready) world.backRoad?.openScreen();
+          // Nothing in the pipe: past the change it would be for the way back, which has time.
+          const isOut = raceSession.isFreeDrive && world.backRoad?.started === true && !kartInPipe.inside;
+          crossing.frame(frameSeconds, isOut, prepareMs);
+          // Not in a race begun again meanwhile.
+          if (isOut) shaderLinks?.linkNext(frameSeconds, physicsSubsteps > PREPARE_MS.easySubsteps);
+          if (crossing.ready) {
+            if (lightKartByPipe?.(KART_FINISHES_A_FRAME) ?? true) {
+              lightKartByPipe = null;
+              world.backRoad?.openScreen();
+            }
+          }
         }
         // Out on the river road at dusk eyes adjust, by place, on this page
         // only, and the ghost with them.
@@ -5332,7 +5362,7 @@ export function SoloTimeTrialCanvas({
           const eyesAt = lit === world ? kartVisual.getPosition() : lit.backRoad?.mouth?.frame.origin;
           const called = lit.lookExposure * (eyesAt ? lit.adjustEyes(eyesAt) : 1);
           // In the pipe one course's light gives way to the other's, slowly.
-          shownExposure = kartInPipe ? pc.math.lerp(shownExposure, called, 1 - Math.exp(-frameSeconds / PIPE_LIGHT_SECONDS)) : called;
+          shownExposure = kartInPipe.inside ? pc.math.lerp(shownExposure, called, 1 - Math.exp(-frameSeconds / PIPE_LIGHT_SECONDS)) : called;
           // There they adjust to the dark.
           const exposure = shownExposure * (pipe?.update(frameSeconds, kartVisual.getPosition(), kart.rigidbody?.linearVelocity ?? pc.Vec3.ZERO) ?? 1);
           if (Math.abs(app.scene.exposure - exposure) > 1e-4) {

@@ -217,6 +217,48 @@ export function projectCourseObject(object: CourseObject) {
   } as const;
 }
 
+/**
+ * What each of a course's things is drawn in: for its build, and for its
+ * shaders' linking ahead of it (course-shaders-ahead.ts).
+ */
+export function dressCourse(
+  document: CourseDocument,
+  objects: readonly CourseObject[],
+  { indoorMaterials, materials, movingCoat, posters, signs }: Pick<BuildRoughCourseOptions, "indoorMaterials" | "materials" | "movingCoat" | "posters" | "signs">,
+) {
+  const village = document.enclosure.clearing?.setting === "village";
+  // Moving things drawn as models, and the parts those models draw too.
+  const movingModels = movingCoat ? getCourseMovingModels(objects) : null;
+  // Hedge boxes whose ends meet grow as one hedge.
+  const hedgeJoins = getCourseHedgeJoins(objects.filter(isCourseHedge));
+  return {
+    hedgeJoins,
+    movingModels,
+    village,
+    /** Whether something else draws it whole: a building, a model, or the piece it is part of. */
+    isDrawnWhole: (object: CourseObject) =>
+      isDrawnByCourseKit(object) || Boolean(object.part) || movingModels?.drawnByModel.has(object.id) === true,
+    materialOf(object: CourseObject): pc.StandardMaterial {
+      const finishes = (object.indoors && indoorMaterials) || materials;
+      const indoors = finishes !== materials;
+      const { material, shape } = object.visual;
+      if (movingModels?.placements.has(object.id)) return movingCoat!(Boolean(object.indoors));
+      if (object.poster && posters) return posters.material(object.poster, indoors);
+      if (object.sign && signs) return signs.material(material, indoors);
+      if (drawsCourseFlags(object, village)) return finishes.flags;
+      if (drawsCourseGrassUnlayered(object)) return material === "lawn" ? finishes.baseLawn : finishes.baseGround;
+      if (drawsCourseAsphaltUnlayered(object)) return finishes.baseAsphalt;
+      if (material in LAYER_FINISHES && drawsCourseTopFaceOnly(object)) {
+        return finishes[LAYER_FINISHES[material as keyof typeof LAYER_FINISHES]];
+      }
+      if (shape !== "arc" && isCourseHedge(object) && isLowCourseHedge(object.visual.scale, hedgeJoins.get(object.id))) {
+        return finishes.hedgeLeafy;
+      }
+      return finishes[material];
+    },
+  };
+}
+
 export function buildRoughCourse(app: pc.AppBase, options: BuildRoughCourseOptions) {
   return finishSteps(roughCourseSteps(app, options));
 }
@@ -248,11 +290,8 @@ export function* roughCourseSteps(
   const stagedEntities: pc.Entity[] = [];
   const objects = selectCourseObjectsForBuild(document, includeCollisionFixtures);
   const surfaceResolver = new CourseSurfaceResolver(objects);
-  const village = document.enclosure.clearing?.setting === "village";
-  // Moving things drawn as models, and the parts those models draw too.
-  const movingModels = movingCoat ? getCourseMovingModels(objects) : null;
-  // Hedge boxes whose ends meet grow as one hedge.
-  const hedgeJoins = getCourseHedgeJoins(objects.filter(isCourseHedge));
+  const dressing = dressCourse(document, objects, { indoorMaterials, materials, movingCoat, posters, signs });
+  const { hedgeJoins, movingModels, village } = dressing;
   let whole = false;
 
   try {
@@ -261,7 +300,6 @@ export function* roughCourseSteps(
       const projection = projectCourseObject(object);
       const finishes = (object.indoors && indoorMaterials) || materials;
       const indoors = finishes !== materials;
-      const lettered = object.sign !== undefined && signs !== undefined;
       const printed = object.poster !== undefined && posters !== undefined;
       const flags = drawsCourseFlags(object, village);
       const topOnly = drawsCourseTopFaceOnly(object) || drawsCourseGroundTopOnly(object, village);
@@ -275,25 +313,7 @@ export function* roughCourseSteps(
       try {
         entity = createEntity(
           projection,
-          movingModel
-            ? movingCoat!(Boolean(object.indoors))
-            : printed
-            ? posters.material(object.poster!, indoors)
-            : lettered
-            ? signs.material(projection.visual.material, indoors)
-            : flags
-            ? finishes.flags
-            : drawsCourseGrassUnlayered(object)
-              ? projection.visual.material === "lawn"
-                ? finishes.baseLawn
-                : finishes.baseGround
-              : drawsCourseAsphaltUnlayered(object)
-                ? finishes.baseAsphalt
-                : projection.visual.material in LAYER_FINISHES && drawsCourseTopFaceOnly(object)
-                  ? finishes[LAYER_FINISHES[projection.visual.material as keyof typeof LAYER_FINISHES]]
-                  : isCourseHedge(object) && isLowCourseHedge(object.visual.scale, hedgeJoins.get(object.id))
-                    ? finishes.hedgeLeafy
-                    : finishes[projection.visual.material],
+          dressing.materialOf(object),
           generated ??
             (object.visual.shape !== "arc" &&
             object.visual.shape !== "sphere" &&
@@ -330,7 +350,7 @@ export function* roughCourseSteps(
       // and a part, which a kit piece or modelled object draws whole.
       // So does a part attached to a loose thing drawn as its model, which
       // draws it whole (a chair's back and legs).
-      if (isDrawnByCourseKit(object) || object.part || movingModels?.drawnByModel.has(object.id)) {
+      if (dressing.isDrawnWhole(object)) {
         const visual = entity.render ?? entity.model;
         if (visual) visual.enabled = false;
       }
@@ -834,21 +854,7 @@ export function* courseClearingSteps(
     name: "course-fence-mesh",
     width: COURSE_FENCE_MESH.texels,
   });
-  // Galvanised wire in the posts' finish, seen from either side.
-  const meshMaterial = new pc.StandardMaterial();
-  meshMaterial.diffuse = steel.diffuse.clone();
-  meshMaterial.useMetalness = true;
-  meshMaterial.metalness = 0;
-  meshMaterial.gloss = steel.gloss;
-  meshMaterial.opacityMap = meshTexture;
-  meshMaterial.opacityMapChannel = "r";
-  // Wire covers about a ninth of a panel; a low threshold lets alpha to
-  // coverage thin it to a haze at distance rather than cut it off.
-  meshMaterial.alphaTest = 0.05;
-  meshMaterial.alphaToCoverage = true;
-  meshMaterial.cull = pc.CULLFACE_NONE;
-  meshMaterial.twoSidedLighting = true;
-  meshMaterial.update();
+  const meshMaterial = createClearingFenceMesh(steel, meshTexture);
   function* dropSteps(): Steps {
     yield* dropChildren(root);
     root.destroy();
@@ -1049,6 +1055,25 @@ export function* courseClearingSteps(
   } finally {
     if (!whole) destroy();
   }
+}
+
+/** A clearing fence's weld mesh: galvanised wire in the posts' finish (`steel`), seen from either side, cut out by `coverage`. */
+export function createClearingFenceMesh(steel: pc.StandardMaterial, coverage: pc.Texture) {
+  const wire = new pc.StandardMaterial();
+  wire.diffuse = steel.diffuse.clone();
+  wire.useMetalness = true;
+  wire.metalness = 0;
+  wire.gloss = steel.gloss;
+  wire.opacityMap = coverage;
+  wire.opacityMapChannel = "r";
+  // Wire covers about a ninth of a panel; a low threshold lets alpha to
+  // coverage thin it to a haze at distance rather than cut it off.
+  wire.alphaTest = 0.05;
+  wire.alphaToCoverage = true;
+  wire.cull = pc.CULLFACE_NONE;
+  wire.twoSidedLighting = true;
+  wire.update();
+  return wire;
 }
 
 /** How many of a village's floor slabs grow at a time. */

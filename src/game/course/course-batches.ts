@@ -77,6 +77,7 @@ export function createCourseBatches(app: pc.AppBase) {
         yield "batch lists";
         const found: Record<number, pc.MeshInstance[]> = {};
         batcher._collectAndRemoveMeshInstances(found, [id]);
+        yield "batch lists";
         const lists = batcher.prepare(found[id] ?? [], dynamic, maxAabbSize);
         settle();
         for (const parts of lists) {

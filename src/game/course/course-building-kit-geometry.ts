@@ -135,8 +135,15 @@ export function mergeKitShadow(target: KitShadowData, source: KitShadowData, pla
  * mirrored) as mergeKitShadow moves them; `seed` (under 1) is added to the
  * mineral finish's UV1 x, a modelled object's own seed for its detail.
  */
-export function mergeKitMeshes(target: KitMeshes, source: KitMeshes, place: Move, turn: Move, { seed = 0, mirror = false } = {}) {
+export function mergeKitMeshes(...merged: Parameters<typeof mergeKitMeshesInParts>) {
+  const parts = mergeKitMeshesInParts(...merged);
+  while (!parts.next().done);
+}
+
+/** The same, a finish a part. */
+export function* mergeKitMeshesInParts(target: KitMeshes, source: KitMeshes, place: Move, turn: Move, { seed = 0, mirror = false } = {}): Generator<void, void> {
   for (const finish of KIT_FINISHES) {
+    yield;
     const from = source[finish];
     const to = target[finish];
     mergeKitShadow(to, from, place, turn, mirror);

@@ -103,7 +103,7 @@ function isLamp(kind: CourseLampKind) {
 const isFloodlight = isLamp("floodlight");
 
 /** A lens glowing with a lamp's light spread over its area. */
-function createLensMaterial(
+export function createLensMaterial(
   candela: number,
   area: number,
   lux: number,

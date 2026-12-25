@@ -68,6 +68,143 @@ test("while a course is built unseen all may link so but the kart's, and then th
   expect(draw(road)).toBe(false);
 });
 
+/** A card that links what it is asked to, once `done`; and shaders made on it as the engine makes them. */
+function createCard() {
+  const linked: object[] = [];
+  const own = function (this: unknown, program: object) {
+    expect(this).toBe(gl);
+    linked.push(program);
+  };
+  const gl = Object.create({ linkProgram: own }) as { isContextLost: () => boolean; linkProgram: (program: object) => void };
+  let lost = false;
+  gl.isContextLost = () => lost;
+  const done = new Set<object>();
+  const made = createDevice(gl);
+  // Those that do not link, and how many were waited for unasked.
+  const broken = new Set<object>();
+  let waited = 0;
+  const make = () => {
+    const glProgram = {};
+    const shader = makeShader();
+    const impl = {
+      finalize: () => {
+        if (!done.has(glProgram)) waited += 1;
+        return (shader.ready = !broken.has(glProgram));
+      },
+      glProgram: glProgram as object | null,
+      isLinked: () => done.has(glProgram),
+    };
+    Object.assign(shader, { impl });
+    gl.linkProgram(glProgram);
+    return shader;
+  };
+  return { ...made, broken, countWaited: () => waited, done, gl, linked, lose: () => (lost = true), make, programOf: (shader: Shader) => (shader as unknown as { impl: { glProgram: object } }).impl.glProgram };
+}
+
+test("shaders made ahead are linked one at a time, well apart, and only after a short frame", () => {
+  const { device, done, gl, linked, make, programOf } = createCard();
+  const links = createShaderLinks(device);
+  const shaders: Shader[] = [];
+  const ahead = () => links.ahead(() => {
+    const shader = make();
+    shaders.push(shader);
+    return shader;
+  });
+  for (let k = 0; k < 4; k++) ahead();
+  // Known already, there is nothing to link.
+  links.ahead(() => shaders[0]!);
+  expect([linked.length, links.left, Object.hasOwn(gl, "linkProgram")]).toEqual([0, 4, false]);
+  const [one, two, three, four] = shaders.map(programOf);
+  links.linkNext(1 / 60, false);
+  expect(linked).toEqual([one]);
+  // However long it takes, the next waits for it.
+  for (let k = 0; k < 60; k++) links.linkNext(1 / 60, false);
+  expect(linked).toEqual([one]);
+  expect(shaders[0]!.ready).toBe(false);
+  done.add(one!);
+  links.linkNext(1 / 60, false);
+  expect([shaders[0]!.ready, links.left]).toEqual([true, 3]);
+  // The frame it held up, and then a short one.
+  links.linkNext(0.2, false);
+  expect(linked).toEqual([one]);
+  links.linkNext(1 / 60, false);
+  expect(linked).toEqual([one, two]);
+  done.add(two!);
+  // Not sooner than 0.4 s after the last began, or 0.6 s for a fast kart.
+  for (let k = 0; k < 11; k++) links.linkNext(0.03, false);
+  expect(linked).toHaveLength(2);
+  for (let k = 0; k < 3; k++) links.linkNext(0.03, true);
+  expect(linked).toHaveLength(2);
+  for (let k = 0; k < 7; k++) links.linkNext(0.03, true);
+  expect(linked).toEqual([one, two, three]);
+  done.add(three!);
+  // Where every frame is long, the next goes ahead all the same, in its time.
+  for (let k = 0; k < 19; k++) links.linkNext(0.1, true);
+  expect(linked).toHaveLength(3);
+  links.linkNext(0.1, true);
+  links.linkNext(0.1, true);
+  expect(linked).toEqual([one, two, three, four]);
+  done.add(four!);
+  links.linkNext(1 / 60, true);
+  expect([links.left, shaders.every(({ ready }) => ready)]).toEqual([0, true]);
+});
+
+test("a link the browser never says is done is waited for after so many frames, and the rest have their turn", () => {
+  const { countWaited, device, linked, make } = createCard();
+  const links = createShaderLinks(device);
+  const shaders = Array.from({ length: 3 }, () => links.ahead(make) as Shader);
+  let frames = 0;
+  // Slow frames, so it is their number that counts and not the time.
+  for (; links.left > 0 && frames < 5000; frames++) links.linkNext(0.05, false);
+  expect(linked).toHaveLength(3);
+  expect(shaders.map(({ failed, ready }) => [failed, ready])).toEqual(shaders.map(() => [false, true]));
+  expect(countWaited()).toBe(3);
+  expect(frames).toBeGreaterThan(720);
+  expect(frames).toBeLessThan(800);
+});
+
+test("a shader that fails to link says so, holds up none after it, and is left to the engine", () => {
+  const { broken, device, done, draw, linked, make, programOf } = createCard();
+  const links = createShaderLinks(device);
+  const [bad, good] = [links.ahead(make) as Shader, links.ahead(make) as Shader];
+  broken.add(programOf(bad));
+  for (const shader of [bad, good]) done.add(programOf(shader));
+  for (let frames = 0; frames < 120; frames++) links.linkNext(1 / 60, false);
+  expect([links.left, linked.length]).toEqual([0, 2]);
+  expect([bad, good].map(({ failed, ready }) => [failed, ready])).toEqual([[true, false], [false, true]]);
+  // As the engine has it on a fresh load, and not as one that has still to link.
+  links.everything([]);
+  expect(draw(bad)).toBe(false);
+  expect(links.takeWaited()).toBe(false);
+  expect(linked).toHaveLength(2);
+});
+
+test("a shader drawn before its turn is linked at once, and one lost with the card is left to the engine", () => {
+  const { device, draw, linked, lose, make, programOf } = createCard();
+  const links = createShaderLinks(device);
+  const shaders = Array.from({ length: 3 }, () => {
+    let shader: Shader;
+    links.ahead(() => (shader = make()));
+    return shader!;
+  });
+  draw(shaders[1]!);
+  expect([linked, links.left]).toEqual([[programOf(shaders[1]!)], 2]);
+  // Made again when the card came back, linked by the engine.
+  (shaders[0] as unknown as { impl: { glProgram: object } }).impl.glProgram = {};
+  draw(shaders[0]!);
+  expect([linked.length, links.left]).toEqual([1, 1]);
+  lose();
+  links.linkNext(1, false);
+  expect([linked.length, links.left]).toEqual([1, 1]);
+  links.destroy();
+  expect(links.left).toBe(0);
+  // With no card there is nothing to put off.
+  const none = createShaderLinks(createDevice().device);
+  none.ahead(() => makeShader());
+  none.linkNext(1, false);
+  expect(none.left).toBe(0);
+});
+
 test("a mark tells once the card has done all it was asked, and never holds a race with no card to ask", () => {
   const card = { deleted: 0, done: false, flushed: 0, lost: false };
   const gl = {

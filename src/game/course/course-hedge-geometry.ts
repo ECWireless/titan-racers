@@ -18,6 +18,7 @@ import {
 } from "./course-document";
 import { add, cross, hashString, normalize, scale } from "./course-math";
 import { addLeafCard, type TreeMeshData } from "./course-tree-geometry";
+import { growLast, type Parts } from "../runtime/keep-last";
 
 type Vec3 = [number, number, number];
 type Size = { x: number; y: number; z: number };
@@ -104,15 +105,6 @@ const skyward = (normal: Vec3): Vec3 => normalize(add(normal, [0, HEDGE_SKYWARD,
 
 /** Boughs set between one look at the clock and the next. */
 const HEDGE_BOUGHS_PER_STEP = 64;
-
-let courseHedges:
-  | {
-      /** The rest of the build, or null once every bough is set. */
-      build: Generator<void, void> | null;
-      key: string;
-      leaves: TreeMeshData;
-    }
-  | undefined;
 
 export function isCourseHedge(
   object: CourseObject,
@@ -630,7 +622,15 @@ const HEDGE_CUT_INSIDE: Vec3 = [0.017, 0.024, 0.009];
  * are old stems thick enough to see from a kart a few metres off. Empty
  * for a course whose hedges meet no other.
  */
-export function createCourseHedgeCutGeometry(document: CourseDocument): TreeMeshData {
+export const createCourseHedgeCutGeometry = (document: CourseDocument) => growCourseHedgeCutGeometry([document])!;
+
+/** The same, for up to a given time: undefined until all are cut. The last two courses' are kept. */
+export const growCourseHedgeCutGeometry = growLast(2, {
+  grow: cutCourseHedges,
+  key: (document: CourseDocument) => JSON.stringify(document.objects.filter(isCourseHedge)),
+});
+
+function* cutCourseHedges(document: CourseDocument): Parts<TreeMeshData> {
   const mesh: TreeMeshData = { colors: [], indices: [], normals: [], positions: [], uvs: [] };
   const hedges = document.objects.filter(isCourseHedge);
   const joins = getCourseHedgeJoins(hedges);
@@ -647,6 +647,7 @@ export function createCourseHedgeCutGeometry(document: CourseDocument): TreeMesh
   for (const object of hedges) {
     const join = joins.get(object.id);
     if (!join) continue;
+    yield;
     const size = object.visual.scale;
     const half: Vec3 = [size.x / 2, size.y / 2, size.z / 2];
     const { lean } = getHedgeForm({ ...size, y: join.height });
@@ -776,7 +777,7 @@ export function createCourseHedgeCutGeometry(document: CourseDocument): TreeMesh
  * Every hedge's boughs, in world space: most lying over its clipped faces
  * and top like shingles, at every depth of the outer 20 cm, and some
  * reaching out of them as the shoots grown since its last cut. Built once
- * per page for the last hedges asked for, at once if they are not yet
+ * per page for the last two courses asked for, at once if they are not yet
  * whole; callers read it and never change it.
  */
 export function createCourseHedgeGeometry(document: CourseDocument) {
@@ -787,34 +788,20 @@ export function createCourseHedgeGeometry(document: CourseDocument) {
  * Builds more of a course's hedge boughs, for up to `budgetMs`, and
  * returns them once every bough is set: null until then. A race grows
  * them this way behind its loading screen, and home's warm-up before it.
- * Only the last hedges asked for keep their progress.
+ * The last two courses' hedges asked for keep their progress.
  */
-export function growCourseHedgeGeometry(
-  document: CourseDocument,
-  budgetMs: number,
-) {
-  const hedges = document.objects.filter(isCourseHedge);
-  const key = JSON.stringify(hedges);
-  if (courseHedges?.key !== key) {
-    const leaves: TreeMeshData = {
-      colors: [],
-      indices: [],
-      normals: [],
-      positions: [],
-      uvs: [],
-    };
-    courseHedges = { build: buildCourseHedgeGeometry(hedges, leaves), key, leaves };
-  }
-  const { build } = courseHedges;
-  if (build) {
-    const until = performance.now() + budgetMs;
-    while (!build.next().done) {
-      if (performance.now() >= until) return null;
-    }
-    courseHedges.build = null;
-  }
-  return courseHedges.leaves;
+export function growCourseHedgeGeometry(document: CourseDocument, budgetMs: number) {
+  return growHedges([document], budgetMs) ?? null;
 }
+
+const growHedges = growLast(2, {
+  *grow(document: CourseDocument) {
+    const leaves: TreeMeshData = { colors: [], indices: [], normals: [], positions: [], uvs: [] };
+    yield* buildCourseHedgeGeometry(document.objects.filter(isCourseHedge), leaves);
+    return leaves;
+  },
+  key: (document) => JSON.stringify(document.objects.filter(isCourseHedge)),
+});
 
 // Pauses every few boughs; `leaves` is whole only once it returns.
 function* buildCourseHedgeGeometry(

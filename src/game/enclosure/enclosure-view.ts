@@ -3,14 +3,14 @@ import * as pc from "playcanvas";
 import {
   addStructures,
   createBoxMesh,
-  createBuildingInstances,
   createInstanceBuffer,
   createBillboardMesh,
   createWaterfallMesh,
   frameShade,
   getBlankTreeCells,
+  growBuildingInstances,
+  growCourseTrees,
   MeshBuilder,
-  plantCourseTrees,
   steps,
 } from "./enclosure-structures";
 import {
@@ -55,7 +55,7 @@ import { createDistantLights } from "./distant-lights";
 import { getCourseLand, getCourseReliefGrid } from "./course-hill";
 import { ORCHARD_GLSL } from "./orchard-glsl";
 import type { KeepTexture } from "../course/course-textures";
-import type { Steps } from "../runtime/frame-jobs";
+import { named, type Steps } from "../runtime/frame-jobs";
 import { hasRiverRoad, RIVER_ROAD_CANOPY, RIVER_SHORE_GLSL, RIVER_SHORE_NEAR } from "../course/course-river-road-plan";
 import { BACK_ROAD, BACK_ROAD_HALT } from "../course/course-back-road";
 
@@ -784,6 +784,34 @@ function createMaterial(
   return material;
 }
 
+/** What the shell about a course is drawn in, its land's paint and all, before it is told where anything lies. */
+export function createShellMaterial(course: CourseSite) {
+  const { enclosure } = course;
+  const { length, radius, valleyCount } = getEnclosureFrame(enclosure).definition;
+  const constants = {
+    HALF_LENGTH: length / 2,
+    RADIUS: radius,
+    SHELL_DEPTH,
+    VALLEY_SPACING: 360 / valleyCount,
+  };
+  const lane = getVillageLane(enclosure);
+  const riverRoad = hasRiverRoad(enclosure);
+  const other = getOtherCourseSite(course);
+  const otherSetting = other ? (getVillageLane(other.enclosure) ? "village" : "park") : null;
+  return createMaterial(
+    `${lane ? "shell-village" : riverRoad ? "shell-river-road" : "shell"}${otherSetting ? `-sees-${otherSetting}` : ""}`,
+    getEnclosureShellVS(riverRoad),
+    getEnclosureShellPS(lane ? "village" : "park", otherSetting, riverRoad),
+    constants,
+    {
+      attributes: { vertex_relief: pc.SEMANTIC_ATTR8 },
+      // A village's relief tells its fragments apart, for its back road; a
+      // park's land, a single opaque draw, never discards.
+      defines: ["RELIEF", ...(lane ? ["ROAD_RELIEF"] : []), ...(other ? ["OTHER_COURSE"] : [])],
+    },
+  );
+}
+
 /**
  * Whether to draw Island Three, inside the race or outside on the loading
  * screen. Playwright renders WebGL on the CPU, where its per-pixel shading
@@ -883,7 +911,7 @@ export function* enclosureViewSteps(
   // the course, and its rims meet the caps' sectors point for point, so no
   // cracks open between them.
   const { axials: reliefAxials, azimuths: reliefAzimuths } = getCourseReliefGrid(enclosure);
-  shell.grid(
+  yield* named("distant land", shell.growGrid(
     reliefAxials.length - 1,
     reliefAzimuths.length - 1,
     (row, column) => frame.point(reliefAxials[row]!, reliefAzimuths[column]!, radius),
@@ -893,7 +921,8 @@ export function* enclosureViewSteps(
         reliefAxials[row]! - axial,
         (reliefAzimuths[column]! - azimuth) * toRadians * radius,
       ),
-  );
+  ));
+  yield "distant land";
   capSectors(reliefAzimuths);
 
   for (const centre of valleyCentres) {
@@ -987,24 +1016,12 @@ export function* enclosureViewSteps(
   // The other course of the valley shows in its own clearing.
   const other = getOtherCourseSite(course);
   const otherLane = other && getVillageLane(other.enclosure);
-  const otherSetting = other ? (otherLane ? "village" : "park") : null;
   const otherPlace = other && getValleyPlace(other.enclosure);
   const { otherSpan } = getCourseLand(course);
   // Shaders that stand things on the land know of the other course's ground.
   const otherDefines = other ? ["OTHER_COURSE"] : [];
   const seesOther = other ? "-sees-other" : "";
-  const shellMaterial = createMaterial(
-    `${lane ? "shell-village" : riverRoad ? "shell-river-road" : "shell"}${otherSetting ? `-sees-${otherSetting}` : ""}`,
-    getEnclosureShellVS(riverRoad),
-    getEnclosureShellPS(lane ? "village" : "park", otherSetting, riverRoad),
-    constants,
-    {
-      attributes: { vertex_relief: pc.SEMANTIC_ATTR8 },
-      // A village's relief tells its fragments apart, for its back road; a
-      // park's land, a single opaque draw, never discards.
-      defines: ["RELIEF", ...(lane ? ["ROAD_RELIEF"] : []), ...otherDefines],
-    },
-  );
+  const shellMaterial = createShellMaterial(course);
   const setLane = (name: string, at: { across: number; axial: number }, villageLane: typeof lane) => {
     if (!villageLane) return;
     const { direction, start } = villageLane;
@@ -1241,14 +1258,18 @@ export function* enclosureViewSteps(
   };
   function* detailSteps(): Steps {
     yield "distant structures";
-    addStructures(frames, frame);
+    yield* named("distant structures", addStructures(frames, frame));
     yield "distant structures' mesh";
     const framesOnly = frameInstance.mesh;
     frameInstance.mesh = frames.build(device);
     meshes.splice(meshes.indexOf(framesOnly), 1, frameInstance.mesh);
     framesOnly.destroy();
     yield "distant buildings";
-    const buildings = createBuildingInstances(clearing, courseSeed, halfLength);
+    const buildings = yield* named(
+      "distant buildings",
+      growBuildingInstances(clearing, courseSeed, halfLength),
+    );
+    yield "distant buildings";
     detail.addComponent("render", {
       castShadows: false,
       layers: [layer.id],
@@ -1284,7 +1305,7 @@ export function* enclosureViewSteps(
     }
     yield "distant trees";
     // Lay the trees out now, so their atlases arriving costs only an upload.
-    const trees = plantCourseTrees(course);
+    const trees = yield* named("distant trees", growCourseTrees(course));
     if (trees.length === 0) return;
     void loadTreeImages().then((images) => {
       if (images && !disposed) addTrees(trees, images);

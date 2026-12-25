@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-import { createFrameJobs, finishSteps, NEXT_FRAME, type Steps } from "../src/game/runtime/frame-jobs";
-import { keepLast } from "../src/game/runtime/keep-last";
+import { createFrameJobs, finishSteps, named, NEXT_FRAME, sliceSteps, type Steps } from "../src/game/runtime/frame-jobs";
+import { finishParts, growLast, keepLast } from "../src/game/runtime/keep-last";
 
 /** An application's end-of-frame event, and a clock its work moves on. */
 function createFrames() {
@@ -244,4 +244,69 @@ test("the last few things made are kept, the least lately asked for going first"
   expect(get("village")).toBe(village);
   expect(get("park")).not.toBe(park);
   expect(made).toBe(4);
+});
+
+test("things worked out in turns each go on where they left off, and the last few are kept", () => {
+  const begun: string[] = [];
+  let ended = 0;
+  const grow = growLast<[{ name: string }], string>(2, {
+    *grow({ name }) {
+      begun.push(name);
+      for (let part = 0; part < 3; part++) {
+        yield;
+        if (name === "broken") throw new Error(name);
+      }
+      ended += 1;
+      return `${name} whole`;
+    },
+    key: ({ name }) => name,
+  });
+  const village = { name: "village" };
+  // A part a call with no time to spare, whichever is asked for.
+  for (let turn = 0; turn < 3; turn++) expect([grow([village], 0), grow([{ name: "park" }], 0)]).toEqual([undefined, undefined]);
+  expect([grow([{ name: "village" }], 0), grow([{ name: "park" }], 0)]).toEqual(["village whole", "park whole"]);
+  expect([begun, ended]).toEqual([["village", "park"], 2]);
+  // Whole already, or all at once.
+  expect([grow([village], 0), grow([{ name: "third" }])]).toEqual(["village whole", "third whole"]);
+  // The park went, the least lately asked for.
+  expect(grow([{ name: "park" }], 0)).toBeUndefined();
+  expect(begun).toEqual(["village", "park", "third", "park"]);
+  // One that fails begins again when next asked for.
+  for (let k = 0; k < 2; k++) expect(() => grow([{ name: "broken" }])).toThrow("broken");
+  expect(begun.slice(4)).toEqual(["broken", "broken"]);
+});
+
+test("parts are done as steps of one name, and give what they made", () => {
+  function* parts(): Generator<unknown, number> {
+    yield;
+    yield 3;
+    return 7;
+  }
+  const names: string[] = [];
+  const steps = named("dig", parts());
+  let step = steps.next();
+  for (; !step.done; step = steps.next()) names.push(step.value);
+  expect([names, step.value]).toEqual([["dig", "dig"], 7]);
+  expect(finishParts(parts())).toBe(7);
+});
+
+test("work is done in whatever time there is to spare, a step at least, and the rest can be taken over", () => {
+  const { now, work } = createFrames();
+  const done: number[] = [];
+  const slices = sliceSteps((function* (): Steps {
+    for (const cost of [3, 3, 3, 20, 3, 3]) {
+      yield cost > 8 ? "long" : "part";
+      work(cost);
+      done.push(cost);
+    }
+  })(), now);
+  expect(slices.advance(8)).toBe(false);
+  // A third would not have fitted.
+  expect(done).toEqual([3, 3]);
+  // Of the long one nothing was known.
+  expect(slices.advance(4)).toBe(false);
+  expect(done).toEqual([3, 3, 3, 20]);
+  finishSteps(slices.steps);
+  expect(done).toHaveLength(6);
+  expect(slices.advance(8)).toBe(true);
 });

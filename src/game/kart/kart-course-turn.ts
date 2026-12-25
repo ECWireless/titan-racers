@@ -15,7 +15,7 @@ export type KartInPipe = {
   chaseCamera: { turn(move: RigidTurn, rail: { length: number; line: CameraRailLine }): void };
   contactShadow: Turned;
   controller: Turned & Pick<DynamicKartController, "setCourse">;
-  driftSmoke: Lit | null;
+  driftSmoke: (Lit & Turned) | null;
   firstPersonCamera: Turned;
   /** The knock its view is still taking. */
   impact: { normal: Vector3 } | null;
@@ -34,9 +34,6 @@ export type KartInPipe = {
  * that goes with it: what the race keeps of it in course coordinates is
  * turned with the pipe about it, so nothing is seen or felt to change.
  * Returns the pipe's marker as it is from the new course's mouth.
- *
- * The drift smoke is the graphics card's own and is not turned: what hangs
- * in the air is left behind.
  */
 export function turnKartAcross(
   { chaseCamera, contactShadow, controller, driftSmoke, firstPersonCamera, impact, marker, pipe, presentation, previousRacePosition, surfaceEffects }: KartInPipe,
@@ -56,6 +53,7 @@ export function turnKartAcross(
   surfaceEffects?.turn(move);
   contactShadow.turn(move);
   if (impact) move.direction(impact.normal);
+  driftSmoke?.turn(move);
   driftSmoke?.setLightLevel(lightLevel);
   surfaceEffects?.setLightLevel(lightLevel);
   return marker && { way: marker.way > 0 ? -1 : 1, z: fromOtherMouth(marker.z, end) };

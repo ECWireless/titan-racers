@@ -1,5 +1,6 @@
 import * as pc from "playcanvas";
 
+import { finishParts, type Parts } from "../runtime/keep-last";
 import {
   BELT,
   beltCover,
@@ -120,6 +121,9 @@ export function steps(start: number, end: number, step: number) {
   return Array.from({ length: count + 1 }, (_, i) => start + ((end - start) * i) / count);
 }
 
+/** How many rows of a grid are laid between pauses. */
+const GRID_ROWS_A_PART = 24;
+
 export class MeshBuilder {
   readonly positions: number[] = [];
   readonly normals: number[] = [];
@@ -139,8 +143,14 @@ export class MeshBuilder {
     relief = 0,
     key?: (row: number, column: number) => number,
   ) {
+    finishParts(this.growGrid(rows, columns, point, relief, key));
+  }
+
+  /** The same a few rows at a time. */
+  *growGrid(...[rows, columns, point, relief = 0, key]: Parameters<MeshBuilder["grid"]>): Parts<void> {
     const start = this.positions.length / 3;
     for (let row = 0; row <= rows; row++) {
+      if (row % GRID_ROWS_A_PART === 0) yield;
       for (let column = 0; column <= columns; column++) {
         const { x, y, z } = point(row, column);
         this.positions.push(x, y, z);
@@ -149,6 +159,7 @@ export class MeshBuilder {
     }
     const quads: { a: number; key: number }[] = [];
     for (let row = 0; row < rows; row++) {
+      if (row % GRID_ROWS_A_PART === 0) yield;
       for (let column = 0; column < columns; column++) {
         quads.push({
           a: start + row * (columns + 1) + column,
@@ -156,7 +167,9 @@ export class MeshBuilder {
         });
       }
     }
+    yield;
     if (key) quads.sort((p, q) => p.key - q.key);
+    yield;
     quads.forEach(({ a }) => {
       const b = a + columns + 1;
       this.indices.push(a, b, a + 1, a + 1, b, b + 1);
@@ -292,7 +305,7 @@ function terraceProfile(radius: number) {
  * terraced housing on some shelves: soil held up by the cap, whose local
  * "up" points along it toward the axis.
  */
-function addTerraces(builder: MeshBuilder, frame: EnclosureFrame) {
+function* addTerraces(builder: MeshBuilder, frame: EnclosureFrame): Parts<void> {
   const { radius, valleyCount } = frame.definition;
   const spacing = 360 / valleyCount;
   const profile = terraceProfile(radius);
@@ -308,9 +321,10 @@ function addTerraces(builder: MeshBuilder, frame: EnclosureFrame) {
     { at: [FALLS.cliff.in, radius - FALLS.cliff.height] as const, finish: ROCK },
     ...profile.slice(cliffTop + 1),
   ];
-  [-1, 1].forEach((side) => {
+  for (const side of [-1, 1]) {
     const { inward, point } = capPoints(frame, side);
     for (let valley = 0; valley < valleyCount; valley++) {
+      yield;
       const centre = valley * spacing;
       const edges = [centre - spacing / 4, centre + spacing / 4];
       const azimuths = steps(edges[0]!, edges[1]!, 2.5);
@@ -371,7 +385,7 @@ function addTerraces(builder: MeshBuilder, frame: EnclosureFrame) {
         }
       }
     }
-  });
+  }
 }
 
 /**
@@ -661,10 +675,12 @@ function addBridge(builder: MeshBuilder, frame: EnclosureFrame) {
   });
 }
 
-/** Terraces, elevators and docks, and the falls bridge. */
-export function addStructures(builder: MeshBuilder, frame: EnclosureFrame) {
-  addTerraces(builder, frame);
+/** Terraces, elevators and docks, and the falls bridge, a part at a time. */
+export function* addStructures(builder: MeshBuilder, frame: EnclosureFrame): Parts<void> {
+  yield* addTerraces(builder, frame);
+  yield;
   addElevators(builder, frame);
+  yield;
   addBridge(builder, frame);
 }
 
@@ -798,7 +814,12 @@ export function plantTree(qx: number, qy: number, kind: "belt" | "park" | "wood"
  * than elsewhere (wherever one sensibly can). With `road.added`, only those
  * the planting without it leaves out, in the same order among themselves.
  */
-export function createTreeInstances(
+export function createTreeInstances(...planting: Parameters<typeof growTreeInstances>) {
+  return finishParts(growTreeInstances(...planting));
+}
+
+/** The same a row of cells at a time. */
+function* growTreeInstances(
   clearing: { axial: number; across: number },
   seed: number,
   valleyHalfWidth: number,
@@ -806,7 +827,7 @@ export function createTreeInstances(
   otherPark: { axial: number; across: number } | null = null,
   region: { axial: readonly [number, number]; across: readonly [number, number] } | null = null,
   road: RoadTreePlanting | null = null,
-) {
+): Parts<Float32Array> {
   const trees: number[] = [];
   // Whether a jittered cell from (cx, cy), `cell` square, can hold a tree in the region.
   const reaches = (cx: number, cy: number, cell: number) =>
@@ -830,8 +851,9 @@ export function createTreeInstances(
   // course) stands in its place. The valley's other park keeps its belt
   // too, so its ring of trees stands up in the distant view.
   const beltCell = 9;
-  const belt = (around: { axial: number; across: number }) => {
+  const belt = function* (around: { axial: number; across: number }) {
     for (let cx = -BELT_REACH; cx < BELT_REACH; cx += beltCell) {
+      yield;
       for (let cy = -BELT_REACH; cy < BELT_REACH; cy += beltCell) {
         if (!reaches(around.axial + cx, around.across + cy, beltCell)) continue;
         const dx = cx + beltCell * (0.15 + 0.7 * hash(cx + 41, cy));
@@ -843,7 +865,7 @@ export function createTreeInstances(
       }
     }
   };
-  if (!lane) belt(clearing);
+  if (!lane) yield* belt(clearing);
 
   // Beyond a village's orchard, and clear of its lane to the road.
   const offLane = (dx: number, dy: number) => {
@@ -913,6 +935,7 @@ export function createTreeInstances(
   // Woods, in a jittered 12 m grid, where the shader paints them.
   const woodCell = 12;
   for (let cx = Math.floor(box.axial[0]! / woodCell) * woodCell; cx < box.axial[1]!; cx += woodCell) {
+    yield;
     for (let cy = Math.floor(box.across[0]! / woodCell) * woodCell; cy < box.across[1]!; cy += woodCell) {
       if (!reaches(cx, cy, woodCell)) continue;
       const qx = cx + woodCell * (0.15 + 0.7 * hash(cx + 7, cy + 3));
@@ -925,6 +948,7 @@ export function createTreeInstances(
 
   // Single trees across the parkland, on the shader's 30 m cells.
   for (let cx = Math.floor(box.axial[0]! / 30); cx * 30 < box.axial[1]!; cx++) {
+    yield;
     for (let cy = Math.floor(box.across[0]! / 30); cy * 30 < box.across[1]!; cy++) {
       if (!reaches(cx * 30, cy * 30, 30)) continue;
       const tree = parkTree(cx, cy, seed);
@@ -942,7 +966,7 @@ export function createTreeInstances(
       if (pick(base, wide)) plant(qx, qy, "park");
     }
   }
-  if (otherPark && !road?.added) belt(otherPark);
+  if (otherPark && !road?.added) yield* belt(otherPark);
   return new Float32Array(trees);
 }
 
@@ -1007,7 +1031,12 @@ export function getRoadTreeStrips(course: CourseSite, road: RoadTreePlanting, co
  * asks for the ones that stand on its ground; with its `road`, those along
  * it too (createTreeInstances).
  */
-export function plantCourseTrees(
+export function plantCourseTrees(...planting: Parameters<typeof growCourseTrees>) {
+  return finishParts(growCourseTrees(...planting));
+}
+
+/** The same a row of them at a time. */
+export function growCourseTrees(
   course: CourseSite,
   region: { axial: readonly [number, number]; across: readonly [number, number] } | null = null,
   road: RoadTreePlanting | null = null,
@@ -1016,19 +1045,20 @@ export function plantCourseTrees(
   const { clearing, seed, valleyHalfWidth } = courseTreeSite(course);
   const other = getOtherCourseSite(course);
   const otherPark = other && !getVillageLane(other.enclosure) ? getValleyPlace(other.enclosure) : null;
-  return createTreeInstances(clearing, seed, valleyHalfWidth, getVillageLane(enclosure), otherPark, region, road);
+  return growTreeInstances(clearing, seed, valleyHalfWidth, getVillageLane(enclosure), otherPark, region, road);
 }
 
 /**
  * Buildings of three to five storeys on the lots of the denser town and
  * village centres in a valley, where the land shader paints their roofs,
- * clear of the course's clearing and its belt of trees.
+ * clear of the course's clearing and its belt of trees; a settlement at a
+ * time.
  */
-export function createBuildingInstances(
+export function* growBuildingInstances(
   clearing: { axial: number; across: number },
   seed: number,
   halfLength: number,
-) {
+): Parts<Float32Array> {
   const buildings: number[] = [];
   const lot = 30;
   const cells = Array.from(
@@ -1039,7 +1069,8 @@ export function createBuildingInstances(
     ...cells.map((k) => ({ ...townCell((k + 0.5) * 2600, seed), road: true })),
     ...cells.map((k) => ({ ...villageCell(k * 2600, seed), road: false })),
   ].filter((settlement) => settlement.radius > 0);
-  centres.forEach(({ centre, radius, road }) => {
+  for (const { centre, radius, road } of centres) {
+    yield;
     // Cores lie within about 0.4 of a settlement's radius; a town's centre
     // follows its road.
     const reach = radius * 0.5;
@@ -1079,7 +1110,7 @@ export function createBuildingInstances(
         buildings.push(qx, qy, storeys * 3.3 + 1.2, hash(lx + 17, ly + 17), half[0]!, half[1]!, roof, 0.85 + 0.3 * hash(lx + 19, ly + 19));
       }
     }
-  });
+  }
   return new Float32Array(buildings);
 }
 

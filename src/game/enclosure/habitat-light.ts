@@ -1,8 +1,8 @@
 import {
-  createDirectionalEnvironmentAtlasPixels,
+  growDirectionalEnvironmentAtlasPixels,
   type LinearColor,
 } from "../render/habitat-environment-atlas";
-import { keepLast } from "../runtime/keep-last";
+import { growLast, keepLast } from "../runtime/keep-last";
 import { BELT, CLEARING_RADIUS, HUB_RADIUS, ORCHARD } from "./habitat-land";
 import {
   add,
@@ -137,11 +137,13 @@ export type HabitatLight = {
    * brightened by the adaptation, so a dim habitat keeps its precision.
    */
   atlasPixels(): Uint8Array;
+  /** Builds them for up to `budgetMs`; whether they are all built. */
+  growAtlasPixels(budgetMs: number): boolean;
 };
 
 type EnclosureLight = Omit<
   HabitatLight,
-  "adaptation" | "atlasPixels" | "lightLevel"
+  "adaptation" | "atlasPixels" | "growAtlasPixels" | "lightLevel"
 > & { key: number };
 
 // Two of each, one for each of the courses a back road joins.
@@ -199,14 +201,18 @@ function adaptToCourse(
       ADAPTED_KEY,
   );
   const adaptation = Math.min(MAXIMUM_ADAPTATION, 1 / lightLevel);
-  let pixels: Uint8Array | null = null;
+  const growPixels = growLast<[], Uint8Array>(1, {
+    grow: () =>
+      growDirectionalEnvironmentAtlasPixels((direction) =>
+        scale(light.radiance(direction), adaptation),
+      ),
+    key: () => "",
+  });
   return {
     ...light,
     adaptation,
-    atlasPixels: () =>
-      (pixels ??= createDirectionalEnvironmentAtlasPixels((direction) =>
-        scale(light.radiance(direction), adaptation),
-      )),
+    atlasPixels: () => growPixels([])!,
+    growAtlasPixels: (budgetMs) => growPixels([], budgetMs) !== undefined,
     lightLevel,
   };
 }

@@ -496,7 +496,7 @@ test("draws a section plain in the model's own measure", async () => {
 
 test("lights the kart through the engine's own tone mapping, and says so if that has changed", async () => {
   const engine = await loadPlayCanvasForNode();
-  const { kartToneMapping } = await import("../src/game/course/course-pipe-scene");
+  const { kartToneMapping } = await import("../src/game/course/kart-pipe-light");
   const canvas = { addEventListener: () => undefined, getBoundingClientRect: () => ({ height: 1, width: 1 }), height: 1, id: "tone", removeEventListener: () => undefined, style: {}, width: 1 } as unknown as HTMLCanvasElement;
   const app = new engine.AppBase(canvas);
   const options = new engine.AppOptions();

@@ -1873,6 +1873,21 @@ export function createCourseSurfaceMaterials(
   // on matt paper. A print's colours are sRGB, as the canvas draws them.
   const posterMaterials = new Map<string, pc.StandardMaterial>();
   const posterPrints = new Map<string, pc.Texture>();
+  const printed = (print: pc.Texture, indoors: boolean) => {
+    const material = new pc.StandardMaterial();
+    material.diffuseMap = print;
+    material.useMetalness = true;
+    material.metalness = 0;
+    material.gloss = 0.2;
+    // The print lies on its box's face, as a sign's letters stand on it.
+    material.depthBias = -1;
+    material.slopeDepthBias = -0.25;
+    if (indoors && interior) {
+      applyAdaptedEnvironmentAtlas(material, interior.atlas, interior.adaptation);
+    }
+    material.update();
+    return material;
+  };
   const posters = {
     material(reference: CoursePosterReference, indoors: boolean) {
       const name = `${reference.id}@${reference.version}`;
@@ -1898,18 +1913,7 @@ export function createCourseSurfaceMaterials(
         print.setSource(canvas);
         posterPrints.set(name, print);
       }
-      const material = new pc.StandardMaterial();
-      material.diffuseMap = print;
-      material.useMetalness = true;
-      material.metalness = 0;
-      material.gloss = 0.2;
-      // The print lies on its box's face, as a sign's letters stand on it.
-      material.depthBias = -1;
-      material.slopeDepthBias = -0.25;
-      if (indoors && interior) {
-        applyAdaptedEnvironmentAtlas(material, interior.atlas, interior.adaptation);
-      }
-      material.update();
+      const material = printed(print, indoors);
       posterMaterials.set(key, material);
       return material;
     },
@@ -1983,6 +1987,8 @@ export function createCourseSurfaceMaterials(
     },
     materials,
     posters,
+    /** What any poster is drawn in, given its print; the caller destroys it. */
+    printed,
     signs,
     topFaces,
     /**

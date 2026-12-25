@@ -2,13 +2,13 @@ import * as pc from "playcanvas";
 
 import { NEUTRAL_WHITE } from "../enclosure/island-three";
 import {
-  createDirectionalEnvironmentAtlasPixels,
-  createEnvironmentAtlasPixels,
   ENVIRONMENT_ATLAS_SIZE,
+  growDirectionalEnvironmentAtlasPixels,
+  growEnvironmentAtlasPixels,
   type LinearColor,
 } from "../render/habitat-environment-atlas";
 import { applyAdaptedEnvironmentAtlas } from "../render/scene-look";
-import { keepLast } from "../runtime/keep-last";
+import { finishParts, growLast, type Parts } from "../runtime/keep-last";
 import {
   type CourseDocument,
   getCourseInteriorKind,
@@ -45,10 +45,14 @@ export function createCourseTunnelAtlasPixels(
   sceneUnitsPerLux: number,
   adaptation: number,
 ) {
+  return finishParts(growTunnelAtlasPixels(sceneUnitsPerLux, adaptation));
+}
+
+function growTunnelAtlasPixels(sceneUnitsPerLux: number, adaptation: number): Parts<Uint8Array> {
   const radiance = (exitance: number) =>
     (exitance / Math.PI) * sceneUnitsPerLux * adaptation;
   const [r, g, b] = NEUTRAL_WHITE;
-  return createEnvironmentAtlasPixels((sine) => {
+  return growEnvironmentAtlasPixels((sine) => {
     const value = radiance(
       sine < FLOOR_SINE
         ? COURSE_INTERIOR_EXITANCE.floor
@@ -206,21 +210,33 @@ export function createCourseInteriorAtlasPixels(
   sceneUnitsPerLux: number,
   adaptation: number,
 ) {
+  return growCourseInteriorAtlasPixels(document, sceneUnitsPerLux, adaptation, Infinity)!;
+}
+
+/** The same for up to `budgetMs`; undefined until they are all built. */
+export function growCourseInteriorAtlasPixels(
+  document: CourseDocument,
+  sceneUnitsPerLux: number,
+  adaptation: number,
+  budgetMs: number,
+) {
   const axis = getCourseInteriorKind(document) === "room" ? getCourseRoomAxis(document) : null;
-  if (!axis) {
-    return keepInteriorPixels(`tunnel:${sceneUnitsPerLux}:${adaptation}`, () =>
-      createCourseTunnelAtlasPixels(sceneUnitsPerLux, adaptation),
-    );
-  }
-  return keepInteriorPixels(`${axis.x}:${axis.z}:${sceneUnitsPerLux}:${adaptation}`, () =>
-    createDirectionalEnvironmentAtlasPixels(
-      createCourseRoomRadiance(axis, sceneUnitsPerLux, adaptation),
-      createCourseRoomRadiance(axis, sceneUnitsPerLux, adaptation, "mirrored"),
-    ),
-  );
+  return growInteriorPixels([axis?.x ?? null, axis?.z ?? null, sceneUnitsPerLux, adaptation], budgetMs);
 }
 // Two, one for each of the courses a back road joins.
-const keepInteriorPixels = keepLast<Uint8Array>(2);
+const growInteriorPixels = growLast<[x: number | null, z: number | null, lux: number, adaptation: number], Uint8Array>(
+  2,
+  {
+    grow: (x, z, sceneUnitsPerLux, adaptation) =>
+      x === null || z === null
+        ? growTunnelAtlasPixels(sceneUnitsPerLux, adaptation)
+        : growDirectionalEnvironmentAtlasPixels(
+            createCourseRoomRadiance({ x, z }, sceneUnitsPerLux, adaptation),
+            createCourseRoomRadiance({ x, z }, sceneUnitsPerLux, adaptation, "mirrored"),
+          ),
+    key: (...source) => source.join(":"),
+  },
+);
 
 /**
  * The interior's environment: a room's or a tunnel's (above), in scene units
@@ -364,7 +380,7 @@ export function createKartInteriorLighting(
 }
 
 /** A batch group's current batches. */
-function getBatches(app: pc.AppBase, batchGroupId: number) {
+export function getBatches(app: pc.AppBase, batchGroupId: number) {
   // PlayCanvas 2.20.6 types `getBatches` as private; re-verify it on an
   // engine upgrade.
   const batcher = app.batcher as unknown as {

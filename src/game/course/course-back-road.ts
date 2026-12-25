@@ -9,6 +9,7 @@ import {
   valueNoise,
 } from "../enclosure/habitat-land";
 import { add, cross, dot, scaled, type Vector3 } from "../enclosure/island-three";
+import { finishParts } from "../runtime/keep-last";
 import {
   COURSE_CLEARING_GROUND,
   COURSE_CLEARING_VERGE,
@@ -487,7 +488,14 @@ type Row = { columns: readonly number[]; from: number; to: number };
  * each small enough to build within a frame, so the race builds them only
  * once the gate opens; `chunks` groups slices for drawing.
  */
-export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<CourseSite, "courseId">) {
+export function getBackRoad(course: BackRoadCourse) {
+  return finishParts(backRoadSteps(course));
+}
+
+type BackRoadCourse = Pick<CourseDocument, "enclosure"> & Pick<CourseSite, "courseId">;
+
+/** The working out of the back road (getBackRoad), stopping between steps of a few milliseconds, as the river road's does (riverRoadSteps). */
+export function* backRoadSteps(course: BackRoadCourse) {
   const enclosure = course.enclosure;
   const lane = getCourseClearingLane(enclosure);
   if (!lane || !enclosure.clearing) return null;
@@ -579,6 +587,7 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
   // the land's own creases (one at s 369 turns 6% in 2 m) would throw a
   // kart off the ground; a lane's builders would have eased them.
   const smoothing = 12;
+  yield;
   const hillSamples: number[] = [];
   for (let s = -smoothing; s <= R.hillTo + smoothing + 1; s += 1) hillSamples.push(natural(Math.max(s, 0), 0));
   const hillSum = [0];
@@ -766,6 +775,7 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
   // edge crosses it: rows start behind the farthest-back crossing.
   const footprint = getClearingFootprint(enclosure)!;
   const vergeWidth = COURSE_CLEARING_VERGE.width;
+  yield;
   const stripBreaks = breaks(-CLEARING_RADIUS, CLEARING_RADIUS, COURSE_CLEARING_GROUND.stripWidth, [
     footprint.s[0], footprint.s[1], footprint.s[0] - vergeWidth, footprint.s[1] + vergeWidth,
   ]);
@@ -831,6 +841,7 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
     }
     return best;
   };
+  yield;
   const edgeByColumn = new Map(wide.map((t) => [t, clearingEdge(t)]));
   const edgeAt = (t: number) => edgeByColumn.get(t) ?? clearingEdge(t);
 
@@ -1208,7 +1219,8 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
     const depth = 0.03;
     // A pin's head, `pin` either side of the bar's middle line and as far along it.
     const pin = 0.011;
-    B.at.forEach((s0, index) => {
+    for (const [index, s0] of B.at.entries()) {
+      yield;
       const geometry = emptyGeometry();
       // Its way across (`d`) falls toward the drain; `up` is square to it, up the lane.
       const downhill = Math.sign(height(s0 - 1, 0) - height(s0 + 1, 0)) || 1;
@@ -1269,7 +1281,7 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
       box(`back-road-drain-stone-${index + 1}`, { s: spill.s, t: stoneT }, height(spill.s, stoneT), [0.16, 0.13, F.drain.depth + 0.006], [0.2, 0.19, 0.175], "drawn", {
         yaw: 8 + 30 * hash(index + 9),
       });
-    });
+    }
   }
 
   // The bench's solids, as the village's (longeron-crossing-blockout.ts):
@@ -1309,6 +1321,7 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
   const run: RoadTreePlanting = { added: true, from: lane.toFence, to: lane.toFence + footR };
   const addedTrees: number[] = [];
   const shadeless: Array<[number, number]> = [];
+  yield;
   {
     const gate0 = clearingAt(0, 0);
     const toRoadPlan = (qx: number, qy: number) => {
@@ -1542,6 +1555,7 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
     });
   }
 
+  yield;
   // The way's fence, either side of the dock wall, in the bank's own plan:
   // across the road, and square out from the bank's foot.
   const wayFence = (() => {
@@ -2125,6 +2139,7 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
     return out;
   };
 
+  yield;
   // The ring of the clearing's ground outside its fence, out to the
   // clearing's edge: tall meadow grass all round, but where the lane and
   // its verges cross it. Laid as thin slabs just over the clearing's own

@@ -11,6 +11,7 @@
  * levels down the top-left diagonal, rougher reflection levels stacked
  * below them, and the diffuse ambient block. Texels are RGBP-encoded.
  */
+import { finishParts, type Parts } from "../runtime/keep-last";
 
 export type LinearColor = { b: number; g: number; r: number };
 type Rect = { height: number; width: number; x: number; y: number };
@@ -31,12 +32,19 @@ const SHARP_MAP_WIDTH = 128;
 export function createEnvironmentAtlasPixels(
   colorAtElevation: (sine: number) => LinearColor,
 ) {
+  return finishParts(growEnvironmentAtlasPixels(colorAtElevation));
+}
+
+/** The same a row at a time, for a race that cannot stop for all of it. */
+export function* growEnvironmentAtlasPixels(
+  colorAtElevation: (sine: number) => LinearColor,
+): Parts<Uint8Array> {
   const size = ENVIRONMENT_ATLAS_SIZE;
   const pixels = new Uint8Array(size * size * 4);
   // One packed RGBA texel per 32-bit word (every target is little-endian).
   const words = new Uint32Array(pixels.buffer);
   const integrate = createIntegrator(colorAtElevation);
-  const fill = (rect: Rect, lobe: Lobe) => {
+  for (const { lobe, rect } of atlasRects()) {
     for (let row = rect.y; row < rect.y + rect.height; row += 1) {
       // Rows map to elevation exactly as the shader's mapUv/toSphericalUv
       // read them, including the one-texel seam at each rect edge.
@@ -52,10 +60,9 @@ export function createEnvironmentAtlasPixels(
           : integrate((0.5 - v) * Math.PI, lobe);
       const start = row * size + rect.x;
       words.fill(packRgbp(color), start, start + rect.width);
+      yield;
     }
-  };
-
-  forEachAtlasRect(fill);
+  }
   return pixels;
 }
 
@@ -69,18 +76,26 @@ export function createDirectionalEnvironmentAtlasPixels(
   radiance: (direction: Vector3) => LinearColor,
   reflected?: (direction: Vector3) => LinearColor,
 ) {
+  return finishParts(growDirectionalEnvironmentAtlasPixels(radiance, reflected));
+}
+
+/** The same a row at a time, for a race that cannot stop for all of it. */
+export function* growDirectionalEnvironmentAtlasPixels(
+  radiance: (direction: Vector3) => LinearColor,
+  reflected?: (direction: Vector3) => LinearColor,
+): Parts<Uint8Array> {
   const size = ENVIRONMENT_ATLAS_SIZE;
   const pixels = new Uint8Array(size * size * 4);
   const words = new Uint32Array(pixels.buffer);
-  const maps = (source: (direction: Vector3) => LinearColor) => {
-    const sharp = sampleRadianceMap(source, SHARP_MAP_WIDTH);
-    const medium = halveMap(sharp);
-    return { broad: halveMap(medium), medium, sharp };
+  const maps = function* (source: (direction: Vector3) => LinearColor) {
+    const sharp = yield* sampleRadianceMap(source, SHARP_MAP_WIDTH);
+    const medium = yield* halveMap(sharp);
+    return { broad: yield* halveMap(medium), medium, sharp };
   };
-  const lit = maps(radiance);
-  const mirrored = reflected ? maps(reflected) : lit;
+  const lit = yield* maps(radiance);
+  const mirrored = reflected ? yield* maps(reflected) : lit;
   const convolved = new Map<string, RadianceMap>();
-  const lobeMap = (lobe: Lobe) => {
+  const lobeMap = function* (lobe: Lobe) {
     if (
       lobe.kind === "sharp" ||
       (lobe.kind === "specular" && lobe.power >= SHARP_POWER)
@@ -94,13 +109,13 @@ export function createDirectionalEnvironmentAtlasPixels(
     // Broad lobes integrate a coarser map; a 32-power lobe needs the finer.
     let map = convolved.get(key);
     if (!map) {
-      map = convolveMap(power > 8 ? source.medium : source.broad, power);
+      map = yield* convolveMap(power > 8 ? source.medium : source.broad, power);
       convolved.set(key, map);
     }
     return map;
   };
-  forEachAtlasRect((rect, lobe) => {
-    const map = lobeMap(lobe);
+  for (const { lobe, rect } of atlasRects()) {
+    const map = yield* lobeMap(lobe);
     for (let row = rect.y; row < rect.y + rect.height; row += 1) {
       const v = Math.min(
         1,
@@ -110,13 +125,16 @@ export function createDirectionalEnvironmentAtlasPixels(
         const u = (column + 0.5 - rect.x - 1) / (rect.width - 2);
         words[row * size + column] = packRgbp(sampleMap(map, u, v));
       }
+      yield;
     }
-  });
+  }
   return pixels;
 }
 
-/** Visits every atlas rect with the lobe its texels hold. */
-function forEachAtlasRect(fill: (rect: Rect, lobe: Lobe) => void) {
+/** Every atlas rect with the lobe its texels hold. */
+function atlasRects() {
+  const rects: Array<{ lobe: Lobe; rect: Rect }> = [];
+  const fill = (rect: Rect, lobe: Lobe) => rects.push({ lobe, rect });
   const size = ENVIRONMENT_ATLAS_SIZE;
   // Sharp levels: 512×256, 256×128, … along the diagonal.
   for (let level = 0, t = 1; level < 6; level += 1, t /= 2) {
@@ -141,6 +159,7 @@ function forEachAtlasRect(fill: (rect: Rect, lobe: Lobe) => void) {
     width /= 2;
   }
   fill({ height: 32, width: 64, x: 128, y: 384 }, { kind: "ambient" });
+  return rects;
 }
 
 type RadianceMap = {
@@ -167,10 +186,10 @@ function atlasDirection(u: number, v: number): Vector3 {
   };
 }
 
-function sampleRadianceMap(
+function* sampleRadianceMap(
   radiance: (direction: Vector3) => LinearColor,
   width: number,
-): RadianceMap {
+): Parts<RadianceMap> {
   const height = width / 2;
   const map = createMap(width, height);
   for (let j = 0; j < height; j += 1) {
@@ -180,6 +199,7 @@ function sampleRadianceMap(
       const { b, g, r } = radiance({ x: -x, y, z });
       map.colors.set([r, g, b], index * 3);
     }
+    yield;
   }
   return map;
 }
@@ -212,7 +232,7 @@ function createMap(width: number, height: number) {
 }
 
 /** The map at half resolution, each texel the solid-angle mean of four. */
-function halveMap(map: RadianceMap): RadianceMap {
+function* halveMap(map: RadianceMap): Parts<RadianceMap> {
   const half = createMap(map.width / 2, map.height / 2);
   for (let j = 0; j < half.height; j += 1) {
     for (let i = 0; i < half.width; i += 1) {
@@ -236,6 +256,7 @@ function halveMap(map: RadianceMap): RadianceMap {
         (j * half.width + i) * 3,
       );
     }
+    yield;
   }
   return half;
 }
@@ -284,7 +305,7 @@ const LOBE_CUTOFF = 1e-4;
  * Between two rows the lobe weight depends only on the azimuth difference,
  * so each row pair computes it once and convolves around the row.
  */
-function convolveMap(map: RadianceMap, power: number): RadianceMap {
+function* convolveMap(map: RadianceMap, power: number): Parts<RadianceMap> {
   const { colors, height, weights, width } = map;
   const out = createMap(width, height);
   const azimuthCosines = Float64Array.from({ length: width }, (_, d) =>
@@ -336,6 +357,7 @@ function convolveMap(map: RadianceMap, power: number): RadianceMap {
         out.colors[index + c] = sums[i * 3 + c]! / totals[i]!;
       }
     }
+    yield;
   }
   return out;
 }

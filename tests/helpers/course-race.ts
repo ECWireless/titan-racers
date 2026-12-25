@@ -5,8 +5,11 @@ import type * as pc from "playcanvas";
 
 import { type CourseDocument, FALLS_VIEW_PARK_DOCUMENT, LONGERON_CROSSING_DOCUMENT } from "../../src/game/course/course-document";
 import type { PipeInside } from "../../src/game/course/course-pipe-scene";
+import type { CourseParts } from "../../src/game/course/course-parts";
+import type { KeepTexture } from "../../src/game/course/course-textures";
 import type { CourseSurfaceImages } from "../../src/game/course/course-surface-textures";
 import { createHabitatField } from "../../src/game/physics/rotating-habitat";
+import type { ShaderLinks } from "../../src/game/render/shader-links";
 import { loadAmmoForNode, startPhysics } from "./node-ammo";
 import { loadPlayCanvasForNode } from "./node-playcanvas";
 
@@ -45,6 +48,12 @@ function createPictures(app: pc.Application) {
   const leaves = { boughs: { colour: picture(), coverage: picture(), crowns }, colour: picture(), coverage: picture() };
   return new Proxy({ leaves } as unknown as CourseSurfaceImages, { get: (held, name) => (name === "leaves" ? held.leaves : pair) });
 }
+
+/** The kit's plaster and the orchard's leaves, the same. */
+const createDrawnPictures = () => {
+  const picture = () => ({ height: 4, width: 4 }) as HTMLImageElement;
+  return { pair: { albedo: picture(), surface: picture() } };
+};
 
 /** The textures made on a device and not yet released, by name. */
 export function countTextures(device: pc.GraphicsDevice) {
@@ -117,6 +126,11 @@ export type Setting = {
   makeWorld: (document: CourseDocument, lightBefore?: World["lightNow"]) => World;
   /** The race's pipe, made when its first back road starts, or as this is first asked. */
   getPipe: () => PipeInside;
+  /** What was fetched to build a course from, as a race hands it on. */
+  parts: CourseParts;
+  /** What lets shaders link while the race goes on, and what keeps the finishes' pictures: the race's own. */
+  links: ShaderLinks;
+  keepTexture: KeepTexture;
   /** The race's end, for its pipe. */
   dropPipe: () => void;
   /** The kart's share of a pipe's light. */
@@ -163,7 +177,8 @@ export async function withRace<Result>(
   const { createCourseWorld } = await import("../../src/game/course/course-world");
   const { createShaderLinks } = await import("../../src/game/render/shader-links");
   const { createCourseTextures } = await import("../../src/game/course/course-textures");
-  const { createKartPipeShare, createPipeInside } = await import("../../src/game/course/course-pipe-scene");
+  const { createPipeInside } = await import("../../src/game/course/course-pipe-scene");
+  const { createKartPipeShare } = await import("../../src/game/course/kart-pipe-light");
   const canvas = { addEventListener: () => undefined, getBoundingClientRect: () => ({ height: 1, width: 1 }), height: 1, id: "course-world-spec", removeEventListener: () => undefined, style: {}, width: 1 } as unknown as HTMLCanvasElement;
   const app = new engine.AppBase(canvas) as pc.Application;
   const options = new engine.AppOptions();
@@ -199,7 +214,7 @@ export async function withRace<Result>(
     entity.addComponent("render", { batchGroupId, meshInstances: [new engine.MeshInstance(mesh, finish)] });
     app.root.addChild(entity);
     const finishes = new Map([["paint", finish]]);
-    const share = createKartPipeShare(app.graphicsDevice, finishes.values());
+    const share = createKartPipeShare();
     // The kart draws with copies of its finishes from its first frame on.
     app.batcher.updateAll();
     const kart: Kart = { assemblyFrame: entity, batchGroupId, camera, entity, finishes, visual: entity };
@@ -234,8 +249,10 @@ export async function withRace<Result>(
     };
     const links = createShaderLinks(app.graphicsDevice);
     const surfaceImages = pictures ? createPictures(app) : null;
+    const drawing = pictures ? createDrawnPictures() : null;
+    const parts: CourseParts = { drawsKit: true, kitImages: drawing && { plaster: drawing.pair }, modelMeshFailure: null, orchardImages: drawing && { colour: drawing.pair.albedo, shape: drawing.pair.surface }, surfaceImages };
     const makeWorld: Setting["makeWorld"] = (document, lightBefore) =>
-      createCourseWorld(app, document, { drawsKit: true, kitImages: null, modelMeshFailure: null, orchardImages: null, surfaceImages }, {
+      createCourseWorld(app, document, parts, {
         covered: () => false,
         habitat: () => createHabitatField(document.enclosure, 9.81),
         includeCollisionFixtures: false,
@@ -245,7 +262,7 @@ export async function withRace<Result>(
         pipe: getPipe,
         shaderLinks: () => links,
       });
-    return await run({ app, dropPipe, getBodies: bodies, getPipe, kart, makeWorld, share, takeStock });
+    return await run({ app, dropPipe, getBodies: bodies, getPipe, kart, keepTexture: textures.keep, links, makeWorld, parts, share, takeStock });
   } finally {
     const restore = (name: "Ammo" | "Image" | "document" | "window", before: unknown) => {
       if (before === undefined) delete global[name];

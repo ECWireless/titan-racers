@@ -219,8 +219,8 @@ test("hedges grown a few boughs at a time are the hedges built at once", () => {
   const whole = structuredClone(
     createCourseHedgeGeometry(withObjects(hedge("a"), hedge("b"))),
   );
-  // Another course's hedges take the cache, so these start over.
-  createCourseHedgeGeometry(withObjects(hedge("c")));
+  // Two others' hedges take the cache, so these start over.
+  for (const id of ["c", "d"]) createCourseHedgeGeometry(withObjects(hedge(id)));
   let slices = 0;
   let grown = growCourseHedgeGeometry(withObjects(hedge("a"), hedge("b")), 0);
   while (!grown) {
