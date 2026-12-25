@@ -213,6 +213,30 @@ ${neutral}
 }
 
 /**
+ * Lets the kart be drawn in a pipe's light: how much of daylight its finishes
+ * are drawn in (0 to 1), written in place by the pipe's inside each frame,
+ * since the kart's batches draw with copies of its finishes, which share the
+ * array. The kart's for the whole race, whichever course's pipe it is in, so
+ * it is made once, before the kart is first drawn.
+ */
+export function createKartPipeShare(device: pc.GraphicsDevice, kartFinishes: Iterable<pc.StandardMaterial>) {
+  const share = new Float32Array([1]);
+  const toneMapping = kartToneMapping(pc.ShaderChunks.get(device, pc.SHADERLANGUAGE_GLSL).get("tonemappingNeutralPS"));
+  if (!toneMapping) {
+    // Plain but whole: the kart is then drawn in the pipe as it is by day.
+    console.error("The engine's tone mapping has changed: the kart is not lit by the pipe (kartToneMapping).");
+    return share;
+  }
+  for (const finish of kartFinishes) {
+    finish.shaderChunks.version = "2.20";
+    finish.shaderChunks.glsl.set("tonemappingNeutralPS", toneMapping);
+    finish.setParameter("uPipeLight[0]", share);
+    finish.update();
+  }
+  return share;
+}
+
+/**
  * The pipe's inside in the race. Made only where the pipe is open
  * (readPipeSwitch); the back road's scene then lays it in its own sliced
  * build (`lay`), and the race moves its light each frame (`update`) and
@@ -234,13 +258,14 @@ export function createPipeInside(
   {
     daylight,
     dusk,
-    kartFinishes,
+    kartShare,
   }: {
     /** Daylight's brightness as drawn, against a race by day: 1, or for a dimmer habitat, whose exposure is raised, that much less. */
     daylight: () => number;
     /** How far on the habitat's lamps are: 0 by day, 1 at dusk, when the bore is as dim as the ground about it to a camera outside. */
-    dusk: number;
-    kartFinishes: Iterable<pc.StandardMaterial>;
+    dusk: () => number;
+    /** The kart's share of daylight (createKartPipeShare), 1 again once this is gone. */
+    kartShare: Float32Array;
   },
 ) {
   const device = app.graphicsDevice;
@@ -278,22 +303,6 @@ export function createPipeInside(
   const first = new pc.Layer({ name: "course-pipe-first" });
   app.scene.layers.insert(first, 0);
   camera.camera!.layers = [first.id, ...camera.camera!.layers];
-
-  // The kart's share of daylight, written in place: its batches draw with
-  // copies of its finishes, which share this array.
-  const kartShare = new Float32Array([1]);
-  const toneMapping = kartToneMapping(pc.ShaderChunks.get(device, pc.SHADERLANGUAGE_GLSL).get("tonemappingNeutralPS"));
-  if (toneMapping) {
-    for (const finish of kartFinishes) {
-      finish.shaderChunks.version = "2.20";
-      finish.shaderChunks.glsl.set("tonemappingNeutralPS", toneMapping);
-      finish.setParameter("uPipeLight[0]", kartShare);
-      finish.update();
-    }
-  } else {
-    // Plain but whole: the kart is then drawn in the pipe as it is by day.
-    console.error("The engine's tone mapping has changed: the kart is not lit by the pipe (kartToneMapping).");
-  }
 
   const eye = new pc.Vec3();
   const looking = new pc.Vec3();
@@ -513,7 +522,7 @@ export function createPipeInside(
       warm = Math.max(0, warm - 1);
       drawn.enabled = warm > 0 || inside || (eye.z < 1 && eye.length() < SEEN);
       concrete.setParameter("uDark", dark);
-      concrete.setParameter("uDaylight", DAYLIGHT * daylight() * pc.math.lerp(1 - DUSK * dusk, 1, dark));
+      concrete.setParameter("uDaylight", DAYLIGHT * daylight() * pc.math.lerp(1 - DUSK * dusk(), 1, dark));
       white.setParameter("uWhite", dark);
       // The mouth's white shows only to a camera on its inner side.
       mouthCard.enabled = warm > 0 || (dark > 0.001 && eye.z > PIPE_INSIDE.through + CARD_IN);
@@ -527,7 +536,11 @@ export function createPipeInside(
       return DARK_EXPOSURE ** dark;
     },
     destroy() {
-      if (camera.camera) camera.camera.farClip = farClip;
+      if (camera.camera) {
+        camera.camera.farClip = farClip;
+        camera.camera.layers = camera.camera.layers.filter((id) => id !== first.id);
+      }
+      kartShare[0] = 1;
       joined?.destroy();
       joined = null;
       root.destroy();

@@ -170,11 +170,12 @@ test("takes a kart in by the mouth's ring alone, and keeps it until it is out by
 });
 
 test("opens by the page's own switch alone", () => {
-  expect(readPipeSwitch("")).toEqual({ open: false, start: false });
-  expect(readPipeSwitch("?pipe=start")).toEqual({ open: false, start: false });
-  expect(readPipeSwitch("?pipe=opened")).toEqual({ open: false, start: false });
-  expect(readPipeSwitch("?room=ABCD&pipe=open")).toEqual({ open: true, start: false });
-  expect(readPipeSwitch("?pipe=open,start")).toEqual({ open: true, start: true });
+  expect(readPipeSwitch("")).toEqual({ open: false, start: false, swap: false });
+  expect(readPipeSwitch("?pipe=start,swap")).toEqual({ open: false, start: false, swap: false });
+  expect(readPipeSwitch("?pipe=opened")).toEqual({ open: false, start: false, swap: false });
+  expect(readPipeSwitch("?room=ABCD&pipe=open")).toEqual({ open: true, start: false, swap: false });
+  expect(readPipeSwitch("?pipe=open,start")).toEqual({ open: true, start: true, swap: false });
+  expect(readPipeSwitch("?pipe=open,swap")).toEqual({ open: true, start: false, swap: true });
 });
 
 /** The road's scene, built whole, its models' files never coming; with the pipe's inside if `open`. */
@@ -197,7 +198,7 @@ async function withScene(world: World, open: boolean, run: (parts: { app: Pc.App
     camera.addComponent("camera");
     app.root.addChild(camera);
     const material = () => new engine.StandardMaterial();
-    const pipe = open ? createPipeInside(app, camera, { daylight: () => 1, dusk: 0, kartFinishes: [material()] }) : null;
+    const pipe = open ? createPipeInside(app, camera, { daylight: () => 1, dusk: () => 0, kartShare: new Float32Array([1]) }) : null;
     const scene = addCourseBackRoad(app, world.document, {
       asphalt: material(),
       backRoadModels: () => Promise.reject(new Error("None here.")),

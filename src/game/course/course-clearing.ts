@@ -8,6 +8,7 @@ import {
   type Vector3,
 } from "../enclosure/island-three";
 import { getVillageLane } from "../enclosure/village-orchard";
+import { keepLast } from "../runtime/keep-last";
 import type { CourseDocument } from "./course-document";
 import { hasRiverRoad, RIVER_ROAD_GATEWAY } from "./course-river-road-plan";
 
@@ -314,7 +315,8 @@ function getGatewayLayout(enclosure: CourseDocument["enclosure"]) {
   return { across, hinge: post(1), latch: post(-1), middle, out, reach: g.spacing / 2 + g.post / 2 + g.clear };
 }
 
-let cachedGround: { key: string; ground: ReturnType<typeof buildClearingGround> } | undefined;
+// Two, one for each of the courses a back road joins.
+const keepGround = keepLast<ReturnType<typeof buildClearingGround>>(2);
 
 /**
  * The floor of a course's clearing, from the habitat model: the colliding
@@ -322,7 +324,7 @@ let cachedGround: { key: string; ground: ReturnType<typeof buildClearingGround> 
  * course coordinates. Outside the footprint, all of it; inside a village's,
  * its grass where the course's own `objects` leave the ground open (none
  * for a park, whose course lies on its floor). Null for a course without a
- * clearing. Built once per page for the last ground asked for (a village's
+ * clearing. Built once per page for the last two grounds asked for (a village's
  * takes tens of milliseconds), so the home screen can warm it; callers read
  * it and never change it. It is keyed on content, not identity: a park's on
  * its enclosure alone, a village's on its enclosure and the ground its
@@ -338,10 +340,7 @@ export function getCourseClearingGround(
   const key = footprintGround
     ? `${JSON.stringify(enclosure)}|${JSON.stringify(footprintGround)}`
     : JSON.stringify(enclosure);
-  if (cachedGround?.key !== key) {
-    cachedGround = { key, ground: buildClearingGround(enclosure, footprintGround) };
-  }
-  return cachedGround.ground;
+  return keepGround(key, () => buildClearingGround(enclosure, footprintGround));
 }
 
 /** A rectangle of the clearing, in clearing coordinates (a along, s around). */

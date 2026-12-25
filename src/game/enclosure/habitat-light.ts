@@ -2,6 +2,7 @@ import {
   createDirectionalEnvironmentAtlasPixels,
   type LinearColor,
 } from "../render/habitat-environment-atlas";
+import { keepLast } from "../runtime/keep-last";
 import { BELT, CLEARING_RADIUS, HUB_RADIUS, ORCHARD } from "./habitat-land";
 import {
   add,
@@ -143,8 +144,9 @@ type EnclosureLight = Omit<
   "adaptation" | "atlasPixels" | "lightLevel"
 > & { key: number };
 
-let cachedEnclosure: { key: string; light: EnclosureLight } | null = null;
-let cached: { key: string; light: HabitatLight } | null = null;
+// Two of each, one for each of the courses a back road joins.
+const keepEnclosureLight = keepLast<EnclosureLight>(2);
+const keepLight = keepLast<HabitatLight>(2);
 
 /**
  * An enclosure as a course document holds it: a course in its clearing
@@ -167,17 +169,12 @@ export function getHabitatLight(
   enclosure: LitEnclosure,
   courseLampLux = 0,
 ): HabitatLight {
-  const key = `${JSON.stringify(enclosure)}:${courseLampLux}`;
-  if (cached?.key !== key) {
-    cached = {
-      key,
-      light: adaptToCourse(
-        getEnclosureLight(enclosure),
-        courseLampLux * sceneLux(getEnclosureFrame(enclosure).definition),
-      ),
-    };
-  }
-  return cached.light;
+  return keepLight(`${JSON.stringify(enclosure)}:${courseLampLux}`, () =>
+    adaptToCourse(
+      getEnclosureLight(enclosure),
+      courseLampLux * sceneLux(getEnclosureFrame(enclosure).definition),
+    ),
+  );
 }
 
 /**
@@ -185,11 +182,7 @@ export function getHabitatLight(
  * view of the habitat from outside, without disturbing the race's light.
  */
 export function getEnclosureLight(enclosure: LitEnclosure): EnclosureLight {
-  const key = JSON.stringify(enclosure);
-  if (cachedEnclosure?.key !== key) {
-    cachedEnclosure = { key, light: createEnclosureLight(enclosure) };
-  }
-  return cachedEnclosure.light;
+  return keepEnclosureLight(JSON.stringify(enclosure), () => createEnclosureLight(enclosure));
 }
 
 /**

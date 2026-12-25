@@ -287,12 +287,13 @@ export const isMouthFoot = (name: string) => /^(back-road-headwall-halt|river-ro
  * switch that opens the pipe for QA, on the page's URL. `?pipe=open` opens
  * the screen at each world's mouth and builds the inside behind it;
  * `?pipe=open,start` also sets a solo race's kart down on the road before
- * it once the road stands. Read here alone, once a race.
+ * it once the road stands; `?pipe=open,swap` lets a solo race's K key change
+ * its course for the other one. Read here alone, once a race.
  */
 export function readPipeSwitch(search: string = typeof window === "undefined" ? "" : window.location.search) {
   const asked = (new URLSearchParams(search).get("pipe") ?? "").split(",");
   const open = asked.includes("open");
-  return { open, start: open && asked.includes("start") };
+  return { open, start: open && asked.includes("start"), swap: open && asked.includes("swap") };
 }
 
 /** How far before the mouth, along the road, `?pipe=open,start` sets the kart down, in meters. */

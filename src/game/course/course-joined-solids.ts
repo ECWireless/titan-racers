@@ -1,6 +1,7 @@
 import * as pc from "playcanvas";
 
 import { addJoinedPiece, type JoinedPiece } from "../physics/joined-body";
+import { finishSteps, type Steps } from "../runtime/frame-jobs";
 
 type AmmoShape = object;
 type AmmoVector3 = { setValue(x: number, y: number, z: number): void };
@@ -54,7 +55,7 @@ export function createJoinedSolids(app: pc.AppBase, root: pc.Entity) {
   const rotation = new pc.Quat();
   // Null where the physics library is not loaded (a node spec's scene).
   const ammo = (globalThis as typeof globalThis & { Ammo?: AmmoJoinApi }).Ammo ?? null;
-  const scratch = ammo && {
+  let scratch = ammo && {
     quaternion: new ammo.btQuaternion(0, 0, 0, 1),
     transform: new ammo.btTransform(),
     vector: new ammo.btVector3(0, 0, 0),
@@ -109,14 +110,24 @@ export function createJoinedSolids(app: pc.AppBase, root: pc.Entity) {
       open.set(key, { count: 1, entity, origin });
       bodies.push(entity);
     },
-    /** Takes all of it away. */
-    destroy() {
-      // Each body and its joined shape first, then the boxes it was joined from.
-      for (const entity of bodies.splice(0)) entity.destroy();
+    /** Takes all of it away, a body a step; nothing may be added from then on. */
+    *dropSteps(): Steps {
       open.clear();
+      // Each body and its joined shape first, then the boxes it was joined from.
+      while (bodies.length > 0) {
+        yield "drop joined body";
+        bodies.pop()!.destroy();
+      }
       if (!ammo || !scratch) return;
-      for (const box of boxes.splice(0)) ammo.destroy(box);
+      while (boxes.length > 0) {
+        yield "drop joined boxes";
+        for (const box of boxes.splice(-MOST_BOXES)) ammo.destroy(box);
+      }
       for (const allocation of Object.values(scratch)) ammo.destroy(allocation);
+      scratch = null;
+    },
+    destroy() {
+      finishSteps(this.dropSteps());
     },
   };
 }

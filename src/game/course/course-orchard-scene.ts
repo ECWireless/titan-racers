@@ -3,6 +3,7 @@ import * as pc from "playcanvas";
 import { getHabitatLight } from "../enclosure/habitat-light";
 import { PHYSICS_GROUP, PHYSICS_MASK } from "../physics/collision-groups";
 import { decodeImage } from "../render/decode-image";
+import type { Steps } from "../runtime/frame-jobs";
 import { projectCourseLighting } from "./build-course-lighting";
 import { getClearingFloor, getClearingGround, getCourseClearingLane } from "./course-clearing";
 import type { CourseDocument } from "./course-document";
@@ -180,6 +181,7 @@ export function addCourseOrchard(
     textures.push(result);
     return result;
   };
+  let cardFinish: pc.StandardMaterial | null = null;
   const steps = [
     () => {
       orchard = getCourseOrchard(document.enclosure, document.objects);
@@ -229,7 +231,10 @@ export function addCourseOrchard(
         [habitat.fill.r, habitat.fill.g, habitat.fill.b].map((value) => value * habitat.adaptation));
       material.update();
       materials.push(material);
-
+      cardFinish = material;
+    },
+    () => {
+      if (!cardFinish) return;
       const cards = orchard.cards();
       const mesh = new pc.Mesh(device);
       mesh.setPositions(cards.positions);
@@ -243,7 +248,7 @@ export function addCourseOrchard(
       // none: a crown's own shade is baked in.
       entity.addComponent("render", {
         castShadows: false,
-        meshInstances: [new pc.MeshInstance(mesh, material)],
+        meshInstances: [new pc.MeshInstance(mesh, cardFinish)],
         receiveShadows: false,
       });
       root.addChild(entity);
@@ -306,6 +311,13 @@ export function addCourseOrchard(
         if (step < steps.length) steps[step++]!();
       } while (step < steps.length && performance.now() - start < budgetMs);
       return step >= steps.length;
+    },
+    /** The same, to its end, a step at a time. */
+    *growSteps(): Steps {
+      while (step < steps.length) {
+        yield `orchard ${step + 1}`;
+        steps[step++]!();
+      }
     },
     destroy() {
       root.destroy();

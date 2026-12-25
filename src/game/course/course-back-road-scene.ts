@@ -15,6 +15,7 @@ import { ORCHARD_GLSL } from "../enclosure/orchard-glsl";
 import { PHYSICS_GROUP, PHYSICS_MASK } from "../physics/collision-groups";
 import { registerDrivableSurfaceSupportShape } from "../physics/drivable-surface-support";
 import type { JoinedPiece } from "../physics/joined-body";
+import { finishSteps, type Steps } from "../runtime/frame-jobs";
 import { COURSE_ROLLING_FRICTION } from "./build-rough-course";
 import {
   addBackRoadBox,
@@ -41,6 +42,7 @@ import {
   isCourseClearingGateDoor,
 } from "./course-clearing";
 import type { CourseDocument } from "./course-document";
+import { dropChildren } from "./course-drop";
 import { createJoinedSolids, type JoinedBodyKind } from "./course-joined-solids";
 import {
   areCourseModelMeshesLoaded,
@@ -2081,11 +2083,14 @@ export function addCourseBackRoad(
         });
       }
     },
-    destroy() {
+    /** Takes it all away, a few things a frame: nothing of it may be asked for from then on. */
+    *dropSteps(): Steps {
       linkSeen?.();
       linkSeen = null;
-      joined?.destroy();
+      if (joined) yield* joined.dropSteps();
       joined = null;
+      if (root) yield* dropChildren(root);
+      yield "drop road finishes";
       root?.destroy();
       root = null;
       meshes.forEach((mesh) => mesh.destroy());
@@ -2102,6 +2107,9 @@ export function addCourseBackRoad(
       }
       shadeless.treeCells?.texture.destroy();
       shadeless.treeCells = null;
+    },
+    destroy() {
+      finishSteps(this.dropSteps());
     },
   };
 }

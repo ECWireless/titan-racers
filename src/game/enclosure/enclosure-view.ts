@@ -54,6 +54,8 @@ import { loadTreeImages, type TreeImages } from "./tree-images";
 import { createDistantLights } from "./distant-lights";
 import { getCourseLand, getCourseReliefGrid } from "./course-hill";
 import { ORCHARD_GLSL } from "./orchard-glsl";
+import type { KeepTexture } from "../course/course-textures";
+import type { Steps } from "../runtime/frame-jobs";
 import { hasRiverRoad, RIVER_ROAD_CANOPY, RIVER_SHORE_GLSL, RIVER_SHORE_NEAR } from "../course/course-river-road-plan";
 import { BACK_ROAD, BACK_ROAD_HALT } from "../course/course-back-road";
 
@@ -798,10 +800,13 @@ export function drawsEnclosure() {
 
 /**
  * Draws the course's Island Three enclosure behind everything else, from a
- * camera that follows the race camera with its own clip range. Returns a
- * cleanup that releases every resource it created.
+ * camera that follows the race camera with its own clip range. Its
+ * structures, trees, and buildings take tens of milliseconds to lay out, so
+ * they are left to `detailSteps`, once the rest is drawn: a race loading does
+ * them after its first frame, usually behind the loading screen. Let go of
+ * part way, it leaves nothing.
  */
-export function createEnclosureView(
+export function* enclosureViewSteps(
   app: pc.AppBase,
   raceCamera: pc.Entity,
   course: CourseSite,
@@ -810,7 +815,10 @@ export function createEnclosureView(
     treeFeet,
     backRoad,
     beeches,
+    keep,
   }: {
+    /** Where its trees' textures are kept, if not its own to release. */
+    keep?: KeepTexture;
     /**
      * Where a back road stands trees on its own ground: each
      * tree's place in the valley and its foot's rise above the hills, once
@@ -858,6 +866,7 @@ export function createEnclosureView(
     axial,
   };
 
+  yield "distant land";
   const shell = new MeshBuilder();
   const glass = new MeshBuilder();
   const frames = new MeshBuilder();
@@ -887,7 +896,8 @@ export function createEnclosureView(
   );
   capSectors(reliefAzimuths);
 
-  valleyCentres.forEach((centre) => {
+  for (const centre of valleyCentres) {
+    yield "distant valley";
     const floor = steps(centre - stripWidth / 2, centre + stripWidth / 2, FLOOR_SEGMENT_DEGREES);
     if (centre !== (((courseValleyCentre % 360) + 360) % 360)) {
       shell.grid(axials.length - 1, floor.length - 1, (row, column) =>
@@ -900,7 +910,7 @@ export function createEnclosureView(
       frame.point(axials[row]!, window[column]!, radius),
     );
     capSectors(window);
-  });
+  }
 
   // Frames carry the windows' pressure load: heavy sills along each window
   // edge, lighter longerons along its length, and ring frames across it.
@@ -932,7 +942,8 @@ export function createEnclosureView(
   };
   const across = (at: { azimuth: number }) => frame.outward(at.azimuth + 90);
   const along = () => frame.sunward;
-  valleyCentres.forEach((centre) => {
+  for (const centre of valleyCentres) {
+    yield "distant frames";
     const start = centre + stripWidth / 2;
     const longeron = (at: number, size: typeof FRAME) =>
       frameBeam(
@@ -959,8 +970,9 @@ export function createEnclosureView(
         FRAME,
       ),
     );
-  });
+  }
 
+  yield "distant view";
   const constants = {
     HALF_LENGTH: halfLength,
     RADIUS: radius,
@@ -1157,9 +1169,6 @@ export function createEnclosureView(
   });
   app.root.addChild(entity);
 
-  // The structures, trees, and buildings take tens of milliseconds to lay
-  // out, so they join after the first frame, usually behind the loading
-  // screen. Trees wait for their atlases too.
   const instanceBuffers: pc.VertexBuffer[] = [];
   const textures: pc.Texture[] = [];
   const detail = new pc.Entity("island-three-detail");
@@ -1181,17 +1190,22 @@ export function createEnclosureView(
   };
   const addTrees = (trees: Float32Array, images: TreeImages) => {
     const [colour, shape] = (["colour", "shape"] as const).map((name) => {
-      const texture = new pc.Texture(device, {
-        addressU: pc.ADDRESS_CLAMP_TO_EDGE,
-        addressV: pc.ADDRESS_CLAMP_TO_EDGE,
-        anisotropy: 1,
-        format: name === "colour" ? pc.PIXELFORMAT_SRGBA8 : pc.PIXELFORMAT_RGBA8,
-        magFilter: pc.FILTER_LINEAR,
-        minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR,
-        mipmaps: true,
-        name: `island-three-tree-${name}`,
-      });
-      texture.setSource(images[name]);
+      const make = () => {
+        const texture = new pc.Texture(device, {
+          addressU: pc.ADDRESS_CLAMP_TO_EDGE,
+          addressV: pc.ADDRESS_CLAMP_TO_EDGE,
+          anisotropy: 1,
+          format: name === "colour" ? pc.PIXELFORMAT_SRGBA8 : pc.PIXELFORMAT_RGBA8,
+          magFilter: pc.FILTER_LINEAR,
+          minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR,
+          mipmaps: true,
+          name: `island-three-tree-${name}`,
+        });
+        texture.setSource(images[name]);
+        return texture;
+      };
+      if (keep) return keep(`island-three-tree-${name}`, make);
+      const texture = make();
       textures.push(texture);
       return texture;
     });
@@ -1225,12 +1239,15 @@ export function createEnclosureView(
     raceForest.addComponent("render", { castShadows: false, meshInstances: [again], receiveShadows: false });
     app.root.addChild(raceForest);
   };
-  const addDetail = () => {
+  function* detailSteps(): Steps {
+    yield "distant structures";
     addStructures(frames, frame);
+    yield "distant structures' mesh";
     const framesOnly = frameInstance.mesh;
     frameInstance.mesh = frames.build(device);
     meshes.splice(meshes.indexOf(framesOnly), 1, frameInstance.mesh);
     framesOnly.destroy();
+    yield "distant buildings";
     const buildings = createBuildingInstances(clearing, courseSeed, halfLength);
     detail.addComponent("render", {
       castShadows: false,
@@ -1242,6 +1259,7 @@ export function createEnclosureView(
       receiveShadows: false,
     });
     app.root.addChild(detail);
+    yield "distant falls";
     const falls = createWaterfallMesh(device, frame, spacing * (PARK.seed - 1));
     fallsMaterial.setParameter("uFallTime", falls.fallTime);
     fallsMaterial.setParameter("uFallsUp", [falls.up.x, falls.up.y, falls.up.z]);
@@ -1253,6 +1271,7 @@ export function createEnclosureView(
     });
     app.root.addChild(waterfall);
     if (habitat.lampsOn > 0) {
+      yield "distant lights";
       lights.addComponent("render", {
         castShadows: false,
         layers: [layer.id],
@@ -1263,14 +1282,14 @@ export function createEnclosureView(
       });
       app.root.addChild(lights);
     }
+    yield "distant trees";
     // Lay the trees out now, so their atlases arriving costs only an upload.
     const trees = plantCourseTrees(course);
     if (trees.length === 0) return;
     void loadTreeImages().then((images) => {
       if (images && !disposed) addTrees(trees, images);
     });
-  };
-  app.once("postrender", addDetail);
+  }
 
   const raceView = raceCamera.camera!;
   const view = new pc.Entity("island-three-camera");
@@ -1371,11 +1390,10 @@ export function createEnclosureView(
   };
   app.on("update", flowFalls);
 
-  return () => {
+  const destroy = () => {
     app.off("prerender", followFov);
     app.off("update", flowFalls);
     disposed = true;
-    app.off("postrender", addDetail);
     raceView.clearColorBuffer = true;
     raceView.clearStencilBuffer = true;
     view.destroy();
@@ -1391,4 +1409,5 @@ export function createEnclosureView(
     textures.forEach((texture) => texture.destroy());
     materials.forEach((material) => material.destroy());
   };
+  return { destroy, detailSteps };
 }

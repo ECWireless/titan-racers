@@ -588,7 +588,11 @@ export function addCourseDoors(
       });
     },
     destroy() {
-      hung.forEach(({ joint }) => joint.destroy());
+      // Each hinge first, then the body it held, and what that carried.
+      hung.splice(0).forEach(({ body, joint }) => {
+        joint.destroy();
+        body.destroy();
+      });
     },
   };
 }

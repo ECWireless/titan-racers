@@ -1,5 +1,7 @@
 import * as pc from "playcanvas";
 
+import type { Steps } from "../runtime/frame-jobs";
+
 type Visual = pc.RenderComponent | pc.ModelComponent;
 
 type MeshTriangles = {
@@ -20,12 +22,13 @@ type MeshTriangles = {
  * that cuts holes or blends keeps casting for itself, since its shadow
  * needs its own image. A triangle faces as its own finish would have drawn
  * it, so the shadow is the same one. Call it before the first frame, once
- * the visuals stand where they will stay. Null when nothing qualifies.
+ * the visuals stand where they will stay. Null when nothing qualifies. A
+ * visual a step.
  */
-export function addCourseStaticShadow(
+export function* courseStaticShadowSteps(
   app: pc.AppBase,
   visuals: Iterable<Visual>,
-): { destroy(): void; triangles: number } | null {
+): Steps<{ destroy(): void; triangles: number } | null> {
   const layer = app.scene.layers.getLayerById(pc.LAYERID_WORLD);
   if (!layer) return null;
   const read = new Map<pc.Mesh, MeshTriangles | null>();
@@ -35,6 +38,7 @@ export function addCourseStaticShadow(
   const taken: Visual[] = [];
 
   for (const visual of visuals) {
+    yield "still shadow";
     const meshInstances = visual.meshInstances;
     if (
       !visual.enabled ||
@@ -95,6 +99,7 @@ export function addCourseStaticShadow(
   }
   if (indices.length === 0) return null;
 
+  yield "still shadow mesh";
   const mesh = new pc.Mesh(app.graphicsDevice);
   mesh.setPositions(positions);
   mesh.setIndices(indices);
@@ -116,7 +121,8 @@ export function addCourseStaticShadow(
     destroy() {
       layer.removeShadowCasters([meshInstance]);
       node.destroy();
-      mesh.destroy();
+      // Its mesh goes with it, its last reference.
+      meshInstance.destroy();
       material.destroy();
     },
     triangles: indices.length / 3,

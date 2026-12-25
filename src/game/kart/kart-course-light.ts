@@ -26,7 +26,7 @@ export type CourseLitKart = {
 /**
  * How a course lights the kart, set each frame before it is drawn: its
  * shadow under the course's sun, and, on a course with an indoors, the light
- * of wherever it is.
+ * of wherever it is. `release` leaves the kart as no course lights it.
  */
 export function createKartCourseLight(
   app: pc.AppBase,
@@ -65,10 +65,10 @@ export function createKartCourseLight(
       meshInstance.shadowCascadeMask = cascades;
     }
   };
-  if (!interior) return castKartShadow;
+  if (!interior) return { light: castKartShadow, release: () => undefined };
 
   const { adaptation, habitatAtlas, interiorAtlas, isUnderRoof } = interior;
-  const setKartIndoors = createKartInteriorLighting(app, {
+  const { release, setIndoors } = createKartInteriorLighting(app, {
     adaptation,
     batchGroupId,
     habitatAtlas,
@@ -79,7 +79,7 @@ export function createKartCourseLight(
   // While the loading screen still covers it, its first frames light
   // it both ways once, so crossing a portal compiles nothing mid-race.
   let warmFrames = 2;
-  return () => {
+  const light = () => {
     castKartShadow();
     let indoors = isUnderRoof(kart.entity.getPosition());
     if (warmFrames > 0) {
@@ -88,6 +88,7 @@ export function createKartCourseLight(
       }
       warmFrames -= 1;
     }
-    setKartIndoors(indoors);
+    setIndoors(indoors);
   };
+  return { light, release };
 }

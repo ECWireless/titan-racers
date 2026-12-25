@@ -34,8 +34,10 @@ import {
 } from "./course-building-kit-materials";
 import { getCoursePoster, type CoursePosterReference } from "./course-posters";
 import { getCourseSignGlyphs } from "./course-sign";
+import type { KeepTexture } from "./course-textures";
 import { COURSE_WATER_FLOW_SPEED } from "./course-water";
 import { applyAdaptedEnvironmentAtlas } from "../render/scene-look";
+import { finishSteps, type Steps } from "../runtime/frame-jobs";
 
 // Retained CPU pixels are shared by page mounts and re-upload after context
 // restoration. GPU textures belong to one scene and are released with it.
@@ -1498,13 +1500,22 @@ const SCANNED_CHUNKS = {
 /**
  * Shared race/editor finishes. Given an interior's light, a second set of the
  * same finishes for indoor objects takes its environment instead of the
- * habitat's. The caller must destroy the returned bundle.
+ * habitat's. The caller must destroy the returned bundle, and any textures it
+ * gives a place to be kept in (`keep`), which are then not the bundle's.
  */
 export function createCourseSurfaceMaterials(
   device: pc.GraphicsDevice,
   interior?: { adaptation: number; atlas: pc.Texture },
+  keep?: KeepTexture,
 ) {
-  const grain = new pc.Texture(device, {
+  // Its own textures, but for those kept for it.
+  const ownTextures: pc.Texture[] = [];
+  const own = (texture: pc.Texture) => {
+    ownTextures.push(texture);
+    return texture;
+  };
+  const shared: KeepTexture = keep ?? ((_, make) => own(make()));
+  const grain = shared("course-world-grain", () => new pc.Texture(device, {
     name: "course-world-grain",
     width: GRAIN_SIZE,
     height: GRAIN_SIZE,
@@ -1518,8 +1529,8 @@ export function createCourseSurfaceMaterials(
     anisotropy: 1,
     addressU: pc.ADDRESS_REPEAT,
     addressV: pc.ADDRESS_REPEAT,
-  });
-  const ripples = new pc.Texture(device, {
+  }));
+  const ripples = shared("course-water-ripples", () => new pc.Texture(device, {
     name: "course-water-ripples",
     width: RIPPLE_SIZE,
     height: RIPPLE_SIZE,
@@ -1532,7 +1543,7 @@ export function createCourseSurfaceMaterials(
     anisotropy: 4,
     addressU: pc.ADDRESS_REPEAT,
     addressV: pc.ADDRESS_REPEAT,
-  });
+  }));
   // Clear stream water: its surface reflects as water does (index 1.333, so
   // 2% straight down, rising toward grazing views), and where it does not,
   // the bed shows through. Its diffuse colour is the blue-green it scatters
@@ -1614,7 +1625,6 @@ export function createCourseSurfaceMaterials(
     return material;
   };
   const scannedMaterials: Array<[pc.StandardMaterial, ScannedFinish]> = [];
-  const scanTextures: pc.Texture[] = [];
   const hex = (color: string) => new pc.Color().fromString(color);
   const turf = () => hex(COURSE_TURF_COLOR);
   // Uncut lawn has stronger broad patches and no stripes.
@@ -1917,9 +1927,9 @@ export function createCourseSurfaceMaterials(
       addressV: pc.ADDRESS_REPEAT,
     });
     result.setSource(source);
-    scanTextures.push(result);
     return result;
   };
+  const sharedScan = (...scan: Parameters<typeof scanTexture>) => shared(scan[0], () => scanTexture(...scan));
   // The Old Valley kit's buildings, made only for a course that draws them,
   // and the scans they sample as each arrives; and its indoor copies, only
   // for a course that draws a model indoors.
@@ -2026,8 +2036,8 @@ export function createCourseSurfaceMaterials(
         scans.map(([surface, image]) => [
           surface,
           {
-            albedo: scanTexture(`course-${surface}-albedo`, image.albedo, pc.PIXELFORMAT_SRGBA8),
-            surface: scanTexture(`course-${surface}-surface`, image.surface, pc.PIXELFORMAT_RGBA8),
+            albedo: sharedScan(`course-${surface}-albedo`, image.albedo, pc.PIXELFORMAT_SRGBA8),
+            surface: sharedScan(`course-${surface}-surface`, image.surface, pc.PIXELFORMAT_RGBA8),
           },
         ]),
       ) as Record<CourseScannedSurface, { albedo: pc.Texture; surface: pc.Texture }>;
@@ -2088,8 +2098,8 @@ export function createCourseSurfaceMaterials(
     useKitScans(images: CourseKitImages) {
       if (kitScans.plaster) return;
       kitScans.plaster = {
-        albedo: scanTexture("course-plaster-albedo", images.plaster.albedo, pc.PIXELFORMAT_SRGBA8),
-        surface: scanTexture("course-plaster-surface", images.plaster.surface, pc.PIXELFORMAT_RGBA8),
+        albedo: own(scanTexture("course-plaster-albedo", images.plaster.albedo, pc.PIXELFORMAT_SRGBA8)),
+        surface: own(scanTexture("course-plaster-surface", images.plaster.surface, pc.PIXELFORMAT_RGBA8)),
       };
       kit?.useScans(kitScans);
       indoorKit?.useScans(kitScans);
@@ -2100,23 +2110,29 @@ export function createCourseSurfaceMaterials(
         finishes.plaster.update();
       }
     },
-    destroy() {
+    /** Lets go of it all, a finish or a texture a step, once nothing is drawn in them. */
+    *dropSteps(): Steps {
+      yield "drop kit finishes";
       river?.destroy();
       kit?.destroy();
       indoorKit?.destroy();
-      flatPlaster.albedo.destroy();
-      flatPlaster.surface.destroy();
-      [materials, indoorMaterials].forEach((finishes) =>
-        Object.values(finishes ?? {}).forEach((material) => material.destroy()),
-      );
+      const finishes = [
+        ...[materials, indoorMaterials].flatMap((made) => Object.values(made ?? {})),
+        ...signMaterials.values(),
+        ...posterMaterials.values(),
+      ];
+      for (const material of finishes) {
+        yield "drop finish";
+        material.destroy();
+      }
       Object.values(topFaces).forEach(releaseTopFaceMesh);
-      signMaterials.forEach((material) => material.destroy());
-      signLetters?.destroy();
-      posterMaterials.forEach((material) => material.destroy());
-      posterPrints.forEach((texture) => texture.destroy());
-      grain.destroy();
-      ripples.destroy();
-      scanTextures.forEach((texture) => texture.destroy());
+      for (const texture of [flatPlaster.albedo, flatPlaster.surface, signLetters, ...posterPrints.values(), ...ownTextures]) {
+        yield "drop texture";
+        texture?.destroy();
+      }
+    },
+    destroy() {
+      finishSteps(this.dropSteps());
     },
   };
 }

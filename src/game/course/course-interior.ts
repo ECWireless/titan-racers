@@ -8,6 +8,7 @@ import {
   type LinearColor,
 } from "../render/habitat-environment-atlas";
 import { applyAdaptedEnvironmentAtlas } from "../render/scene-look";
+import { keepLast } from "../runtime/keep-last";
 import {
   type CourseDocument,
   getCourseInteriorKind,
@@ -197,7 +198,7 @@ export function createCourseRoomRadiance(
  * The interior's environment atlas pixels for a course: a room's light by
  * direction, along its roof's axis, if its indoors is rooms; otherwise the
  * tunnel's by elevation. A room's take a tenth of a second or more to build,
- * so the last are kept, by axis and light, for the race to find ready when
+ * so the last two are kept, by axis and light, for the race to find ready when
  * the home screen built them (course-prewarm.ts).
  */
 export function createCourseInteriorAtlasPixels(
@@ -206,20 +207,20 @@ export function createCourseInteriorAtlasPixels(
   adaptation: number,
 ) {
   const axis = getCourseInteriorKind(document) === "room" ? getCourseRoomAxis(document) : null;
-  if (!axis) return createCourseTunnelAtlasPixels(sceneUnitsPerLux, adaptation);
-  const key = `${axis.x}:${axis.z}:${sceneUnitsPerLux}:${adaptation}`;
-  if (cachedRoomPixels?.key !== key) {
-    cachedRoomPixels = {
-      key,
-      pixels: createDirectionalEnvironmentAtlasPixels(
-        createCourseRoomRadiance(axis, sceneUnitsPerLux, adaptation),
-        createCourseRoomRadiance(axis, sceneUnitsPerLux, adaptation, "mirrored"),
-      ),
-    };
+  if (!axis) {
+    return keepInteriorPixels(`tunnel:${sceneUnitsPerLux}:${adaptation}`, () =>
+      createCourseTunnelAtlasPixels(sceneUnitsPerLux, adaptation),
+    );
   }
-  return cachedRoomPixels.pixels;
+  return keepInteriorPixels(`${axis.x}:${axis.z}:${sceneUnitsPerLux}:${adaptation}`, () =>
+    createDirectionalEnvironmentAtlasPixels(
+      createCourseRoomRadiance(axis, sceneUnitsPerLux, adaptation),
+      createCourseRoomRadiance(axis, sceneUnitsPerLux, adaptation, "mirrored"),
+    ),
+  );
 }
-let cachedRoomPixels: { key: string; pixels: Uint8Array } | undefined;
+// Two, one for each of the courses a back road joins.
+const keepInteriorPixels = keepLast<Uint8Array>(2);
 
 /**
  * The interior's environment: a room's or a tunnel's (above), in scene units
@@ -296,7 +297,8 @@ export function createCourseInteriorTest(document: CourseDocument) {
  * the habitat's atlas themselves, as a material atlas scaled back by the
  * adaptation, so crossing a portal only swaps a texture, and its mesh instances take light from outdoor or indoor lights
  * by mask. Dynamic batches clone their materials and copy masks when built,
- * so both the originals and any current batches change.
+ * so both the originals and any current batches change. `release` puts the
+ * kart's finishes back as they were, in the scene's own light.
  */
 export function createKartInteriorLighting(
   app: pc.AppBase,
@@ -316,21 +318,17 @@ export function createKartInteriorLighting(
     root: pc.Entity;
   },
 ) {
-  materials.forEach((material) =>
+  // The kart's own finishes, and the copies any batch of it draws in now.
+  const getFinishes = () => [
+    ...materials,
+    ...getBatchMeshInstances(app, batchGroupId).flatMap(({ material }) =>
+      material instanceof pc.StandardMaterial ? [material] : [],
+    ),
+  ];
+  getFinishes().forEach((material) =>
     applyAdaptedEnvironmentAtlas(material, habitatAtlas, adaptation),
   );
-  let current: boolean | null = null;
-  return (indoors: boolean) => {
-    if (indoors === current) return;
-    current = indoors;
-    const atlas = indoors ? interiorAtlas : habitatAtlas;
-    const mask = indoors ? pc.MASK_AFFECT_LIGHTMAPPED : pc.MASK_AFFECT_DYNAMIC;
-    const swap = (material: pc.Material | null) => {
-      if (!(material instanceof pc.StandardMaterial)) return;
-      material.envAtlas = atlas;
-      material.update();
-    };
-    materials.forEach(swap);
+  const setMask = (mask: number) => {
     root.forEach((node) =>
       (node as pc.Entity).render?.meshInstances.forEach((meshInstance) => {
         meshInstance.mask = mask;
@@ -339,8 +337,29 @@ export function createKartInteriorLighting(
     // Rebuilding the batch instead would hitch each portal.
     getBatchMeshInstances(app, batchGroupId).forEach((meshInstance) => {
       meshInstance.mask = mask;
-      swap(meshInstance.material);
     });
+  };
+  let current: boolean | null = null;
+  return {
+    release() {
+      setMask(pc.MASK_AFFECT_DYNAMIC);
+      getFinishes().forEach((material) => {
+        material.envAtlas = null;
+        // As a finish is made.
+        material.ambient = new pc.Color(1, 1, 1);
+        material.reflectivity = 1;
+        material.update();
+      });
+    },
+    setIndoors(indoors: boolean) {
+      if (indoors === current) return;
+      current = indoors;
+      setMask(indoors ? pc.MASK_AFFECT_LIGHTMAPPED : pc.MASK_AFFECT_DYNAMIC);
+      getFinishes().forEach((material) => {
+        material.envAtlas = indoors ? interiorAtlas : habitatAtlas;
+        material.update();
+      });
+    },
   };
 }
 

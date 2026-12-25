@@ -1,0 +1,123 @@
+import type * as pc from "playcanvas";
+
+/**
+ * Work cut into steps, so frames can be drawn between them. It gives the name
+ * of each step just before doing it, and what it made once all are done. Let
+ * go of part way (`return`), it frees whatever it has not yet handed on.
+ */
+export type Steps<Result = void> = Generator<string, Result, void>;
+
+/** What a piece of work makes. */
+export type MadeBy<Work extends (...given: never[]) => Steps<unknown>> =
+  ReturnType<Work> extends Steps<infer Made> ? Made : never;
+
+/** Does all of a piece of work at once, as behind a loading screen. */
+export function finishSteps<Result>(steps: Steps<Result>): Result {
+  for (;;) {
+    const next = steps.next();
+    if (next.done) return next.value;
+  }
+}
+
+/** How long a frame's steps may take, in milliseconds, but for one that is longer alone. */
+const FRAME_BUDGET_MS = 8;
+
+/**
+ * Does long work a few steps a frame, once each frame is drawn (paused ones
+ * too), while the race runs on. A step waits for the next frame if, going by
+ * the last of its name, it would not fit in what is left of this one's
+ * budget; one longer than the whole budget has a frame to itself.
+ */
+export function createFrameJobs(
+  app: Pick<pc.AppBase, "off" | "on">,
+  budgetMs = FRAME_BUDGET_MS,
+  now: () => number = () => performance.now(),
+) {
+  type Job = { next: string | null; onError: (error: unknown) => void; steps: Steps };
+  let job: Job | null = null;
+  // What a step has given to begin once its own work is done.
+  let follower: Job | null = null;
+  // Whether the job under way is in one of its steps now.
+  let inStep = false;
+  let destroyed = false;
+  const costs = new Map<string, number>();
+
+  const advance = () => {
+    if (!job) return;
+    const running = job;
+    const start = now();
+    // The frame's first step is always done, however long it is.
+    let first = true;
+    try {
+      for (;;) {
+        const { next: name } = running;
+        const began = now();
+        if (!first && name !== null && began - start + (costs.get(name) ?? 0) > budgetMs) return;
+        inStep = true;
+        let step: IteratorResult<string, void>;
+        try {
+          step = running.steps.next();
+        } finally {
+          inStep = false;
+        }
+        // The name before the first is no step's: that call only finds it.
+        if (name !== null) {
+          costs.set(name, now() - began);
+          first = false;
+        }
+        if (job !== running) {
+          // Let go of by its own step, which could not be stopped within it.
+          running.steps.return();
+          return;
+        }
+        if (step.done) {
+          job = follower;
+          follower = null;
+          return;
+        }
+        running.next = step.value;
+        if (now() - start >= budgetMs) return;
+      }
+    } catch (error) {
+      if (job === running) {
+        job = null;
+        follower = null;
+      }
+      // Told once the frame is done: whoever hears may take the application
+      // down, and a frame part drawn would go on into what is gone.
+      queueMicrotask(() => running.onError(error));
+    }
+  };
+  app.on("postrender", advance);
+
+  return {
+    /** Lets go of the work under way (at the end of its step, if one of its own asks), and starts no more. */
+    destroy() {
+      destroyed = true;
+      app.off("postrender", advance);
+      const stopped = job;
+      job = null;
+      follower = null;
+      if (!inStep) stopped?.steps.return();
+    },
+    /** Whether work is under way. */
+    get running() {
+      return job !== null;
+    },
+    /**
+     * Begins a piece of work, from the next frame on. One at a time, but that
+     * a step may give the one to follow its own work, once that is done (and
+     * not if it fails). After `destroy`, nothing is begun. A step that fails
+     * ends its work, and `onError` hears of it once that frame is over.
+     */
+    run(steps: Steps, onError: (error: unknown) => void) {
+      if (destroyed) return;
+      const given = { next: null, onError, steps };
+      if (!job) job = given;
+      else if (inStep && !follower) follower = given;
+      else throw new Error("Frame jobs run one at a time");
+    },
+  };
+}
+
+export type FrameJobs = ReturnType<typeof createFrameJobs>;
