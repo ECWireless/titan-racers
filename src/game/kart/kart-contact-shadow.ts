@@ -4,6 +4,7 @@ import {
   getCourseSurfaceLayerDepthBias,
   getCourseSurfaceLayerSlopeDepthBias,
 } from "../course/course-visual-policy";
+import type { RigidTurn } from "../physics/rigid-turn";
 
 // The habitat light comes from the whole environment, and the renderer does
 // not occlude it. The kart darkens the ground beneath it here instead, the way
@@ -169,6 +170,12 @@ export class KartContactShadow {
     this.forward.normalize();
     this.entity.setPosition(ground.point);
     this.entity.lookAt(this.target.add2(ground.point, this.forward), normal);
+  }
+
+  /** Moves it with the kart into another course's coordinates. */
+  turn({ point, rotation }: RigidTurn) {
+    this.entity.setPosition(point(this.entity.getPosition().clone()));
+    this.entity.setRotation(rotation(this.entity.getRotation().clone()));
   }
 
   destroy() {

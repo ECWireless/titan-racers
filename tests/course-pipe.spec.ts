@@ -7,19 +7,27 @@ import { BACK_ROAD_HALT, getBackRoad } from "../src/game/course/course-back-road
 import { FALLS_VIEW_PARK_DOCUMENT, LONGERON_CROSSING_DOCUMENT } from "../src/game/course/course-document";
 import {
   crossesPipe,
+  fromOtherMouth,
   fromPipe,
   isBeforeMouth,
   isInBore,
   isMouthFoot,
+  lengthenPipe,
   passedPipeMarker,
   passesPipe,
+  PIPE_CHANGE,
   PIPE_INSIDE,
+  PIPE_SCREEN,
   pipeEnd,
   pipeSolids,
+  holdPipeSpeed,
   pipeSpeedLimit,
-  readPipeSwitch,
+  pipeSpeedLimitOut,
+  swingPipeScreen,
   toPipe,
+  turnPipe,
 } from "../src/game/course/course-pipe";
+import type { addCourseBackRoad } from "../src/game/course/course-back-road-scene";
 import type { PipeInside } from "../src/game/course/course-pipe-scene";
 import { getRiverRoad } from "../src/game/course/course-river-road";
 import { add, type Vector3 } from "../src/game/enclosure/island-three";
@@ -49,12 +57,12 @@ const dot = (a: Vector3, b: Vector3) => a.x * b.x + a.y * b.y + a.z * b.z;
 test("is one pipe in both worlds: its solids alike to the last, in each one's own frame", () => {
   const [village, river] = WORLDS.map((world) => {
     const { inside } = roadOf(world).pipe;
-    return pipeSolids(inside, world.way).map(({ center, forward, halfExtents, kind, name, surface, up }) => ({
+    return pipeSolids(inside).map(({ center, forward, halfExtents, kind, name, surface, up }) => ({
       center: toPipe(inside, center),
       forward: [dot(forward, inside.right), dot(forward, inside.up), dot(forward, inside.forward)],
       halfExtents,
       kind,
-      name: name.replace(/^(back|river)/, ""),
+      name,
       surface,
       up: [dot(up, inside.right), dot(up, inside.up), dot(up, inside.forward)],
     }));
@@ -100,7 +108,7 @@ for (const world of WORLDS) {
 
 test("meets a kart that comes in off its line with no end but the headwall's", () => {
   const { inside } = roadOf(WORLDS[0]).pipe;
-  const boxes = pipeSolids(inside, "back");
+  const boxes = pipeSolids(inside);
   for (const side of [-1, 1]) {
     const sides = boxes.filter(({ name }) => name.includes(side < 0 ? "wall-side-a" : "wall-side-b"));
     // Each length's face at both its ends: [in from the mouth, out from the bed's middle].
@@ -139,7 +147,9 @@ test("stops a kart evenly before its end, and marks where a reset sets it", () =
   const end = pipeEnd();
   const held = end - PIPE_INSIDE.stop - PIPE_INSIDE.nose;
   expect(pipeSpeedLimit(held, end)).toBe(0);
-  expect(pipeSpeedLimit(held + 1, end)).toBe(0);
+  // Past it, it is brought back, and gently.
+  expect(pipeSpeedLimit(held + 0.01, end)).toBeCloseTo(-0.1, 9);
+  expect(pipeSpeedLimit(held + 1, end)).toBe(-1);
   // At top speed's braking it is met about 9 m before.
   expect(pipeSpeedLimit(held - 9, end)).toBeGreaterThan(12);
   expect(pipeSpeedLimit(30, end)).toBeGreaterThan(20);
@@ -169,17 +179,76 @@ test("takes a kart in by the mouth's ring alone, and keeps it until it is out by
   expect(passesPipe(true, at(0, -0.42, 0.1), at(0, -0.42, -0.1), end)).toBe(false);
 });
 
-test("opens by the page's own switch alone", () => {
-  expect(readPipeSwitch("")).toEqual({ open: false, start: false, swap: false });
-  expect(readPipeSwitch("?pipe=start,swap")).toEqual({ open: false, start: false, swap: false });
-  expect(readPipeSwitch("?pipe=opened")).toEqual({ open: false, start: false, swap: false });
-  expect(readPipeSwitch("?room=ABCD&pipe=open")).toEqual({ open: true, start: false, swap: false });
-  expect(readPipeSwitch("?pipe=open,start")).toEqual({ open: true, start: true, swap: false });
-  expect(readPipeSwitch("?pipe=open,swap")).toEqual({ open: true, start: false, swap: true });
+test("swings its screen out and up to level, slowly at either end", () => {
+  expect(swingPipeScreen(-1)).toBe(0);
+  expect(swingPipeScreen(0)).toBe(0);
+  expect(swingPipeScreen(PIPE_SCREEN.seconds / 2)).toBeCloseTo(45, 9);
+  expect(swingPipeScreen(PIPE_SCREEN.seconds)).toBe(90);
+  expect(swingPipeScreen(PIPE_SCREEN.seconds + 5)).toBe(90);
+  const step = (at: number) => swingPipeScreen(at + 1 / 60) - swingPipeScreen(at);
+  expect(step(0)).toBeLessThan(0.1);
+  expect(step(PIPE_SCREEN.seconds - 1 / 60)).toBeLessThan(0.1);
+  for (let k = 0; k < PIPE_SCREEN.seconds * 60; k++) expect(step(k / 60)).toBeGreaterThan(0);
+});
+
+test("keeps its far end ahead of a kart between two courses, to 120 m, and its near one behind it", () => {
+  const { clear, hold, middle, most, sections: more } = PIPE_CHANGE;
+  expect(PIPE_INSIDE.section * most).toBeCloseTo(120, 9);
+  // Nothing is put on for a kart at the middle, which sees the end as far off as it did.
+  expect(lengthenPipe(middle - 2, PIPE_INSIDE.sections)).toBe(PIPE_INSIDE.sections);
+  let sections: number = PIPE_INSIDE.sections;
+  for (let z: number = middle; z < 115; z += 0.1) {
+    const now = lengthenPipe(z, sections);
+    expect([0, more]).toContain(now - sections);
+    if (now < most) expect(pipeEnd(now) - z).toBeGreaterThanOrEqual(clear);
+    // Never so short that the kart is slowed before the last of it is on.
+    if (now < most) expect(pipeSpeedLimit(z, pipeEnd(now))).toBeGreaterThan(20);
+    sections = now;
+  }
+  expect(sections).toBe(most);
+  expect(pipeSpeedLimit(pipeEnd(most) - PIPE_INSIDE.stop - PIPE_INSIDE.nose, pipeEnd(most))).toBe(0);
+  expect(pipeSpeedLimitOut(hold)).toBe(0);
+  expect(pipeSpeedLimitOut(hold - 0.01)).toBeCloseTo(-0.1, 9);
+  // Only between two courses is the mouth not to be reached.
+  expect(holdPipeSpeed(-9, hold, pipeEnd(most), true)).toBeCloseTo(0, 9);
+  expect(holdPipeSpeed(-9, hold, pipeEnd(most), false)).toBe(-9);
+  expect(holdPipeSpeed(9, hold, pipeEnd(most), true)).toBe(9);
+  expect(pipeSpeedLimitOut(hold + 9)).toBeGreaterThan(12);
+});
+
+test("turns a place in one course's pipe to the same place in the other's, from its other mouth", () => {
+  const [from, to] = WORLDS.map((world) => roadOf(world).pipe.inside) as [ReturnType<typeof roadOf>["pipe"]["inside"], ReturnType<typeof roadOf>["pipe"]["inside"]];
+  for (const [one, other] of [[from, to], [to, from]] as const) {
+    for (const sections of [PIPE_INSIDE.sections, PIPE_CHANGE.most]) {
+      const end = pipeEnd(sections);
+      const move = turnPipe(one, other, end);
+      const back = turnPipe(other, one, end);
+      for (const [x, y, z] of [[0, 0, 0], [0.31, -0.42, 34.7], [-0.2, 0.5, end]] as const) {
+        const there = move.point({ ...fromPipe(one, x, y, z) });
+        const place = toPipe(other, there);
+        expect(Math.hypot(place.x + x, place.y - y, place.z - fromOtherMouth(z, end))).toBeLessThan(1e-9);
+        const home = toPipe(one, back.point(there));
+        expect(Math.hypot(home.x - x, home.y - y, home.z - z)).toBeLessThan(1e-9);
+      }
+      // Its joints come where joints were.
+      const joint = (z: number) => (z - PIPE_INSIDE.through) / PIPE_INSIDE.section;
+      expect(joint(fromOtherMouth(PIPE_INSIDE.through + 3 * PIPE_INSIDE.section, end))).toBeCloseTo(sections - 3, 9);
+      // A direction, a spin, and a turn go with it.
+      const ahead = move.direction({ ...one.forward });
+      expect(dot(ahead, other.forward)).toBeCloseTo(-1, 9);
+      expect(dot(move.direction({ ...one.up }), other.up)).toBeCloseTo(1, 9);
+      const turned = move.rotation({ w: 1, x: 0, y: 0, z: 0 });
+      expect(Math.hypot(turned.w, turned.x, turned.y, turned.z)).toBeCloseTo(1, 9);
+      const { w, x, y, z } = turned;
+      // What it does to the z axis is what the move does.
+      const axis = { x: 2 * (x * z + w * y), y: 2 * (y * z - w * x), z: 1 - 2 * (x * x + y * y) };
+      expect(Math.abs(dot(axis, move.direction({ x: 0, y: 0, z: 1 })) - 1)).toBeLessThan(1e-9);
+    }
+  }
 });
 
 /** The road's scene, built whole, its models' files never coming; with the pipe's inside if `open`. */
-async function withScene(world: World, open: boolean, run: (parts: { app: Pc.AppBase; engine: typeof Pc; pipe: PipeInside | null }) => void) {
+async function withScene(world: World, open: boolean, run: (parts: { app: Pc.AppBase; engine: typeof Pc; pipe: PipeInside | null; scene: NonNullable<ReturnType<typeof addCourseBackRoad>> }) => void) {
   const global = globalThis as { Ammo?: unknown };
   const before = global.Ammo;
   const engine = await loadPlayCanvasForNode();
@@ -210,11 +279,12 @@ async function withScene(world: World, open: boolean, run: (parts: { app: Pc.App
       surfaceResolver: { addStandaloneSurface: () => undefined } as never,
     })!;
     scene.start();
-    for (let k = 0; k < 20_000 && !scene.trees; k++) {
+    // All of it, or a test's own growing would finish it and seem to build more.
+    for (let k = 0; k < 20_000 && !scene.built; k++) {
       scene.grow(20);
       if (k % 50 === 0) await new Promise((resolve) => setTimeout(resolve));
     }
-    run({ app, engine, pipe });
+    run({ app, engine, pipe, scene });
     pipe?.destroy();
     scene.destroy();
     expect(app.root.find((node) => Boolean((node as Pc.Entity).rigidbody))).toHaveLength(0);
@@ -226,7 +296,7 @@ async function withScene(world: World, open: boolean, run: (parts: { app: Pc.App
 }
 
 for (const world of WORLDS) {
-  test(`stands shut on ${world.name} without the switch: its bars solid, and nothing of its inside there`, async () => {
+  test(`stands shut on ${world.name} in a room: its bars solid, and nothing of its inside there`, async () => {
     test.setTimeout(120_000);
     await withScene(world, false, ({ app }) => {
       const { inside } = roadOf(world).pipe;
@@ -237,18 +307,62 @@ for (const world of WORLDS) {
     });
   });
 
-  test(`stands open on ${world.name} with it: whole, plain without its model, and clear of all else`, async () => {
+  test(`stands behind its screen on ${world.name}: whole, plain without its model, and clear of all else`, async () => {
     test.setTimeout(120_000);
-    await withScene(world, true, ({ app, engine, pipe }) => {
+    await withScene(world, true, ({ app, engine, pipe, scene }) => {
       const { inside } = roadOf(world).pipe;
       const at = (x: number, y: number, z: number) => fromPipe(inside, x, y, z) as Pc.Vec3;
       const kart = { filterCollisionGroup: PHYSICS_GROUP.kart, filterCollisionMask: PHYSICS_MASK.kart };
       const wheels = { filterCollisionGroup: PHYSICS_GROUP.wheelProbe, filterCollisionMask: PHYSICS_MASK.wheelSupport };
       const ray = (from: Pc.Vec3, to: Pc.Vec3, by: object) => app.systems.rigidbody!.raycastFirst(from, to, by);
-      const own = /-pipe-(bed|wall|stop)/;
-      // Drawn, plain; and no bars.
-      expect(app.root.find((node) => node.name.includes("-pipe-bar-"))).toHaveLength(0);
+      const own = /course-pipe-(bed|wall|stop)/;
+      // Drawn, plain; and laid at this road's own mouth.
       expect(app.root.findByName("course-pipe-sections")).not.toBeNull();
+      expect(scene.mouth!.frame).toBe(pipe!.frame);
+      // Its gate opened again, or told so by another page, it is not built twice.
+      const count = () => app.root.find(() => true).length;
+      const before = count();
+      scene.start();
+      scene.grow(20);
+      expect(count()).toBe(before);
+
+      // Its screen is shut: its bars solid, and turned aside by nothing.
+      const at0 = (x: number, y: number) => ray(at(x, y, -2), at(x, y, 3), kart)?.entity.name ?? "";
+      const hinge = app.root.findByName("course-back-road-pipe-screen-hinge") as Pc.Entity;
+      const hung = `course-${world.way}-road-pipe-screen`;
+      expect(at0(0, -0.35)).toContain("-pipe-bar-");
+      let now = 5;
+      const frames = (seconds: number) => {
+        for (let k = 0; k < Math.round(seconds * 60); k++) scene.frame(at(0, 0, -4), inside.forward, at(0, 0.3, -6), (now += 1 / 60));
+      };
+      const openUp = (x = 0) => ray(at(x, 3, -0.7), at(x, -0.3, -0.7), kart);
+      frames(1);
+      expect(at0(0, -0.35)).toContain("-pipe-bar-");
+      expect(hinge.getLocalRotation().w).toBeCloseTo(1, 6);
+      // Told to open, its bars stop nothing from the first, and it swings out from the bore, about its top.
+      scene.openScreen();
+      expect(at0(0, -0.35)).not.toContain("-pipe-bar-");
+      const foot = toPipe(inside, hinge.getWorldTransform().transformPoint(at(0, -0.55, -0.05)));
+      frames(PIPE_SCREEN.seconds / 2);
+      const half = toPipe(inside, hinge.getWorldTransform().transformPoint(at(0, -0.55, -0.05)));
+      expect(half.z).toBeLessThan(foot.z - 0.5);
+      expect(half.y).toBeGreaterThan(foot.y + 0.2);
+      expect(openUp()?.entity.name ?? "").not.toBe(hung);
+      frames(PIPE_SCREEN.seconds / 2 + 0.1);
+      const level = toPipe(inside, hinge.getWorldTransform().transformPoint(at(0, -0.55, -0.05)));
+      expect(level.z).toBeLessThan(-1);
+      expect(Math.abs(level.y - toPipe(inside, openUp()!.point).y)).toBeLessThan(0.15);
+      // Open, it is solid where it hangs, over a kart's way in, and opens no more.
+      expect(openUp()!.entity.name).toBe(hung);
+      for (const x of [-0.5, 0, 0.5]) {
+        expect(openUp(x)?.entity.name, `${x}`).toBe(hung);
+        expect(toPipe(inside, openUp(x)!.point).y, `${x}`).toBeGreaterThan(0.5);
+        // And from under it, by how high a kart may stand.
+        expect(ray(at(x, -0.45, -0.7), at(x, 0.4, -0.7), kart), `under ${x}`).toBeNull();
+      }
+      scene.openScreen();
+      frames(0.1);
+      expect(openUp()!.entity.name).toBe(hung);
       // With no kart at it, what stands is the pipe as seen outside.
       expect(ray(at(0, -0.3, 30), at(0, -0.7, 30), wheels)?.entity.name ?? "").not.toMatch(own);
 
@@ -273,14 +387,14 @@ for (const world of WORLDS) {
         // The bore's middle and out as far as a kart's middle may go, clear from before the mouth to the stop.
         for (const [x, y] of [[0, 0], [0, -0.42], [0.25, -0.42], [-0.25, -0.42], [0.25, -0.25], [-0.25, -0.25], [0, 0.5], [0.3, 0.4], [-0.3, 0.4]] as const) {
           const found = ray(at(x, y, -0.3), at(x, y, end), kart);
-          expect(found?.entity.name, `${x}, ${y}`).toMatch(/-pipe-stop$/);
+          expect(found?.entity.name, `${x}, ${y}`).toMatch(/^course-pipe-stop$/);
           expect(toPipe(inside, found!.point).z).toBeCloseTo(end - PIPE_INSIDE.stop, 1);
         }
         for (let z = 0.6; z < end - PIPE_INSIDE.stop; z += 0.9) {
           // Its bed level and drivable, its wall solid all round.
           for (const x of [-0.3, 0, 0.3]) {
             const bed = ray(at(x, -0.3, z), at(x, -0.7, z), wheels);
-            expect(bed?.entity.name, `bed at ${z}`).toMatch(/-pipe-bed$/);
+            expect(bed?.entity.name, `bed at ${z}`).toMatch(/^course-pipe-bed$/);
             expect(Math.abs(toPipe(inside, bed!.point).y + PIPE_INSIDE.bed)).toBeLessThan(0.002);
           }
           for (let k = 0; k < 16; k++) {

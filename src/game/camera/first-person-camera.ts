@@ -1,6 +1,7 @@
 import * as pc from "playcanvas";
 
 import type { Position3 } from "../contracts";
+import type { RigidTurn } from "../physics/rigid-turn";
 import {
   type ChaseCamera,
   type ChaseCameraSnapshot,
@@ -262,6 +263,12 @@ export class FirstPersonCamera {
     }
     this.lastKartPosition.copy(snapshot.position);
     this.apply(up, snapshot.lookBehind);
+  }
+
+  /** Everything it holds moved with the kart into another course's coordinates; the camera itself goes with the chase (ChaseCamera's `turn`). */
+  turn({ direction, point }: RigidTurn) {
+    for (const place of [this.position, this.mountPosition, this.rearMountPosition, this.lastKartPosition]) point(place);
+    direction(this.forward);
   }
 
   /** Off: the next update places the view afresh. */

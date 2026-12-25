@@ -223,9 +223,9 @@ test.describe("race audio mapping", () => {
     expect(hit("course-river-road-jetty-head-1-deck-2")).toBeNull();
     expect(hit("course-river-road-bridge-deck-7")).toBeNull();
     // The pipe's inside; not the stop no one sees before its end.
-    expect(hit("course-back-road-pipe-wall-3")).toBe("concrete");
-    expect(hit("course-river-road-pipe-bed")).toBe("concrete");
-    expect(hit("course-river-road-pipe-stop")).toBeNull();
+    expect(hit("course-pipe-wall-3")).toBe("concrete");
+    expect(hit("course-pipe-bed")).toBe("concrete");
+    expect(hit("course-pipe-stop")).toBeNull();
     // Drivable ground, including a deck the chassis bottoms out on.
     expect(hit("deck-1")).toBeNull();
     expect(hit("ground")).toBeNull();

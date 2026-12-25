@@ -1,4 +1,5 @@
 import { add, cross, scaled, type Vector3 } from "../enclosure/island-three";
+import { createRigidTurn } from "../physics/rigid-turn";
 import type { BackRoadBox } from "./course-back-road";
 
 // The inside of the drain pipe that joins the two courses' back roads
@@ -11,6 +12,11 @@ import type { BackRoadBox } from "./course-back-road";
 // `section` meters in from a world's own mouth, on past where the other
 // mouth stands. So nothing of the inside stands or is drawn but for a kart,
 // or a camera, that came in by the mouth (passesPipe).
+//
+// A kart drives through it from one world to the other: past its middle its
+// course is changed (course-crossing.ts) while the kart drives on where it
+// is, in the old course's coordinates, and then the kart and the pipe about
+// it are taken to the new course's, the pipe turned end for end (turnPipe).
 
 /**
  * The pipe's inside, in meters.
@@ -44,6 +50,20 @@ export const PIPE_INSIDE = {
   stop: 2,
   through: 0.45,
 } as const;
+
+/**
+ * How a kart's course is changed under it in the pipe, in meters.
+ *
+ * - Past the `middle`, going in, the change begins. Once it is made the
+ *   middle is `past` farther in than the kart, if that is deeper, so a kart
+ *   that comes out changes nothing back.
+ * - Until the new course stands, the far end is kept `clear` ahead of the
+ *   kart, a small white dot, by putting on `sections` more at a time, up to
+ *   `most` in all; there the kart is eased to a stop (pipeSpeedLimit).
+ * - The old mouth has nothing behind it: a kart that turns round is eased to
+ *   a stop `hold` short of it.
+ */
+export const PIPE_CHANGE = { clear: 32, hold: 16, middle: 30, most: 50, past: 6, sections: 5 } as const;
 
 /** How far in from the ring's face a pipe of so many sections ends, in meters. */
 export const pipeEnd = (sections: number = PIPE_INSIDE.sections) => PIPE_INSIDE.through + sections * PIPE_INSIDE.section;
@@ -104,13 +124,41 @@ export function passesPipe(was: boolean, from: Vector3, to: Vector3, end: number
 export const isBeforeMouth = ({ x, y, z }: Vector3, was: boolean) => z > (was ? -3.5 : -3) && z <= 0 && Math.abs(x) < 2 && Math.abs(y) < 1.2;
 
 /**
- * The most a kart's middle, `z` in from the mouth, may drive on into a pipe
- * ending at `end`, in m/s: none too fast to stop, slowing evenly, before
- * the solid across it.
+ * The most a kart `room` meters short of a place it is not to pass may go
+ * toward it, in m/s: none too fast to stop there, slowing evenly. Past it,
+ * less than none: it is brought back, so one that is driven on against the
+ * hold, step after step, comes to rest within a centimeter or two of it.
  */
-export function pipeSpeedLimit(z: number, end: number) {
-  const { nose, slowing, stop } = PIPE_INSIDE;
-  return Math.sqrt(2 * slowing * Math.max(0, end - stop - nose - z));
+const speedToward = (room: number) => (room >= 0 ? Math.sqrt(2 * PIPE_INSIDE.slowing * room) : Math.max(-1, 10 * room));
+
+/** The most a kart's middle, `z` in from the mouth, may drive on into a pipe ending at `end`, in m/s: to a stop before the solid across it. */
+export const pipeSpeedLimit = (z: number, end: number) => speedToward(end - PIPE_INSIDE.stop - PIPE_INSIDE.nose - z);
+
+/** The same for a kart going back out, while the mouth has nothing behind it: to a stop PIPE_CHANGE's `hold` short of it. */
+export const pipeSpeedLimitOut = (z: number) => speedToward(z - PIPE_CHANGE.hold);
+
+/** What a kart going `along` the pipe, in m/s, is held to: at its far end, and, `between` two courses, short of its mouth too. */
+export const holdPipeSpeed = (along: number, z: number, end: number, between: boolean) =>
+  Math.max(between ? -pipeSpeedLimitOut(z) : -Infinity, Math.min(pipeSpeedLimit(z, end), along));
+
+/** How many sections a pipe of `sections` must have for a kart `z` in from its mouth while its far end is not to be reached. */
+export function lengthenPipe(z: number, sections: number) {
+  let count = sections;
+  while (count < PIPE_CHANGE.most && pipeEnd(count) - z < PIPE_CHANGE.clear) count = Math.min(PIPE_CHANGE.most, count + PIPE_CHANGE.sections);
+  return count;
+}
+
+/** How far in from the other mouth a place `z` in from this one is, in a pipe ending at `end`: joints come where joints were. */
+export const fromOtherMouth = (z: number, end: number) => end + PIPE_INSIDE.through - z;
+
+/**
+ * The move of a kart in a pipe ending at `end`, laid in one course's frame,
+ * to the same place in the same pipe as it lies in the other course's,
+ * which is laid in from the other mouth: half a turn about its up.
+ */
+export function turnPipe(from: PipeFrame, to: PipeFrame, end: number) {
+  const { forward, right, up } = to;
+  return createRigidTurn(from, { forward: scaled(forward, -1), origin: fromPipe(to, 0, 0, fromOtherMouth(0, end)), right: scaled(right, -1), up });
 }
 
 /** Where in the pipe a kart is set back by a reset, in meters from its mouth, and the way it faces: 1 in, −1 out. */
@@ -151,7 +199,7 @@ const CONCRETE = { color: [0.2, 0.19, 0.17], finish: "concrete", surface: "concr
  *   no bumper meets a seam. Wheels ride neither these nor the sides;
  * - and the solid no one sees across it, short of its end.
  */
-export function pipeSolids(frame: PipeFrame, road: "back" | "river", sections: number = PIPE_INSIDE.sections): PipeBox[] {
+export function pipeSolids(frame: PipeFrame, sections: number = PIPE_INSIDE.sections): PipeBox[] {
   const { bed, radius, stop } = PIPE_INSIDE;
   const end = pipeEnd(sections);
   const { forward, right, up } = frame;
@@ -162,7 +210,7 @@ export function pipeSolids(frame: PipeFrame, road: "back" | "river", sections: n
     halfExtents,
     hidden: true,
     kind,
-    name: `${road}-road-pipe-${name}`,
+    name: `pipe-${name}`,
   });
   const bedLength = end / sections;
   const boxes = [
@@ -283,18 +331,14 @@ export const crossesPipe = (name: string) => /^(back-road-pipe-\d+|river-road-pi
 export const isMouthFoot = (name: string) => /^(back-road-headwall-halt|river-road-headwall)-(left|right)-foot$/.test(name);
 
 /**
- * TEMPORARY, until the screens open for real (PR 8.9.3, commit 4): the one
- * switch that opens the pipe for QA, on the page's URL. `?pipe=open` opens
- * the screen at each world's mouth and builds the inside behind it;
- * `?pipe=open,start` also sets a solo race's kart down on the road before
- * it once the road stands; `?pipe=open,swap` lets a solo race's K key change
- * its course for the other one. Read here alone, once a race.
+ * The screen of bars across a mouth. It hangs from its top edge, and opens as
+ * the flap of an outfall does: outward and up to level, over `seconds`,
+ * slowly at either end. How it opens is this function's alone.
  */
-export function readPipeSwitch(search: string = typeof window === "undefined" ? "" : window.location.search) {
-  const asked = (new URLSearchParams(search).get("pipe") ?? "").split(",");
-  const open = asked.includes("open");
-  return { open, start: open && asked.includes("start"), swap: open && asked.includes("swap") };
-}
+export const PIPE_SCREEN = { seconds: 1.5, turn: 90 } as const;
 
-/** How far before the mouth, along the road, `?pipe=open,start` sets the kart down, in meters. */
-export const PIPE_START_BEFORE = 40;
+/** How far the screen has turned about its top edge, outward, in degrees, `seconds` after it began to open. */
+export function swingPipeScreen(seconds: number) {
+  const share = Math.min(1, Math.max(0, seconds / PIPE_SCREEN.seconds));
+  return PIPE_SCREEN.turn * share * share * (3 - 2 * share);
+}

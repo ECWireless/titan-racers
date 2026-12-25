@@ -1,294 +1,24 @@
-import Module from "node:module";
-
 import { expect, test } from "@playwright/test";
 import type * as pc from "playcanvas";
 
-import { type CourseDocument, FALLS_VIEW_PARK_DOCUMENT, LONGERON_CROSSING_DOCUMENT } from "../src/game/course/course-document";
-import type { CourseSurfaceImages } from "../src/game/course/course-surface-textures";
-import { createHabitatField } from "../src/game/physics/rotating-habitat";
-import { loadAmmoForNode, startPhysics } from "./helpers/node-ammo";
-import { loadPlayCanvasForNode } from "./helpers/node-playcanvas";
+import { type CourseDocument, LONGERON_CROSSING_DOCUMENT } from "../src/game/course/course-document";
+import {
+  type Batcher,
+  buildInSteps,
+  buildRoad,
+  buildWhole,
+  countWaiting,
+  COURSES,
+  findUndrawable,
+  getEntities,
+  KEPT,
+  KEPT_LAND,
+  walk,
+  withRace,
+} from "./helpers/course-race";
 
-// A course as a race builds it (course-world.ts), on an application with no
-// screen and the vendored Ammo's world, and without what only a page has: no
-// scanned finishes, and a drawing surface that draws nothing, for its signs'
-// letters and its trees' leaves. The view of the habitat about it is left out
-// but where a test asks for it, and then stands without its trees, whose
-// pictures never come.
-
-// Its picture files are a page's to load; here each is only its name.
-const extensions = (Module as unknown as { _extensions: Record<string, (module: { exports: unknown }, file: string) => void> })._extensions;
-for (const kind of [".jpg", ".png", ".webp"]) extensions[kind] ??= (module, file) => (module.exports = file);
-
-/** A page's canvas, as far as a course draws on one: its pictures come out clear. */
-function createClearCanvas() {
-  const context = new Proxy<Record<string, unknown>>(
-    {
-      createLinearGradient: () => ({ addColorStop: () => undefined }),
-      createRadialGradient: () => ({ addColorStop: () => undefined }),
-      getImageData: (_x: number, _y: number, width: number, height: number) => ({ data: new Uint8ClampedArray(width * height * 4), height, width }),
-      measureText: (text: string) => ({ actualBoundingBoxAscent: 45, width: text.length * 30 }),
-    },
-    { get: (held, key: string) => held[key] ?? (() => undefined), set: () => true },
-  );
-  return { getContext: () => context, height: 1, width: 1 };
-}
-
-/** The scans and the leaves a page fetches, each only an object here; the device takes any for a picture. */
-function createPictures(app: pc.Application) {
-  (app.graphicsDevice as unknown as { _isBrowserInterface: () => boolean })._isBrowserInterface = () => true;
-  (globalThis as { HTMLVideoElement?: unknown }).HTMLVideoElement ??= class {};
-  const picture = () => ({ height: 4, width: 4 });
-  const pair = { albedo: picture(), surface: picture() };
-  const crowns = { levels: [4, 2, 1].map((size) => new Uint8Array(size * size * 4)), size: 4 };
-  const leaves = { boughs: { colour: picture(), coverage: picture(), crowns }, colour: picture(), coverage: picture() };
-  return new Proxy({ leaves } as unknown as CourseSurfaceImages, { get: (held, name) => (name === "leaves" ? held.leaves : pair) });
-}
-
-/** The textures made on a device and not yet released, by name. */
-function countTextures(device: pc.GraphicsDevice) {
-  const held = new Map<object, string>();
-  const maker = device as unknown as { createTextureImpl: (texture: pc.Texture) => { destroy: (...rest: unknown[]) => void } };
-  const make = maker.createTextureImpl.bind(device);
-  maker.createTextureImpl = (texture) => {
-    const made = make(texture);
-    const release = made.destroy.bind(made);
-    held.set(made, texture.name);
-    made.destroy = (...rest) => {
-      held.delete(made);
-      release(...rest);
-    };
-    return made;
-  };
-  return () => [...held.values()].sort();
-}
-
-/**
- * What listens to an application, its scene, its layers, and its physics, but
- * for its entities' own components, which go with them, and what waits for
- * the end of the next frame only (counted by `countWaiting`).
- */
-function getListeners(app: pc.Application) {
-  return [app, app.scene, app.scene.layers, app.systems, app.systems.rigidbody!].map((target) =>
-    [...(target as unknown as { _callbacks: Map<string, unknown[]> })._callbacks]
-      .filter(([event, all]) => all.length > 0 && !["add", "postrender", "remove", "set:layers"].includes(event))
-      .map(([event, all]) => `${event} ${all.length}`)
-      .sort(),
-  );
-}
-const countWaiting = (app: pc.Application) => (app as unknown as { _callbacks: Map<string, unknown[]> })._callbacks.get("postrender")?.length ?? 0;
-
-/** A course's entities, and those of them that are solid, in the order they were made. */
-function getEntities(app: pc.Application) {
-  const names: string[] = [];
-  const solids: string[] = [];
-  app.root.forEach((node) => {
-    names.push(node.name);
-    if ((node as pc.Entity).rigidbody) solids.push(node.name);
-  });
-  return { names, solids };
-}
-
-type Batcher = { _batchGroups: Record<number, pc.BatchGroup>; _batchList: pc.Batch[]; _dirtyGroups: number[] };
-
-/** The bodies in an application's physics world, still or moving, whoever made them: their things' names, in the order they were added. */
-function countBodies(app: pc.Application) {
-  const held = new Map<object, string>();
-  const world = app.systems.rigidbody!.dynamicsWorld as unknown as Record<string, (body: object, ...rest: unknown[]) => void>;
-  const { addRigidBody, removeRigidBody } = world;
-  world.addRigidBody = function (body, ...rest) {
-    held.set(body, (body as { entity?: pc.Entity }).entity?.name ?? "none");
-    addRigidBody!.call(this, body, ...rest);
-  };
-  world.removeRigidBody = function (body) {
-    held.delete(body);
-    removeRigidBody!.call(this, body);
-  };
-  return () => [...held.values()];
-}
-
-type World = ReturnType<typeof import("../src/game/course/course-world").createCourseWorld>;
-type Kart = Parameters<World["light"]>[0];
-type Setting = {
-  app: pc.Application;
-  kart: Kart;
-  /** Makes a course's world on the application, nothing of it built yet, in place of one whose light it is given. */
-  makeWorld: (document: CourseDocument, lightBefore?: World["lightNow"]) => World;
-  /** The kart's share of a pipe's light. */
-  share: Float32Array;
-  /** All that stands on the application, by number and name. */
-  takeStock: () => Record<string, unknown> & { entities: string[]; textures: string[] };
-  /** The bodies there now, in the order they were added. */
-  getBodies: () => string[];
-};
-
-/** Names what is in a layer to be drawn, or to cast, that a frame could not draw: its buffers have gone. */
-function findUndrawable(app: pc.Application) {
-  const { buffers } = app.graphicsDevice as unknown as { buffers: Set<unknown> };
-  const bad = new Set<string>();
-  for (const layer of app.scene.layers.layerList as (pc.Layer & { shadowCasters: pc.MeshInstance[] })[]) {
-    for (const meshInstance of [...layer.meshInstances, ...layer.shadowCasters]) {
-      const { material, mesh, node } = meshInstance;
-      const { instancingData } = meshInstance as unknown as { instancingData: { vertexBuffer: unknown } | null };
-      const needed: unknown[] = [mesh?.vertexBuffer];
-      if (mesh?.primitive[0]!.indexed) needed.push(mesh.indexBuffer[0]);
-      // Some count their copies with no buffer of their own.
-      if (instancingData?.vertexBuffer) needed.push(instancingData.vertexBuffer);
-      const drawn = needed.every((buffer) => buffers.has(buffer));
-      if (!drawn || !material) bad.add(`${layer.name}: ${node?.name}`);
-    }
-  }
-  return [...bad];
-}
-
-/** Runs `run` with a race's application, its kart, and its camera, and no course. */
-async function withRace<Result>(
-  run: (setting: Setting) => Promise<Result> | Result,
-  { parkLater = true, pictures = false, view = false }: { parkLater?: boolean; pictures?: boolean; view?: boolean } = {},
-) {
-  const global = globalThis as { Ammo?: unknown; Image?: unknown; document?: unknown; window?: unknown };
-  const { Ammo: ammoBefore, Image: imageBefore, document: pageBefore, window: windowBefore } = global;
-  const { NEXT_PUBLIC_RIVER_ROAD: roadBefore, NEXT_PUBLIC_TEST_WITHOUT_ENCLOSURE: viewBefore } = process.env;
-  process.env.NEXT_PUBLIC_TEST_WITHOUT_ENCLOSURE = view ? "0" : "1";
-  process.env.NEXT_PUBLIC_RIVER_ROAD = "1";
-  const engine = await loadPlayCanvasForNode();
-  global.Ammo = await loadAmmoForNode();
-  // From the copy of the module that the course below is built with.
-  await (await import("../src/game/course/course-model-meshes")).loadCourseModelMeshes();
-  const { createCourseWorld } = await import("../src/game/course/course-world");
-  const { createCourseTextures } = await import("../src/game/course/course-textures");
-  const { createKartPipeShare } = await import("../src/game/course/course-pipe-scene");
-  const canvas = { addEventListener: () => undefined, getBoundingClientRect: () => ({ height: 1, width: 1 }), height: 1, id: "course-world-spec", removeEventListener: () => undefined, style: {}, width: 1 } as unknown as HTMLCanvasElement;
-  const app = new engine.AppBase(canvas) as pc.Application;
-  const options = new engine.AppOptions();
-  options.graphicsDevice = new engine.NullGraphicsDevice(canvas);
-  const countHeld = countTextures(options.graphicsDevice);
-  options.batchManager = engine.BatchManager;
-  options.componentSystems = [engine.RenderComponentSystem, engine.ModelComponentSystem, engine.CameraComponentSystem, engine.CollisionComponentSystem, engine.RigidBodyComponentSystem, engine.LightComponentSystem];
-  app.init(options);
-  startPhysics(app);
-  global.document = { createElement: createClearCanvas };
-  global.window = { location: { search: "" } };
-  // Its trees' pictures never come.
-  global.Image = class {
-    decode = () => new Promise(() => undefined);
-  };
-  try {
-    const bodies = countBodies(app);
-    const camera = new engine.Entity("camera");
-    camera.addComponent("camera", { farClip: 500 });
-    app.root.addChild(camera);
-    // A race's camera draws no sky (applySceneLook), and the engine keeps its
-    // plain solids once it has made one of each.
-    camera.camera!.layers = camera.camera!.layers.filter((id) => id !== engine.LAYERID_SKYBOX);
-    for (const type of ["box", "cylinder", "sphere"]) {
-      const solid = new engine.Entity(type);
-      solid.addComponent("model", { type });
-      solid.destroy();
-    }
-    const entity = new engine.Entity("kart");
-    const finish = new engine.StandardMaterial();
-    const batchGroupId = app.batcher.addGroup("kart", true, 1000).id;
-    const mesh = engine.Mesh.fromGeometry(app.graphicsDevice, new engine.BoxGeometry());
-    entity.addComponent("render", { batchGroupId, meshInstances: [new engine.MeshInstance(mesh, finish)] });
-    app.root.addChild(entity);
-    const finishes = new Map([["paint", finish]]);
-    const share = createKartPipeShare(app.graphicsDevice, finishes.values());
-    // The kart draws with copies of its finishes from its first frame on.
-    app.batcher.updateAll();
-    const kart: Kart = { assemblyFrame: entity, batchGroupId, camera, entity, finishes, visual: entity };
-    const textures = createCourseTextures();
-    const batcher = app.batcher as unknown as Batcher;
-    const device = app.graphicsDevice as unknown as { buffers: Set<unknown> };
-    const takeStock = () => ({
-      batches: Object.values(batcher._batchGroups).map(({ id, name }) => `${name} ${batcher._batchList.filter((batch) => batch.batchGroupId === id).length}`),
-      bodies: bodies().length,
-      buffers: device.buffers.size,
-      camera: { clears: camera.camera!.clearColorBuffer, farClip: camera.camera!.farClip, layers: camera.camera!.layers.map((id) => app.scene.layers.getLayerById(id)?.name ?? "gone") },
-      dirty: batcher._dirtyGroups.length,
-      entities: getEntities(app).names,
-      kartShare: share[0],
-      layers: app.scene.layers.layerList.map((layer) => {
-        const { meshInstances, name, shadowCasters } = layer as pc.Layer & { shadowCasters: unknown[] };
-        return `${name} ${meshInstances.length} ${shadowCasters.length} ${(layer as unknown as { _lights: unknown[] })._lights.length}`;
-      }),
-      listeners: getListeners(app),
-      // The engine hands what is left on a destroyed finish to its own, which never goes.
-      orphans: (app.systems.model!.defaultMaterial as unknown as { meshInstances: Set<unknown> }).meshInstances.size,
-      // Every light listens for the device's return until it is destroyed.
-      restored: (app.graphicsDevice as unknown as { _callbacks: Map<string, unknown[]> })._callbacks.get("devicerestored")?.length ?? 0,
-      textures: countHeld(),
-    });
-    const surfaceImages = pictures ? createPictures(app) : null;
-    const makeWorld: Setting["makeWorld"] = (document, lightBefore) =>
-      createCourseWorld(app, document, { drawsKit: true, kitImages: null, modelMeshFailure: null, orchardImages: null, surfaceImages }, {
-        covered: () => false,
-        habitat: () => createHabitatField(document.enclosure, 9.81),
-        includeCollisionFixtures: false,
-        keepTexture: textures.keep,
-        lightBefore,
-        parkLater,
-        pipeShare: () => share,
-      });
-    return await run({ app, getBodies: bodies, kart, makeWorld, share, takeStock });
-  } finally {
-    const restore = (name: "Ammo" | "Image" | "document" | "window", before: unknown) => {
-      if (before === undefined) delete global[name];
-      else global[name] = before;
-    };
-    restore("document", pageBefore);
-    restore("window", windowBefore);
-    restore("Image", imageBefore);
-    app.destroy();
-    restore("Ammo", ammoBefore);
-    for (const [name, before] of Object.entries({ NEXT_PUBLIC_RIVER_ROAD: roadBefore, NEXT_PUBLIC_TEST_WITHOUT_ENCLOSURE: viewBefore })) {
-      if (before === undefined) delete process.env[name];
-      else process.env[name] = before;
-    }
-  }
-}
-
-/** Builds a course as a race's loading screen does: at once, then its park a slice at a time. */
-function buildWhole(world: World, kart: Kart) {
-  world.layGround();
-  world.light(kart);
-  world.surround(kart);
-  for (let slices = 0; !world.grow(1000); slices++) expect(slices).toBeLessThan(2000);
-}
-
-/** Builds a course as one is built while a race runs on: a step at a time, `between` them. */
-function* buildInSteps(world: World, kart: Kart) {
-  yield* world.groundSteps();
-  yield* world.surroundSteps(kart);
-  yield* world.growSteps();
-}
-
-/** Does work a step at a time, looking after each, for at most `most` steps; how many it took, or null if it has more. */
-function walk(steps: Generator<string, void>, look: () => void = () => undefined, most = Infinity) {
-  for (let count = 0; count < most; count++) {
-    if (steps.next().done) return count;
-    look();
-  }
-  return null;
-}
-
-/** Starts a course's back road, with its pipe, and builds all of it, its models' files coming as it goes. */
-async function buildRoad(world: World) {
-  world.backRoad!.start();
-  for (let calls = 0; !(world.backRoad!.built && world.pipeInside!.rail); calls++) {
-    expect(calls).toBeLessThan(5000);
-    world.backRoad!.grow(50);
-    await new Promise((resolve) => setTimeout(resolve));
-  }
-}
-
-// Those a course with no scans and no leaves draws with that every course does.
-const KEPT = ["course-water-ripples", "course-world-grain"];
-// One texel the land's shaders read before a road's trees stand, kept a device.
-const KEPT_LAND = "tree-cells-blank";
 // Set to stop a build at each of its thousands of steps, not at one of each kind (over an hour).
 const EVERY_STEP = process.env.COURSE_WORLD_EVERY_STEP === "1";
-const COURSES = [LONGERON_CROSSING_DOCUMENT, FALLS_VIEW_PARK_DOCUMENT];
 
 for (const document of COURSES) {
   test(`builds ${document.name} a part at a time, and lets go of it`, async () => {
@@ -356,13 +86,13 @@ for (const document of COURSES) {
 
   test(`${document.name}'s road and pipe go with it`, async () => {
     test.setTimeout(120_000);
-    await withRace(async ({ kart, makeWorld, share, takeStock }) => {
+    await withRace(async ({ app, dropPipe, getPipe, kart, makeWorld, share, takeStock }) => {
       const world = makeWorld(document);
       const bare = takeStock();
       buildWhole(world, kart);
       await buildRoad(world);
       expect(takeStock().textures.filter((name) => name === KEPT_LAND)).toHaveLength(1);
-      const pipe = world.pipeInside!;
+      const pipe = getPipe();
       const { frame } = pipe;
       // Dark, with a kart and the camera well in.
       const at = (z: number) => ({ x: frame!.origin.x + frame!.forward.x * z, y: frame!.origin.y + frame!.forward.y * z, z: frame!.origin.z + frame!.forward.z * z });
@@ -371,7 +101,12 @@ for (const document of COURSES) {
       kart.entity.setPosition(at(20).x, at(20).y, at(20).z);
       for (let frames = 0; frames < 200; frames++) pipe.update(0.016, kart.entity.getPosition(), kart.camera.getPosition().clone().set(0, 0, 0));
       expect(share[0]).toBeLessThan(0.5);
+      // The race's own, it outlasts the course.
+      pipe.leaveMouth();
       world.destroy();
+      expect(app.root.findByName("course-pipe-sections")).not.toBeNull();
+      expect(pipe.holdKart(at(21))).toBe(true);
+      dropPipe();
       expect(takeStock()).toEqual({ ...bare, textures: [...bare.textures, ...KEPT, KEPT_LAND].sort() });
     });
   });
@@ -445,7 +180,7 @@ for (const document of COURSES) {
   });
 }
 
-test("a course has its road's pipe only where it has a back road", async () => {
+test("a course has a back road only where its habitat is given one", async () => {
   test.setTimeout(120_000);
   await withRace(async ({ kart, makeWorld }) => {
     const { hasBackRoad } = await import("../src/game/course/course-world");
@@ -454,7 +189,7 @@ test("a course has its road's pipe only where it has a back road", async () => {
       for (const document of COURSES) {
         const world = makeWorld(document);
         buildWhole(world, kart);
-        expect([Boolean(world.backRoad), Boolean(world.pipeInside)]).toEqual([hasBackRoad(document), hasBackRoad(document)]);
+        expect(Boolean(world.backRoad)).toBe(hasBackRoad(document));
         expect(hasBackRoad(document)).toBe(open === "1" || document === LONGERON_CROSSING_DOCUMENT);
         world.destroy();
       }
@@ -509,7 +244,7 @@ test("a part that first fails to go as the race ends is told of, and stops nothi
 
 test("a course changed for the other, and back, stands as it was first built", async () => {
   test.setTimeout(300_000);
-  await withRace(async ({ app, kart, makeWorld, takeStock }) => {
+  await withRace(async ({ app, dropPipe, getPipe, kart, makeWorld, takeStock }) => {
     const batcher = app.batcher as unknown as Batcher;
     const suns = () => app.root.find((node) => Boolean((node as pc.Entity).light?.type === "directional"), undefined as never).length;
     const copy = () => batcher._batchList.find(({ dynamic, batchGroupId }) => dynamic && batchGroupId === kart.batchGroupId)!.meshInstance.material as pc.StandardMaterial;
@@ -529,7 +264,10 @@ test("a course changed for the other, and back, stands as it was first built", a
 
     for (let change = 1; change <= 4; change++) {
       // The road and the pipe stand too, as when a kart has driven there.
-      if (change > 2) await buildRoad(world);
+      if (change > 2) {
+        await buildRoad(world);
+        getPipe().leaveMouth();
+      }
       const before = world;
       const { exposure } = app.scene;
       let steps = 0;
@@ -544,14 +282,21 @@ test("a course changed for the other, and back, stands as it was first built", a
       walk(before.dropSteps(), () => {
         look();
         // Nothing of it is read once it begins to go.
-        expect([before.backRoad, before.doors, before.loose, before.pipeInside, before.surfaces, before.trees]).toEqual([null, null, null, null, null, null]);
+        expect([before.backRoad, before.doors, before.loose, before.surfaces, before.trees]).toEqual([null, null, null, null, null]);
         if (steps % 100 === 0) expect(suns()).toBe(before.lights.size);
       });
+      // The race's, it is not the course's to take away.
+      expect(app.root.findByName("course-pipe-sections") !== null).toBe(change > 2);
+      dropPipe();
       expect(app.scene.exposure).toBe(exposure);
       const document = COURSES[change % 2]!;
       world = makeWorld(document, before.lightNow);
       expect(world.lookExposure).toBe(lookExposure);
+      // As the race has it now, its eyes used to the pipe's dark.
+      app.scene.exposure = 20;
       walk(buildInSteps(world, kart), look);
+      expect(app.scene.exposure, "the race's to change, as its eyes do").toBe(20);
+      app.scene.exposure = world.lookExposure;
       expect(steps).toBeGreaterThan(1000);
       expect(before.lights.size).toBe(0);
       const now = stand();
@@ -564,6 +309,81 @@ test("a course changed for the other, and back, stands as it was first built", a
     expect(kartLight(paint)).toEqual({ ambient: "#ffffff", atlas: null, reflectivity: 1 });
     expect(suns()).toBe(0);
   }, { pictures: true });
+});
+
+test("one pipe carried from course to course and back is the same pipe, open to its stop, at each course's own mouth", async () => {
+  test.setTimeout(300_000);
+  await withRace(async ({ app, getPipe, kart, makeWorld }) => {
+    const { fromPipe, PIPE_INSIDE, pipeEnd } = await import("../src/game/course/course-pipe");
+    const { PHYSICS_GROUP, PHYSICS_MASK } = await import("../src/game/physics/collision-groups");
+    const named = (name: string) => app.root.find((node) => node.name === name, undefined as never) as pc.Entity[];
+    const kinds = {
+      kart: { filterCollisionGroup: PHYSICS_GROUP.kart, filterCollisionMask: PHYSICS_MASK.kart },
+      wheel: { filterCollisionGroup: PHYSICS_GROUP.wheelProbe, filterCollisionMask: PHYSICS_MASK.wheelSupport },
+    };
+    const pipe = getPipe();
+    const at = (x: number, y: number, z: number) => fromPipe(pipe.frame!, x, y, z) as pc.Vec3;
+    const hit = (from: pc.Vec3, to: pc.Vec3, by: keyof typeof kinds = "kart") => app.systems.rigidbody!.raycastFirst(from, to, kinds[by])?.entity.name ?? null;
+    /** With a kart in it: nothing in the bore from the ring to the stop, and a bed all the way. */
+    const expectOpen = (when: string) => {
+      const end = pipeEnd(pipe.sections);
+      for (const [x, y] of [[0, -0.4], [-0.25, -0.35], [0.25, -0.35], [0, 0.4]] as const) {
+        // In short lengths: one of a hundred meters finds a bed it passes 10 cm over.
+        let met: string | null = null;
+        let z = 0.2;
+        for (; !met && z < end; z += 6) met = hit(at(x, y, z), at(x, y, Math.min(z + 6, end)));
+        expect([met, z > end - PIPE_INSIDE.stop], `${when}: ${x}, ${y}`).toEqual(["course-pipe-stop", true]);
+      }
+      for (let z = 0.3; z < end - PIPE_INSIDE.stop; z += 1.3) expect(hit(at(0.1, -0.4, z), at(0.1, -0.6, z), "wheel"), `${when}: ${z}`).toBe("course-pipe-bed");
+    };
+
+    let world = makeWorld(COURSES[0]!);
+    buildWhole(world, kart);
+    await buildRoad(world);
+    const drawn = named("course-pipe-sections")[0]!;
+    for (let change = 0; change <= 3; change++) {
+      const when = `${change} changes`;
+      if (change > 0) {
+        const before = world;
+        // Every other change runs late, and the pipe is lengthened under the kart.
+        const sections = change % 2 ? PIPE_INSIDE.sections : 45;
+        pipe.leaveMouth();
+        walk(before.dropSteps());
+        pipe.setSections(sections);
+        expectOpen(`${when}, between`);
+        world = makeWorld(COURSES[change % 2]!, before.lightNow);
+        walk(buildInSteps(world, kart));
+        await buildRoad(world);
+        // The road that is there already lays no other.
+        expect(pipe.frame).not.toBe(world.backRoad!.mouth!.frame);
+        pipe.turn(world.backRoad!.mouth!);
+        expect(pipe.sections).toBe(sections);
+      }
+      const { frame, shell } = world.backRoad!.mouth!;
+      expect(pipe.frame).toBe(frame);
+      expect(named("course-pipe-sections"), when).toEqual([drawn]);
+      expect(named("course-pipe-solids"), when).toHaveLength(1);
+      expect(named(shell.name), when).toEqual([shell]);
+      if (change === 0) expect(pipe.setKart(at(0, -0.44, 31))).toBe(true);
+      expect(shell.enabled).toBe(false);
+      expectOpen(when);
+      // Lengthened there too, and put back.
+      const { sections } = pipe;
+      for (const count of [45, 25, sections]) {
+        pipe.setSections(count);
+        expectOpen(`${when}, ${count} sections`);
+      }
+      // Out by its mouth: the course's own solids stand again, and the inside's do not.
+      expect(pipe.setKart(at(0, -0.44, -8))).toBe(false);
+      expect([shell.enabled, named("course-pipe-solids")[0]!.enabled], when).toEqual([true, false]);
+      expect(hit(at(0, -0.35, 0.6), at(0, -0.35, pipeEnd())) ?? "").not.toMatch(/^course-pipe-/);
+      expect(hit(at(0.1, -0.4, 45), at(0.1, -0.6, 45), "wheel") ?? "").not.toMatch(/^course-pipe-/);
+      // And in again, for the next.
+      expect(pipe.setKart(at(0, -0.44, 31))).toBe(true);
+      expect([shell.enabled, named("course-pipe-solids")[0]!.enabled], when).toEqual([false, true]);
+    }
+    world.destroy();
+  });
 });
 
 test("the view of the habitat about a course goes with it", async () => {
@@ -615,7 +435,7 @@ test("a course's sounds, water, and eyes are its own", async () => {
     const far = road.point(road.toRoad(road.pipe.inside.origin).s - 20, 0, 0);
     const out = app.root.getPosition().clone().set(far.x, far.y, far.z);
     expect(other.adjustEyes(out)).toBeGreaterThan(1);
-    expect(other.lookExposure).toBe(app.scene.exposure);
+    expect(other.lookExposure).toBeGreaterThan(0);
     other.destroy();
   });
 });

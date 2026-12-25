@@ -32,7 +32,7 @@ import { prewarmCourseScene } from "@/game/course/course-prewarm";
 import { getCourseClearingLane } from "@/game/course/course-clearing";
 import { loadCourseOrchardImages } from "@/game/course/course-orchard-scene";
 import { loadCourseKitImages, loadCourseSurfaceImages } from "@/game/course/course-surface-textures";
-import { publishedCourseRuntimeSchema } from "@/game/course/course-publication";
+import { loadPublishedCourse, type RaceCourse } from "@/game/course/published-course";
 import { useControllerMenuNavigation } from "@/game/input/use-controller-menu-navigation";
 import { racerOnboardingPath } from "@/lib/racer-username";
 import type { KartAssemblyDocument } from "@/game/kart/kart-assembly-document";
@@ -115,9 +115,6 @@ type CourseLoading = {
   leaving: boolean;
 };
 
-/** A course to race and its published revision, or null for the seed. */
-type RaceCourse = { document: CourseDocument; revision: number | null };
-
 // Non-production test hooks: `?sandbox-course` races the physics sandbox;
 // `?axisRamp` adds the ramp to the habitat axis and records no telemetry, and
 // `?axisRamp=<height>` starts the kart that many metres up it.
@@ -154,25 +151,6 @@ const FALLBACK_COURSES: OfferedCourse[] = [
     name: BUNDLED_COURSE_DOCUMENTS[DEFAULT_RACE_COURSE_ID].name,
   },
 ];
-
-// Only published revisions can count on the board, so these wait out a
-// page busy loading the race; a server that is down still fails at once.
-const PUBLISHED_LOAD_TIMEOUT_MS = 10_000;
-
-async function loadPublishedCourse(courseId: string): Promise<RaceCourse> {
-  const response = await fetch(
-    `/api/courses/${courseId}/published`,
-    {
-      cache: "no-store",
-      signal: AbortSignal.timeout(PUBLISHED_LOAD_TIMEOUT_MS),
-    },
-  );
-  if (!response.ok) throw new Error("Published course unavailable.");
-  const { document, revision } = publishedCourseRuntimeSchema.parse(
-    await response.json(),
-  );
-  return { document, revision };
-}
 
 // A course loaded when it was chosen is raced from that load for this long
 // after it arrived; a tap after that asks again. A player picks a kart within

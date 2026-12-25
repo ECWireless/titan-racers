@@ -6,6 +6,7 @@ import type {
   KartControllerState,
 } from "../contracts";
 import type { WorldEnvironment } from "../physics/world-environment";
+import type { RigidTurn } from "../physics/rigid-turn";
 import {
   createHabitatField,
   hasFallenOut,
@@ -61,6 +62,7 @@ import {
   type TireCompoundReference,
   type TireSurfaceInteractionProfile,
 } from "./tire-surface-interaction";
+import { turnRigidBody } from "../runtime/ammo-rigid-body";
 import {
   AmmoWheelSweep,
   requireAmmoDynamicsWorld,
@@ -250,6 +252,21 @@ export class DynamicKartController implements KartController {
     this.enclosure = enclosure;
     this.surfaceResolver = surfaceResolver;
     this.setEnvironment(this.environment);
+  }
+
+  /**
+   * Moves the kart, just as it is, into another course's coordinates: its
+   * place, its speeds, and what it knows of its wheels' ground (setCourse
+   * gives it that course's own).
+   */
+  turn(move: RigidTurn) {
+    const { direction, point } = move;
+    turnRigidBody(this.options.kart, move);
+    direction(this.state.localUp);
+    for (const { contactNormal, contactPoint } of this.state.wheelTelemetry) {
+      if (contactNormal) direction(contactNormal);
+      if (contactPoint) point(contactPoint);
+    }
   }
 
   get habitat() {

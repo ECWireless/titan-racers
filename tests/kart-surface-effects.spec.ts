@@ -7,6 +7,7 @@ import {
   KART_SURFACE_EFFECT_POLICY,
   TireMarkTrails,
 } from "../src/game/kart/kart-surface-effects";
+import { createRigidTurn } from "../src/game/physics/rigid-turn";
 
 const policy = KART_SURFACE_EFFECT_POLICY;
 const UP = { x: 0, y: 1, z: 0 };
@@ -161,4 +162,36 @@ test("spray stays within the pool, keeps each particle's size, and lands back on
   // A 1.5 m/s toss under real gravity and drag lands before its lifetime ends.
   expect(seconds).toBeLessThan(policy.sprayLifetimeSeconds);
   expect(pool.count).toBe(0);
+});
+
+test("marks and spray go with the ground they lie on into another course's coordinates", () => {
+  // Half a turn about the vertical, and off by some way.
+  const flat = { forward: { x: 0, y: 0, z: 1 }, origin: { x: 0, y: 0, z: 0 }, right: { x: 1, y: 0, z: 0 }, up: UP };
+  const move = createRigidTurn(flat, { forward: { x: 0, y: 0, z: -1 }, origin: { x: 100, y: 5, z: 40 }, right: { x: -1, y: 0, z: 0 }, up: UP });
+  const trails = new TireMarkTrails(1, "asphalt");
+  const lay = (x: number) => trails.sample(0, x < 1 ? { x, y: 0, z: 0 } : { x: 100 - (x - 1), y: 5, z: 40 }, UP, 0.02, 1);
+  lay(0);
+  lay(0.2);
+  const [x, y, z] = trails.positions;
+  trails.turn(move);
+  expect([...trails.positions.slice(0, 3)]).toEqual([Math.fround(100 - x), Math.fround(5 + y), Math.fround(40 - z)]);
+  // The strip goes on from where it was, with no break.
+  expect(lay(1.4)).toBe(true);
+  [...trails.positions.slice(12, 18)].forEach((value, k) => expect(value).toBeCloseTo(trails.positions[6 + k], 4));
+
+  const [stayed, turned] = [new SprayPool(), new SprayPool()];
+  for (const pool of [stayed, turned]) pool.spawn({ x: 0.1, y: 0, z: 0.2 }, UP, { x: 1, y: 1.5, z: 0 }, { r: 0.4, g: 0.4, b: 0.3 }, policy.sandFleckSize);
+  stayed.step(1 / 120);
+  turned.step(1 / 120);
+  turned.turn(move);
+  let steps = 0;
+  for (; stayed.count > 0; steps++) {
+    expect(turned.count).toBe(1);
+    [100 - stayed.positions[0], 5 + stayed.positions[1], 40 - stayed.positions[2]].forEach((value, k) => expect(turned.positions[k]).toBeCloseTo(value, 3));
+    stayed.step(1 / 120);
+    turned.step(1 / 120);
+  }
+  // It lands with the other, on the ground 5 m up.
+  expect(steps).toBeGreaterThan(5);
+  expect(turned.count).toBe(0);
 });

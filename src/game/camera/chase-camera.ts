@@ -2,6 +2,7 @@ import * as pc from "playcanvas";
 
 import type { Position3 } from "../contracts";
 import { scaleReferenceKartLength } from "../kart/kart-reference-construction";
+import type { RigidTurn } from "../physics/rigid-turn";
 import { CameraRail, type CameraRailLine } from "./camera-rail";
 
 const DESKTOP_SETTINGS = {
@@ -304,6 +305,45 @@ export class ChaseCamera {
    */
   setRail(line: CameraRailLine | null) {
     this.rail = line && new CameraRail(line);
+  }
+
+  /**
+   * Everything it holds, and the camera, moved with the kart into another
+   * course's coordinates, so the shot stays as it is. `rail`: the line its
+   * rail goes over to there, and how long the two are together (CameraRail).
+   */
+  turn({ direction, point, rotation }: RigidTurn, rail: { length: number; line: CameraRailLine } | null) {
+    for (const place of [
+      this.smoothedPosition,
+      this.smoothedLookTarget,
+      this.desiredPosition,
+      this.desiredLookTarget,
+      this.cameraPivot,
+      this.correctedPosition,
+      this.trackedPosition,
+      this.rearPosition,
+      this.rearLookTarget,
+    ]) point(place);
+    for (const vector of [
+      this.smoothedVelocity,
+      this.kartForward,
+      this.kartUp,
+      this.kartRight,
+      this.chaseHeading,
+      this.desiredChaseHeading,
+      this.stabilizedHeading,
+      this.velocityHeading,
+      this.impactOffset,
+      this.desiredImpactOffset,
+      this.up,
+      this.level,
+      this.east,
+      this.north,
+    ]) direction(vector);
+    rotation(this.trackedRotation);
+    this.camera.setPosition(point(this.camera.getPosition().clone()));
+    this.camera.setRotation(rotation(this.camera.getRotation().clone()));
+    if (rail) this.rail?.turn(rail.line, rail.length);
   }
 
   /** How far a rail has taken over from the chase view, 0 to 1. */

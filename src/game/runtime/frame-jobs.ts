@@ -19,6 +19,9 @@ export function finishSteps<Result>(steps: Steps<Result>): Result {
   }
 }
 
+/** The name of a step that is not to be done before another frame has been drawn: for one that looks at what drawing did. */
+export const NEXT_FRAME = "after a frame";
+
 /** How long a frame's steps may take, in milliseconds, but for one that is longer alone. */
 const FRAME_BUDGET_MS = 8;
 
@@ -26,7 +29,8 @@ const FRAME_BUDGET_MS = 8;
  * Does long work a few steps a frame, once each frame is drawn (paused ones
  * too), while the race runs on. A step waits for the next frame if, going by
  * the last of its name, it would not fit in what is left of this one's
- * budget; one longer than the whole budget has a frame to itself.
+ * budget; one longer than the whole budget has a frame to itself. One named
+ * NEXT_FRAME always waits.
  */
 export function createFrameJobs(
   app: Pick<pc.AppBase, "off" | "on">,
@@ -76,6 +80,7 @@ export function createFrameJobs(
           return;
         }
         running.next = step.value;
+        if (step.value === NEXT_FRAME) return;
         if (now() - start >= budgetMs) return;
       }
     } catch (error) {

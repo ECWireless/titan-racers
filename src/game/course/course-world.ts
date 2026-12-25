@@ -7,6 +7,7 @@ import { getHabitatLight, type HabitatLight } from "../enclosure/habitat-light";
 import { getApprovedEnclosure, sceneLux } from "../enclosure/island-three";
 import { type CourseLitKart, createKartCourseLight } from "../kart/kart-course-light";
 import type { HabitatField } from "../physics/rotating-habitat";
+import type { ShaderLinks } from "../render/shader-links";
 import { applySceneLook, applyShadowPolicy, EXPOSURE } from "../render/scene-look";
 import { finishSteps, type MadeBy, type Steps } from "../runtime/frame-jobs";
 import {
@@ -36,7 +37,7 @@ import { drawsCourseIndoorModels } from "./course-model-meshes";
 import { getCourseMovingModels } from "./course-moving-models";
 import { addCourseOrchard } from "./course-orchard-scene";
 import type { CourseParts } from "./course-parts";
-import { createPipeInside, type PipeInside } from "./course-pipe-scene";
+import type { PipeInside } from "./course-pipe-scene";
 import { isOutsideParkWalls } from "./course-river-road";
 import { riverRoadEyeGain } from "./course-river-road-lamps";
 import { hasRiverRoad } from "./course-river-road-plan";
@@ -74,10 +75,12 @@ type CourseWorldRace = {
    */
   parkLater: boolean;
   /**
-   * The kart's share of daylight in a pipe (createKartPipeShare), where the
-   * pipe between the two back roads is open; else null.
+   * The race's pipe between the two back roads (createPipeInside), asked for
+   * as its back road starts; null where the pipe is shut.
    */
-  pipeShare: (() => Float32Array) | null;
+  pipe: (() => PipeInside) | null;
+  /** Lets its back road's shaders link while the race goes on (createShaderLinks), asked for as the road starts. */
+  shaderLinks: () => ShaderLinks;
 };
 
 /** A dropped course's light: the exposure its look set, and how to put it out. */
@@ -98,7 +101,6 @@ type CourseWorldNow = {
   /** The exposure its look sets, which the river road's eyes ease up from. */
   lookExposure: number;
   loose: ReturnType<typeof addCourseLooseObjects>;
-  pipeInside: PipeInside | null;
   sounds: CourseSounds;
   /** The batch group its still visuals draw in. */
   staticBatchId: number | null;
@@ -122,7 +124,6 @@ const createNothing = (): Omit<CourseWorldNow, "isUnderRoof" | "kartAtlases" | "
   },
   doors: null,
   loose: null,
-  pipeInside: null,
   sounds: createCourseSounds({ objects: [] }, null),
   staticBatchId: null,
   surfaces: null,
@@ -225,7 +226,7 @@ export function createCourseWorld(
   app: pc.Application,
   document: CourseDocument,
   { drawsKit, kitImages, orchardImages, surfaceImages }: CourseParts,
-  { covered, habitat, includeCollisionFixtures, keepTexture, lightBefore, parkLater, pipeShare }: CourseWorldRace,
+  { covered, habitat, includeCollisionFixtures, keepTexture, lightBefore, parkLater, pipe, shaderLinks }: CourseWorldRace,
 ) {
   const releases: Array<() => Steps | void> = [];
   // Its light's, which outlast the rest.
@@ -242,9 +243,6 @@ export function createCourseWorld(
   let clearingNow: MadeBy<typeof courseClearingSteps> = null;
   // What the view of the habitat about it has still to lay out.
   let viewDetailDue: (() => Steps) | null = null;
-  // How many times brighter than the look's exposure the river road's eyes
-  // have it now.
-  let eyeGain = 1;
   let lightKartNow: (() => void) | null = null;
   const world: CourseWorldNow = {
     ...createNothing(),
@@ -458,7 +456,8 @@ export function createCourseWorld(
             fence: clearing.fence,
             kit: () => courseSurfaces.kitMaterials(),
             orchardGrass: courseSurfaces.materials.orchardGrass,
-            pipe: () => world.pipeInside,
+            pipe: () => pipe?.() ?? null,
+            shaderLinks,
             riverWater: () => courseSurfaces.riverWater(),
             lamps: enclosureDefinition
               ? { exposure: EXPOSURE * habitatLight.adaptation, lux: sceneLux(enclosureDefinition), on: habitatLight.lampsOn }
@@ -496,11 +495,12 @@ export function createCourseWorld(
   }
 
   /**
-   * Its sun, sky, and exposure, and the pipe's inside, seen by the kart's
-   * camera; and the light of the course before it, if any, put out. All at
-   * once, so no frame is drawn with both or neither.
+   * Its sun, sky, and exposure, seen by the kart's camera; and the light of
+   * the course before it, if any, put out. All at once, so no frame is drawn
+   * with both or neither.
    */
   function light({ camera }: CourseLitKart) {
+    const shown = lightBefore ? app.scene.exposure : null;
     putOutLightBefore();
     const lights = buildCourseLighting(app, { document });
     world.lights = lights;
@@ -510,15 +510,9 @@ export function createCourseWorld(
     });
     lightReleases.push(applySceneLook(app, camera.camera!, habitatLight));
     world.lookExposure = app.scene.exposure;
-    if (world.backRoad && pipeShare) {
-      const inside = createPipeInside(app, camera, {
-        daylight: () => EXPOSURE / (world.lookExposure * eyeGain),
-        dusk: () => habitatLight.lampsOn,
-        kartShare: pipeShare(),
-      });
-      releases.push(() => inside.destroy());
-      world.pipeInside = inside;
-    }
+    // With a race going on, its own eyes come to this in their own time: a
+    // race paused just now would be left with it, black in the pipe.
+    if (shown !== null) app.scene.exposure = shown;
   }
 
   /** The kart's light on it. */
@@ -669,7 +663,7 @@ export function createCourseWorld(
      * how many times brighter than its look they have it at `position`, near
      * its path.
      */
-    adjustEyes(position: pc.Vec3) {
+    adjustEyes(position: Point) {
       const road = river();
       let gain = 1;
       if (road && isOutsideParkWalls(document.enclosure, position)) {
@@ -677,7 +671,6 @@ export function createCourseWorld(
         const near = 1 - Math.min(1, Math.max(0, (Math.abs(t) - 25) / 35));
         gain = 1 + (riverRoadEyeGain(s, habitatLight.lampsOn) - 1) * near;
       }
-      eyeGain = gain;
       return gain;
     },
     /**
@@ -721,6 +714,8 @@ export function createCourseWorld(
     lightNow,
     /** Lights the kart for where it is, each frame before it is drawn. */
     lightKart: () => lightKartNow?.(),
+    /** How far on the habitat's lamps are: 0 by day, 1 at dusk. */
+    lampsOn: habitatLight.lampsOn,
     /** Its light relative to a low sun's (at most 1), for what is drawn unlit. */
     lightLevel: habitatLight.lightLevel,
     river,

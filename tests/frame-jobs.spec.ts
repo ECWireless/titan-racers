@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { createFrameJobs, finishSteps, type Steps } from "../src/game/runtime/frame-jobs";
+import { createFrameJobs, finishSteps, NEXT_FRAME, type Steps } from "../src/game/runtime/frame-jobs";
 import { keepLast } from "../src/game/runtime/keep-last";
 
 /** An application's end-of-frame event, and a clock its work moves on. */
@@ -44,6 +44,28 @@ test("work is done a few steps a frame, inside a frame's budget", () => {
   expect(done).toEqual([1, 2, 3, 4, 5, 6]);
   draw();
   expect(done).toHaveLength(6);
+});
+
+test("a step that asks for the next frame waits for it, however little has been done", () => {
+  const { app, draw, now } = createFrames();
+  const jobs = createFrameJobs(app, 8, now);
+  const done: string[] = [];
+  function* steps(): Steps {
+    yield "shown";
+    done.push("shown");
+    yield NEXT_FRAME;
+    done.push("looked at");
+    yield NEXT_FRAME;
+    yield "put back";
+    done.push("put back");
+  }
+  jobs.run(steps(), fail);
+  draw();
+  expect(done).toEqual(["shown"]);
+  draw();
+  expect(done).toEqual(["shown", "looked at"]);
+  draw();
+  expect(done).toEqual(["shown", "looked at", "put back"]);
 });
 
 test("a step longer than the budget has a frame to itself, once it is known to be", () => {

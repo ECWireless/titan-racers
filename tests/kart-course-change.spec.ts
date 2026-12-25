@@ -11,8 +11,8 @@ import { loadAmmoForNode, startPhysics } from "./helpers/node-ammo";
 import { loadPlayCanvasForNode } from "./helpers/node-playcanvas";
 
 // What of a kart is set anew when the course under it changes for another:
-// the same controller, marks, and smoke go on (changeCourseSteps in
-// solo-time-trial-canvas.tsx).
+// the same controller, marks, and smoke go on (arriveAcross in
+// solo-time-trial-canvas.tsx). How it is moved there: kart-pipe-turn.spec.ts.
 
 async function createApp() {
   const engine = await loadPlayCanvasForNode();

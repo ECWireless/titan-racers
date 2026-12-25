@@ -662,7 +662,7 @@ export function resolveImpactMaterial(
   if (entityName.startsWith("course-river-road-outlet-")) return "concrete";
   if (/^course-river-road-((boat|bench)-|ring(-post)?$|(boardwalk|jetty)-.*-post-)/.test(entityName)) return "wood";
   // The bed, wall, and roof of the pipe between the two courses.
-  if (/^course-(back|river)-road-pipe-(bed$|wall-)/.test(entityName)) return "concrete";
+  if (/^course-pipe-(bed$|wall-)/.test(entityName)) return "concrete";
   // The walks' and the jetty's edge timbers: drivable, so a kart can climb
   // them, but a kart striking one strikes timber.
   if (/^course-river-road-(boardwalk-.*-edge-|jetty-edge-|jetty-head-(near|far|west|east)(-\d+)*$)/.test(entityName)) return "wood";

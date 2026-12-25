@@ -10,9 +10,10 @@ import {
   setShadeless,
 } from "../enclosure/habitat-glsl";
 import { getRoadTreeCells, getRoadTreeStrips, plantCourseTrees, type RoadTreePlanting } from "../enclosure/enclosure-structures";
-import { add, type Vector3 } from "../enclosure/island-three";
+import { add, cross, type Vector3 } from "../enclosure/island-three";
 import { ORCHARD_GLSL } from "../enclosure/orchard-glsl";
 import { PHYSICS_GROUP, PHYSICS_MASK } from "../physics/collision-groups";
+import { createShaderLinks, type ShaderLinks } from "../render/shader-links";
 import { registerDrivableSurfaceSupportShape } from "../physics/drivable-surface-support";
 import type { JoinedPiece } from "../physics/joined-body";
 import { finishSteps, type Steps } from "../runtime/frame-jobs";
@@ -54,8 +55,8 @@ import {
   loadRiverRoadModelMeshes,
 } from "./course-model-meshes";
 import { COURSE_MODELS, type CourseModel, type RiverRoadModel } from "./course-models";
-import { crossesPipe, fromPipe, isMouthFoot, PIPE_INSIDE, pipeDrainPlate, pipeWayIn, toPipe } from "./course-pipe";
-import type { PipeInside } from "./course-pipe-scene";
+import { crossesPipe, fromPipe, isMouthFoot, PIPE_INSIDE, PIPE_SCREEN, pipeDrainPlate, pipeWayIn, swingPipeScreen, toPipe } from "./course-pipe";
+import type { PipeInside, PipeMouth } from "./course-pipe-scene";
 import { getLandPaint } from "./course-land-paint";
 import {
   buildRiverRoadLampGeometry,
@@ -472,6 +473,7 @@ export function addCourseBackRoad(
     pipe: openedPipe,
     riverModels = loadRiverRoadModelMeshes,
     riverWater,
+    shaderLinks,
     surfaceResolver,
     trees,
   }: {
@@ -485,12 +487,19 @@ export function addCourseBackRoad(
     /** The kit's coat and mineral finishes, asked for only once it starts. */
     kit: () => { coat: pc.Material; mineral: pc.Material };
     orchardGrass: pc.Material;
-    /** The pipe's longer inside (course-pipe-scene.ts), asked for only once it starts; null, as in every race, where its screen is shut. */
+    /**
+     * The race's pipe between the two roads (course-pipe-scene.ts), asked for
+     * only once it starts: laid with this road if it is the race's first.
+     * Null, as in a room, where the pipe is shut for good: then it is short,
+     * and closed at its far end.
+     */
     pipe?: () => PipeInside | null;
     /** Loads the river road's models' files (loadRiverRoadModelMeshes); a test's may fail, as offline. */
     riverModels?: () => Promise<void>;
     /** The river road's water (createCourseSurfaceMaterials), asked for only once it starts. */
     riverWater?: () => pc.Material;
+    /** Lets its shaders link while the race goes on (createShaderLinks), asked for only once it starts; else its own. */
+    shaderLinks?: () => ShaderLinks;
     surfaceResolver: CourseSurfaceResolver;
     /** The course trees' finishes its beeches are drawn in, as the park's (course-trees.ts). */
     trees?: Pick<CourseTreeMaterials, "bark" | "boughs" | "crowns" | "leaves">;
@@ -558,26 +567,19 @@ export function addCourseBackRoad(
   // The grass's own materials, made once it starts, and the meadow's.
   const grass: pc.StandardMaterial[] = [];
   // Its meshes take new shaders: the grass's, which hold the land's whole
-  // paint, and new variants of the village's own for its meshes. Waiting
-  // for one to link stops the race for a third of a second on a desktop.
-  // The device can go on without it (setShader's asyncCompile, which the
-  // engine's forward pass never asks for): until a shader of the road's
-  // has linked its draws are skipped, and the land's own paint shows
-  // there, the same ground from as far off as a kart can be.
+  // paint, and new variants of the village's own for its meshes. They link
+  // while the race goes on (shader-links.ts), and until each has, the land's
+  // own paint shows there, the same ground from as far off as a kart can be.
   const drawnWith: pc.Material[] = [];
-  // The pipe's inside, from its start on, where the pipe is open.
-  let pipe: PipeInside | null = null;
-  const isRoadShader = (shader: pc.Shader) => drawnWith.some((material) => [...material.variants.values()].includes(shader));
-  // Puts the device's own setShader back.
-  let linkSeen: (() => void) | null = null;
-  const linkUnseen = () => {
-    const device = app.graphicsDevice as pc.GraphicsDevice & { setShader(shader: pc.Shader, asyncCompile?: boolean): void };
-    const setShader = device.setShader;
-    device.setShader = function (shader: pc.Shader, asyncCompile?: boolean) {
-      return setShader.call(this, shader, asyncCompile || (!shader.ready && isRoadShader(shader)));
-    };
-    linkSeen = () => (device.setShader = setShader);
+  let links: ShaderLinks | null = null;
+  let ownLinks: ShaderLinks | null = null;
+  const linkUnseen = (finishes: readonly pc.Material[]) => {
+    drawnWith.push(...finishes);
+    links!.add(finishes);
   };
+  // The race's pipe, from its start on, where it is open; and this road's own mouth of it.
+  let pipe: PipeInside | null = null;
+  let mouth: PipeMouth | null = null;
   // The middle of its gate, from the gate's own leaves.
   const leaves = document.objects.filter((object) => isCourseClearingGateDoor(object.id));
   const gate = leaves.length > 0
@@ -641,8 +643,8 @@ export function addCourseBackRoad(
    * of the pipe's stand alone (standsAlone).
    */
   const addBoxSolid = (item: BackRoadBox) => {
-    if (pipe && crossesPipe(item.name)) return addAlone(item, pipe.shell);
-    if (standsAlone(item)) return addAlone(item);
+    if (pipe && crossesPipe(item.name)) return addAlone(item, shell!);
+    if (standsAlone(item)) return addAlone(item, screen && standsWithoutFile(item) ? screen.shut : root!);
     const name = `course-${item.name}`;
     const { center, forward, halfExtents, right, surface, up } = item;
     const impact = resolveImpactMaterial(name, NO_SOLIDS);
@@ -748,12 +750,12 @@ export function addCourseBackRoad(
       const parts: BackRoadGeometry[] = [];
       // With the pipe open, what stands across its inside: the headwall on its other side.
       const across: BackRoadGeometry[] = [];
+      // And its screen, which swings.
+      const hung: BackRoadGeometry[] = [];
       for (const { at, model, x, y, z } of placed) {
         // The road's own models only once their files have come; the
         // village's bench either way, as its solids stand either way.
         if (waitsForFile(model)) continue;
-        // Open for QA, the screen is not hung.
-        if (pipe && model === "pipe-screen") continue;
         if (model === "pipe-screen") screenDrawn = true;
         const source = (river ? getRiverRoadModelMesh(model as RiverRoadModel) : getCourseModelMesh(model)).meshes[finish];
         if (source.indices.length === 0) continue;
@@ -767,11 +769,13 @@ export function addCourseBackRoad(
           normals.push(x.x * nx + y.x * ny + z.x * nz, x.y * nx + y.y * ny + z.y * nz, x.z * nx + y.z * ny + z.z * nz);
         }
         const far = pipe && model === "pipe-headwall" && toPipe(road!.pipe.inside, at).z > PIPE_INSIDE.through;
-        (far ? across : parts).push({ colors: source.colors, indices: source.indices, normals, positions, uvs: source.uvs, uvs1: source.uvs1 });
+        (far ? across : pipe && model === "pipe-screen" ? hung : parts).push({ colors: source.colors, indices: source.indices, normals, positions, uvs: source.uvs, uvs1: source.uvs1 });
       }
-      if (pipe && across.length > 0) addMesh(`course-back-road-${group}-${finish}-across-pipe`, across, material, true, pipe.beyond);
-      const entity = addMesh(`course-back-road-${group}-${finish}`, parts, material, true);
-      if (entity) kept.entities.push(entity);
+      if (pipe && across.length > 0) addMesh(`course-back-road-${group}-${finish}-across-pipe`, across, material, true, beyond!);
+      for (const entity of [
+        addMesh(`course-back-road-${group}-${finish}`, parts, material, true),
+        addMesh(`course-back-road-${group}-${finish}-screen`, hung, material, true, screen?.hinge),
+      ]) if (entity) kept.entities.push(entity);
     }
     if (screenDrawn && !barsModelled) dropPlainBars();
     shown.s = Number.NaN;
@@ -1111,7 +1115,7 @@ export function addCourseBackRoad(
       const waits = item.model !== undefined && waitsForFile(item.model) && !bar;
       if (item.kind !== "drawn" && !waits) pending.push(body);
       else if (item.kind !== "drawn" && roadModels === "loading") held.push({ ...body, item });
-      if (bar && !barsModelled) addBackRoadBox(roadModels === "failed" ? shapes : chunk.bars, item);
+      if (bar && !barsModelled) addBackRoadBox(roadModels === "failed" && !screen ? shapes : chunk.bars, item);
       if (item.hidden) return;
       if (pipe && crossesPipe(item.name)) return addBackRoadBox(shapesAcross, item);
       if (item.lod !== "far") addBackRoadBox(shapes, item);
@@ -1130,8 +1134,8 @@ export function addCourseBackRoad(
     if (chunk.left === 0) meshesDue.push([road!.chunkOf[index]!, 0]);
   };
   /**
-   * A slice's boxes with the pipe open: without the bars across its mouth
-   * and the feet a kart coming in off its line would meet;
+   * A slice's boxes with the pipe open: without the feet a kart coming in
+   * off its line would meet;
    * the short pipe's planks drawn back from its bore, dark behind the
    * sections that line it; and, in its mouth's own slice, the way in.
    */
@@ -1139,7 +1143,7 @@ export function addCourseBackRoad(
     const { inside } = road!.pipe;
     const back = 0.03;
     const kept = boxes
-      .filter((item) => !standsWithoutFile(item) && !isMouthFoot(item.name))
+      .filter((item) => !isMouthFoot(item.name))
       .map((item) =>
         /-road-pipe-drawn-\d+$/.test(item.name)
           ? { ...item, center: add(item.center, item.up, -back / 2), halfExtents: { ...item.halfExtents, y: item.halfExtents.y - back / 2 } }
@@ -1152,20 +1156,70 @@ export function addCourseBackRoad(
     };
     return [...kept, ...pipeWayIn(inside, river ? "river" : "back", groundAt), ...(lane ? [pipeDrainPlate(lane)] : [])];
   };
-  // The steps that lay the pipe's inside, where it is open; and whether its model is still to be drawn.
+  // What stands across the pipe's inside, and what is drawn across it, on this side (PipeMouth).
+  let shell: pc.Entity | null = null;
+  let beyond: pc.Entity | null = null;
+  // The screen across the pipe's mouth, where it can open: its bars' solids
+  // while it is shut; all that is drawn of it, turned about its top edge; and
+  // the solid it is once it hangs open.
+  let screen: { hinge: pc.Entity; hung: pc.Entity; shut: pc.Entity; turn: (degrees: number) => void } | null = null;
+  // How long ago it began to open, in seconds; null while it is shut.
+  let swung: number | null = null;
+  const hangScreen = () => {
+    const model: BackRoadModel = road!.models.find(({ model }) => model === "pipe-screen")!;
+    const bar = road!.boxes.find(standsWithoutFile)!;
+    const { size } = COURSE_MODELS["pipe-screen"];
+    // Its own axes: across, up, and out of the mouth.
+    const { at, x: right, y: up, z: out } = model;
+    const top = add(at, up, size.y);
+    const [hinge, hung, shut] = ["hinge", "hung", "shut"].map((name) => new pc.Entity(`course-back-road-pipe-screen-${name}`)) as [pc.Entity, pc.Entity, pc.Entity];
+    for (const entity of [hinge, hung, shut]) root!.addChild(entity);
+    hung.enabled = false;
+    addAlone({ ...bar, center: add(top, out, size.y / 2), forward: out, halfExtents: { x: size.x / 2, y: size.z / 2, z: size.y / 2 }, name: `${river ? "river" : "back"}-road-pipe-screen`, right, up }, hung);
+    // From hanging down to standing straight out.
+    const axis = cross({ x: -up.x, y: -up.y, z: -up.z }, out);
+    const axle = new pc.Vec3(axis.x, axis.y, axis.z);
+    const from = new pc.Vec3(top.x, top.y, top.z);
+    const turned = new pc.Quat();
+    screen = {
+      hinge,
+      hung,
+      shut,
+      turn(degrees) {
+        turned.setFromAxisAngle(axle, degrees);
+        hinge.setLocalRotation(turned);
+        // What hangs on it is drawn in course coordinates, so it turns about the top edge there.
+        hinge.setLocalPosition(turned.transformVector(from).mulScalar(-1).add(from));
+      },
+    };
+    swingScreen(0);
+  };
+  /** Moves the screen on, if it is opening: its bars stop nothing from the first, and it is solid again where it comes to hang. */
+  const swingScreen = (seconds: number) => {
+    if (swung === null || !screen || screen.hung.enabled) return;
+    swung += seconds;
+    screen.shut.enabled = false;
+    screen.turn(swingPipeScreen(swung));
+    screen.hung.enabled = swung >= PIPE_SCREEN.seconds;
+  };
+  // When `frame` last moved it.
+  let screenSeconds = Number.NaN;
+  // The steps that lay the pipe's inside, if this road is the race's first; and whether its model is still to be drawn.
   let pipeDue: Array<() => void> = [];
   let pipeModelDue = false;
   const setOutPipe = () => {
     if (!pipe || !road) return;
-    pipeModelDue = true;
-    drawnWith.push(...pipe.materials);
-    pipeDue = pipe.lay({
+    mouth = {
+      beyond: beyond!,
+      frame: road.pipe.inside,
       friction: PHYSICS.concrete.friction,
-      inside: road.pipe.inside,
-      road: river ? "river" : "back",
       rollingFriction: COURSE_ROLLING_FRICTION,
+      shell: shell!,
       surface: surfaceName("concrete"),
-    });
+    };
+    hangScreen();
+    pipeModelDue = !pipe.modelled;
+    if (!pipe.frame) pipeDue = pipe.lay(mouth);
   };
   const buildPipe = () => {
     const started = performance.now();
@@ -1199,9 +1253,9 @@ export function addCourseBackRoad(
         const far = keep(addMesh(`course-back-road-${number + 1}-far`, chunk.builtFar, mineral));
         chunk.far = { far, near };
       }
-      if (pipe) addMesh(`course-back-road-${number + 1}-across-pipe`, chunk.across, mineral, false, pipe.beyond);
+      if (pipe) addMesh(`course-back-road-${number + 1}-across-pipe`, chunk.across, mineral, false, beyond!);
       // The pipe's plain bars, unless their screen's model is drawn already.
-      const bars = barsModelled ? null : keep(addMesh(`course-back-road-${number + 1}-bars`, [chunk.bars], mineral));
+      const bars = barsModelled ? null : keep(addMesh(`course-back-road-${number + 1}-bars`, [chunk.bars], mineral, false, screen?.hinge));
       if (bars) plainBars.push(bars);
       chunk.across = [];
       chunk.built = [];
@@ -1502,7 +1556,7 @@ export function addCourseBackRoad(
     texels.fill(-1);
     texture.unlock();
     const material = createMeadowMaterial(document, texture, river);
-    drawnWith.push(material);
+    linkUnseen([material]);
     const patch = getMeadowPatchGeometry(river ? RIVER_ROAD_MEADOW : BACK_ROAD_MEADOW);
     const mesh = new pc.Mesh(app.graphicsDevice);
     mesh.setPositions(patch.positions);
@@ -1937,7 +1991,14 @@ export function addCourseBackRoad(
       root = new pc.Entity("course-back-road");
       app.root.addChild(root);
       joined = createJoinedSolids(app, root);
+      links = shaderLinks?.() ?? (ownLinks = createShaderLinks(app.graphicsDevice));
       pipe = openedPipe?.() ?? null;
+      if (pipe) {
+        shell = new pc.Entity("course-pipe-shell");
+        beyond = new pc.Entity("course-pipe-beyond");
+        root.addChild(shell);
+        root.addChild(beyond);
+      }
       surfaces.forEach((surface, kind) => surfaceResolver.addStandaloneSurface(surfaceName(kind as BackRoadSurface), surface));
       if (river) {
         making = riverRoadSteps(document);
@@ -1945,8 +2006,7 @@ export function addCourseBackRoad(
         ({ coat, mineral } = kit());
         water = riverWater?.() ?? null;
         lampMaterial = createRiverRoadLampMaterial(lampLight?.on ?? 0, lampLight?.exposure ?? 1);
-        drawnWith.push(...grass, coat, mineral, lampMaterial, fence.mesh, fence.steel, ...(water ? [water] : []));
-        linkUnseen();
+        linkUnseen([...grass, coat, mineral, lampMaterial, fence.mesh, fence.steel, ...(water ? [water] : [])]);
         modelsDue.push(["landing", "mineral"], ["landing", "coat"], ["lawn", "mineral"], ["lawn", "coat"], ["end", "mineral"], ["end", "coat"]);
         nearDue.push(
           drawNear("near", "coat", RIVER_ROAD_NEAR.reach, RIVER_ROAD_NEAR.ahead),
@@ -1960,8 +2020,7 @@ export function addCourseBackRoad(
       ({ coat, mineral } = kit());
       if (!road) return;
       grass.push(createBackRoadGrassMaterial(document, false, app.graphicsDevice), createBackRoadGrassMaterial(document, true, app.graphicsDevice));
-      drawnWith.push(...grass, asphalt, coat, mineral, orchardGrass, fence.mesh, fence.steel);
-      linkUnseen();
+      linkUnseen([...grass, asphalt, coat, mineral, orchardGrass, fence.mesh, fence.steel]);
       ({ seed: shadeless.seed, strips: treeStrips } = getRoadTreeStrips(document, lane!.treeRun, ROAD_TREE_STRIPS));
       plantedStrips = [...treeStrips];
       setOut(road);
@@ -2061,6 +2120,8 @@ export function addCourseBackRoad(
      */
     frame(kartAt: { x: number; y: number; z: number }, kartForward: { x: number; y: number; z: number }, cameraAt: { x: number; y: number; z: number }, seconds: number) {
       if (!road) return;
+      swingScreen(Number.isNaN(screenSeconds) ? 0 : Math.min(0.1, Math.max(0, seconds - screenSeconds)));
+      screenSeconds = seconds;
       if (road.kind === "river") {
         showRiverRoad(road, kartAt, kartForward);
         showNear(kartAt, kartForward);
@@ -2083,10 +2144,24 @@ export function addCourseBackRoad(
         });
       }
     },
+    /** This side's mouth of the pipe, once it is worked out, where the pipe is open. */
+    get mouth() {
+      return mouth;
+    },
+    /**
+     * Opens the screen across the pipe, where it can open: from now on
+     * (PIPE_SCREEN), or `atOnce` for a kart that comes out by it.
+     */
+    openScreen(atOnce = false) {
+      if (swung !== null && !atOnce) return;
+      swung = atOnce ? PIPE_SCREEN.seconds : 0;
+      swingScreen(0);
+    },
     /** Takes it all away, a few things a frame: nothing of it may be asked for from then on. */
     *dropSteps(): Steps {
-      linkSeen?.();
-      linkSeen = null;
+      links?.remove(drawnWith);
+      ownLinks?.destroy();
+      links = ownLinks = null;
       if (joined) yield* joined.dropSteps();
       joined = null;
       if (root) yield* dropChildren(root);

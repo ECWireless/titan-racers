@@ -5,7 +5,8 @@ import { glslFloat } from "../enclosure/habitat-glsl";
 import type { Vector3 } from "../enclosure/island-three";
 import { PHYSICS_GROUP, PHYSICS_MASK } from "../physics/collision-groups";
 import { createJoinedSolids } from "./course-joined-solids";
-import { isBeforeMouth, isInBore, passesPipe, PIPE_INSIDE, type PipeFrame, pipeEnd, pipeSolids, toPipe } from "./course-pipe";
+import type { RigidTurn } from "../physics/rigid-turn";
+import { fromOtherMouth, fromPipe, isBeforeMouth, isInBore, passesPipe, PIPE_INSIDE, type PipeFrame, pipeEnd, pipeSolids, toPipe, turnPipe } from "./course-pipe";
 
 // The pipe's inside (course-pipe.ts), drawn and lit. A camera in the dark
 // opens to it as an eye does, so everything is drawn brighter and the mouths
@@ -48,15 +49,16 @@ const smooth = (value: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** The one section, moved in from the mouth by its instance's number. */
+/** The one section, moved along the pipe by its instance's number, the first of them its `uFirst`th. */
 const SECTION_VS = /* glsl */ `
 attribute vec3 vertex_position;
+uniform float uFirst;
 uniform mat4 matrix_model;
 uniform mat4 matrix_viewProjection;
 varying vec3 vAt;
 void main(void) {
   // From the model's middle to the bore's axis, and to its place in the pipe.
-  vAt = vertex_position + vec3(0.0, 0.01, ${glslFloat(PIPE_INSIDE.section)} * (float(gl_InstanceID) + 0.5));
+  vAt = vertex_position + vec3(0.0, 0.01, ${glslFloat(PIPE_INSIDE.section)} * (uFirst + float(gl_InstanceID) + 0.5));
   gl_Position = matrix_viewProjection * matrix_model * vec4(vAt, 1.0);
 }
 `;
@@ -71,7 +73,7 @@ void main(void) {
 `;
 
 // The sections' concrete, by its place in the bore (vAt: x across, y up from
-// the axis, z from the first section's edge): every section a slightly
+// the axis, z along it, between its two ends, `uEnds`): every section a slightly
 // different shade, a dark line and a damp band at each joint, the old water
 // line, and silt on the bed. Each line and grain fades before it is thinner
 // than a pixel, so far joints never shimmer.
@@ -79,7 +81,8 @@ const SECTION_PS = /* glsl */ `
 #include "gammaPS"
 #include "tonemappingPS"
 varying vec3 vAt;
-uniform float uLength;
+uniform vec2 uEnds;
+uniform float uFromFirst;
 uniform float uDark;
 uniform float uDaylight;
 uniform float uIn;
@@ -134,8 +137,8 @@ void main(void) {
   tone *= 0.8 + 0.4 * grain(at, 171.0, pixel);
   // Air holes left in the casting.
   tone *= 1.0 - 0.3 * smoothstep(0.88, 0.96, grain(at + 3.0, 290.0, pixel));
-  // The first section's seal, at the headwall's ring, is mortared over: dark, it would show past the ring's corners.
-  float joint = 0.85 * line(joints, 0.016 / SECTION) * step(0.5, joints);
+  // The first section's seal, at a headwall's ring, is mortared over: dark, it would show past the ring's corners.
+  float joint = 0.85 * line(joints, 0.016 / SECTION) * step(0.5, joints - uEnds.x / SECTION);
   float damp = 0.22 * smoothstep(0.12, 0.0, abs(fract(joints + 0.5) - 0.5) * SECTION);
   if (bed) {
     // Silt over the floor, its joints faint through it, and a dark line down it where water has run.
@@ -148,12 +151,12 @@ void main(void) {
       - 0.2 * smoothstep(0.04, 0.0, vAt.y + ${glslFloat(PIPE_INSIDE.bed)});
   }
   tone *= (1.0 - joint) * (1.0 - damp);
-  float light = mouthLight(along) + mouthLight(uLength - along) + ${glslFloat(BOUNCED)};
+  float light = mouthLight(along - uEnds.x) + mouthLight(uEnds.y - along) + ${glslFloat(BOUNCED)};
   // To an eye opened to the dark the wall next to the white burns out with it, softly.
-  float near = max(min(along, uLength - along) - ${glslFloat(CARD_IN)}, 0.0);
+  float near = max(min(along - uEnds.x, uEnds.y - along) - ${glslFloat(CARD_IN)}, 0.0);
   light += uDark * (1.6 * exp(-near / 0.22) + 0.2 * exp(-near / 0.8));
   // To a camera outside the last section it is shown fades into the black that closes it.
-  light *= mix(1.0 - smoothstep(${glslFloat(DUSKY.from)}, ${glslFloat(DUSKY.to)}, along), 1.0, uIn);
+  light *= mix(1.0 - smoothstep(${glslFloat(DUSKY.from)}, ${glslFloat(DUSKY.to)}, mix(uEnds.y - along, along - uEnds.x, uFromFirst)), 1.0, uIn);
   vec3 color = tone * vec3(1.0, 0.97, 0.91) * light * uDaylight;
   // So its dark gradients do not band.
   float dither = (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
@@ -236,21 +239,36 @@ export function createKartPipeShare(device: pc.GraphicsDevice, kartFinishes: Ite
   return share;
 }
 
+/** A world's own mouth of the pipe, made with its back road. */
+export type PipeMouth = {
+  /** What is drawn across the inside, outside: hidden while the camera is in the pipe. */
+  beyond: pc.Entity;
+  /** Where the pipe lies in that world. */
+  frame: PipeFrame;
+  /** The bed's friction, and its and the walls' rolling friction. */
+  friction: number;
+  rollingFriction: number;
+  /** What stands across the inside, outside: gone while a kart is in the pipe or at its mouth. */
+  shell: pc.Entity;
+  /** The name its bed goes by with that world's surfaces. */
+  surface: string;
+};
+
 /**
- * The pipe's inside in the race. Made only where the pipe is open
- * (readPipeSwitch); the back road's scene then lays it in its own sliced
- * build (`lay`), and the race moves its light each frame (`update`) and
- * tells it where the kart is each step (`holdKart`) and wherever it is set
- * down (`setKart`).
+ * The pipe's inside in the race. It is the race's own, made as its kart first
+ * nears a back road, in a race whose two courses both have one; that road's
+ * scene lays it in its own sliced build (`lay`). The race moves its light
+ * each frame (`update`) and tells it where the kart is each step (`holdKart`)
+ * and wherever it is set down (`setKart`).
+ *
+ * It outlasts the course the kart came in from: while that goes and the other
+ * is built, it stands where it is, with nothing at its mouth (`leaveMouth`),
+ * and is then turned end for end into the other's (`turn`), the kart, its
+ * camera, and the same concrete about them with it.
  *
  * Whether the kart is in the pipe is kept here alone (`kartIn`): a state,
  * begun and ended at the mouth's ring or by a set-down, never read from a
  * place. The solids, the view's rail, and the light all follow it.
- *
- * `shell` and `beyond` are the road's to fill: what stands (solids) and what
- * is drawn across the bore outside. The solids go while a kart is in or at
- * the pipe, and the inside's own stand instead; the drawings go while the
- * camera is in it.
  */
 export function createPipeInside(
   app: pc.AppBase,
@@ -271,14 +289,22 @@ export function createPipeInside(
   const device = app.graphicsDevice;
   const root = new pc.Entity("course-pipe");
   const solids = new pc.Entity("course-pipe-solids");
-  const shell = new pc.Entity("course-pipe-shell");
-  const beyond = new pc.Entity("course-pipe-beyond");
   app.root.addChild(root);
-  for (const entity of [solids, shell, beyond]) root.addChild(entity);
+  root.addChild(solids);
 
+  // Where it lies now, and the mouth there, if that course stands.
   let frame: PipeFrame | null = null;
+  let mouth: PipeMouth | null = null;
+  // What stands and is drawn across it outside there, while that course stands.
+  let outside: Pick<PipeMouth, "beyond" | "shell"> | null = null;
   let sections: number = PIPE_INSIDE.sections;
   let end = pipeEnd(sections);
+  // Its sections are drawn along a line of their own, numbered from `lowest`,
+  // which keep their numbers, and so their look, for the whole race: seen
+  // from the mouth it lies in from now they count up (1) or down (−1), and
+  // those put on or taken off are at the end away from it.
+  let lowest = 0;
+  let way: 1 | -1 = 1;
   let joined: ReturnType<typeof createJoinedSolids> | null = null;
   let rail: CameraRailLine | null = null;
 
@@ -340,12 +366,14 @@ export function createPipeInside(
     return { entity, instance };
   };
   /** Lays the inside's solids, all of them, for its present length: some forty boxes in three bodies. */
-  const laySolids = (road: "back" | "river", surface: string, friction: number, rollingFriction: number) => {
+  const laySolids = () => {
+    if (!frame || !mouth) return;
+    const { friction, rollingFriction, surface } = mouth;
     joined?.destroy();
     // A body is made in the scene, so as if a kart were there.
     solids.enabled = true;
     joined = createJoinedSolids(app, solids);
-    for (const { center, forward, halfExtents, kind, name: own, right, up } of pipeSolids(frame!, road, sections)) {
+    for (const { center, forward, halfExtents, kind, name: own, right, up } of pipeSolids(frame, sections)) {
       const drivable = kind === "drivable";
       const name = `course-${own}`;
       const stop = own.endsWith("-stop");
@@ -365,11 +393,29 @@ export function createPipeInside(
   const showSections = () => {
     if (!section || !endCard) return;
     const count = cameraIn ? sections : PIPE_INSIDE.outside;
+    const last = lowest + sections;
+    const place = (number: number) => number * PIPE_INSIDE.section;
     section.instancingCount = count;
-    endCard.setLocalPosition(0, 0, count * PIPE_INSIDE.section - CARD_IN);
-    concrete.setParameter("uLength", sections * PIPE_INSIDE.section);
+    concrete.setParameter("uFirst", way > 0 ? lowest : last - count);
+    concrete.setParameter("uEnds", [place(lowest), place(last)]);
+    concrete.setParameter("uFromFirst", way > 0 ? 1 : 0);
+    mouthCard!.setLocalPosition(0, 0, way > 0 ? place(lowest) + CARD_IN : place(last) - CARD_IN);
+    endCard.setLocalPosition(0, 0, way > 0 ? place(lowest + count) - CARD_IN : place(last - count) + CARD_IN);
   };
-  let relay: (() => void) | null = null;
+  /** Puts the sections' own line where the pipe lies now: on through its mouth's headwall, or the other way about. */
+  const placeDrawn = () => {
+    const { forward, right, up } = frame!;
+    const { section: long, through } = PIPE_INSIDE;
+    const at = fromPipe(frame!, 0, 0, way > 0 ? through - lowest * long : through + (lowest + sections) * long);
+    const turn = new pc.Mat4();
+    turn.data.set([way * right.x, way * right.y, way * right.z, 0, up.x, up.y, up.z, 0, way * forward.x, way * forward.y, way * forward.z, 0, 0, 0, 0, 1]);
+    drawn.setPosition(at.x, at.y, at.z);
+    drawn.setRotation(new pc.Quat().setFromMat4(turn));
+  };
+  const layRail = () => {
+    const { forward, origin, right, up } = frame!;
+    rail = { forward, height: RAIL_HEIGHT, length: end, origin, reach: PIPE_INSIDE.radius, right, taking: kartAt, up };
+  };
   /** Takes the kart as in the pipe or not, at `place`: the inside's solids stand for it, or the shell's do. */
   const takeKart = (now: boolean) => {
     kartIn = now;
@@ -378,13 +424,19 @@ export function createPipeInside(
     if (at === kartAt) return;
     kartAt = at;
     if (joined) solids.enabled = at;
-    shell.enabled = !at;
+    if (outside) outside.shell.enabled = !at;
   };
+  // Whether its model draws it.
+  let modelled = false;
+  // Whether nothing may be seen of its mouth yet.
+  let covered = false;
 
   return {
-    beyond,
     materials,
-    shell,
+    /** Whether it is drawn by its model yet (`useModel`). */
+    get modelled() {
+      return modelled;
+    },
     /** The rail its chase view rides (CameraRailLine), once it is laid. */
     get rail() {
       return rail;
@@ -402,21 +454,16 @@ export function createPipeInside(
       return cameraIn;
     },
     /**
-     * The steps that lay it, for the road's sliced build: its solids, then
-     * its drawing, plain until its model comes (`useModel`).
+     * The steps that lay it, for the first road's sliced build: its solids,
+     * then its drawing, plain until its model comes (`useModel`).
      */
-    lay({ friction, inside, road, rollingFriction, surface }: { friction: number; inside: PipeFrame; road: "back" | "river"; rollingFriction: number; surface: string }) {
-      frame = inside;
-      const { forward, origin, right, up } = inside;
-      rail = { forward, height: RAIL_HEIGHT, length: end, origin, reach: PIPE_INSIDE.radius, right, taking: false, up };
-      const turn = new pc.Mat4();
-      turn.data.set([right.x, right.y, right.z, 0, up.x, up.y, up.z, 0, forward.x, forward.y, forward.z, 0, 0, 0, 0, 1]);
-      const { through } = PIPE_INSIDE;
-      drawn.setPosition(origin.x + forward.x * through, origin.y + forward.y * through, origin.z + forward.z * through);
-      drawn.setRotation(new pc.Quat().setFromMat4(turn));
-      relay = () => laySolids(road, surface, friction, rollingFriction);
+    lay(own: PipeMouth) {
+      mouth = outside = own;
+      frame = own.frame;
+      layRail();
+      placeDrawn();
       return [
-        relay,
+        laySolids,
         () => {
           const drawing = addDrawing("course-pipe-sections", makeMesh(plainPipeSection()), concrete, first.id);
           section = drawing.instance;
@@ -428,7 +475,6 @@ export function createPipeInside(
             positions: Array.from({ length: sides }, (_, k) => [Math.sin((2 * Math.PI * k) / sides), Math.cos((2 * Math.PI * k) / sides), 0].map((v) => v * (PIPE_INSIDE.radius + 0.005))).flat(),
           };
           mouthCard = addDrawing("course-pipe-mouth-white", makeMesh(disk), white, pc.LAYERID_WORLD).entity;
-          mouthCard.setLocalPosition(0, 0, CARD_IN);
           endCard = addDrawing("course-pipe-end-white", makeMesh(disk), far, first.id).entity;
           showSections();
         },
@@ -437,6 +483,7 @@ export function createPipeInside(
     /** Draws it by its model, pipe-section, once its file has come. */
     useModel(model: SectionMesh) {
       if (!section) return;
+      modelled = true;
       const plain = section.mesh;
       section.mesh = makeMesh(model);
       meshes.splice(meshes.indexOf(plain), 1);
@@ -450,11 +497,50 @@ export function createPipeInside(
      */
     setSections(count: number) {
       if (count === sections) return;
+      // Those at its own mouth keep their numbers.
+      if (way < 0) lowest -= count - sections;
       sections = count;
       end = pipeEnd(count);
       if (rail) rail.length = end;
-      if (joined) relay?.();
+      if (joined) laySolids();
       showSections();
+    },
+    /** How many sections long it is now. */
+    get sections() {
+      return sections;
+    },
+    /** The course at its mouth is going: it touches nothing there any more, and stands on alone. */
+    leaveMouth() {
+      outside = null;
+    },
+    /**
+     * Whether its own mouth is covered: white, however near the kart is, for
+     * nothing beyond it is to be seen yet.
+     */
+    cover(on: boolean) {
+      covered = on;
+    },
+    /**
+     * Lays it, with whatever is in it, in from another course's mouth: end
+     * for end, so the one it was going toward is now its own. Returns the
+     * move from the one course's coordinates to the other's, for the kart
+     * and all else that goes with it; the rail its view rides is a new line.
+     */
+    turn(own: PipeMouth): RigidTurn {
+      const move = turnPipe(frame!, own.frame, end);
+      mouth = outside = own;
+      frame = own.frame;
+      way = way > 0 ? -1 : 1;
+      leaving = !leaving;
+      place.x = -place.x;
+      place.z = fromOtherMouth(place.z, end);
+      layRail();
+      if (joined) laySolids();
+      placeDrawn();
+      showSections();
+      own.shell.enabled = !kartAt;
+      own.beyond.enabled = !cameraIn;
+      return move;
     },
     /** Each step: where the kart has gone. Whether it is in the pipe. */
     holdKart(position: Vector3) {
@@ -494,7 +580,7 @@ export function createPipeInside(
       const inside = (cameraIn || kartAt) && eye.z > 0 && eye.z < end && Math.hypot(eye.x, eye.y) < 0.9;
       if (inside !== cameraIn) {
         cameraIn = inside;
-        beyond.enabled = !inside;
+        if (outside) outside.beyond.enabled = !inside;
         showSections();
       }
       // Going in, the eye opens as fast as it can from the mouth, but only
@@ -510,7 +596,7 @@ export function createPipeInside(
       const toMouth = smooth(0.5 - (looking.x * forward.x + looking.y * forward.y + looking.z * forward.z));
       const from = pc.math.lerp(CLEAR_TURNED.from, CLEAR.from, toMouth);
       const to = pc.math.lerp(CLEAR_TURNED.to, CLEAR.to, toMouth);
-      const called = !inside ? 0 : clamp(leaving ? (eye.z - to) / (from - to) : kartIn ? eye.z / DARK_BY : 0);
+      const called = !inside ? 0 : covered ? 1 : clamp(leaving ? (eye.z - to) / (from - to) : kartIn ? eye.z / DARK_BY : 0);
       const step = seconds / (called > open ? OPEN_SECONDS : CLOSE_SECONDS);
       open = cut ? called : open + Math.min(step, Math.max(-step, called - open));
       cut = false;

@@ -82,7 +82,7 @@ export class CameraRail {
   private along = 0;
   private pace = 0;
   private trail = 0;
-  private turn = 0;
+  private turnNow = 0;
   private turnPace = 0;
   private turnTo = 0;
   private hold = 0;
@@ -100,11 +100,31 @@ export class CameraRail {
   private readonly chaseTurn = new pc.Quat();
   private readonly railTurn = new pc.Quat();
 
-  constructor(private readonly line: CameraRailLine) {
+  constructor(private line: CameraRailLine) {
+    this.lay(line);
+  }
+
+  private lay(line: CameraRailLine) {
+    this.line = line;
     const { forward, origin, right, up } = line;
     this.fromLine.data.set([right.x, right.y, right.z, 0, up.x, up.y, up.z, 0, forward.x, forward.y, forward.z, 0, origin.x, origin.y, origin.z, 1]);
     this.toLine.copy(this.fromLine).invert();
     this.up.set(up.x, up.y, up.z);
+  }
+
+  /**
+   * Goes over to another line, the same one laid from its other end: a place
+   * `z` along the old is `length` − `z` along the new. The view stays as it is.
+   */
+  turn(line: CameraRailLine, length: number) {
+    this.lay(line);
+    this.along = length - this.along;
+    this.seen = length - this.seen;
+    this.pace = -this.pace;
+    this.trail = -this.trail;
+    // The other way along is half a turn on.
+    this.turnNow += Math.PI;
+    this.turnTo += Math.PI;
   }
 
   /** Moves the camera, once the chase view has placed it. */
@@ -118,7 +138,7 @@ export class CameraRail {
     const fresh = this.followKart(seconds, Math.atan2(facing.x, facing.z), subject.snaps);
 
     const within = (at: pc.Vec3) => at.z > 0 && at.z < length && Math.hypot(at.x, at.y) < reach * 1.25;
-    const way = Math.cos(this.turn);
+    const way = Math.cos(this.turnNow);
     const ahead = subject.lookBehind ? -1 : 1;
     // Driving, it trails; backing, it does not close in; between the two it eases.
     const trail = way * this.trail;
@@ -138,7 +158,7 @@ export class CameraRail {
     if (!this.railed && this.grip === 0) return;
 
     this.chaseTurn.copy(camera.getRotation());
-    facing.set(Math.sin(this.turn) * ahead, -(DOWN + DOWN_TURNING * (1 - way * way)), way * ahead);
+    facing.set(Math.sin(this.turnNow) * ahead, -(DOWN + DOWN_TURNING * (1 - way * way)), way * ahead);
     this.fromLine.transformVector(facing, facing);
     camera.setPosition(this.fromLine.transformPoint(railAt, eye));
     camera.lookAt(eye.add(facing), this.up);
@@ -166,7 +186,7 @@ export class CameraRail {
       this.along = z;
       this.hold = 1;
       this.pace = this.trail = this.turnPace = 0;
-      this.turn = this.turnTo = Math.abs(heading) < Math.PI / 2 ? 0 : Math.PI;
+      this.turnNow = this.turnTo = Math.abs(heading) < Math.PI / 2 ? 0 : Math.PI;
       this.railed = false;
       return true;
     }
@@ -178,8 +198,8 @@ export class CameraRail {
     // It swings round only once the kart is well past square across, the way the kart went.
     const past = Math.atan2(Math.sin(heading - this.turnTo), Math.cos(heading - this.turnTo));
     if (Math.abs(past) > TURN_PAST) this.turnTo += Math.sign(past) * Math.PI;
-    const round = follow(this.turn, this.turnPace, this.turnTo, 0, TURN, seconds);
-    this.turn = round.at;
+    const round = follow(this.turnNow, this.turnPace, this.turnTo, 0, TURN, seconds);
+    this.turnNow = round.at;
     this.turnPace = round.pace;
     return false;
   }
