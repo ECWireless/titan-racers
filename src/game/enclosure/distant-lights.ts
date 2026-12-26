@@ -1,13 +1,16 @@
 import { BRIDGE, bridgeCableHeight } from "./enclosure-structures";
+import { isCoursePrimitiveObject } from "../course/course-document";
 import { type CourseSite, getValleyPlace } from "./course-sites";
 import { FALLS_LAKE, hash, PARK } from "./habitat-land";
 import { getEnclosureFrame, NEUTRAL_WHITE, WARM_WHITE } from "./island-three";
+import { getSiteDocument } from "./village-from-afar";
 
 /**
  * Lights seen across Island Three at dusk, drawn as points: the falls
  * bridge's cable necklace, deck lamps, and tower beacons, and a few floodlit
- * sports fields up the valley sides and across the cylinder, and the street
- * lamps of the valley's other course if it is a village. Each instance
+ * sports fields up the valley sides and across the cylinder, and the lamps
+ * of the valley's other course: a village's streets', or a park's own
+ * floodlights and street lamps. Each instance
  * is (axial, across, height above the ground, candela toward the viewer)
  * and (linear colour at unit luminance, valley index); the land's own
  * street lamps are drawn by the land shader instead. Fields stand on dry
@@ -143,8 +146,37 @@ function villageLights(site: CourseSite): Light[] {
   return lights;
 }
 
+/**
+ * A park's floodlights and street lamps seen from the valley's other course,
+ * each at the top of its own mast, read from the park's course
+ * (course-lamps.ts builds them from the same). Their strengths are not those
+ * lamps' own, 250,000 and 1,000 candela straight down: from across the valley
+ * a lamp is seen from outside its beam. They are the strengths the points
+ * beside them are drawn at, so that like lamps look alike: a sports field's
+ * floodlights and a village's street lamps.
+ */
+function parkLights(site: CourseSite): Light[] {
+  if (site.enclosure.clearing?.setting === "village") return [];
+  const frame = getEnclosureFrame(site.enclosure);
+  const { across, axial, valley } = getValleyPlace(site.enclosure);
+  const lift = site.enclosure.placement.height ?? 0;
+  return (getSiteDocument(site)?.objects ?? []).flatMap((object) => {
+    if ((object.lamp !== "floodlight" && object.lamp !== "street") || !isCoursePrimitiveObject(object)) return [];
+    const { x, y, z } = object.transform.position;
+    const isStreet = object.lamp === "street";
+    return [{
+      across: across + x * frame.spinward.x + z * frame.spinward.z,
+      axial: axial + x * frame.sunward.x + z * frame.sunward.z,
+      candela: isStreet ? VILLAGE_LAMP.candela : FIELD_CANDELA,
+      colour: isStreet ? WARM_WHITE : NEUTRAL_WHITE,
+      height: y + object.visual.scale.y / 2 + lift,
+      valley,
+    }];
+  });
+}
+
 export function createDistantLights(other: CourseSite | null = null) {
-  const lights = [...bridgeLights(), ...fieldLights(), ...(other ? villageLights(other) : [])];
+  const lights = [...bridgeLights(), ...fieldLights(), ...(other ? [...villageLights(other), ...parkLights(other)] : [])];
   return new Float32Array(
     lights.flatMap((light) => [
       light.axial,

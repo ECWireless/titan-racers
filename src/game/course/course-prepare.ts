@@ -57,7 +57,7 @@ export function* prepareCourseSteps(
   yield* piece("habitat light", (budgetMs) => light.growAtlasPixels(budgetMs));
   const definition = getApprovedEnclosure(enclosure);
   if (definition && objects.some((object) => object.indoors)) {
-    yield* piece("interior light", (budgetMs) => growCourseInteriorAtlasPixels(document, sceneLux(definition), light.adaptation, budgetMs));
+    yield* piece("interior light", (budgetMs) => growCourseInteriorAtlasPixels(document, sceneLux(definition), light.adaptation, light.lampsOn, budgetMs));
   }
   yield* piece("bicycles", (budgetMs) => growCourseBicycleGeometry([document], budgetMs));
   yield* piece("clearing ground", (budgetMs) => growCourseClearingGround(document, budgetMs) !== undefined);

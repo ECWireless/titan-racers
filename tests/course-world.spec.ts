@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type * as pc from "playcanvas";
 
+import { getHabitatLight, VILLAGE_EYE_GAIN } from "../src/game/enclosure/habitat-light";
 import { type CourseDocument, LONGERON_CROSSING_DOCUMENT } from "../src/game/course/course-document";
 import {
   type Batcher,
@@ -436,6 +437,77 @@ test("a course's sounds, water, and eyes are its own", async () => {
     const out = app.root.getPosition().clone().set(far.x, far.y, far.z);
     expect(other.adjustEyes(out)).toBeGreaterThan(1);
     expect(other.lookExposure).toBeGreaterThan(0);
+    // The park itself is lit by its own lamps, and needs no more.
+    expect(other.adjustEyes(app.root.getPosition())).toBe(1);
     other.destroy();
+    // The village driven in to at the park's dusk has none: eyes open all over it.
+    const { mirrorAngle } = park.enclosure!;
+    const dusk = makeWorld({ ...village, enclosure: { ...village.enclosure!, mirrorAngle } });
+    buildWhole(dusk, kart);
+    expect(dusk.adjustEyes(app.root.getPosition())).toBeCloseTo(VILLAGE_EYE_GAIN, 9);
+    dusk.destroy();
+  });
+});
+
+test("a course's indoor lamps are brightened by what its exposure leaves, and by day light nothing outside", async () => {
+  test.setTimeout(120_000);
+  await withRace(({ makeWorld }) => {
+    const [village, park] = COURSES as [CourseDocument, CourseDocument];
+    const at = (document: CourseDocument, { enclosure }: CourseDocument): CourseDocument =>
+      ({ ...document, enclosure: { ...document.enclosure!, mirrorAngle: enclosure!.mirrorAngle } });
+    /** Each indoor lamp as its race has it: its lens's glow, its light's color, and whether that reaches outdoors. */
+    const getLamps = (document: CourseDocument) => {
+      const world = makeWorld(document);
+      world.layGround();
+      const lamps = document.objects.flatMap(({ id, lamp }) => {
+        if (lamp !== "household" && lamp !== "tunnel" && lamp !== "work") return [];
+        const entity = world.course.courseEntities.get(id)!;
+        const { affectDynamic, color } = (entity.findByName(`${id}-light`) as pc.Entity).light!;
+        const lens = (entity.findByName(`${id}-lens`) as pc.Entity).render!.meshInstances[0]!.material as pc.StandardMaterial;
+        return [{ affectDynamic, color: [color.r, color.g, color.b], glow: lens.emissiveIntensity }];
+      });
+      world.destroy();
+      return lamps;
+    };
+
+    const houseByDay = getLamps(village);
+    const houseAtDusk = getLamps(at(village, park));
+    expect(houseByDay.length).toBeGreaterThan(0);
+    const { adaptation } = getHabitatLight(at(village, park).enclosure!);
+    houseByDay.forEach(({ affectDynamic, glow }, i) => {
+      expect(affectDynamic).toBe(false);
+      expect(houseAtDusk[i]!.affectDynamic).toBe(false);
+      // The two together are what the exposure and its lamps' own brightening make of them.
+      expect((houseAtDusk[i]!.glow * adaptation * VILLAGE_EYE_GAIN) / glow).toBeCloseTo(1, 6);
+    });
+
+    const tunnelAtDusk = getLamps(park);
+    const tunnelByDay = getLamps(at(park, village));
+    expect(tunnelAtDusk).toHaveLength(22);
+    tunnelAtDusk.forEach(({ affectDynamic, glow }, i) => {
+      expect(affectDynamic).toBe(true);
+      expect(tunnelByDay[i]!.affectDynamic).toBe(false);
+      expect(tunnelByDay[i]!.glow / glow).toBeCloseTo(48, 6);
+    });
+    // Whatever its checkpoints put its exposure at: without this one, under 48.
+    expect(getLamps({ ...park, checkpoints: park.checkpoints.filter((_, i) => i !== 2) })).toEqual(tunnelAtDusk);
+  });
+});
+
+test("an orchard's far trees take the light outside once, and leave its brightening to the exposure", async () => {
+  await withRace(async ({ app }) => {
+    const [village, park] = COURSES as [CourseDocument, CourseDocument];
+    const { Texture } = await import("playcanvas");
+    const { createOrchardCardFinish } = await import("../src/game/course/course-orchard-scene");
+    const image = new Texture(app.graphicsDevice, { height: 4, width: 4 });
+    for (const { enclosure } of [village, park]) {
+      const document = { ...village, enclosure: { ...village.enclosure!, mirrorAngle: enclosure!.mirrorAngle } };
+      const { adaptation, fill } = getHabitatLight(document.enclosure);
+      expect(adaptation).toBe(enclosure === village.enclosure ? 1 : 64);
+      const finish = createOrchardCardFinish(document, image, image);
+      expect((finish.getParameter("courseOrchardFill") as unknown as { data: number[] }).data).toEqual([fill.r, fill.g, fill.b]);
+      finish.destroy();
+    }
+    image.destroy();
   });
 });

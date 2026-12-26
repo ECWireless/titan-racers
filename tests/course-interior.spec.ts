@@ -8,7 +8,13 @@ import {
   createCourseRoomRadiance,
   createCourseTunnelAtlasPixels,
   getCourseRoomAxis,
+  ROOM_EYE_ADAPTATION,
+  roomEyeGain,
+  TUNNEL_EYE_ADAPTATION,
+  tunnelEyeGain,
 } from "../src/game/course/course-interior";
+import { courseLampLux } from "../src/game/course/course-lamps";
+import { getHabitatLight, VILLAGE_EYE_GAIN, villageEyeGain } from "../src/game/enclosure/habitat-light";
 import {
   FALLS_VIEW_PARK_DOCUMENT,
   LONGERON_CROSSING_DOCUMENT,
@@ -65,10 +71,10 @@ test("lights a house's rooms brighter and cooler toward its ends than its sides"
   // its tunnel's light.
   expect(level(radiance({ x: 0, y: -1, z: 0 }))).toBeLessThanOrEqual(level(radiance({ x: 0, y: 0.2, z: 1 })));
   expect(getCourseRoomAxis(FALLS_VIEW_PARK_DOCUMENT)).not.toBeNull();
-  expect(createCourseInteriorAtlasPixels(FALLS_VIEW_PARK_DOCUMENT, 0.01, 1)).toEqual(
-    createCourseTunnelAtlasPixels(0.01, 1),
+  expect(createCourseInteriorAtlasPixels(FALLS_VIEW_PARK_DOCUMENT, 0.01, 50, 1)).toEqual(
+    createCourseTunnelAtlasPixels(0.01, 50),
   );
-  expect(createCourseInteriorAtlasPixels(LONGERON_CROSSING_DOCUMENT, 0.01, 1)).not.toEqual(
+  expect(createCourseInteriorAtlasPixels(LONGERON_CROSSING_DOCUMENT, 0.01, 1, 0)).not.toEqual(
     createCourseTunnelAtlasPixels(0.01, 1),
   );
 });
@@ -96,4 +102,62 @@ test("draws a tunnel's light exactly as before", () => {
   expect(hash(createCourseTunnelAtlasPixels(0.00137, 3.2))).toBe(
     "00bd11c24e7d3ecf17dabf445a652bb72e6d7b9ec285d41b1947514bbdfa7b9b",
   );
+});
+
+test("brightens an interior for the eye by what the exposure has not already", () => {
+  const adaptationAt = (document: typeof LONGERON_CROSSING_DOCUMENT, mirrorAngle: number) =>
+    getHabitatLight({ ...document.enclosure!, mirrorAngle }, courseLampLux(document)).adaptation;
+  const day = LONGERON_CROSSING_DOCUMENT.enclosure!.mirrorAngle;
+  const dusk = FALLS_VIEW_PARK_DOCUMENT.enclosure!.mirrorAngle;
+  // Each course at its own time of day is as it was before it could be
+  // driven in to at the other's: the house its whole 220, the tunnel none.
+  const villageDay = adaptationAt(LONGERON_CROSSING_DOCUMENT, day);
+  const parkDusk = adaptationAt(FALLS_VIEW_PARK_DOCUMENT, dusk);
+  expect(villageDay).toBe(1);
+  expect(villageEyeGain(villageDay)).toBe(1);
+  expect(roomEyeGain(villageDay)).toBe(ROOM_EYE_ADAPTATION);
+  expect(tunnelEyeGain(parkDusk, 1)).toBe(1);
+  // At the other's, what is left of it: on screen, the same brightness.
+  const villageDusk = adaptationAt(LONGERON_CROSSING_DOCUMENT, dusk);
+  expect(villageEyeGain(villageDusk)).toBeCloseTo(VILLAGE_EYE_GAIN, 9);
+  expect(roomEyeGain(villageDusk) * villageDusk * VILLAGE_EYE_GAIN).toBeCloseTo(ROOM_EYE_ADAPTATION, 6);
+  expect(tunnelEyeGain(adaptationAt(FALLS_VIEW_PARK_DOCUMENT, day), 0)).toBe(TUNNEL_EYE_ADAPTATION);
+  expect(TUNNEL_EYE_ADAPTATION / parkDusk).toBeCloseTo(1, 1);
+  // Never dimmer than real.
+  expect(roomEyeGain(1e4)).toBe(1);
+  expect(tunnelEyeGain(1e4, 0)).toBe(1);
+});
+
+test("a park's own dusk leaves its tunnel's light alone, whatever its checkpoints put its exposure at", () => {
+  for (const [i] of FALLS_VIEW_PARK_DOCUMENT.checkpoints.entries()) {
+    const document = { ...FALLS_VIEW_PARK_DOCUMENT, checkpoints: FALLS_VIEW_PARK_DOCUMENT.checkpoints.filter((_, at) => at !== i) };
+    const { adaptation, lampsOn } = getHabitatLight(document.enclosure!, courseLampLux(document));
+    // Two of them leave the exposure under the tunnel's own 48.
+    if (i === 2 || i === 3) expect(adaptation).toBeLessThan(TUNNEL_EYE_ADAPTATION - 0.5);
+    expect(tunnelEyeGain(adaptation, lampsOn)).toBe(1);
+    expect(createCourseInteriorAtlasPixels(document, 0.01, adaptation, lampsOn)).toEqual(
+      createCourseTunnelAtlasPixels(0.01, adaptation),
+    );
+  }
+});
+
+test("a village's own day is not brightened by anything standing in it", () => {
+  // Its lamps are off by day, so not even a park's floodlights count toward its exposure.
+  const { adaptation, lampsOn } = getHabitatLight(
+    LONGERON_CROSSING_DOCUMENT.enclosure!,
+    100 * courseLampLux(FALLS_VIEW_PARK_DOCUMENT),
+  );
+  expect([adaptation, lampsOn]).toEqual([1, 0]);
+  expect(roomEyeGain(adaptation)).toBe(ROOM_EYE_ADAPTATION);
+});
+
+test("a room's daylight at its ends fades with the light outside", () => {
+  const axis = getCourseRoomAxis(LONGERON_CROSSING_DOCUMENT)!;
+  const endOn = { x: axis.x * Math.cos(0.14), y: Math.sin(0.14), z: axis.z * Math.cos(0.14) };
+  for (const seen of ["lit", "mirrored"] as const) {
+    // Stored brightened by the adaptation, which the finishes take off again.
+    const day = createCourseRoomRadiance(axis, 1, 1, seen)(endOn).g;
+    const dusk = createCourseRoomRadiance(axis, 1, 64, seen)(endOn).g / 64;
+    expect(dusk).toBeCloseTo(day / 64, 6);
+  }
 });

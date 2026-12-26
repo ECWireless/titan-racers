@@ -7,7 +7,7 @@ import {
   sceneLux,
 } from "../enclosure/island-three";
 import { keepCourseVisualIndoors } from "./build-rough-course";
-import { getCourseIndoorRoofFrames, ROOM_EYE_ADAPTATION } from "./course-interior";
+import { getCourseIndoorRoofFrames, roomEyeGain, tunnelEyeGain } from "./course-interior";
 import {
   COURSE_INDOOR_LAMP_KINDS,
   type CourseDocument,
@@ -194,21 +194,25 @@ export function courseLampLux(document: CourseDocument) {
  * -Z. Lamps shine at real brightness, scaled by how far the habitat's lamps
  * are on, so they are dark by day and their pools show only once the habitat
  * is dim. They cast no shadows. Indoor lamps light too when
- * `tunnelLampsOn`.
+ * `tunnelLampsOn`, brightened for the eye by what the race's `adaptation`
+ * leaves (roomEyeGain, tunnelEyeGain).
  * Returns a cleanup for the lens materials.
  */
 export function addCourseLamps(
   entities: ReadonlyMap<string, pc.Entity>,
   document: CourseDocument,
   {
+    adaptation = 1,
     lampsOn,
     steel,
     tunnelLampsOn = false,
-  }: { lampsOn: number; steel: pc.Material; tunnelLampsOn?: boolean },
+  }: { adaptation?: number; lampsOn: number; steel: pc.Material; tunnelLampsOn?: boolean },
 ) {
   const definition = getApprovedEnclosure(document.enclosure);
   if (!definition) return () => {};
   const releaseIndoorLamps = addIndoorLamps(entities, document, {
+    adaptation,
+    lampsOn,
     lux: tunnelLampsOn ? sceneLux(definition) : 0,
   });
   const lamps = document.objects.filter(
@@ -295,15 +299,16 @@ export function addCourseLamps(
  * cylinder's a disc. Tunnel and work lamps light both the inside and,
  * through a portal, the outside. A household lamp lights only indoor
  * surfaces (its mask parts indoors from outdoors, not room from room), and
- * is drawn as the eye adjusted to the rooms sees it (ROOM_EYE_ADAPTATION),
- * which an eye outdoors is not. All burn day and
- * night; `lux` is the scene light per lux, or 0 to show them off. Returns a
+ * is drawn as the eye adjusted to the rooms sees it (roomEyeGain),
+ * which an eye outdoors is not. A tunnel's are too while the
+ * habitat's lamps are off, so then they light nothing outside, where real
+ * lamps would not show in daylight. All burn day and night; `lux` is the scene light per lux, or 0 to show them off. Returns a
  * cleanup for the lens materials.
  */
 function addIndoorLamps(
   entities: ReadonlyMap<string, pc.Entity>,
   document: CourseDocument,
-  { lux }: { lux: number },
+  { adaptation, lampsOn, lux }: { adaptation: number; lampsOn: number; lux: number },
 ) {
   const lenses = new Map<string, pc.StandardMaterial>();
   const lamps = COURSE_INDOOR_LAMP_KINDS.flatMap((kind) =>
@@ -329,7 +334,7 @@ function addIndoorLamps(
     const room = kind === "household";
     const spot = room && isPendant(object) ? PENDANT_LAMP : INDOOR_LAMPS[kind].spot;
     const { tint } = INDOOR_LAMPS[kind];
-    const lampLux = room ? lux * ROOM_EYE_ADAPTATION : lux;
+    const lampLux = lux * (room ? roomEyeGain(adaptation) : tunnelEyeGain(adaptation, lampsOn));
     const round = object.visual.shape === "cylinder";
     const housing = entities.get(object.id);
     if (!housing) return;
@@ -369,7 +374,7 @@ function addIndoorLamps(
       lampLux,
       true,
       tint,
-      !room,
+      !room && lampsOn > 0,
     );
   });
   return () => lenses.forEach((material) => material.destroy());

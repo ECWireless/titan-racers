@@ -53,7 +53,7 @@ async function lookAtKept(course: CourseDocument) {
     "habitat light": light.growAtlasPixels(0) || undefined,
     "hedge cuts": growCourseHedgeCutGeometry([course], 0),
     hedges: growCourseHedgeGeometry(course, 0) ?? undefined,
-    "interior light": growCourseInteriorAtlasPixels(course, sceneLux(getApprovedEnclosure(enclosure)!), light.adaptation, 0),
+    "interior light": growCourseInteriorAtlasPixels(course, sceneLux(getApprovedEnclosure(enclosure)!), light.adaptation, light.lampsOn, 0),
     kit: growCourseKitGeometry(course, 0) ?? undefined,
     park: growCourseParkGeometry(course, 0) ?? undefined,
     road: growRoadAhead(course, 0) || undefined,
@@ -76,7 +76,7 @@ async function emptyStores(course: CourseDocument) {
     await lookAtKept({ ...course, enclosure: { ...course.enclosure, mirrorAngle: course.enclosure.mirrorAngle - far / 1000 }, objects });
   }
   // Known by how bright it is, which those may share.
-  for (const lux of [1000, 2000]) growCourseInteriorAtlasPixels(course, lux, 1, 0);
+  for (const lux of [1000, 2000]) growCourseInteriorAtlasPixels(course, lux, 1, 0, 0);
 }
 
 for (const [from, to] of [[LONGERON_CROSSING_DOCUMENT, FALLS_VIEW_PARK_DOCUMENT], [FALLS_VIEW_PARK_DOCUMENT, LONGERON_CROSSING_DOCUMENT]] as const) {

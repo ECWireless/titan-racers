@@ -3,7 +3,7 @@ import * as pc from "playcanvas";
 import { createCourseSounds, type CourseSounds } from "../audio/course-sounds";
 import type { CourseTestObstacleId } from "../contracts";
 import { drawsEnclosure, enclosureViewSteps } from "../enclosure/enclosure-view";
-import { getHabitatLight, type HabitatLight } from "../enclosure/habitat-light";
+import { getHabitatLight, type HabitatLight, villageEyeGain } from "../enclosure/habitat-light";
 import { getApprovedEnclosure, sceneLux } from "../enclosure/island-three";
 import { type CourseLitKart, createKartCourseLight } from "../kart/kart-course-light";
 import type { HabitatField } from "../physics/rotating-habitat";
@@ -236,6 +236,7 @@ export function createCourseWorld(
   // Indoor objects are lit as a lit interior surrounds them, not by the
   // habitat; the kart follows them in under a roof.
   const enclosureDefinition = getApprovedEnclosure(document.enclosure);
+  const isVillage = document.enclosure?.clearing?.setting === "village";
   // Its indoors is a tunnel's or a house's rooms: lit and heard as one.
   const interiorKind: CourseInteriorKind = getCourseInteriorKind(document);
   let interiorAtlas: pc.Texture | null = null;
@@ -273,6 +274,7 @@ export function createCourseWorld(
           document,
           sceneLux(enclosureDefinition),
           habitatLight.adaptation,
+          habitatLight.lampsOn,
         )
       : null;
     // The kart is lit by it too.
@@ -323,6 +325,7 @@ export function createCourseWorld(
     yield "lamps";
     releases.push(
       addCourseLamps(courseEntities, document, {
+        adaptation: habitatLight.adaptation,
         lampsOn: habitatLight.lampsOn,
         steel: courseSurfaces.materials.steel,
         tunnelLampsOn: true,
@@ -661,11 +664,12 @@ export function createCourseWorld(
     /**
      * Out on the river road at dusk eyes adjust, by place (RIVER_ROAD_EYES):
      * how many times brighter than its look they have it at `position`, near
-     * its path.
+     * its path; and all over a village at dusk, which has no lamps of its own
+     * (VILLAGE_EYE_GAIN).
      */
     adjustEyes(position: Point) {
       const road = river();
-      let gain = 1;
+      let gain = isVillage ? villageEyeGain(habitatLight.adaptation) : 1;
       if (road && isOutsideParkWalls(document.enclosure, position)) {
         const { s, t } = road.toRoad(position);
         const near = 1 - Math.min(1, Math.max(0, (Math.abs(t) - 25) / 35));

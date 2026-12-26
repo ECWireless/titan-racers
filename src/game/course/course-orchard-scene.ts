@@ -146,7 +146,7 @@ export function createOrchardCardFinish(document: CourseDocument, colour: pc.Tex
   material.shaderChunks.glsl.set("combinePS", CARD_COMBINE);
   material.shaderChunks.glsl.set("opacityPS", CARD_OPACITY);
   // The sun as the course's light draws it, and the fill as its
-  // environment does, brightened as eyes adapt.
+  // environment does; the race's exposure brightens both as eyes adapt.
   const sun = projectCourseLighting(document).directionalLights[0];
   const toSun = new pc.Vec3(0, 1, 0);
   if (sun) {
@@ -157,8 +157,7 @@ export function createOrchardCardFinish(document: CourseDocument, colour: pc.Tex
   material.setParameter("courseOrchardSun", sun
     ? [sun.color.r * sun.intensity, sun.color.g * sun.intensity, sun.color.b * sun.intensity]
     : [0, 0, 0]);
-  material.setParameter("courseOrchardFill",
-    [habitat.fill.r, habitat.fill.g, habitat.fill.b].map((value) => value * habitat.adaptation));
+  material.setParameter("courseOrchardFill", [habitat.fill.r, habitat.fill.g, habitat.fill.b]);
   material.update();
   return material;
 }

@@ -52,6 +52,7 @@ import {
 } from "./tree-billboards";
 import { loadTreeImages, type TreeImages } from "./tree-images";
 import { createDistantLights } from "./distant-lights";
+import { createVillageHouses, getVillageByDay, growVillageGround, VILLAGE_PAINT_SIZE } from "./village-from-afar";
 import { getCourseLand, getCourseReliefGrid } from "./course-hill";
 import { ORCHARD_GLSL } from "./orchard-glsl";
 import type { KeepTexture } from "../course/course-textures";
@@ -429,6 +430,29 @@ float riverRoadCanopy(vec2 q, Land l) {
 }
 `;
 
+// By day a village seen from the valley's other course has its streets,
+// yards, and trees painted within its footprint (village-from-afar.ts), its
+// orchard closed up about it: the
+// painting's place in the village's own x and z, and those from the clearing's
+// (axial, across).
+const VILLAGE_PAINT_GLSL = /* glsl */ `
+uniform sampler2D uVillagePaint;
+uniform vec4 uVillageAxes;
+uniform vec4 uVillageFootprint;
+// Seen low from so far, an orchard's rows close up: this much is crowns.
+const float ORCHARD_CLOSED = 0.72;
+vec3 villageGround(vec3 albedo, vec2 offset, float pixel) {
+  vec2 at = (vec2(dot(offset, uVillageAxes.xy), dot(offset, uVillageAxes.zw)) - uVillageFootprint.xy) / uVillageFootprint.zw;
+  vec4 paint = texture2D(uVillagePaint, at);
+  vec2 beyond = (abs(at - 0.5) - 0.5) * uVillageFootprint.zw;
+  float outside = max(beyond.x, beyond.y);
+  // Its own race stands the orchard's trees right up to the houses.
+  albedo = mix(albedo, mix(ORCHARD_GRASS, ORCHARD_CROWN, ORCHARD_CLOSED),
+    inside(length(offset) - ORCHARD_OUTER, pixel) * (1.0 - inside(outside - 6.0, pixel)));
+  return mix(albedo, paint.rgb, paint.a * inside(outside, pixel));
+}
+`;
+
 /** Replaces `from` in a shader's text, which must hold it. */
 function swapText(text: string, from: string, to: string) {
   if (!text.includes(from)) throw new Error("The river road's land no longer matches the land's shader text");
@@ -452,9 +476,10 @@ export function getEnclosureShellVS(riverRoad = false) {
  * as its own race paints it, where the land's lamps stop as they do at the
  * course's own. Without another course it paints no other clearing. With
  * its `riverRoad` open, a park's paints no canopy beside it and, as a
- * village's, each single tree's shade only where its tree stands.
+ * village's, each single tree's shade only where its tree stands. With
+ * `paintsVillage`, the village it sees has its streets (VILLAGE_PAINT_GLSL).
  */
-export function getEnclosureShellPS(own: ClearingSetting, other: ClearingSetting | null, riverRoad = false) {
+export function getEnclosureShellPS(own: ClearingSetting, other: ClearingSetting | null, riverRoad = false, paintsVillage = false) {
   const uses = (setting: ClearingSetting) => own === setting || other === setting;
   const clearing = (setting: ClearingSetting, offset: string, lane: string) =>
     setting === "park"
@@ -480,7 +505,7 @@ ${uses("park") ? PARK_CLEARING_GLSL : ""}${
     // A village's land carries its shades' wandering edge; a park's view of
     // the village's orchard brings it with the orchard.
     uses("village") ? `${roaded ? "" : SHADE_WANDER_GLSL}${ORCHARD_GLSL}` : ""
-  }${riverRoad ? RIVER_ROAD_CANOPY_GLSL : ""}${
+  }${riverRoad ? RIVER_ROAD_CANOPY_GLSL : ""}${paintsVillage ? VILLAGE_PAINT_GLSL : ""}${
     own === "village" ? `uniform vec4 uLane;\nuniform float uLaneRoad;\n${ROAD_BAND_GLSL}` : ""
   }${other === "village" ? "uniform vec4 uOtherLane;\nuniform float uOtherLaneRoad;\n" : ""}${own === "village" ? "varying float vRelief;\n" : ""}
 void main(void) {
@@ -515,7 +540,7 @@ ${own === "village" ? "    if (vRelief > 0.5 && onRoadBand(offset)) discard;\n" 
   other
     ? `    // The other course's clearing, painted as its own race paints it.
     vec2 otherOffset = offset - uOtherSpan;
-${clearing(other, "otherOffset", "uOtherLane")}`
+${clearing(other, "otherOffset", "uOtherLane")}${paintsVillage ? "    albedo = villageGround(albedo, otherOffset, pixel);\n" : ""}`
     : ""
 }    // Relief shades every valley; the course valley's also rises.
     // The canopy's edges shade it only while wider than a few pixels.
@@ -798,10 +823,11 @@ export function createShellMaterial(course: CourseSite) {
   const riverRoad = hasRiverRoad(enclosure);
   const other = getOtherCourseSite(course);
   const otherSetting = other ? (getVillageLane(other.enclosure) ? "village" : "park") : null;
+  const paintsVillage = getVillageByDay(course) !== null;
   return createMaterial(
-    `${lane ? "shell-village" : riverRoad ? "shell-river-road" : "shell"}${otherSetting ? `-sees-${otherSetting}` : ""}`,
+    `${lane ? "shell-village" : riverRoad ? "shell-river-road" : "shell"}${otherSetting ? `-sees-${otherSetting}${paintsVillage ? "-by-day" : ""}` : ""}`,
     getEnclosureShellVS(riverRoad),
-    getEnclosureShellPS(lane ? "village" : "park", otherSetting, riverRoad),
+    getEnclosureShellPS(lane ? "village" : "park", otherSetting, riverRoad, paintsVillage),
     constants,
     {
       attributes: { vertex_relief: pc.SEMANTIC_ATTR8 },
@@ -1001,6 +1027,10 @@ export function* enclosureViewSteps(
     );
   }
 
+  // A village seen by day shows its streets and houses; never at dusk, so
+  // never in a race that starts at the park.
+  const villageByDay = getVillageByDay(course);
+  const villagePixels = villageByDay && (yield* named("distant village", growVillageGround(villageByDay)));
   yield "distant view";
   const constants = {
     HALF_LENGTH: halfLength,
@@ -1037,6 +1067,25 @@ export function* enclosureViewSteps(
     setShadeless(shellMaterial, courseSeed, [], getBlankTreeCells(device));
   }
   if (otherPlace) setLane("uOtherLane", otherPlace, otherLane);
+  let villagePaint: pc.Texture | null = null;
+  if (villageByDay && villagePixels) {
+    const { max, min } = villageByDay.enclosure.clearing!.footprint;
+    const { spinward, sunward } = getEnclosureFrame(villageByDay.enclosure);
+    villagePaint = new pc.Texture(device, {
+      ...VILLAGE_PAINT_SIZE,
+      addressU: pc.ADDRESS_CLAMP_TO_EDGE,
+      addressV: pc.ADDRESS_CLAMP_TO_EDGE,
+      anisotropy: 4,
+      format: pc.PIXELFORMAT_SRGBA8,
+      levels: [villagePixels],
+      minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR,
+      mipmaps: true,
+      name: "island-three-village",
+    });
+    shellMaterial.setParameter("uVillagePaint", villagePaint);
+    shellMaterial.setParameter("uVillageAxes", [sunward.x, spinward.x, sunward.z, spinward.z]);
+    shellMaterial.setParameter("uVillageFootprint", [min.x, min.z, max.x - min.x, max.z - min.z]);
+  }
   const glassMaterial = createMaterial("glass", SHELL_VS, WINDOW_PS, constants, {
     defines: ["FAR"],
   });
@@ -1187,7 +1236,7 @@ export function* enclosureViewSteps(
   app.root.addChild(entity);
 
   const instanceBuffers: pc.VertexBuffer[] = [];
-  const textures: pc.Texture[] = [];
+  const textures: pc.Texture[] = villagePaint ? [villagePaint] : [];
   const detail = new pc.Entity("island-three-detail");
   const forest = new pc.Entity("island-three-trees");
   const waterfall = new pc.Entity("island-three-falls");
@@ -1265,11 +1314,12 @@ export function* enclosureViewSteps(
     meshes.splice(meshes.indexOf(framesOnly), 1, frameInstance.mesh);
     framesOnly.destroy();
     yield "distant buildings";
-    const buildings = yield* named(
+    let buildings = yield* named(
       "distant buildings",
       growBuildingInstances(clearing, courseSeed, halfLength),
     );
     yield "distant buildings";
+    if (villageByDay) buildings = new Float32Array([...buildings, ...createVillageHouses(villageByDay)]);
     detail.addComponent("render", {
       castShadows: false,
       layers: [layer.id],

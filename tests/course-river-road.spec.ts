@@ -175,6 +175,9 @@ test("lets nothing of the road through while its switch is unset, or anything bu
     expect(getEnclosureShellPS("park", other)).not.toContain("riverRoadCanopy");
     expect(getEnclosureShellPS("park", other, true)).toContain("canopyKeep(c.x, c.y) * riverRoadCanopy(q, l)");
   }
+  // Nor does a park at its own dusk paint the village it sees; by day it does.
+  expect(getEnclosureShellPS("park", "village", true)).not.toContain("villageGround");
+  expect(getEnclosureShellPS("park", "village", true, true)).toContain("albedo = villageGround(albedo, otherOffset, pixel)");
   expect(getEnclosureShellVS()).not.toContain("riverRoadCanopy");
   expect(getEnclosureShellVS(true)).toContain("canopyKeep(c.x, c.y) * riverRoadCanopy(q, l)");
   // The village has none of it either way.

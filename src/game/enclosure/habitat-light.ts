@@ -57,6 +57,19 @@ const LAMPS_ON_DAYLIGHT = 0.03;
 // the missing sun shadows, and the lit course against its dimmer valley.
 const ADAPTED_KEY = 0.25;
 const MAXIMUM_ADAPTATION = 64;
+/**
+ * A village has no floodlights, and its dusk is past what eyes adjust to
+ * above (MAXIMUM_ADAPTATION), so its roads stay dimmer than a park's: there
+ * eyes open this many times more, as they do out on the river road
+ * (RIVER_ROAD_EYES).
+ */
+export const VILLAGE_EYE_GAIN = 1.6;
+
+/** That gain where the race is already brightened by `adaptation`: none by day, all of it at dusk's most. */
+export function villageEyeGain(adaptation: number, gain: number = VILLAGE_EYE_GAIN) {
+  return 1 + (gain - 1) * Math.min(1, Math.max(0, Math.log(adaptation) / Math.log(MAXIMUM_ADAPTATION)));
+}
+
 // The lit course fills under half the view, so eyes adjust to part of its
 // lamps' light, and the lit track reads brighter than the dusk around it.
 const COURSE_LAMP_VIEW_SHARE = 0.4;

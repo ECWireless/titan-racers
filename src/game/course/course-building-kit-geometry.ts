@@ -158,6 +158,8 @@ export function* mergeKitMeshesInParts(target: KitMeshes, source: KitMeshes, pla
 export const KIT_GRID = 1.2;
 const PITCH = (36 * Math.PI) / 180;
 const TAN = Math.tan(PITCH);
+/** How steep a house row's roof is: its rise over its run. */
+export const HOUSE_ROW_PITCH_TAN = TAN;
 const SIN = Math.sin(PITCH);
 const COS = Math.cos(PITCH);
 /** How far the eaves overhang the front and back walls. */
