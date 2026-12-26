@@ -53,6 +53,8 @@ export type OpponentEstimate = {
   readonly resets: number;
   /** Its newest state's race time, or -Infinity before any. */
   readonly newestUs: number;
+  /** When this page last received a state from it, however late that was, by the page's own clock (`performance.now()`); -Infinity before any. */
+  readonly heardAt: number;
   /** The race time it was shown at last frame; null before its first. */
   readonly shownUs: number | null;
   /**
@@ -129,6 +131,7 @@ export class OpponentMotion implements OpponentEstimate {
   } | null = null;
   /** How late its newest state arrived, if the clock was known. */
   private newestLateUs: number | null = null;
+  heardAt = -Infinity;
   /** Out of touch by lateness, until a state arrives in time again. */
   private late = true;
   /** How much of the present it's drawn at, by distance from your kart. */
@@ -171,9 +174,11 @@ export class OpponentMotion implements OpponentEstimate {
 
   /**
    * Adds a state. `receivedAtUs` is the room's race time as it arrived,
-   * if known, to learn how late this opponent's states run.
+   * if known, to learn how late this opponent's states run, and `heardAt`
+   * the page's own time then.
    */
-  add(state: OpponentState, receivedAtUs: number | null) {
+  add(state: OpponentState, receivedAtUs: number | null, heardAt = performance.now()) {
+    this.heardAt = heardAt;
     const newest = this.states.at(-1);
     if (newest && state.t <= newest.t) return;
     // What the present looked like as it arrived, to blend from.
@@ -216,6 +221,20 @@ export class OpponentMotion implements OpponentEstimate {
     while (this.lateness[0] && this.lateness[0].at < since) {
       this.lateness.shift();
     }
+  }
+
+  /**
+   * Puts every state it keeps where `to` has it, in other coordinates, with
+   * nothing carried over from where it was drawn in the old.
+   */
+  move(to: (state: Pick<OpponentState, "position" | "rotation" | "spin" | "velocity">) => Pick<OpponentState, "position" | "rotation" | "spin" | "velocity">) {
+    for (const state of this.states) {
+      const { position, rotation, spin, velocity } = to(state);
+      Object.assign(state, { position, rotation, spin, velocity });
+    }
+    this.correction = null;
+    this.blend = null;
+    this.lastStarved = false;
   }
 
   /**

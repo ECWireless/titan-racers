@@ -2,9 +2,10 @@ import { expect, test } from "@playwright/test";
 import type * as pc from "playcanvas";
 
 import type { CourseDocument } from "../src/game/course/course-document";
+import type { Vector3 } from "../src/game/enclosure/island-three";
 import { takeOutBodies } from "../src/game/physics/held-bodies";
 import { PageThings } from "../src/game/room/page-things";
-import { dueRoomDoorOpenings, reopenRoomDoors } from "../src/game/room/room-doors";
+import { createRoomDoorsAway, dueRoomDoorOpenings } from "../src/game/room/room-doors";
 import { createRoomLooseThings, type LooseRival } from "../src/game/room/room-loose-things";
 import { RoomThings } from "../src/game/room/room-things";
 import { finishSteps } from "../src/game/runtime/frame-jobs";
@@ -175,8 +176,9 @@ for (const home of COURSES) {
     });
   });
 
-  test(`${home.courseId}: its open doors stand open again when a page is back, its own openings too`, async () => {
+  test(`${home.courseId}: its open doors stand open again when a page is back, its own openings too, each the way it swung`, async () => {
     test.setTimeout(240_000);
+    const { Quat: quat, Vec3: vec } = await import("playcanvas");
     await withRace(({ app, dropPipe, kart, makeWorld }) => {
       const ids = home.objects.filter(({ door }) => door).map(({ id }) => id);
       const build = (course: CourseDocument) => {
@@ -184,7 +186,8 @@ for (const home of COURSES) {
         buildWhole(world, kart);
         return world;
       };
-      const leaf = (world: World, id: string) => {
+      type Turn = { w: number; x: number; y: number; z: number };
+      const leaf = (world: World, id: string): Turn => {
         let turn = { w: 1, x: 0, y: 0, z: 0 };
         app.root.forEach((node) => {
           // As Bullet has it: nothing here moves the drawing to it.
@@ -204,28 +207,62 @@ for (const home of COURSES) {
         }
         return events;
       };
-      const opened = new Set([ids[0]!]);
+      const opened = new Set(ids);
+      const away = createRoomDoorsAway<Vector3>();
       let world = build(home);
       step(world, 5);
-      const shut = leaf(world, ids[0]!);
+      const shut = new Map(ids.map((id) => [id, leaf(world, id)]));
+      // Swung open as karts would, all but one: of those that swing both ways, from one side and then from the other.
+      const later = ids.at(-1)!;
+      const sides = new Map(ids.map((id, k) => [id, k % 2 === 0 ? 1 : -1] as const));
+      const swing = (id: string, how: number | null) => {
+        const door = home.objects.find((object) => object.id === id)!;
+        const { x, y, z } = door.transform.position;
+        // From well in front of its opening face, or behind it.
+        const front = new quat().setFromEulerAngles(door.transform.rotation.x, door.transform.rotation.y, door.transform.rotation.z).transformVector(new vec(0, 0, (door.door!.opens === "front" ? 1 : -1) * -3 * sides.get(id)!));
+        const from = { x: x + front.x, y: y + front.y, z: z + front.z };
+        world.doors!.open(id, how, from);
+        return from;
+      };
+      for (const id of ids) if (id !== later) swing(id, 2);
+      step(world, 240);
+      const stood = new Map(ids.map((id) => [id, leaf(world, id)]));
+      if (ids.length > 1) away.leave(world.doors!.ways());
+      const from = swing(later, 2);
+      step(world, 240);
+      if (ids.length === 1) away.leave(world.doors!.ways());
+      stood.set(later, leaf(world, later));
       world.destroy();
       world = build(far);
       // None of home's is among the other course's.
-      reopenRoomDoors(world.doors, opened);
+      away.reopen(world.doors, opened);
       expect(step(world, 3).filter(({ kind }) => kind === "opened")).toEqual([]);
       world.destroy();
       world = build(home);
-      reopenRoomDoors(world.doors, opened);
+      // The last was opened by another while this page was away: heard then, and by the room's records.
+      const t = 5_000_000;
+      const records = [{ by: "p1", door: ids[0]!, t, w: 1 }, { by: "p2", door: later, t, w: 1 }];
+      away.hear(records, t + 200_000, (id, at) => (id === "p2" && at === t ? from : null));
+      // Long after, its opener is heard of no more.
+      away.hear(records, t + 50_000_000, () => ({ x: 0, y: 0, z: 0 }));
+      const mine = new Set(ids.length > 1 ? ids.filter((id) => id !== later) : ids);
+      away.reopen(world.doors, mine);
+      // Its own never comes by the records; the other's does, long past, so at rest.
+      const due = dueRoomDoorOpenings(records, { applied: mine, nowUs: 60_000_000, shownUs: (id) => (id === "p1" ? undefined : null) });
+      expect(due.map(({ door, swing }) => [door, swing])).toEqual(ids.length > 1 ? [[later, null]] : []);
+      for (const { door } of due) world.doors!.open(door, null, away.openedFrom(door));
       // At rest: nothing to hear, and nothing told to the room again.
       expect(step(world, 10).filter(({ kind }) => kind === "opened")).toEqual([]);
-      const open = leaf(world, ids[0]!);
-      const between = 2 * Math.acos(Math.min(1, Math.abs(open.w * shut.w + open.x * shut.x + open.y * shut.y + open.z * shut.z)));
-      expect(between).toBeGreaterThan(0.7);
-      // One opened meanwhile by another comes by the room's record, long past, so at rest; its own never does.
-      const t = 5_000_000;
-      const records = [{ by: "p1", door: ids[0]!, t, w: 1 }, ...(ids[1] ? [{ by: "p2", door: ids[1], t, w: 1 }] : [])];
-      const due = dueRoomDoorOpenings(records, { applied: new Set(), nowUs: 60_000_000, shownUs: (id) => (id === "p1" ? undefined : null) });
-      expect(due.map(({ door, swing }) => [door, swing])).toEqual(ids[1] ? [[ids[1], null]] : []);
+      const between = (a: Turn, b: Turn) => 2 * Math.acos(Math.min(1, Math.abs(a.w * b.w + a.x * b.x + a.y * b.y + a.z * b.z)));
+      for (const id of ids) {
+        const now = leaf(world, id);
+        expect(between(now, shut.get(id)!), id).toBeGreaterThan(0.7);
+        // On the side it was: the other is three times as far.
+        expect(between(now, stood.get(id)!), id).toBeLessThan(0.6);
+      }
+      // Of the village's field gates, one swung each way.
+      const ways = [...world.doors!.ways()].filter(([id]) => /^orchard-gate/.test(id)).map(([, way]) => way);
+      expect(ways.sort()).toEqual(home.courseId === "longeron-crossing" ? [-1, 1] : []);
       world.destroy();
       dropPipe();
     });

@@ -8,7 +8,7 @@ import { hasRiverRoad } from "./course-river-road-plan";
 import { hasBackRoad } from "./course-world";
 import { CourseNotPublishedError, loadPublishedCourse, type RaceCourse } from "./published-course";
 
-// How a solo race's kart goes from one course to the other (PR 8.9.3): the
+// How a race's kart goes from one course to the other (PR 8.9.3): the
 // other course fetched as the kart drives out on the back road, and all of it
 // worked out that can be while the first still stands, the screen across the
 // pipe opened once that is done, and, past the pipe's middle, the

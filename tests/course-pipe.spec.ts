@@ -32,6 +32,9 @@ import type { PipeInside } from "../src/game/course/course-pipe-scene";
 import { getRiverRoad } from "../src/game/course/course-river-road";
 import { add, type Vector3 } from "../src/game/enclosure/island-three";
 import { PHYSICS_GROUP, PHYSICS_MASK } from "../src/game/physics/collision-groups";
+import { createGhostPose } from "../src/game/ghost/ghost-playback";
+import { OpponentMotion } from "../src/game/room/opponent-motion";
+import { createRoadLine, SCREEN_LAPSES_MS } from "../src/game/room/road-line";
 import { loadAmmoForNode, startPhysics } from "./helpers/node-ammo";
 import { loadPlayCanvasForNode } from "./helpers/node-playcanvas";
 
@@ -307,6 +310,104 @@ for (const world of WORLDS) {
     });
   });
 
+  test(`its screen on ${world.name} is up for a rival by when it gets there, slow or fast, going in or coming out, and shuts behind it`, async () => {
+    test.setTimeout(120_000);
+    await withScene(world, true, ({ app, engine, scene }) => {
+      const { inside } = roadOf(world).pipe;
+      const line = createRoadLine();
+      line.lay(inside);
+      const hinge = app.root.findByName("course-back-road-pipe-screen-hinge") as Pc.Entity;
+      const turnedBy = () => (2 * Math.acos(Math.min(1, Math.abs(hinge.getLocalRotation().w))) * 180) / Math.PI;
+      // The bars, from their foot to near their top, as they hang now.
+      const bars = Array.from({ length: 12 }, (_, k) => fromPipe(inside, 0, -0.55 + k * 0.08, -0.05));
+      const isInBars = (z: number) => {
+        const transform = hinge.getWorldTransform();
+        return bars.some((bar) => {
+          const at = toPipe(inside, transform.transformPoint(new engine.Vec3(bar.x, bar.y, bar.z)));
+          return Math.abs(at.z - z) < 0.3 && at.y < -0.2;
+        });
+      };
+      let now = 5;
+      const frame = (isHeld: boolean) => {
+        scene.holdScreen(isHeld);
+        scene.frame(fromPipe(inside, 0, 0, -4) as Pc.Vec3, inside.forward, fromPipe(inside, 0, 0.3, -6) as Pc.Vec3, (now += 1 / 60));
+      };
+      frame(false);
+      // Shut, a kart at it would be in them.
+      expect(isInBars(0)).toBe(true);
+      for (const speed of [8, 23]) {
+        for (const way of [1, -1]) {
+          const name = `${speed} m/s ${way > 0 ? "in" : "out"}`;
+          const velocity = { x: inside.forward.x * way * speed, y: inside.forward.y * way * speed, z: inside.forward.z * way * speed };
+          let clashes = 0;
+          for (let z = -45 * way; z * way < 30; z += (way * speed) / 60) {
+            frame(line.opensScreen({ position: fromPipe(inside, 0, -0.42, z), velocity }, 60));
+            if (z * way < -40) expect(turnedBy(), name).toBeCloseTo(0, 3);
+            if (isInBars(z)) clashes += 1;
+          }
+          expect(clashes, name).toBe(0);
+          for (let k = 0; k < 120; k++) frame(line.opensScreen({ position: fromPipe(inside, 0, -0.42, 30 * way), velocity }, 60));
+          expect(turnedBy(), name).toBeCloseTo(0, 3);
+        }
+      }
+      // One on a slow link is heard steadily, its states old as they come: the screen is as far up for it, and does not tremble.
+      for (const late of [100, 220, 400, 800]) {
+        for (const jitter of [0, 40]) {
+          for (const speed of [8, 23]) {
+            const name = `${speed} m/s, ${late} ms late, ${jitter} ms of jitter`;
+            const velocity = { x: inside.forward.x * speed, y: inside.forward.y * speed, z: inside.forward.z * speed };
+            const rival = new OpponentMotion();
+            const pose = createGhostPose();
+            // The page's own clock is not the room's.
+            const pageMs = (roomMs: number) => roomMs + 7_000;
+            let [sent, arrives, flips, most] = [0, 0, 0, 0];
+            let [last, turned] = [-Infinity, 0];
+            let was = false;
+            let least = Infinity;
+            // Six seconds off as the first is sent, and gone on past for three.
+            for (let k = 0; k < 60 * 11; k++) {
+              const ms = (k * 1000) / 60;
+              for (;;) {
+                const at = (sent * 1000) / 30;
+                // In the order sent, as one connection brings them.
+                arrives = Math.max(arrives, at + late + jitter * Math.sin(sent * 2.4));
+                if (arrives > ms) break;
+                rival.add({ outOfTouch: false, position: fromPipe(inside, 0, -0.42, speed * (at / 1000 - 6)), reset: false, rotation: { w: 1, x: 0, y: 0, z: 0 }, spin: { x: 0, y: 0, z: 0 }, steerDegrees: 0, t: at * 1000, velocity }, arrives * 1000, pageMs(arrives));
+                sent += 1;
+              }
+              const shown = rival.pose(ms * 1000, 1 / 60, pose);
+              const isHeld = shown !== null && line.opensScreen({ position: shown.position, velocity: rival.present(rival.newestUs)!.velocity }, pageMs(ms) - rival.heardAt);
+              frame(isHeld);
+              if (isHeld !== was) flips += 1;
+              was = isHeld;
+              most = Math.max(most, turnedBy());
+              const z = shown ? toPipe(inside, shown.position).z : -Infinity;
+              // The frame before it is under it and the one after: shown by late states it goes in steps.
+              if (last < 0 && z >= 0) least = Math.min(least, turned, turnedBy());
+              [last, turned] = [z, turnedBy()];
+            }
+            expect(last, name).toBeGreaterThan(8);
+            expect(least, name).toBeGreaterThan(PIPE_SCREEN.turn - 3);
+            expect(least, name).toBeLessThanOrEqual(most);
+            expect(most, name).toBeCloseTo(PIPE_SCREEN.turn, 1);
+            // Opened once, and let go once it is past.
+            expect(flips, name).toBe(2);
+            expect(turnedBy(), name).toBeCloseTo(0, 3);
+          }
+        }
+      }
+      // One whose connection goes as it is under it, drawn there still: it stays up for as long as it may yet be heard, and no longer.
+      const stopped = { position: fromPipe(inside, 0, -0.42, 1), velocity: { x: 0, y: 0, z: 0 } };
+      for (let k = 0; k < 120; k++) frame(line.opensScreen(stopped, 60));
+      expect(turnedBy()).toBeCloseTo(PIPE_SCREEN.turn, 1);
+      let silentMs = 0;
+      for (; silentMs <= SCREEN_LAPSES_MS; silentMs += 1000 / 60) frame(line.opensScreen(stopped, silentMs));
+      expect(turnedBy()).toBeCloseTo(PIPE_SCREEN.turn, 1);
+      for (let k = 0; k < 100; k++) frame(line.opensScreen(stopped, (silentMs += 1000 / 60)));
+      expect(turnedBy()).toBeCloseTo(0, 3);
+    });
+  });
+
   test(`stands behind its screen on ${world.name}: whole, plain without its model, and clear of all else`, async () => {
     test.setTimeout(120_000);
     await withScene(world, true, ({ app, engine, pipe, scene }) => {
@@ -339,6 +440,23 @@ for (const world of WORLDS) {
       frames(1);
       expect(at0(0, -0.35)).toContain("-pipe-bar-");
       expect(hinge.getLocalRotation().w).toBeCloseTo(1, 6);
+      // For a rival it swings open, and shut again behind it, and its bars stop this page's kart all the while.
+      const turnedBy = () => (2 * Math.acos(Math.min(1, Math.abs(hinge.getLocalRotation().w))) * 180) / Math.PI;
+      scene.holdScreen(false);
+      frames(0.2);
+      expect(turnedBy()).toBeCloseTo(0, 3);
+      scene.holdScreen(true);
+      frames(PIPE_SCREEN.seconds + 0.3);
+      expect(turnedBy()).toBeCloseTo(PIPE_SCREEN.turn, 1);
+      expect(at0(0, -0.35)).toContain("-pipe-bar-");
+      expect(openUp()?.entity.name ?? "").not.toBe(hung);
+      scene.holdScreen(false);
+      frames(PIPE_SCREEN.seconds / 2);
+      expect(turnedBy()).toBeGreaterThan(20);
+      expect(turnedBy()).toBeLessThan(70);
+      frames(PIPE_SCREEN.seconds / 2 + 0.2);
+      expect(turnedBy()).toBeCloseTo(0, 3);
+      expect(at0(0, -0.35)).toContain("-pipe-bar-");
       // Told to open, its bars stop nothing from the first, and it swings out from the bore, about its top.
       scene.openScreen();
       expect(at0(0, -0.35)).not.toContain("-pipe-bar-");
@@ -361,6 +479,7 @@ for (const world of WORLDS) {
         expect(ray(at(x, -0.45, -0.7), at(x, 0.4, -0.7), kart), `under ${x}`).toBeNull();
       }
       scene.openScreen();
+      scene.holdScreen(false);
       frames(0.1);
       expect(openUp()!.entity.name).toBe(hung);
       // With no kart at it, what stands is the pipe as seen outside.
@@ -380,6 +499,13 @@ for (const world of WORLDS) {
         }
       };
       falls();
+      // Another kart's daylight there: all of it at a mouth's face, less and less to the middle, and as much from either.
+      const shares = [-2, 0, 1, 4, 10, 20, pipe!.end / 2].map((z) => pipe!.getShareAt(at(0, -0.4, z)));
+      expect(shares.slice(0, 2)).toEqual([1, 1]);
+      shares.slice(2).forEach((share, k) => expect(share).toBeLessThan(shares[k + 1]!));
+      expect(shares.at(-1)!).toBeGreaterThan(0);
+      expect(shares.at(-1)!).toBeLessThan(0.1);
+      expect(pipe!.getShareAt(at(0.2, -0.3, pipe!.end - 10))).toBeCloseTo(shares[4]!, 6);
       pipe!.setKart(at(0, -0.4, 30));
       expect(pipe!.rail!.taking).toBe(true);
       const checkWhole = () => {

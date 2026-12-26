@@ -93,7 +93,7 @@ test("the kart's pipe shaders asked for ahead are the very ones it is then drawn
     expect([...plain.keys()].sort()).toEqual(["paint", "screen", "tire"]);
     expect([...plain.values()].every((shaders) => shaders.length > 0)).toBe(true);
     takeMade();
-    const steps = kartPipeLightSteps(app, { batchGroupId: kart.batchGroupId, camera: kart.camera, finishes: finishes.values(), links, share });
+    const steps = kartPipeLightSteps(app, { batchGroupId: kart.batchGroupId, camera: kart.camera, finishes: finishes.values(), links, share, solidFinish: (part) => part.material });
     let step = steps.next();
     for (; !step.done; step = steps.next()) expect(getLit()).toEqual(lit(() => false));
     const asked = takeMade();
@@ -128,7 +128,7 @@ test("a finish whose pipe shader did not link stays as it is by day, its batches
       const { kartPipeLightSteps } = await import("../src/game/course/kart-pipe-light");
       const plain = draw();
       const links = { ahead: (make: () => pc.Shader) => make() };
-      const steps = kartPipeLightSteps(app, { batchGroupId: kart.batchGroupId, camera: kart.camera, finishes: finishes.values(), links, share });
+      const steps = kartPipeLightSteps(app, { batchGroupId: kart.batchGroupId, camera: kart.camera, finishes: finishes.values(), links, share, solidFinish: (part) => part.material });
       // A material a step, in the order they are drawn.
       let step = steps.next();
       for (const name of plain.keys()) {
@@ -157,7 +157,7 @@ test("a request for the kart's pipe shaders that fails leaves nothing of it held
     const counts = () => getBatchMeshInstances(app, kart.batchGroupId).map(({ mesh }) => mesh.refCount);
     const [before, stock] = [counts(), takeStock()];
     const broken = { ahead: () => { throw new Error("no shader"); } };
-    const ask = (from: Pick<typeof links, "ahead">) => finishSteps(kartPipeLightSteps(app, { batchGroupId: kart.batchGroupId, camera: kart.camera, finishes: finishes.values(), links: from, share }));
+    const ask = (from: Pick<typeof links, "ahead">) => finishSteps(kartPipeLightSteps(app, { batchGroupId: kart.batchGroupId, camera: kart.camera, finishes: finishes.values(), links: from, share, solidFinish: (part) => part.material }));
     for (let tries = 0; tries < 3; tries++) expect(() => ask(broken)).toThrow("no shader");
     expect(counts()).toEqual(before);
     expect(takeStock()).toEqual(stock);
@@ -165,3 +165,115 @@ test("a request for the kart's pipe shaders that fails leaves nothing of it held
     expect(counts()).toEqual(before);
   });
 });
+
+test("a rival drawn in the kart's finishes takes its own share of the light, by shaders asked for ahead", async () => {
+  test.setTimeout(120_000);
+  await withKart(async ({ draw, finishes, setting: { app, kart, links, share }, takeMade }) => {
+    const engine = await import("playcanvas");
+    const { createKartPipeShare, kartPipeLightSteps, PIPE_LIGHT } = await import("../src/game/course/kart-pipe-light");
+    const { getBatchMeshInstances } = await import("../src/game/course/course-interior");
+    // As createGhostKartVisual makes one: in batches of its own, with no shadows.
+    const { id } = app.batcher.addGroup("rival", true, Infinity);
+    const root = new engine.Entity("rival");
+    app.root.addChild(root);
+    for (const name of ["paint", "tire"]) {
+      const part = new engine.Entity(name);
+      const mesh = engine.Mesh.fromGeometry(app.graphicsDevice, new engine.BoxGeometry());
+      part.addComponent("render", { batchGroupId: id, castShadows: false, meshInstances: [new engine.MeshInstance(mesh, finishes.get(name)!)], receiveShadows: false });
+      root.addChild(part);
+    }
+    app.batcher.generate([id]);
+    draw();
+    takeMade();
+    const steps = kartPipeLightSteps(app, { batchGroupId: kart.batchGroupId, camera: kart.camera, finishes: finishes.values(), links, rivals: [id], share, solidFinish: (part) => part.material });
+    let step = steps.next();
+    // Turned see-through and solid again meanwhile, either's batches are others each time.
+    while (!step.done) {
+      app.batcher.generate([kart.batchGroupId, id]);
+      step = steps.next();
+    }
+    const asked = takeMade();
+    const light = step.value;
+    root.enabled = false;
+    // It comes in sight half-way through, its batches made afresh of finishes lit and not.
+    light(1);
+    root.enabled = true;
+    app.batcher.generate([id]);
+    while (!light(1));
+    const rival = () => getBatchMeshInstances(app, id);
+    expect(rival()).toHaveLength(2);
+    for (const { material } of rival()) expect(material.getParameter(PIPE_LIGHT)).toBeTruthy();
+    const own = createKartPipeShare();
+    own[0] = 0.02;
+    share[0] = 0.5;
+    for (const instance of rival()) {
+      instance.cull = false;
+      instance.setParameter(PIPE_LIGHT, own);
+    }
+    draw();
+    expect(takeMade().map(({ name }) => name)).toEqual([]);
+    for (const instance of rival()) {
+      const used = [...(instance as unknown as Shaded)._shaderCache.values()].map(({ shader }) => shader);
+      expect(used.some((shader) => asked.includes(shader))).toBe(true);
+      expect((instance.getParameter(PIPE_LIGHT) as unknown as { data: Float32Array }).data[0]).toBeCloseTo(0.02, 6);
+      expect((instance.material.getParameter(PIPE_LIGHT) as unknown as { data: Float32Array }).data[0]).toBeCloseTo(0.5, 6);
+    }
+    root.destroy();
+    app.batcher.removeGroup(id);
+  });
+});
+
+for (const both of [false, true]) {
+  test(`${both ? "a kart and its rival" : "a kart"} see-through as the pipe's shaders are asked for ${both ? "are" : "is"} solid in it at once, by those`, async () => {
+    test.setTimeout(120_000);
+    await withKart(async ({ draw, finishes, getLit, setting: { app, kart, links, share }, takeMade }) => {
+      const engine = await import("playcanvas");
+      const { kartPipeLightSteps, PIPE_LIGHT } = await import("../src/game/course/kart-pipe-light");
+      const { getBatchMeshInstances } = await import("../src/game/course/course-interior");
+      const { createSeeThroughSwitch, getSolidFinish } = await import("../src/game/ghost/see-through-switch");
+      const { createGhostMaterial } = await import("../src/game/ghost/ghost-kart-visual");
+      const { id } = app.batcher.addGroup("rival", true, Infinity);
+      const root = new engine.Entity("rival");
+      app.root.addChild(root);
+      for (const name of finishes.keys()) {
+        const part = new engine.Entity(name);
+        const mesh = engine.Mesh.fromGeometry(app.graphicsDevice, new engine.BoxGeometry());
+        part.addComponent("render", { batchGroupId: id, castShadows: false, meshInstances: [new engine.MeshInstance(mesh, finishes.get(name)!)], receiveShadows: false });
+        root.addChild(part);
+      }
+      const ghost = createGhostMaterial(1);
+      const switches = [createSeeThroughSwitch(app, kart.visual, kart.batchGroupId, () => ghost), createSeeThroughSwitch(app, root, id, () => ghost)];
+      const batch = () => app.batcher.generate([kart.batchGroupId, id]);
+      const drawAll = () => {
+        for (const instance of getBatchMeshInstances(app, id)) instance.cull = false;
+        draw();
+      };
+      batch();
+      drawAll();
+      switches[0]!(true);
+      if (both) switches[1]!(true);
+      batch();
+      drawAll();
+      takeMade();
+      const steps = kartPipeLightSteps(app, { batchGroupId: kart.batchGroupId, camera: kart.camera, finishes: finishes.values(), links, rivals: [id], share, solidFinish: getSolidFinish });
+      let step = steps.next();
+      while (!step.done) step = steps.next();
+      expect(takeMade().length).toBeGreaterThanOrEqual(3);
+      while (!step.value(2));
+      // What is drawn see-through is as it was, and in no pipe's light.
+      expect(ghost.getParameter(PIPE_LIGHT)).toBeUndefined();
+      drawAll();
+      takeMade();
+      // At the mouth both are solid, in one frame.
+      for (const turn of switches) turn(false);
+      batch();
+      drawAll();
+      expect(takeMade().map(({ name }) => name)).toEqual([]);
+      expect(getLit()).toEqual(lit(() => true));
+      for (const { material } of getBatchMeshInstances(app, id)) expect(material.getParameter(PIPE_LIGHT)).toBeTruthy();
+      root.destroy();
+      app.batcher.removeGroup(id);
+      ghost.destroy();
+    });
+  });
+}

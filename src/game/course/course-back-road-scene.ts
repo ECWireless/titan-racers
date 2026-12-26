@@ -1165,8 +1165,12 @@ export function addCourseBackRoad(
   // while it is shut; all that is drawn of it, turned about its top edge; and
   // the solid it is once it hangs open.
   let screen: { hinge: pc.Entity; hung: pc.Entity; shut: pc.Entity; turn: (degrees: number) => void } | null = null;
-  // How long ago it began to open, in seconds; null while it is shut.
+  // How long it has been opening, in seconds; null while it has never been opened.
   let swung: number | null = null;
+  // Whether it is open to this page's kart, for good; and, until it is,
+  // whether it is held open for a rival's, which this page's cannot follow in.
+  let isOpen = false;
+  let isHeld = false;
   const hangScreen = () => {
     const model: BackRoadModel = road!.models.find(({ model }) => model === "pipe-screen")!;
     const bar = road!.boxes.find(standsWithoutFile)!;
@@ -1196,13 +1200,20 @@ export function addCourseBackRoad(
     };
     swingScreen(0);
   };
-  /** Moves the screen on, if it is opening: its bars stop nothing from the first, and it is solid again where it comes to hang. */
+  /**
+   * Moves the screen on, if it is opening, or shutting again behind a rival.
+   * Opened to this page's kart, its bars stop nothing from the first, and it
+   * is solid again where it comes to hang.
+   */
   const swingScreen = (seconds: number) => {
     if (swung === null || !screen || screen.hung.enabled) return;
-    swung += seconds;
-    screen.shut.enabled = false;
+    const opening = isOpen || isHeld;
+    swung = opening ? swung + seconds : Math.max(0, Math.min(swung, PIPE_SCREEN.seconds) - seconds);
+    screen.shut.enabled = !isOpen;
     screen.turn(swingPipeScreen(swung));
-    screen.hung.enabled = swung >= PIPE_SCREEN.seconds;
+    screen.hung.enabled = isOpen && swung >= PIPE_SCREEN.seconds;
+    // Shut again, it hangs still.
+    if (!opening && swung === 0) swung = null;
   };
   // When `frame` last moved it.
   let screenSeconds = Number.NaN;
@@ -2156,9 +2167,18 @@ export function addCourseBackRoad(
      * (PIPE_SCREEN), or `atOnce` for a kart that comes out by it.
      */
     openScreen(atOnce = false) {
-      if (swung !== null && !atOnce) return;
-      swung = atOnce ? PIPE_SCREEN.seconds : 0;
+      if (isOpen && !atOnce) return;
+      isOpen = true;
+      swung = atOnce ? PIPE_SCREEN.seconds : (swung ?? 0);
       swingScreen(0);
+    },
+    /**
+     * Holds it open for a rival going through, or lets it shut again: only
+     * its drawing, for its bars stop this page's kart until `openScreen`.
+     */
+    holdScreen(open: boolean) {
+      isHeld = open;
+      if (open) swung ??= 0;
     },
     /** Takes it all away, a few things a frame: nothing of it may be asked for from then on. */
     *dropSteps(): Steps {

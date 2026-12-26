@@ -1,5 +1,5 @@
 import { type BackRoadFreeDriveRule, crossesBackRoadLine, type RoadPlace } from "../course/course-back-road";
-import { fromPipe, isInBore, PIPE_INSIDE, pipeEnd, type PipeFrame, toPipe } from "../course/course-pipe";
+import { fromPipe, isInBore, PIPE_INSIDE, PIPE_SCREEN, pipeEnd, type PipeFrame, toPipe } from "../course/course-pipe";
 import { RIVER_RETURN } from "../course/course-river-road-return";
 import type { Vector3 } from "../enclosure/island-three";
 import { createRigidTurn, type RigidTurn } from "../physics/rigid-turn";
@@ -23,14 +23,30 @@ import { createRigidTurn, type RigidTurn } from "../physics/rigid-turn";
 //   one course to the other past the room's checks of its pace, at no more
 //   than its own speed.
 //
-// A place says by itself which part it is in: nothing of home that a kart
-// drives on lies past the mouth's face but in the bore, and nothing of
-// across before the far mouth's.
+// A place says by itself which part it is in. In the bore it is in the pipe.
+// Out of it, the two courses lie either side of the pipe's middle: beside a
+// mouth's headwall a course's ground runs on a little past the mouth's face
+// (BESIDE), never near half the pipe's length on, even on the wire.
 
 /** How long the pipe is on the line, from one mouth's face to the other's, in meters: as every page has it but while it is lengthened. */
 export const PIPE_LINE = pipeEnd() + PIPE_INSIDE.through;
 /** How long it is on the wire, in meters. */
 export const WIRE_PIPE = 18;
+/** How far past its mouth's face a course's ground runs on beside the headwall, at most, in meters (2.4 in the park): past that there is only the pipe. */
+const BESIDE = 3;
+/** How near a mouth's face a kart has the screen across it open, however slow, in meters: before it, inside, and to either side. */
+const AT_MOUTH = { along: 8, beside: 2.5 } as const;
+/**
+ * How long after this page last received a state from a rival the rival still
+ * has the screen open, in milliseconds. Its connection may have gone, and the
+ * screen must shut in the end; but one on a slow link is heard steadily,
+ * however late, and is not to be drawn through shut bars. So this is far
+ * longer than any gap between the states of a rival still there, and says
+ * nothing of whether karts touch, which goes by how old its states are.
+ */
+export const SCREEN_LAPSES_MS = 1_000;
+/** How long a rival drawn in the pipe takes to settle, most of the way, where a pipe of a new length has it, in seconds. */
+const SETTLE_SECONDS = 2;
 /** How far in from a mouth a rival is drawn to a page whose kart is not in the pipe, in meters: as far as the bore is drawn before it is black. */
 const SEEN_IN = PIPE_INSIDE.outside * PIPE_INSIDE.section - 1;
 
@@ -42,6 +58,8 @@ const SEEN_IN = PIPE_INSIDE.outside * PIPE_INSIDE.section - 1;
 export const KNOCKS_IN_PIPE = false;
 
 type Quaternion = Vector3 & { w: number };
+/** Where a rival is to a page that sees it: in the pipe, or in the open on the course this page's kart is on. */
+export type RivalPlace = "open" | "pipe";
 /** A kart's place and motion. */
 export type LineMotion = { position: Vector3; rotation: Quaternion; spin: Vector3; velocity: Vector3 };
 
@@ -70,11 +88,31 @@ export function createRoadLine() {
     const { all, line, z: at } = own;
     return z >= at ? line + ((z - at) * (PIPE_LINE - line)) / Math.max(all - at, 1e-6) : (line * z) / Math.max(at, 1e-6);
   };
-  /** The other way about. */
-  const ownDepth = (depth: number) => {
-    if (!own) return depth;
-    const { all, line, z: at } = own;
-    return depth >= line ? at + ((depth - line) * (all - at)) / Math.max(PIPE_LINE - line, 1e-6) : (at * depth) / Math.max(line, 1e-6);
+  // How many meters of this page's own pipe a meter of the line is drawn as,
+  // farther in than this page's kart and nearer its mouth. A pipe made longer
+  // or shorter changes that at once, and a rival standing in it would jump;
+  // so what is drawn follows (`settle`), and only that: what is sent, and
+  // what karts touch by, is on the line.
+  let ahead = 1;
+  let behind = 1;
+  /** What those come to: the other way about from `lineDepth`. */
+  const settled = () => {
+    if (!own) return { ahead: 1, behind: 1 };
+    const { all, line, z } = own;
+    return { ahead: PIPE_LINE - line > 1e-6 ? (all - z) / (PIPE_LINE - line) : 1, behind: line > 1e-6 ? z / line : 1 };
+  };
+  /**
+   * Where in this page's own pipe a rival so far in on the line is drawn. The
+   * mouths have not moved for a rival going through one, so toward each what
+   * has yet to settle counts for less, and at its face for nothing.
+   */
+  const drawnDepth = (depth: number) => {
+    const { all, line, z } = own ?? { all: PIPE_LINE, line: 0, z: 0 };
+    const to = settled();
+    const isAhead = depth >= line;
+    const way = isAhead ? (depth - line) / Math.max(PIPE_LINE - line, 1e-6) : (line - depth) / Math.max(line, 1e-6);
+    const times = isAhead ? to.ahead + (ahead - to.ahead) * (1 - way ** 3) : to.behind + (behind - to.behind) * (1 - way ** 3);
+    return Math.min(all, Math.max(0, z + (depth - line) * times));
   };
   /** Stretches a velocity along the pipe. */
   const stretch = (velocity: Vector3, { forward }: PipeFrame, times: number) => {
@@ -147,6 +185,8 @@ export function createRoadLine() {
     /** This page's kart has been taken into the other course, whose mouth lies at `frame`; or, with null, back home. It is where it was on the line. */
     cross(frame: PipeFrame | null) {
       if (!home) return;
+      // Turned end for end, with all that is drawn in it.
+      [ahead, behind] = [behind, ahead];
       away = frame !== null;
       here = frame ?? home;
       if (own) own = { all: own.all, line: PIPE_LINE - own.line, z: own.all - own.z };
@@ -159,6 +199,13 @@ export function createRoadLine() {
       const turned = { forward: back(forward), origin: fromPipe(home, 0, 0, PIPE_LINE), right: back(right), up };
       toLine = createRigidTurn(frame, turned);
       toHere = createRigidTurn(turned, frame);
+    },
+    /** Each frame, `seconds` after the last: rivals drawn in the pipe follow its length. With none given, this kart was set down: they are there at once. */
+    settle(seconds = Infinity) {
+      const to = settled();
+      const share = 1 - Math.exp(-seconds / SETTLE_SECONDS);
+      ahead += (to.ahead - ahead) * share;
+      behind += (to.behind - behind) * share;
     },
     onLine,
     placeOnLine,
@@ -180,36 +227,58 @@ export function createRoadLine() {
     fromWire(sent: LineMotion): LineMotion {
       if (!home) return sent;
       const { x, y, z } = toPipe(home, sent.position);
-      if (z < WIRE_PIPE && !isInBore({ x, y, z }, WIRE_PIPE)) return sent;
+      const past = !isInBore({ x, y, z }, WIRE_PIPE);
+      if (past && z < WIRE_PIPE / 2) return sent;
       const out = copy(sent);
-      const past = z >= WIRE_PIPE;
       out.position = fromPipe(home, x, y, past ? z - WIRE_PIPE + PIPE_LINE : z / squeezed);
       if (!past) stretch(out.velocity, home, 1 / squeezed);
       return out;
     },
+    /** Whether a place on the line is in the pipe. */
+    isInPipe(position: Vector3) {
+      return home !== null && isInBore(toPipe(home, position), PIPE_LINE);
+    },
+    /**
+     * Whether a rival there has the screen across home's own mouth open,
+     * going in or coming out: at the mouth, or as near in time as the screen
+     * takes to swing, so it is up by when the rival is under it. Not one
+     * this page has received nothing from for longer than SCREEN_LAPSES_MS
+     * (`silentMs`): it may have lost its connection there.
+     */
+    opensScreen({ position, velocity }: Pick<LineMotion, "position" | "velocity">, silentMs: number) {
+      if (!home || silentMs > SCREEN_LAPSES_MS) return false;
+      const { x, y, z } = toPipe(home, position);
+      if (Math.abs(z) < AT_MOUTH.along && Math.hypot(x, y) < AT_MOUTH.beside) return true;
+      const { origin } = home;
+      const to = { x: origin.x - position.x, y: origin.y - position.y, z: origin.z - position.z };
+      const nearing = velocity.x * to.x + velocity.y * to.y + velocity.z * to.z;
+      return nearing > 0 && (to.x ** 2 + to.y ** 2 + to.z ** 2) / nearing < PIPE_SCREEN.seconds;
+    },
     /**
      * Turns a rival's pose, on the line, into this page's own coordinates,
-     * in place. Whether it is to be drawn and heard: not one in the course
-     * this page's kart is not on, nor, from outside, one deep in the pipe.
+     * in place. Where it is, or null if it is not to be drawn or heard: one
+     * in the course this page's kart is not on, or, from outside, one deep
+     * in the pipe.
      */
-    showHere({ position, rotation }: { position: Vector3; rotation: Quaternion }) {
-      if (!home || !here) return true;
+    showHere({ position, rotation }: { position: Vector3; rotation: Quaternion }): RivalPlace | null {
+      if (!home || !here) return "open";
       const at = toPipe(home, position);
-      const inPipe = isInBore(at, PIPE_LINE);
-      if (!inPipe) {
-        if (at.z >= PIPE_LINE !== away) return false;
+      // Between two states it may be drawn a little into the wall.
+      const inWall = Math.hypot(at.x, at.y) < 2 * PIPE_INSIDE.radius && at.z > BESIDE && at.z < PIPE_LINE - BESIDE;
+      if (!inWall && !isInBore(at, PIPE_LINE)) {
+        if (at.z > PIPE_LINE / 2 !== away) return null;
         if (away) {
           toHere.point(position);
           toHere.rotation(rotation);
         }
-        return true;
+        return "open";
       }
       const depth = away ? PIPE_LINE - at.z : at.z;
-      if (!own && depth > SEEN_IN) return false;
-      const { x, y, z } = fromPipe(here, away ? -at.x : at.x, at.y, ownDepth(depth));
+      if (!own && depth > SEEN_IN) return null;
+      const { x, y, z } = fromPipe(here, away ? -at.x : at.x, at.y, drawnDepth(depth));
       Object.assign(position, { x, y, z });
       toHere.rotation(rotation);
-      return true;
+      return "pipe";
     },
   };
 }

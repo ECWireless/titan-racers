@@ -2,15 +2,16 @@ import { expect, test } from "@playwright/test";
 
 import { getBackRoad } from "../src/game/course/course-back-road";
 import { FALLS_VIEW_PARK_DOCUMENT, LONGERON_CROSSING_DOCUMENT } from "../src/game/course/course-document";
-import { fromPipe, PIPE_INSIDE, type PipeFrame, pipeEnd, toPipe } from "../src/game/course/course-pipe";
+import { fromPipe, PIPE_INSIDE, type PipeFrame, pipeEnd, toPipe, turnPipe } from "../src/game/course/course-pipe";
 import { getRiverRoad } from "../src/game/course/course-river-road";
-import type { Vector3 } from "../src/game/enclosure/island-three";
+import { add, cross, scaled, type Vector3 } from "../src/game/enclosure/island-three";
 import { createRoadLine, createPlainMove, isOutOnRoad, KNOCKS_IN_PIPE, type LineMotion, PIPE_LINE, WIRE_PIPE } from "../src/game/room/road-line";
+import { contactEntrants, type RoomContact, RoomContacts } from "../src/game/room/room-contacts";
 import { createRoomCourse } from "../src/game/room/room-course";
 import { ROOM_PROTOCOL } from "../src/game/room/room-protocol";
-import { applyRoomEvent, createRoomState, type RoomState } from "../src/game/room/room-rules";
+import { applyRoomEvent, createRoomState, type RoomKartState, type RoomState } from "../src/game/room/room-rules";
 import { OpponentTracks } from "../src/game/room/room-race";
-import type { RoomToken } from "../src/game/room/room-signing";
+import { roomContactShape, type RoomToken } from "../src/game/room/room-signing";
 import { TEST_KART_CONTACT } from "./support/room-course";
 
 // Where a room's karts are, in the pipe and in the other course (road-line.ts),
@@ -33,6 +34,15 @@ const RIDE = -0.44;
 const FRAME_US = 33_333;
 const apart = (a: Vector3, b: Vector3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const UPRIGHT = { w: 1, x: 0, y: 0, z: 0 };
+type Quaternion = LineMotion["rotation"];
+/** A direction, in a pipe's own axes: across it, up, and in. */
+const alongPipe = ({ forward, right, up }: PipeFrame, v: Vector3) => [right, up, forward].map((axis) => v.x * axis.x + v.y * axis.y + v.z * axis.z);
+/** A vector turned by a quaternion. */
+const turned = ({ w, x, y, z }: Quaternion, v: Vector3) => {
+  const q = { x, y, z };
+  const once = cross(q, v);
+  return add(add(v, once, 2 * w), cross(q, once), 2);
+};
 const ZERO = { x: 0, y: 0, z: 0 };
 
 /** A road's middle, a meter at a time, from its gate to its mouth. */
@@ -80,8 +90,19 @@ function openPage(home: Course, { at }: { at: Vector3 }) {
   let place = at;
   let velocity: Vector3 = ZERO;
   let z: number | null = null;
+  // Not level, nor straight along the pipe, and turning: each way it is taken shows.
+  const lean = Math.hypot(0.9, 0.1, 0.3, 0.2);
+  let rotation: Quaternion = { w: 0.9 / lean, x: 0.1 / lean, y: 0.3 / lean, z: 0.2 / lean };
+  let spin: Vector3 = { x: 0.4, y: -1.1, z: 0.7 };
   return {
     line,
+    get frame() {
+      return frame;
+    },
+    /** Whether it is on the other course. */
+    get isAcross() {
+      return frame === farFrame;
+    },
     get all() {
       return pipeEnd(sections) + PIPE_INSIDE.through;
     },
@@ -113,14 +134,21 @@ function openPage(home: Course, { at }: { at: Vector3 }) {
     /** Its course is changed under it, there or back. */
     cross() {
       const back = frame === farFrame;
+      // As the canvas turns the kart with the pipe about it.
+      const move = turnPipe(frame, back ? homeFrame : farFrame, pipeEnd(sections));
+      velocity = move.direction({ ...velocity });
+      spin = move.direction({ ...spin });
+      rotation = move.rotation({ ...rotation });
       z = this.all - z!;
       frame = back ? homeFrame : farFrame;
       line.cross(back ? null : farFrame);
       place = fromPipe(frame, 0, RIDE, z);
       line.follow(z, pipeEnd(sections));
     },
+    /** Set down where it is: what it sees in the pipe is there at once. */
+    settle: () => line.settle(),
     get kart(): LineMotion {
-      return { position: place, rotation: UPRIGHT, spin: ZERO, velocity };
+      return { position: place, rotation, spin, velocity };
     },
     /** Its place as the wire has it. */
     get sent() {
@@ -254,12 +282,14 @@ for (const home of COURSES) {
   test(`${home.courseId}: two pages see each other where they are, on either side of the handover`, () => {
     /** Where `reader` draws `sender`'s kart, as sent to the millimeter; null if it does not. */
     const draw = (reader: Page, sender: Page) => {
-      const { position, rotation, velocity } = sender.line.toWire(sender.kart);
+      const { position, rotation, spin, velocity } = sender.line.toWire(sender.kart);
       const [x, y, z] = sender.sent;
       expect(apart(position, { x, y, z })).toBeLessThan(0.001);
-      const got = reader.line.fromWire({ position: { x, y, z }, rotation, spin: ZERO, velocity });
+      const got = reader.line.fromWire({ position: { x, y, z }, rotation, spin, velocity });
       const pose = { position: { ...got.position }, rotation: { ...got.rotation } };
-      return reader.line.showHere(pose) ? { ...pose, speed: Math.hypot(got.velocity.x, got.velocity.y, got.velocity.z) } : null;
+      // Its motion, on the line, in the reader's own coordinates.
+      const motion = { spin: reader.line.turnHere({ ...got.spin }), velocity: reader.line.turnHere({ ...got.velocity }) };
+      return reader.line.showHere(pose) ? { ...pose, ...motion, speed: Math.hypot(got.velocity.x, got.velocity.y, got.velocity.z) } : null;
     };
     const [one, other] = [openPage(home, { at: ZERO }), openPage(home, { at: ZERO })];
     const homeFrame = roadOf(home).pipe.inside;
@@ -273,14 +303,22 @@ for (const home of COURSES) {
           // Through the pipe as the reader has it: the gap is the true one.
           expect(Math.abs(apart(drawn.position, reader.place) - Math.abs(a - b))).toBeLessThan(0.01);
           expect(drawn.speed).toBeCloseTo(9, 1);
+          // The same way about in the pipe for both: its nose, its roof, its going, its spin, and a push given it.
+          const flip = reader.isAcross === sender.isAcross ? 1 : -1;
+          const agree = (here: Vector3, there: Vector3) => {
+            const [a, b] = [alongPipe(reader.frame, here), alongPipe(sender.frame, there)];
+            [flip * b[0]!, b[1]!, flip * b[2]!].forEach((value, k) => expect(Math.abs(a[k]! - value)).toBeLessThan(0.02));
+          };
+          for (const axis of [{ x: 0, y: 0, z: -1 }, { x: 0, y: 1, z: 0 }]) agree(turned(drawn.rotation, axis), turned(sender.kart.rotation, axis));
+          agree(drawn.velocity, sender.kart.velocity);
+          agree(drawn.spin, sender.kart.spin);
+          const push = { x: 3, y: 1, z: -2 };
+          agree(reader.line.turnHere({ ...push }), sender.line.turnHere({ ...push }));
         }
       };
       check();
       pair[0].cross();
       check();
-      // Turned with the pipe: a kart that faces as it did faces the other way about in the other's coordinates.
-      const turned = draw(pair[0], pair[1])!.rotation;
-      expect(Math.hypot(turned.w, turned.x, turned.y, turned.z)).toBeCloseTo(1, 6);
       pair[1].cross();
       check();
     }
@@ -300,14 +338,12 @@ for (const home of COURSES) {
     one.cross();
     one.putAt(getPath(far).at(-23)!);
     expect(apart(draw(one, other)!.position, other.place)).toBeLessThan(0.002);
-    // A push on the line is the same push here.
-    const push = one.line.turnHere({ x: 1, y: 2, z: 3 });
-    expect(Math.hypot(push.x, push.y, push.z)).toBeCloseTo(Math.hypot(1, 2, 3), 9);
     // In a pipe one page has lengthened, the other's kart is still ahead of it, or behind, and never past an end.
     const [long, short] = [openPage(home, { at: ZERO }), openPage(home, { at: ZERO })];
     long.putIn(33);
     long.lengthen(50);
     long.putIn(80);
+    long.settle();
     for (const depth of [2, 30, 58]) {
       short.putIn(depth);
       const drawn = toPipe(homeFrame, draw(long, short)!.position).z;
@@ -317,6 +353,430 @@ for (const home of COURSES) {
     }
   });
 }
+
+for (const home of COURSES) {
+  const far = across(home);
+
+  test(`${home.courseId}: a kart on the ground beside either mouth is on the course it is on, past the mouth's face too`, () => {
+    const [stays, goes, other] = [openPage(home, { at: ZERO }), openPage(home, { at: ZERO }), openPage(home, { at: ZERO })];
+    for (const page of [goes, other]) {
+      page.putIn(20);
+      page.cross();
+    }
+    goes.putAt(getPath(far).at(-9)!);
+    stays.putAt(getPath(home).at(-9)!);
+    const show = (reader: Page, sender: Page) => {
+      const got = reader.line.fromWire({ ...sender.line.toWire(sender.kart) });
+      const pose = { position: { ...got.position }, rotation: { ...got.rotation } };
+      const where = reader.line.showHere(pose);
+      return where && { gone: apart(pose.position, sender.place), where };
+    };
+    let looked = 0;
+    for (const x of [-12, -9, -5, -2, -0.9, 0.9, 2, 5, 9, 12]) {
+      for (const y of [-1, RIDE, 0.6]) {
+        for (const z of [-1, -0.3, 0, 0.3, 0.7, 1, 2.4]) {
+          // Across, to one there and to one at home.
+          other.putAt(fromPipe(other.frame, x, y, z));
+          expect(show(goes, other)).toEqual({ gone: expect.closeTo(0, 2), where: "open" });
+          expect(show(stays, other)).toBeNull();
+          // At home, to the same two.
+          const neighbor = openPage(home, { at: fromPipe(stays.frame, x, y, z) });
+          expect(show(stays, neighbor)).toEqual({ gone: 0, where: "open" });
+          expect(show(goes, neighbor)).toBeNull();
+          looked += 1;
+        }
+      }
+    }
+    expect(looked).toBe(210);
+  });
+
+  test(`${home.courseId}: a rival standing in the pipe is drawn standing, though this page's pipe is made longer and shorter`, () => {
+    const [reader, rival] = [openPage(home, { at: ZERO }), openPage(home, { at: ZERO })];
+    const speed = 10;
+    const depthOf = () => {
+      const got = reader.line.fromWire(rival.line.toWire(rival.kart));
+      const pose = { position: { ...got.position }, rotation: { ...got.rotation } };
+      return reader.line.showHere(pose) ? toPipe(reader.frame, pose.position).z : null;
+    };
+    let shown: number | null = null;
+    let most = 0;
+    /** One frame: at most this far from where it was drawn the last. */
+    const frame = () => {
+      reader.line.settle(1 / 60);
+      const next = depthOf();
+      if (shown !== null && next !== null) most = Math.max(most, Math.abs(next - shown));
+      shown = next;
+    };
+    rival.putIn(35);
+    for (let z = 5; z < 34; z += speed / 60) {
+      reader.putIn(z, speed);
+      // A slow building puts five more sections on ahead of it.
+      if (z > 30 && reader.all < 61) reader.lengthen(30);
+      frame();
+    }
+    expect(reader.all).toBeGreaterThan(72);
+    expect(most).toBeGreaterThan(0);
+    // 1.9 m at once before; now a third of what this kart itself goes in a frame.
+    expect(most).toBeLessThan(0.07);
+    for (let k = 0; k < 600; k++) frame();
+    // And it comes to rest where the pipe's length has it.
+    const { all, z } = reader;
+    expect(shown!).toBeCloseTo(z! + ((35 - reader.line.depth!) * (all - z!)) / (PIPE_LINE - reader.line.depth!), 2);
+
+    // Back out by the mouth in a pipe still long, which is shorter again behind it: the rival stands 8 m in.
+    rival.putIn(8);
+    for (let at = 20; at > 0; at -= speed / 60) reader.putIn(at, -speed);
+    reader.putIn(0.02);
+    reader.settle();
+    [shown, most] = [null, 0];
+    frame();
+    expect(shown!).toBeGreaterThan(9);
+    reader.putAt(getPath(home).at(-3)!);
+    reader.lengthen(25);
+    for (let k = 0; k < 900; k++) frame();
+    expect(most).toBeLessThan(0.02);
+    expect(shown!).toBeCloseTo(8, 2);
+  });
+
+  test(`${home.courseId}: a rival at a mouth is drawn at it, going in or out, however lately this page's pipe was made longer or shorter`, () => {
+    /** How far in from the reader's own mouth a rival is drawn, that is in its course's end of the pipe or before it. */
+    const show = (reader: Page, rival: Page) => {
+      const got = reader.line.fromWire(rival.line.toWire(rival.kart));
+      const pose = { position: { ...got.position }, rotation: { ...got.rotation } };
+      return reader.line.showHere(pose) && toPipe(reader.frame, pose.position).z;
+    };
+    const goTo = (rival: Page, z: number) => (z < 0 ? rival.putAt(fromPipe(rival.frame, 0, RIDE, z)) : rival.putIn(z));
+    const cases: Array<{ name: string; ready: () => Page; isAcross: boolean }> = [
+      // Twelve meters put on at the middle, and the course changed in the same step: 42.9 m from the new mouth, 30.9 on the line.
+      { name: "lengthened, and across", isAcross: true, ready: () => {
+        const reader = openPage(home, { at: ZERO });
+        reader.putIn(30, 9);
+        reader.settle();
+        reader.lengthen(30);
+        reader.cross();
+        expect(reader.z).toBeCloseTo(42.9, 6);
+        expect(PIPE_LINE - reader.line.depth!).toBeCloseTo(30.9, 6);
+        return reader;
+      } },
+      // Out by a mouth, the pipe left behind it as long as any again.
+      { name: "out, and shorter behind", isAcross: false, ready: () => {
+        const reader = openPage(home, { at: ZERO });
+        reader.lengthen(50);
+        reader.putIn(40, -9);
+        for (let z = 40; z > 0.02; z -= 0.15) reader.putIn(z, -9);
+        reader.settle();
+        reader.putAt(fromPipe(reader.frame, 0, RIDE, -2));
+        reader.lengthen(25);
+        return reader;
+      } },
+      // The same before it is out: a meter in, a kart that turns round there.
+      { name: "a meter in, and longer ahead", isAcross: false, ready: () => {
+        const reader = openPage(home, { at: ZERO });
+        reader.putIn(1, 9);
+        reader.settle();
+        reader.lengthen(50);
+        return reader;
+      } },
+    ];
+    for (const { isAcross, name, ready } of cases) {
+      const rival = openPage(home, { at: ZERO });
+      if (isAcross) {
+        rival.putIn(35);
+        rival.cross();
+      }
+      // At rest a hand either side of the mouth's face, at every moment of the easing.
+      const waits = ready();
+      let steps = 0;
+      for (let k = 0; k < 360; k++) {
+        waits.line.settle(1 / 60);
+        goTo(rival, -0.02);
+        const before = show(waits, rival)!;
+        goTo(rival, 0.02);
+        steps = Math.max(steps, Math.abs(show(waits, rival)! - before));
+      }
+      expect(steps, name).toBeLessThan(0.15);
+      // Driven through it each way, begun at each of those moments: no frame shows it going four times its own pace.
+      for (const way of [1, -1]) {
+        for (let from = 0; from < 240; from += 12) {
+          const reader = ready();
+          for (let k = 0; k < from; k++) reader.line.settle(1 / 60);
+          let [last, most, seen] = [null as number | null, 0, 0];
+          for (let z = -4 * way; Math.abs(z) <= 4; z += (way * 9) / 60) {
+            reader.line.settle(1 / 60);
+            goTo(rival, z);
+            const at = show(reader, rival)!;
+            if (last !== null) most = Math.max(most, Math.abs(at - last));
+            last = at;
+            seen += 1;
+          }
+          expect(seen).toBeGreaterThan(50);
+          expect(most, `${name}, ${way > 0 ? "in" : "out"} from ${from}`).toBeLessThan((4 * 9) / 60);
+        }
+      }
+    }
+  });
+
+  test(`${home.courseId}: a rival opens the screen by its place, or its pace toward it, and not once it has gone silent`, () => {
+    const page = openPage(home, { at: ZERO });
+    const { frame } = page;
+    const opens = (x: number, z: number, speed = 0, silent = 0) => {
+      const { forward } = frame;
+      return page.line.opensScreen({ position: fromPipe(frame, x, RIDE, z), velocity: { x: forward.x * speed, y: forward.y * speed, z: forward.z * speed } }, silent * 1e3);
+    };
+    // By its place: close before it, and in it; not beside it, nor farther.
+    expect([-9, -7, 0, 7, 9].map((z) => opens(0, z))).toEqual([false, true, true, true, false]);
+    expect([-3, 3].map((x) => opens(x, 0))).toEqual([false, false]);
+    // By its pace: a second and a half from it, whichever way it comes, and not going away from it.
+    for (const speed of [8, 23]) {
+      expect(opens(0, -speed * 1.4, speed)).toBe(true);
+      expect(opens(0, speed * 1.4, -speed)).toBe(true);
+      expect(opens(0, -speed * 1.6, speed)).toBe(false);
+      expect(opens(0, speed * 1.6, -speed)).toBe(false);
+      expect(opens(0, -speed * 1.4, -speed)).toBe(false);
+      expect(opens(0, speed * 1.4, speed)).toBe(false);
+    }
+    // Nothing received from it for a second: it is opened for no more.
+    expect(opens(0, 1, 0, 0.99)).toBe(true);
+    expect(opens(0, 1, 0, 1.01)).toBe(false);
+    expect(opens(0, -20, 23, 1.01)).toBe(false);
+    // Nor is there a screen to open before the road is worked out.
+    expect(createRoadLine().opensScreen({ position: frame.origin, velocity: ZERO }, 0)).toBe(false);
+  });
+
+  test(`${home.courseId}: one leaving as another comes back, in pipes of different lengths, pass at the same place on both pages, and the room takes both`, () => {
+    const [goes, returns] = [openPage(home, { at: ZERO }), openPage(home, { at: ZERO })];
+    returns.putIn(35);
+    returns.cross();
+    const speed = 9;
+    const [near, beyond] = [fromPipe(goes.frame, 0, RIDE, -10), fromPipe(returns.frame, 0, RIDE, -10)];
+    goes.putAt(near);
+    returns.putAt(beyond);
+    returns.lengthen(25);
+    const rooms = [openRoom(home, near), openRoom(home, { x: returns.sent[0], y: returns.sent[1], z: returns.sent[2] })];
+    const place = (page: Page, z: number) => {
+      // Past its change of course it counts from the other mouth.
+      if (z < 0) page.putAt(fromPipe(page.frame, 0, RIDE, z), scaled(page.frame.forward, speed));
+      else page.putIn(z, speed);
+    };
+    /** Where a page draws another's kart, and itself, along its own pipe. */
+    const look = (reader: Page, sender: Page) => {
+      const got = reader.line.fromWire(sender.line.toWire(sender.kart));
+      expect(apart(got.position, sender.line.onLine(sender.kart).position)).toBeLessThan(0.001);
+      const pose = { position: { ...got.position }, rotation: { ...got.rotation } };
+      return reader.line.showHere(pose) && toPipe(reader.frame, pose.position).z - toPipe(reader.frame, reader.place).z;
+    };
+    const turned = new Map<Page, number>();
+    let [passed, both] = [0, 0];
+    const drive = (page: Page, longest: number, along: number) => {
+      const out = turned.get(page);
+      if (out !== undefined) {
+        // On out by the other mouth, in what is left of its own pipe.
+        const left = out - along;
+        if (left > 0) page.putIn(left, -speed);
+        else page.putAt(fromPipe(page.frame, 0, RIDE, left), scaled(page.frame.forward, -speed));
+        return;
+      }
+      place(page, along);
+      if (along > 30 && page.all < pipeEnd(longest)) page.lengthen(longest);
+      if (along > 38) {
+        turned.set(page, page.all);
+        page.cross();
+      }
+    };
+    let before: number | null = null;
+    for (let n = 1; n < 340; n++) {
+      const t = n * FRAME_US;
+      const along = -10 + (speed * t) / 1e6;
+      drive(goes, 45, along);
+      drive(returns, 30, along);
+      [goes, returns].forEach((page, k) => rooms[k]!.send(t, page.sent));
+      // Who is nearer home on the line, and the same as either page sees it.
+      const depth = (page: Page) => toPipe(roadOf(home).pipe.inside, page.line.onLine(page.kart).position).z;
+      const ahead = depth(returns) - depth(goes);
+      if (before !== null && before > 0 && ahead <= 0) passed += 1;
+      before = ahead;
+      goes.line.settle(1 / 30);
+      returns.line.settle(1 / 30);
+      const [seenByOne, seenByOther] = [look(goes, returns), look(returns, goes)];
+      if (seenByOne === null || seenByOther === null || Math.abs(ahead) < 0.05) continue;
+      both += 1;
+      expect(Math.sign(seenByOne as number), `at ${t}`).toBe(Math.sign(ahead) * (goes.isAcross ? -1 : 1));
+      expect(Math.sign(seenByOther as number), `at ${t}`).toBe(-Math.sign(ahead) * (returns.isAcross ? -1 : 1));
+    }
+    expect(passed).toBe(1);
+    expect(both).toBeGreaterThan(100);
+    expect([goes.isAcross, returns.isAcross]).toEqual([true, false]);
+    expect(rooms.map(({ said }) => said.refused)).toEqual([0, 0]);
+  });
+
+  test(`${home.courseId}: reset again and again across and in the pipe, and gone silent between, a kart is taken by the room wherever it is next sent`, () => {
+    const path = getPath(far);
+    const page = openPage(home, { at: ZERO });
+    page.putIn(35);
+    page.cross();
+    page.putAt(path.at(-30)!);
+    const room = openRoom(home, { x: page.sent[0], y: page.sent[1], z: page.sent[2] });
+    const other = openPage(home, { at: path[0]! });
+    const move = createPlainMove();
+    let t = 0;
+    let last: { p: readonly number[]; t: number } | null = null;
+    let waited = 0;
+    /** So many states' time where it is, sent as the canvas sends them. */
+    const stand = (states: number) => {
+      for (let k = 0; k < states; k++) {
+        t += FRAME_US;
+        if (!move.allows(t, page.sent)) {
+          waited += 1;
+          continue;
+        }
+        expect(room.send(t, page.sent), `at ${t}`).toBe(true);
+        last = { p: page.sent, t };
+        // Where another page, at home, has it on the line.
+        const { velocity } = page.kart;
+        const got = other.line.fromWire({ ...page.kart, position: { x: page.sent[0], y: page.sent[1], z: page.sent[2] }, velocity });
+        expect(apart(got.position, page.line.onLine(page.kart).position)).toBeLessThan(0.004);
+      }
+    };
+    const reset = (to: () => void) => {
+      to();
+      move.begin(last);
+    };
+    stand(5);
+    for (let round = 0; round < 4; round++) {
+      // Twice over before the first was sent, and farther.
+      reset(() => page.putAt(path.at(-60)!));
+      stand(4);
+      reset(() => page.putAt(path.at(-90 - round)!));
+      stand(120);
+      expect(move.waiting).toBe(false);
+      // Its connection gone for three seconds as it drives on, then back.
+      page.putAt(path.at(-50)!);
+      t += 3e6;
+      stand(3);
+      page.putAt(path.at(-20)!);
+      t += 2e6;
+      stand(3);
+      // In the pipe it is set down where it was, once and again.
+      page.putAt(fromPipe(page.frame, 0, RIDE, 0));
+      t += 1.5e6;
+      stand(1);
+      for (let z = 0.2; z < 27; z += 0.28) {
+        page.putIn(z);
+        stand(1);
+      }
+      for (const z of [26.98, 26.98]) {
+        reset(() => page.putIn(z));
+        stand(30);
+      }
+      expect(move.waiting).toBe(false);
+      for (let z = 26.9; z > 0.3; z -= 0.28) {
+        page.putIn(z);
+        stand(1);
+      }
+      page.putAt(path.at(-30)!);
+      t += 2e6;
+      stand(3);
+    }
+    expect(waited).toBeGreaterThan(40);
+    expect(room.said.refused).toBe(0);
+  });
+
+  test(`${home.courseId}: two karts driven through the pipe, one passing through the other, are taken by the room, which finds no knock between them`, () => {
+    // The second behind by this, and ahead by as much when they are out; late by turns, and one's clock a little ahead.
+    const gap = 1.2;
+    const speed = 9;
+    const drive = (flagged: boolean) => {
+      const token: RoomToken = { expiresAt: 0, version: 1, protocol: ROOM_PROTOCOL, room: "abcde", join: "new", courseId: home.courseId, courseRevision: 1, course: createRoomCourse(home), physicsVersion: "spec", karts: [], player: { key: "k", signedIn: false, username: null } };
+      let state: RoomState = createRoomState(token);
+      // Straight in by the one mouth, and out by the other.
+      const [near, beyond] = [home, far].map((course) => Array.from({ length: 30 }, (_, k) => fromPipe(roadOf(course).pipe.inside, 0, RIDE, -k))) as [Vector3[], Vector3[]];
+      near.reverse();
+      const entrants = ["p1", "p2"].map((id, slot) => ({ contact: TEST_KART_CONTACT, finishMicroseconds: null, finishedAt: null, gates: 1, id, kartId: "kart", kartRevision: 1, last: { position: near[0]!, timeMicroseconds: 0 }, lastGate: null, left: false, loaded: true, name: id, signedIn: false, slot }));
+      state.race = { doors: [], entrants, firstFinishAt: null, id: "race", loadDeadline: 0, racingAt: 0 };
+      const contacts = new RoomContacts();
+      const knocks: RoomContact[] = [];
+      let refused = 0;
+      let sent = 0;
+      const pages = entrants.map(() => openPage(home, { at: near[0]! }));
+      // Each its own handover, and its own way along: on the road in, in the pipe, and on the other's road.
+      const handover = [33, 41];
+      const place = (page: Page, crossesAt: number, along: number) => {
+        const lead = near.length - 1;
+        const on = (path: Vector3[], at: number) => add(path[Math.floor(at)]!, add(path[Math.min(path.length - 1, Math.floor(at) + 1)]!, path[Math.floor(at)]!, -1), at % 1);
+        const headed = (from: Vector3, to: Vector3) => scaled(add(to, from, -1), speed / Math.max(apart(from, to), 1e-6));
+        if (along < lead) page.putAt(on(near, along), headed(near[Math.floor(along)]!, near[Math.floor(along) + 1]!));
+        else if (along < lead + PIPE_LINE) {
+          const depth = along - lead;
+          if (page.isAcross) page.putIn(PIPE_LINE - depth, -speed);
+          else {
+            page.putIn(depth, speed);
+            if (depth > crossesAt) page.cross();
+          }
+        } else page.putAt(on(beyond, Math.min(beyond.length - 1.01, along - lead - PIPE_LINE)), headed(beyond[1]!, beyond[2]!));
+      };
+      const arrivals: Array<{ at: number; k: number; t: number }> = [];
+      // In the order they were sent, as one connection brings them.
+      let late = 0;
+      for (let n = 1; n < 390; n++) {
+        const t = n * FRAME_US;
+        late = Math.max(late, t + 20_000 + 30_000 * (n % 3));
+        arrivals.push({ at: late, k: 0, t }, { at: t - 40_000, k: 1, t: t + 7_000 });
+      }
+      arrivals.sort((a, b) => a.at - b.at);
+      for (const { at, k, t } of arrivals) {
+        const page = pages[k]!;
+        // Outside they are far enough apart to be let be.
+        const lead = (speed * t) / 1e6;
+        const passed = Math.min(1, Math.max(0, (lead - near.length - 5) / (PIPE_LINE - 10)));
+        place(page, handover[k]!, Math.max(0.01, lead - gap * k * (1 - 2 * passed)));
+        const { rotation, spin, velocity } = page.line.toWire(page.kart);
+        const message: RoomKartState = { p: page.sent, q: [rotation.x, rotation.y, rotation.z, rotation.w], r: false, s: 0, t, v: [velocity.x, velocity.y, velocity.z], w: [spin.x, spin.y, spin.z], ...(flagged && page.z !== null ? { o: true } : {}) };
+        const { accepted, state: next } = applyRoomEvent(state, { now: at / 1000, playerId: `p${k + 1}`, state: message, type: "state" });
+        sent += 1;
+        if (!accepted) {
+          refused += 1;
+          continue;
+        }
+        state = next;
+        const others = contactEntrants(state).filter(({ id }) => id !== `p${k + 1}`);
+        const kart = (id: string) => ({ id, shape: roomContactShape(TEST_KART_CONTACT) });
+        knocks.push(...contacts.live(kart(`p${k + 1}`), message, Math.max(0, at), others.map(({ id }) => kart(id))));
+      }
+      return { ends: pages.map((page) => page.isAcross && page.z === null), knocks: knocks.length, refused, sent };
+    };
+    expect(drive(true)).toEqual({ ends: [true, true], knocks: 0, refused: 0, sent: 778 });
+    // Were they in touch in there, the room would find one: so they are not.
+    expect(drive(false).knocks).toBeGreaterThan(0);
+  });
+}
+
+test("a rival's states that came before this page had worked its road out are put on the line once it has", () => {
+  const home = COURSES[0]!;
+  const sender = openPage(home, { at: ZERO });
+  sender.putIn(20, 5);
+  sender.cross();
+  sender.putAt(getPath(across(home)).at(-30)!);
+  const tracks = new OpponentTracks();
+  const line = createRoadLine();
+  tracks.followRoad(line);
+  const { velocity } = sender.line.toWire(sender.kart);
+  const send = (from: string, p: [number, number, number], t: number) => tracks.add({ from, p, q: [0, 0, 0, 1], r: false, s: 0, t, type: "state", v: [velocity.x, velocity.y, velocity.z], w: [0, 0, 0] }, t);
+  const { x, y, z } = getPath(home)[3]!;
+  send("p2", sender.sent, 1_000_000);
+  send("p3", [x, y, z], 1_000_000);
+  const at = (id: string) => tracks.estimate(id)!.present(1_000_000)!.position;
+  // As it came: taken for a place past home's own bank.
+  expect(line.showHere({ position: at("p2"), rotation: { ...UPRIGHT } })).toBe("open");
+  line.lay(roadOf(home).pipe.inside);
+  tracks.followRoad(line);
+  expect(line.showHere({ position: at("p2"), rotation: { ...UPRIGHT } })).toBeNull();
+  expect(apart(at("p2"), sender.line.onLine(sender.kart).position)).toBeLessThan(0.002);
+  expect(at("p3")).toEqual({ x, y, z });
+  // Once only, and what comes after is on it as it comes.
+  tracks.followRoad(line);
+  send("p2", sender.sent, 1_033_000);
+  expect(apart(at("p2"), sender.line.onLine(sender.kart).position)).toBeLessThan(0.05);
+});
 
 test("the depth carried is right after a reset, a righting, a push back, and a page that starts again", () => {
   const home = COURSES[0]!;
@@ -355,7 +815,7 @@ test("the depth carried is right after a reset, a righting, a push back, and a p
   again.lay(roadOf(home).pipe.inside);
   page.putIn(9);
   const drawn = again.fromWire(page.line.toWire(page.kart));
-  expect(again.showHere(drawn)).toBe(true);
+  expect(again.showHere(drawn)).toBe("pipe");
   expect(apart(drawn.position, page.place)).toBeLessThan(0.001);
 });
 
@@ -411,7 +871,7 @@ test("opponents' states go on the line as they arrive, and home's as they came",
   const sender = openPage(home, { at: ZERO });
   const reader = openPage(home, { at: ZERO });
   const tracks = new OpponentTracks();
-  tracks.road = reader.line;
+  tracks.followRoad(reader.line);
   const send = (t: number) => {
     const { velocity } = sender.line.toWire(sender.kart);
     tracks.add({ from: "p2", p: sender.sent, q: [0, 0, 0, 1], r: false, s: 0, t, type: "state", v: [velocity.x, velocity.y, velocity.z], w: [0, 0, 0] }, t);

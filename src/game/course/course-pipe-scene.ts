@@ -386,6 +386,11 @@ export function createPipeInside(
     if (joined) solids.enabled = at;
     if (outside) outside.shell.enabled = !at;
   };
+  /** The daylight that reaches a kart so far in: it sees each mouth as a disk before or behind it, and the bore's own bounced light. */
+  const shareAt = (z: number) => {
+    const mouth = (away: number) => (away <= 0 ? 1 : 1 - away / Math.hypot(away, PIPE_INSIDE.radius));
+    return Math.min(1, mouth(z) + mouth(end - z) + BOUNCED * 1.3);
+  };
   // Whether its model draws it.
   let modelled = false;
   // Whether nothing may be seen of its mouth yet.
@@ -524,6 +529,10 @@ export function createPipeInside(
       takeKart(isInBore(place, end));
       return kartIn;
     },
+    /** The share of daylight another kart is drawn in, at a place in the pipe. */
+    getShareAt(position: Vector3) {
+      return frame ? shareAt(toPipe(frame, position).z) : 1;
+    },
     /** How far in from the mouth the kart was at the last `holdKart` or `setKart`, in meters. */
     get kartDepth() {
       return place.z;
@@ -563,9 +572,7 @@ export function createPipeInside(
       open = cut ? called : open + Math.min(step, Math.max(-step, called - open));
       cut = false;
       const dark = smooth(open);
-      // The kart sees each mouth as a disk before or behind it, and the bore's own bounced light.
-      const mouth = (away: number) => (away <= 0 ? 1 : 1 - away / Math.hypot(away, PIPE_INSIDE.radius));
-      kartShare[0] = kartIn ? Math.min(1, mouth(kart.z) + mouth(end - kart.z) + BOUNCED * 1.3) : 1;
+      kartShare[0] = kartIn ? shareAt(kart.z) : 1;
 
       warm = Math.max(0, warm - 1);
       drawn.enabled = warm > 0 || inside || (eye.z < 1 && eye.length() < SEEN);

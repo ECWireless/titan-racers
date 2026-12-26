@@ -69,8 +69,8 @@ export type CanvasRoom = {
   /** The race's loose things, whose each is and where. */
   things: PageThings;
   /**
-   * The race's road line, or null as it ends: from then on opponents' poses
-   * and estimates are on it (road-line.ts).
+   * The race's road line, again once it is laid, or null as it ends: from
+   * then on opponents' poses and estimates are on it (road-line.ts).
    */
   followRoad(line: RoadLine | null): void;
   send(message: RoomClientMessage): void;
@@ -118,8 +118,10 @@ export type OpponentStats = {
 export class OpponentTracks {
   private readonly tracks = new Map<string, OpponentMotion>();
   private readonly hidden = new Set<string>();
-  /** The road line opponents' states are put on as they arrive. */
-  road: RoadLine | null = null;
+  /** The road line opponents' states are put on as they arrive, once it is laid. */
+  private road: RoadLine | null = null;
+  /** Whether those kept are on it. */
+  private onRoad = false;
   /**
    * The last race's figures, kept once its tracks are cleared: the page
    * reads them as the race view closes, after the room has moved on.
@@ -153,6 +155,18 @@ export class OpponentTracks {
       },
       receivedAtUs,
     );
+  }
+
+  /**
+   * The race's road line, or null as it ends; and again once it is laid,
+   * which is when this page has worked its road out (road-line.ts): what
+   * came before is put on it too.
+   */
+  followRoad(line: RoadLine | null) {
+    this.road = line;
+    const laid = line?.laid ?? false;
+    if (laid && !this.onRoad) for (const track of this.tracks.values()) track.move((state) => line!.fromWire(state));
+    this.onRoad = laid;
   }
 
   /** An opponent who left the race is no longer drawn. */

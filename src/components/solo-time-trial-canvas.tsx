@@ -284,10 +284,10 @@ import { takeNextGhost } from "@/game/ghost/next-ghost";
 import {
   createGhostKartVisual,
   createGhostMaterial,
-  createSeeThroughSwitch,
   type GhostKartVisual,
 } from "@/game/ghost/ghost-kart-visual";
 import { createGhostPose, GhostPlayback } from "@/game/ghost/ghost-playback";
+import { createSeeThroughSwitch, getSolidFinish } from "@/game/ghost/see-through-switch";
 import { kartContactShape } from "@/game/room/kart-contact";
 import { isOwnKartOutOfTouch, PageContacts } from "@/game/room/page-contacts";
 import {
@@ -296,10 +296,11 @@ import {
   isOutOnRoad,
   KNOCKS_IN_PIPE,
 } from "@/game/room/road-line";
+import { createRivalLooks } from "@/game/room/rival-look";
 import { ROOM_CONTACT } from "@/game/room/room-contacts";
 import { createRoomLooseThings } from "@/game/room/room-loose-things";
 import { roomGridStart } from "@/game/room/room-course";
-import { dueRoomDoorOpenings, reopenRoomDoors } from "@/game/room/room-doors";
+import { createRoomDoorsAway, dueRoomDoorOpenings } from "@/game/room/room-doors";
 import {
   ROOM_DOOR_SWING_LIMIT,
   ROOM_RACE_LIMIT_MS,
@@ -1220,9 +1221,8 @@ export function SoloTimeTrialCanvas({
       // (below).
       const parkLater = countdownHeldRef.current;
       // The course at the other end of the pipe between the two back roads,
-      // for a solo race's kart to drive in to; null where there is none, and
-      // in a room, whose pipe is shut.
-      const courseAcross = ROOM ? null : getCourseAcross(RACE_COURSE);
+      // for this kart to drive in to; null where there is none.
+      const courseAcross = getCourseAcross(RACE_COURSE);
       // One for the race, made as its kart first nears a back road.
       let shaderLinks: ShaderLinks | null = null;
       const getShaderLinks = () => (shaderLinks ??= createShaderLinks(app.graphicsDevice));
@@ -1316,6 +1316,7 @@ export function SoloTimeTrialCanvas({
       const roadLine = ROOM ? createRoadLine() : null;
       let roomKartOut = false;
       const roomMove = createPlainMove();
+      const roomDoorsAway = createRoomDoorsAway<Position3>();
       let lastRoomState: { p: readonly number[]; t: number } | null = null;
       ROOM?.followRoad(roadLine);
       runtime.addCleanup(() => ROOM?.followRoad(null));
@@ -1468,8 +1469,7 @@ export function SoloTimeTrialCanvas({
       // fades within 0.6 kart lengths of the lens.
       const lensFadeDistance = 0.6 * kartRuntime.dimensions.z;
       const lensShowDistance = 0.75 * kartRuntime.dimensions.z;
-      // Opponents faded at the lens, see-through ones only.
-      const lensFadedOpponents = new Set<string>();
+      const getRivalLook = createRivalLooks({ fade: lensFadeDistance, show: lensShowDistance });
       let ghostFaded = false;
       runtime.addCleanup(() => {
         ghostVisual?.destroy();
@@ -1515,6 +1515,8 @@ export function SoloTimeTrialCanvas({
       const drawnTurn = new pc.Quat();
       const drawnCenter = new pc.Vec3();
       let lastOpponentFrameAt: number | null = null;
+      // Whether one has the screen open across the pipe in the room's course.
+      let rivalOpensScreen = false;
       const opponentAudio = new Map<string, RemoteMotorState>();
       const heardCamera = new HeardMotion();
       const listener = {
@@ -2224,13 +2226,20 @@ export function SoloTimeTrialCanvas({
       function setDownAtPipe() {
         kartInPipe.setDown(kart.getPosition());
         followRoadLine();
+        roadLine?.settle();
       }
 
       /** Tells a room's road line where this kart is in the pipe, if it is in it. */
       function followRoadLine() {
         if (!roadLine) return;
+        // Not from the race's start: working a road out waits until it is
+        // wanted. A rival's page being out on it has every page do so, long
+        // before that rival is in the pipe.
         const mouth = roadLine.laid ? null : world.backRoad?.mouth;
-        if (mouth) roadLine.lay(mouth.frame);
+        if (mouth) {
+          roadLine.lay(mouth.frame);
+          ROOM!.followRoad(roadLine);
+        }
         roadLine.follow(kartInPipe.depth, pipe?.end ?? 0);
       }
 
@@ -2244,7 +2253,7 @@ export function SoloTimeTrialCanvas({
         const race = { camera, keepTexture: courseTextures.keep, links };
         yield* driftSmoke!.turnSteps((instance) => askForShaders(app, links, camera, instance));
         if (!kartPipeLightAsked) {
-          lightKartByPipe = yield* kartPipeLightSteps(app, { batchGroupId: kartBatchGroup.id, camera, finishes: kartVisualMaterials.values(), links, share: kartPipeShare });
+          lightKartByPipe = yield* kartPipeLightSteps(app, { batchGroupId: kartBatchGroup.id, camera, finishes: kartVisualMaterials.values(), links, rivals: opponentVisuals.map(({ visual }) => visual.batchGroupId), share: kartPipeShare, solidFinish: getSolidFinish });
           kartPipeLightAsked = true;
         }
         yield* prepareCourseSteps(app, course, race);
@@ -2270,6 +2279,7 @@ export function SoloTimeTrialCanvas({
         riverReturn.clear();
         // What this page moves for the room comes to rest while it has a floor.
         roomThings?.leave();
+        if (ROOM && !nextWorld && world.document === RACE_COURSE) roomDoorsAway.leave(world.doors?.ways() ?? new Map());
         const { lightNow } = nextWorld ?? world;
         yield* takeOutBodies(app.root, pipe!.root);
         if (nextWorld) yield* nextWorld.dropSteps();
@@ -2343,7 +2353,7 @@ export function SoloTimeTrialCanvas({
           const home = world.document === RACE_COURSE;
           roadLine?.cross(home ? null : mouth!.frame);
           roomThings?.bind(world.loose, home);
-          if (home) reopenRoomDoors(world.doors, roomDoorsOpen);
+          if (home) roomDoorsAway.reopen(world.doors, roomDoorsOpen);
           // Heard from where they are now, with no rush of the move itself.
           heardCamera.lose();
           for (const { heard } of opponentVisuals) heard.lose();
@@ -4245,6 +4255,10 @@ export function SoloTimeTrialCanvas({
       const contactRotation = new pc.Quat();
       /** Whether this kart touches no other for being in the pipe. */
       const passesInPipe = () => !KNOCKS_IN_PIPE && kartInPipe.inside;
+      // Out of touch only for being in the pipe, a kart is drawn solid: a
+      // see-through one cannot take the pipe's light. So is this one until
+      // the step after it is out, which says whether it is still out of touch.
+      let contactStepsOutOfPipe = 0;
       // The slowest step's contacts, for `?perf=1`.
       let contactStepMaxMs = 0;
       // When the last step ran: a long pause between (a pause, or a hitch)
@@ -4253,6 +4267,7 @@ export function SoloTimeTrialCanvas({
       let lastContactStepAt: number | null = null;
       const stepKartContacts = (dt: number) => {
         kartTouches.length = 0;
+        contactStepsOutOfPipe = kartInPipe.inside ? 0 : contactStepsOutOfPipe + 1;
         const steppedAt = performance.now();
         if (
           lastContactStepAt !== null &&
@@ -4548,7 +4563,7 @@ export function SoloTimeTrialCanvas({
           // was coming from at the opening; with no word of that (a page
           // that joined since), toward its opening face.
           for (const { by, door, swing, t } of due) {
-            const opener = ROOM.opponentEstimate(by)?.cameFrom(t);
+            const opener = ROOM.opponentEstimate(by)?.cameFrom(t) ?? roomDoorsAway.openedFrom(door);
             world.doors.open(door, swing, opener ?? undefined);
             // The back road is built on every page once its gate opens,
             // here from the frame the opening is applied, even at rest;
@@ -4557,6 +4572,8 @@ export function SoloTimeTrialCanvas({
             if (isCourseClearingGateDoor(door)) backRoadDue = true;
             roomDoorsOpen.add(door);
           }
+        } else if (ROOM && isAway()) {
+          roomDoorsAway.hear(ROOM.doorOpenings(), raceSession.raceMicroseconds, (id, t) => ROOM.opponentEstimate(id)?.cameFrom(t) ?? null);
         }
         // A door's latch and stops sound from where it is, fading with
         // distance from the kart; a door with no latch opens without a
@@ -5036,7 +5053,7 @@ export function SoloTimeTrialCanvas({
         setKartSeeThrough(
           warmingSeeThrough
             ? seeThroughWarmFrames === 2
-            : (pageContacts?.ownSeeThrough ?? false),
+            : (pageContacts?.ownSeeThrough ?? false) && contactStepsOutOfPipe > 1,
         );
         if (ROOM && opponentVisuals.length > 0) {
           // Each is drawn a little in the past, as its states' lateness
@@ -5073,6 +5090,8 @@ export function SoloTimeTrialCanvas({
           heardCamera.follow(cameraPosition, opponentSeconds);
           listener.right.copy(camera.right);
           opponentAudio.clear();
+          roadLine!.settle(opponentSeconds);
+          rivalOpensScreen = false;
           for (const [index, opponent] of opponentVisuals.entries()) {
             const shadow = opponentShadows[index];
             const onLine =
@@ -5085,9 +5104,26 @@ export function SoloTimeTrialCanvas({
                     opponentPose,
                     near,
                   );
+            const heardOf = onLine && crossing ? ROOM.opponentEstimate(opponent.id) : null;
+            const newest = heardOf?.present(heardOf.newestUs) ?? null;
+            if (onLine && newest && roadLine!.opensScreen({ position: onLine.position, velocity: newest.velocity }, now - heardOf!.heardAt)) rivalOpensScreen = true;
             // Where it is here; not at all in the course this kart is not in.
-            const pose = onLine && roadLine!.showHere(onLine) ? onLine : null;
-            const seeThrough = pageContacts?.seeThrough(opponent.id) ?? false;
+            const where = onLine && roadLine!.showHere(onLine);
+            const pose = where ? onLine : null;
+            const { faded, seeThrough } = getRivalLook(opponent.id, {
+              gap: pose
+                ? Math.hypot(
+                    pose.position.x - cameraPosition.x,
+                    pose.position.y - cameraPosition.y,
+                    pose.position.z - cameraPosition.z,
+                  )
+                : Infinity,
+              // Drawn a moment ago, it may be out of touch for the pipe it is just going in to.
+              goingIn: newest !== null && roadLine!.isInPipe(newest.position),
+              onBoard: onboardShown,
+              outOfTouch: pageContacts?.seeThrough(opponent.id) ?? false,
+              where,
+            });
             opponent.visual.setSeeThrough(seeThrough);
             const { drawn } = opponent;
             drawn.shown = pose !== null && !seeThrough;
@@ -5113,24 +5149,12 @@ export function SoloTimeTrialCanvas({
               Object.assign(drawn.rotation, pose.rotation);
               drawn.fresh = true;
             }
-            if (pose && seeThrough && onboardShown) {
-              const gap = Math.hypot(
-                pose.position.x - cameraPosition.x,
-                pose.position.y - cameraPosition.y,
-                pose.position.z - cameraPosition.z,
-              );
-              if (gap < lensFadeDistance) lensFadedOpponents.add(opponent.id);
-              else if (gap > lensShowDistance) {
-                lensFadedOpponents.delete(opponent.id);
-              }
-            } else {
-              lensFadedOpponents.delete(opponent.id);
-            }
             opponent.visual.update(
               pose,
               opponentSeconds,
-              lensFadedOpponents.has(opponent.id),
+              faded,
             );
+            if (pose && pipe) opponent.visual.light(where === "pipe" ? pipe.getShareAt(pose.position) : 1);
             if (!pose) {
               shadow.entity.enabled = false;
               opponent.heard.lose();
@@ -5142,6 +5166,8 @@ export function SoloTimeTrialCanvas({
             const { position } = pose;
             // Too far to see, its shadow needs no ground found.
             const shadowed =
+              // Nor in the pipe, seen from outside: its bed stands for this page's kart alone.
+              (where !== "pipe" || kartInPipe.inside) &&
               Math.hypot(
                 position.x - cameraPosition.x,
                 position.y - cameraPosition.y,
@@ -5202,7 +5228,8 @@ export function SoloTimeTrialCanvas({
         // Out on the back road, past the race's line, the course at the
         // other end is fetched and prepared; the screen across the pipe opens
         // once it is ready and the kart's finishes are in the pipe's light,
-        // which out here looks as before.
+        // which out here looks as before. Until then a rival's going through
+        // opens it, and it shuts again behind.
         if (crossing) {
           // Nothing in the pipe: past the change it would be for the way back, which has time.
           const isOut = (raceSession.isFreeDrive || roomKartOut || (ROOM !== null && isAway())) && world.backRoad?.started === true && !kartInPipe.inside;
@@ -5215,6 +5242,7 @@ export function SoloTimeTrialCanvas({
               world.backRoad?.openScreen();
             }
           }
+          if (ROOM && !isAway()) world.backRoad?.holdScreen(rivalOpensScreen);
         }
         // Out on the river road at dusk eyes adjust, by place, on this page
         // only, and the ghost with them.

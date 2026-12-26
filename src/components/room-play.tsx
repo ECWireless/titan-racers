@@ -280,7 +280,7 @@ export function RoomPlay({ code, join }: { code: string; join: RoomJoin }) {
             doorOpenings: () => connection.doorOpenings(),
             things: connection.things,
             followRoad: (line) => {
-              connection.opponents.road = line;
+              connection.opponents.followRoad(line);
             },
             send: (message) => connection.send(message),
           },

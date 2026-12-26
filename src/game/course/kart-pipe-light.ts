@@ -10,6 +10,9 @@ import { getBatches } from "./course-interior";
 // it is drawn as in any other race until they have linked, on the road to
 // the pipe, and in a race that never takes the road to the end.
 
+/** What of a finish says how much of daylight it is drawn in: its own, or a mesh's drawn with it. */
+export const PIPE_LIGHT = "uPipeLight[0]";
+
 /**
  * The shader text a kart's finish is tone mapped by while a pipe is open:
  * the engine's own chunk (`neutral`, with the race's grading), its exposure
@@ -33,7 +36,7 @@ export const createKartPipeShare = () => new Float32Array([1]);
 function takeShare(finish: pc.Material, toneMapping: string, share: Float32Array) {
   finish.shaderChunks.version = "2.20";
   finish.shaderChunks.glsl.set("tonemappingNeutralPS", toneMapping);
-  finish.setParameter("uPipeLight[0]", share);
+  finish.setParameter(PIPE_LIGHT, share);
   finish.update();
 }
 
@@ -49,6 +52,13 @@ export type LightKartByPipe = (most: number) => boolean;
  * light, to be done once they have linked. A finish that one of them failed
  * to link for stays as it is, lit as by day: the engine would leave out
  * whatever is drawn with it.
+ *
+ * A room's rivals (`rivals`, their batch groups) are drawn in the same
+ * finishes, but take no shadows, so theirs are other shaders: asked for from
+ * this kart's own parts too, for a rival may not be drawn just now.
+ *
+ * `solidFinish` gives a part's own finish whatever it is drawn in, for a kart
+ * may be see-through as they are asked for (see-through-switch.ts).
  */
 export function* kartPipeLightSteps(
   app: pc.AppBase,
@@ -57,8 +67,10 @@ export function* kartPipeLightSteps(
     camera,
     finishes,
     links,
+    rivals = [],
     share,
-  }: { batchGroupId: number; camera: pc.Entity; finishes: Iterable<pc.StandardMaterial>; links: Pick<ShaderLinks, "ahead">; share: Float32Array },
+    solidFinish,
+  }: { batchGroupId: number; camera: pc.Entity; finishes: Iterable<pc.StandardMaterial>; links: Pick<ShaderLinks, "ahead">; rivals?: readonly number[]; share: Float32Array; solidFinish: (part: pc.MeshInstance) => pc.Material },
 ): Steps<LightKartByPipe> {
   const toneMapping = kartToneMapping(pc.ShaderChunks.get(app.graphicsDevice, pc.SHADERLANGUAGE_GLSL).get("tonemappingNeutralPS"));
   if (!toneMapping) {
@@ -67,37 +79,68 @@ export function* kartPipeLightSteps(
     return () => true;
   }
   const own = new Set<pc.Material>(finishes);
-  /** What is drawn of the kart, and the finish of its own each part is in: its batches draw with copies of them, and a part in none with the finish itself. */
-  const getDrawn = () => [
-    ...getBatches(app, batchGroupId).map(({ meshInstance, origMeshInstances }) => ({ drawn: meshInstance, finish: origMeshInstances[0]!.material })),
-    ...app.scene.layers.getLayerById(pc.LAYERID_WORLD)!.meshInstances.filter(({ material }) => own.has(material)).map((drawn) => ({ drawn, finish: drawn.material })),
-  ];
+  /**
+   * What is drawn of the kart, the finish of its own each part of that has,
+   * and whether it is drawn in it: its batches draw with copies of them, and
+   * a part in none with the finish itself. A kart see-through just now has
+   * all its finishes in one batch, and is in none.
+   */
+  const getDrawn = () =>
+    [
+      ...[batchGroupId, ...rivals].flatMap((id) => getBatches(app, id)).map(({ meshInstance, origMeshInstances }) => ({ drawn: meshInstance, parts: origMeshInstances })),
+      ...app.scene.layers.getLayerById(pc.LAYERID_WORLD)!.meshInstances.map((drawn) => ({ drawn, parts: [drawn] })),
+    ].flatMap(({ drawn, parts }) =>
+      [...new Set(parts.map(solidFinish))].filter((finish) => own.has(finish)).map((finish) => ({ drawn, finish, isIn: parts[0]!.material === finish })),
+    );
   const asked: Array<{ finish: pc.Material; shaders: pc.Shader[] }> = [];
-  for (const { drawn, finish } of getDrawn()) {
+  /** A finish, and all else about a part that its shaders are made by. */
+  const nameKind = (instance: pc.MeshInstance, finish: pc.Material) => `${finish.id} ${(instance as unknown as { _shaderDefs: number })._shaderDefs}`;
+  const done = new Set<string>();
+  // Looked for afresh each time: a kart turned see-through or solid since the
+  // last is drawn by batches made again, and the old are gone.
+  const getNext = () => getDrawn().find(({ drawn, finish }) => !done.has(nameKind(drawn, finish)));
+  while (getNext()) {
     yield "kart shader ahead";
-    const copy = (drawn.material as pc.StandardMaterial).clone();
+    const next = getNext();
+    if (!next) break;
+    const { drawn, finish, isIn } = next;
+    done.add(nameKind(drawn, finish));
+    // See-through just now, it will be solid in there, in a copy of its finish.
+    const copy = ((isIn ? drawn.material : finish) as pc.StandardMaterial).clone();
     let instance: pc.MeshInstance | null = null;
     try {
       takeShare(copy, toneMapping, share);
       instance = new pc.MeshInstance(drawn.mesh, copy);
       const parts = [instance, drawn] as unknown as Array<{ _shaderDefs: number }>;
       parts[0]!._shaderDefs = parts[1]!._shaderDefs;
-      asked.push({ finish, shaders: askForShaders(app, links, camera, instance, drawn.castShadow) });
+      const shaders = askForShaders(app, links, camera, instance, drawn.castShadow);
+      if (rivals.length > 0) {
+        // As a rival's part in the same finish is drawn.
+        instance.receiveShadow = false;
+        done.add(nameKind(instance, finish));
+        shaders.push(...askForShaders(app, links, camera, instance));
+      }
+      asked.push({ finish, shaders });
     } finally {
       // It holds the kart's own mesh, which goes with the last to hold it.
       instance?.destroy();
       copy.destroy();
     }
   }
-  let left: pc.Material[] | null = null;
+  let failed: Set<pc.Material> | null = null;
+  const lit = new Set<pc.Material>();
   return (most) => {
-    if (!left) {
-      const failed = new Set(asked.filter(({ shaders }) => shaders.some((shader) => shader.failed)).map(({ finish }) => finish));
+    if (!failed) {
+      failed = new Set(asked.filter(({ shaders }) => shaders.some((shader) => shader.failed)).map(({ finish }) => finish));
       if (failed.size > 0) console.error(`${failed.size} of the kart's finishes are not lit by the pipe: their shaders did not link.`);
-      const lit = [...own, ...getDrawn().map(({ drawn, finish }) => (failed.has(finish) ? finish : drawn.material))];
-      left = [...new Set(lit)].filter((finish) => !failed.has(finish));
     }
-    for (const finish of left.splice(0, most)) takeShare(finish, toneMapping, share);
+    // The finishes first: a batch made again meanwhile, as a rival's is, draws with a copy of them as they are then.
+    const drawn = getDrawn().filter(({ finish, isIn }) => isIn && !failed!.has(finish)).map((part) => part.drawn.material);
+    const left = [...new Set([...own, ...drawn])].filter((finish) => !failed!.has(finish) && !lit.has(finish) && !finish.getParameter(PIPE_LIGHT));
+    for (const finish of left.splice(0, most)) {
+      takeShare(finish, toneMapping, share);
+      lit.add(finish);
+    }
     return left.length === 0;
   };
 }
