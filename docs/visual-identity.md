@@ -53,6 +53,9 @@ Orange and hazard are signals. Use them sparingly so they stay readable.
 - **Sunlight comes through Island Three's windows.** A course does not aim
   its own lights. Its mirror angle sets the time of day, and the sun shines
   from the window opposite its valley ([Island Three](island-three.md)).
+  A kart that drives through the back road's pipe sees the other course at
+  the first one's time of day, so both must read by day and at dusk: nothing
+  may assume its own course's hour.
 - **Neutral tone mapping.** Khronos PBR Neutral keeps the site's orange and
   hazard yellow on hue. ACES pushes them toward lemon yellow, and no tone
   mapping clips bright highlights.
@@ -98,15 +101,24 @@ Orange and hazard are signals. Use them sparingly so they stay readable.
   place the park never lit, such as the culvert, takes the youth's battery
   LED work lights (about 4,700 lm each), strung every few metres so its
   floor is about as bright as the floodlit track outside.
-  One exposure serves the race, set for the outdoor course, so a dusk tunnel
-  sits a little below the floodlit track, but by day a tunnel's start is
-  near-black: courses with a tunnel race at dusk or later. A house's rooms
+  One exposure serves a course, set for its outdoors, so a dusk tunnel
+  sits a little below the floodlit track. By day, with the habitat's lamps
+  off, a tunnel is brightened as an adjusted eye sees it, to read as it does
+  at dusk, and its lamps light nothing outdoors. A house's rooms
   are drawn as an eye adjusted to them sees them: no sun, cool daylight from
   their window and doors, warm bounce off plaster, and household lamps of
   about 1,000 lm at a bulb's warm white (about 3000 K), on by day, all
-  brightened together while the exposure stays the race's. A sunroom stays
+  brightened together by what the exposure in force leaves to make up: 220
+  times by day, about twice at a village's dusk. A sunroom stays
   on daylight, behind true glass that reflects in full over a faint body.
   A course's interiors are rooms or tunnels, never both.
+- **A village at dusk is seen by eyes a little more open.** It has no
+  floodlights, so its picture is 1.6 times brighter than its exposure alone
+  would make it, as out on the river road. Its own lamps and windows are not
+  lit yet.
+- **The pipe between the two courses is lit by its mouths alone:** black
+  from outside, then white openings at either end as the eye adjusts, which
+  give way to the real view. Nothing is ever drawn over the whole picture.
 - **Races load in space.** The loading screen shows Island Three from
   outside, lit by the same sun and tone mapping as the race, without its
   added colour, against black space and Saturn
@@ -441,6 +453,9 @@ rendering or adds per-frame work reports its measurements against it.
    and sends nothing anywhere.
 4. Measure startup with page reloads rather than **Race again**, and ignore
    the first, cold load after a new build.
+5. A solo kart that takes the back road gets a record of its own, from the
+   road through the pipe to 20 s past it
+   ([reading a road drive](../skills/project-systems/back-road/README.md#reading-a-road-drive)).
 
 Safari caps the race at 60 fps, so frame time does not show spare capacity.
 CPU work and draw calls are the headroom signals.
@@ -855,3 +870,41 @@ frame is the same on both: 1,079–1,095 ms on `main` against 1,069–1,128 ms
 on the branch (714–728 against 709–747 ms building), ready after about
 1,610 ms against 1,510–1,620 ms. So its first frame, 23 ms over the budget
 on a load not warmed, is not laid to this PR.
+
+PR 8.9.3 was measured on the iPhone on 2026-12-26 with one race on Longeron
+Crossing on `main` as it stood before the back road (`b6f7c421`), one on the
+branch, and one drive of the road there and back, all with empty boards.
+
+| Race | `main` before the road | Branch |
+| --- | --- | --- |
+| Buffer | 402×780 | 402×780 |
+| First frame (wait / build / render) | 1,534 ms (1,126 / 241 / 167) | 436 ms (2 / 276 / 158) |
+| Cover frame / race ready / revealed | 32 / 2,206 / 2,500 ms | 34 / 764 / 2,501 ms |
+| Frames | 5,917 | 8,283 |
+| Frame p50 / p95 | 17.0 / 18.0 ms | 17.0 / 18.0 ms |
+| CPU p50 / p95 | 4.0 / 5.0 ms | 4.0 / 5.0 ms |
+| Hitches | 0 | 0 |
+| Draw calls p50 / max | 78 / 105 | 76 / 117 |
+| Forward / shadow max | 82 / 23 | 88 / 23 |
+| Shadow maps p50 | 2 | 2 |
+
+The race holds the budget. The two were entered differently after the
+reload, so their wait, first frame, and race ready do not compare. Building
+the course read 35 ms longer on the branch, on one reading each: unsettled.
+
+| Road drive | Village to park | Park to village |
+| --- | --- | --- |
+| Road frame p50 / p95 | 17.0 / 18.0 ms | 17.0 / 18.0 ms |
+| Road worst; frames over 50 ms | 52 ms; 2 | 48 ms; 0 |
+| Longest frames, by place along the road | 52 ms at 407 m, 51 at −54 m, 48 at 485 m | 48 ms at 852 m, 45 at 1,035 m, 20 at 853 m |
+| Longest build step | 24.0 ms | 3.0 ms |
+| Other course ready | 19.5 s, 292 m along | At once |
+| Pipe | 7.4 s, 35 sections, worst 44 ms, not held | 7.3 s, 35 sections, worst 43 ms, not held |
+| Arrived frame p50 / p95; worst | 17.0 / 18.0; 56 ms | 17.0 / 18.0; 19 ms |
+| Arrived CPU p50 / p95 | 3.0 / 5.0 ms | 4.0 / 5.0 ms |
+| Arrived draw calls p50 / max | 53 / 126 | 110 / 135 |
+
+The page did not reload on the round trip; Safari gives no memory figure.
+The 24 ms step was the village road's working out, since put into steps of
+at most about 7 ms on a desktop (44 ms whole); the iPhone has not been read
+again after that.

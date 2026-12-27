@@ -120,6 +120,8 @@ either, or changing how they are built, sound, light, or reset.
   facing the doorway, is The Lucky Lady, the homebuilt sphere that carries
   a family out to homestead the asteroids in G. K. O'Neill's The High
   Frontier (1976).
+- `door.field-gate@1` is the orchard gate's: two half leaves that fall open
+  once the latch gives, and start the [back road](../back-road/README.md).
 - In a room (protocol 4), the page whose kart first opens the door past 1°
   has it open at once and sends `open`: the door, the step's race time, and its
   free edge's speed. The room keeps a race's first claim per door, if the

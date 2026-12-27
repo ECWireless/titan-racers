@@ -44,6 +44,9 @@ The source code and authoritative project documents remain the final authority f
 - [Race presentation](race-presentation/README.md): authoritative snapshot
   projection, countdown, lap/time HUD, recovery announcement, finish results, and
   keyboard/controller replay flow.
+- [Back road](back-road/README.md): the roads and pipe between the valley's
+  two courses, changing the course under a driving kart, and reading a road
+  drive with `?perf=1`.
 - [Race progression](race-progression/README.md): deterministic lifecycle,
   directed swept checkpoint gates, ordered laps, monotonic timing, pause-safe
   fixed-step integration, and checkpoint recovery.

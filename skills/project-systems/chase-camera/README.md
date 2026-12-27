@@ -108,6 +108,10 @@ progression.
   next render consumes it; one event produces at most one capped directional
   offset, and sustained low-energy contact does not continuously shake the
   camera.
+- In the back road's pipe the chase view rides a rail
+  (`src/game/camera/camera-rail.ts`) with no obstruction query, easing on and
+  off it over the first 3 m inside the mouth
+  ([back road](../back-road/README.md)).
 - Obstruction queries use the project kart group and mask. The corrected camera
   distance never extends beyond a close hit, and inward correction is faster
   than ordinary/outward position damping.

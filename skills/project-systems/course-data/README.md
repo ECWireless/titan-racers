@@ -121,8 +121,10 @@ own editor commands or persistence UI.
   the surface lookup never scans the clearing's slabs, and a static obstacle
   per fence collider. The editor draws neither. A village with a lane
   (below) gets a field gate where the lane meets the fence: the mesh and
-  posts across its 3.9 m opening give way to a timber five-bar gate, drawn
-  only, while the fence's colliders stay whole.
+  posts across its 3.9 m opening give way to a lath field gate. Hung as doors
+  by the course's document (`COURSE_CLEARING_GATE_DOOR`), it opens onto the
+  [back road](../back-road/README.md); otherwise it is drawn only and the
+  fence's colliders stay whole.
 - `src/game/course/course-orchard.ts` lays out a village's orchard (ORCHARD in
   `habitat-land.ts`): apple trees in rows 8 m apart along its lane, 5.5 m
   apart in a row, the lane midway between two rows; trunks 9 m clear of the

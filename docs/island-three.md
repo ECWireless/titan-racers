@@ -99,8 +99,9 @@ own:
   their height in a low vale along the line between the two, so each sees
   the other over it. Only what reads from 1.7 km shows: a park is its lawn
   and its ring of trees, standing as real trees; a village is its
-  orchard's edge and lane, and at dusk its street lamps as points of
-  light. The course inside is not drawn. A village's clearing is
+  orchard's edge and lane, by day its houses as plain blocks on painted
+  streets (`src/game/enclosure/village-from-afar.ts`), and at dusk its street
+  lamps as points of light. A village's clearing is
   an apple orchard in place of the lawn and its ring: long grass and rows
   of apple trees 3.3–4.1 m high out to 262 m, the rows running along a 3 m lane that
   leaves the village, passes the fence at a timber field gate, and runs on
@@ -246,8 +247,8 @@ toward the window darkens the habitat the same way.
   bridge's necklace of lamps along its main cables, its deck lamps, and red
   beacons on its towers; a few floodlit sports fields up the valley sides
   and across the cylinder, each at least 1,000 m from any course in its
-  valley; the street lamps of a village seen from its valley's other
-  course; and the falls themselves, floodlit to about
+  valley; the lamps of the valley's other course, a village's street lamps
+  or a park's own floodlights and street lamps; and the falls themselves, floodlit to about
   300 lux like a landmark (`src/game/enclosure/distant-lights.ts`).
 - A course has at most twelve floodlights, as a lit circuit has: 12 m
   masts with a sports floodlight of about 250,000 cd in neutral

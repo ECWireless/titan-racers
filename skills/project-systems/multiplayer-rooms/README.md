@@ -45,6 +45,10 @@ what a finished room race stores.
 - `src/game/room/room-things.ts`: the room's one record per loose thing,
   in memory, with its checks and hand-ons; `src/game/room/page-things.ts`:
   a page's book of them, whose each is and where (protocol 7).
+- `src/game/room/road-line.ts`: where karts are once they may drive through
+  the pipe into the other course; `src/game/room/rival-look.ts`: how each is
+  then drawn; `src/game/room/room-loose-things.ts`: the loose things' bodies
+  on a page, and what becomes of them while it is away.
 - `scripts/room-racers.ts` (`pnpm rooms:racers`): local guest racers that
   drive the gate line, for QA.
 - `room-server/`: the Worker and the `Room` Durable Object, transport only,
@@ -227,6 +231,24 @@ what a finished room race stores.
     rests where it was.
   - A finished kart passes through things. The room keeps records in
     memory only, so a restart mid-race puts every thing back.
+- The other course ([back road](../back-road/README.md)): the room knows
+  only its own course's coordinates and is unchanged by the pipe. Every page
+  sends its kart's place on one road line: the room's course, the pipe
+  squeezed into the 18 m between its mouths, then the other course set
+  rigidly beyond.
+  - A rival in the course this page's kart is not on is not drawn; from
+    outside, one in the pipe is drawn for its first stretch only. Karts pass
+    through each other in the pipe (`KNOCKS_IN_PIPE`).
+  - A rival nearing the mouth opens the screen on a page that is not ready,
+    unless nothing has been heard from it for 1 s; the bars still stop that
+    page's own kart.
+  - The room's doors and loose things are its own course's; the other's are
+    each page's own. A Reset across goes to the room as a plain move, once
+    its pace allows.
+- Nothing the room server imports from `src/game/room/` may import a course
+  file, types included: it is compiled without the browser's types.
+  `pnpm typecheck` has three steps, and only the third
+  (`tsc -p room-server`) catches it.
 - A resent batch is checked state by state but stored once, spending one
   write from its own allowance (a burst of 60, refilled at 2 a second, a
   30 s outage's worth), not the live one; others are sent only its states
@@ -270,6 +292,8 @@ what a finished room race stores.
 - Two moving loose things of different owners pass through each other.
   A thing the room rests with no racer to hand it to stays where it was,
   in the air or not.
+- A rival far ahead in the pipe steps back when this page's pipe is
+  lengthened, up to about 11 m at the far mouth.
 - No public matchmaking or room leaderboard.
 
 ## Verification
@@ -317,6 +341,9 @@ what a finished room race stores.
   knocks a thing and a Node rival hears it move and rest, and the page
   shows a rival's thing where its reports put it. Two real pages over one
   thing is a two-device check.
+- `tests/room-road-line.spec.ts`, `tests/room-rival-look.spec.ts`, and
+  `tests/room-other-course.spec.ts`: a room across the pipe, against the
+  room's own checks.
 - `tests/admin-overview.spec.ts`: the dashboard's room counts.
 
 ## Related
