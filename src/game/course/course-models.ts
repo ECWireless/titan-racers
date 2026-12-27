@@ -176,6 +176,8 @@ export const COURSE_MODELS = {
   "fruit-carrier": { size: { x: 1.9, y: 1.25, z: 2.4 }, standing: true, solid: false, triangles: 1_700 },
   "pipe-headwall": { size: { x: 2.8, y: 1.65, z: 0.4 }, standing: true, solid: false, triangles: 413 },
   "pipe-screen": { size: { x: 1.24, y: 1.24, z: 0.06 }, standing: false, solid: false, triangles: 260 },
+  // One precast section of the pipe's inside, both roads' (course-pipe-scene.ts).
+  "pipe-section": { size: { x: 1.24, y: 1.22, z: 2.4 }, standing: false, solid: false, triangles: 420 },
   // Falls View Park's river road (PR 8.9.2), all drawn over solids of its
   // own (course-river-road-built.ts): a bay of the footbridge's railing, of
   // the boardwalk (stretched across for the jetty), and of the outlet's
@@ -202,7 +204,7 @@ export type CourseModel = keyof typeof COURSE_MODELS;
  * The models only a village's back road draws, whose files load apart, once
  * the road starts (course-back-road-mesh-files.ts), not with the course.
  */
-export const BACK_ROAD_MODELS = ["fingerpost", "halt-shelter", "fruit-carrier", "pipe-headwall", "pipe-screen"] as const;
+export const BACK_ROAD_MODELS = ["fingerpost", "halt-shelter", "fruit-carrier", "pipe-headwall", "pipe-screen", "pipe-section"] as const;
 export type BackRoadCourseModel = (typeof BACK_ROAD_MODELS)[number];
 /**
  * The models only Falls View Park's river road draws, whose files load with
@@ -223,8 +225,8 @@ export const RIVER_ROAD_OWN_MODELS = [
   "reeds-c",
 ] as const;
 export type RiverRoadOwnModel = (typeof RIVER_ROAD_OWN_MODELS)[number];
-/** The models Falls View Park's river road draws, their files loaded once it starts (course-river-road-mesh-files.ts): its own, and three the village has too. */
-export type RiverRoadModel = "bench" | "pipe-headwall" | "pipe-screen" | RiverRoadOwnModel;
+/** The models Falls View Park's river road draws, their files loaded once it starts (course-river-road-mesh-files.ts): its own, and four the village has too. */
+export type RiverRoadModel = "bench" | "pipe-headwall" | "pipe-screen" | "pipe-section" | RiverRoadOwnModel;
 /** A model that collides as its own box: every one not marked `solid: false`. */
 export type SolidCourseModel = {
   [Model in CourseModel]: (typeof COURSE_MODELS)[Model] extends { solid: false } ? never : Model;

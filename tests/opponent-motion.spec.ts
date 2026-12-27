@@ -351,3 +351,15 @@ test("says where a kart was coming from at a time it reported around, and nothin
   expect(motion.cameFrom(1_000_000 + OPPONENT_MOTION.cameFromUs + 100_000)).toBeNull();
   expect(new OpponentMotion().cameFrom(0)).toBeNull();
 });
+
+test("says when it was last heard by the page's own clock, however late its states are, or known to be", () => {
+  const motion = new OpponentMotion();
+  expect(motion.heardAt).toBe(-Infinity);
+  motion.add(state(100), 900_000, 5_000);
+  expect(motion.heardAt).toBe(5_000);
+  motion.add(state(133), null, 5_033);
+  expect(motion.heardAt).toBe(5_033);
+  // One it already had is word of it all the same.
+  motion.add(state(133), 1_000_000, 5_100);
+  expect(motion.heardAt).toBe(5_100);
+});

@@ -6,20 +6,20 @@ import type { RiverRoad } from "./course-river-road";
  * Out of the river (PR 8.9.2). A kart whose middle has gone under the river
  * road's water, or below the road's ground off its edge, is held: from that
  * step its page records no ghost sample and sends no room state. Out again
- * within `under` seconds (by driving or drifting out), it goes on as it
- * was. Under for `under` seconds, or below for `below` (on the bank's
- * slope, say, so a hold never lasts long), or sunk `sunk` meters below the water's
- * top (past the river's bed), or fallen off the road's edge, it is due to
- * be set back on the road beside where it went in, by a plain move: no
- * reset, so the run's recording and the room take it as driving. They
- * take a move no faster than 30 m/s from the last state they had, so the
- * move waits, the kart held still, until it keeps within `pace` of that
- * since the hold began, less `slack` for the little a kart drives between
- * its last state and the hold; and at least `quiet` seconds from the hold's
- * start, so in a room the other pages go longer than their longGapUs
- * (opponent-motion.ts, 0.5 s) without a state from it and snap it to where
- * it is set, never sliding it there. After a second under water it never
- * waits.
+ * within `under` seconds (by driving or drifting out), it goes on as it was.
+ * Under for `under` seconds, or below for `below` (on the bank's slope, say,
+ * so a hold never lasts long), or sunk `sunk` meters below the water's top
+ * (past the river's bed), or fallen off the road's edge or past the way's
+ * fence (the road's `fallen`), it is due to be set back on the road beside
+ * where it went in, by a plain move: no reset, so the run's recording and the
+ * room take it as driving. They take a move no faster than 30 m/s from the
+ * last state they had, so the move waits, the kart held still, until it keeps
+ * within `pace` of that since the hold began, less `slack` for the little a
+ * kart drives between its last state and the hold; and at least `quiet`
+ * seconds from the hold's start, so in a room the other pages go longer than
+ * their longGapUs (opponent-motion.ts, 0.5 s) without a state from it and
+ * snap it to where it is set, never sliding it there. After a second under
+ * water it never waits.
  */
 export const RIVER_RETURN = {
   below: 2,

@@ -38,6 +38,8 @@ multiplayer kart contact policy, or general recovery-system expansion.
   post-solve collision frame per fixed step.
 - `src/game/runtime/ammo-rigid-body.ts` validates, applies, and retains ordinary
   TypeScript copies of the Ammo CCD threshold and swept-sphere radius.
+- `src/game/physics/joined-body.ts` tells which box of a joined still body a
+  wheel or a hit met ([back road](../back-road/README.md)).
 - `src/game/runtime/ammo-wheel-sweep.ts` owns and reuses the direct-Ammo
   cylinder-sweep allocations used by finite wheel support.
 - `src/game/runtime/playcanvas-application.ts` provides distinct pre-physics

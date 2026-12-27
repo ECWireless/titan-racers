@@ -8,7 +8,7 @@ import {
   buildHouseRowShell,
   createEmptyKitMeshes,
   createEmptyKitShadow,
-  mergeKitMeshes,
+  mergeKitMeshesInParts,
   mergeKitShadow,
   planArchHouse,
   planHouseRow,
@@ -37,6 +37,7 @@ import {
 } from "./course-building-kit-pieces";
 import { buildCottage, planCottage, type CottageKind } from "./course-building-kit-cottage";
 import { getCourseModelMesh } from "./course-model-meshes";
+import { growLast, type Parts } from "../runtime/keep-last";
 
 type V = [number, number, number];
 
@@ -341,133 +342,123 @@ function getCourseCottageAdjoining(objects: readonly CourseObject[]) {
   return adjoining;
 }
 
-let cached:
-  | {
-      document: CourseDocument;
-      key: string;
-      units: Unit[];
-      built: number;
-      geometry: CourseKitGeometry;
-    }
-  | undefined;
-
 /**
  * Builds more of a course's kit buildings and modelled objects in place,
  * merged by material and street block, with their shadow stand-ins
- * (course-trees.ts draws them), a house or piece at a time for up
+ * (course-trees.ts draws them), a part of a house or piece at a time for up
  * to `budgetMs`, and returns them once every one stands: null until then.
- * Only the last document asked for keeps its progress; callers read the
- * result and never change it.
+ * The last two documents asked for keep theirs, one for each of the courses
+ * a back road joins; callers read the result and never change it.
  */
 export function growCourseKitGeometry(document: CourseDocument, budgetMs: number) {
-  if (cached?.document !== document) {
+  return growKit([document], budgetMs) ?? null;
+}
+
+const growKit = growLast(2, {
+  *grow(document: CourseDocument) {
     const objects = document.objects.filter(isDrawnByCourseKit);
     const { mirrorAngle } = document.enclosure;
     const backDecks = getWorkshopBackDecks(document.objects);
-    const key = JSON.stringify([mirrorAngle, objects, [...backDecks]]);
-    if (cached?.key === key) {
-      cached.document = document;
-    } else {
-      const units: Unit[] = [];
-      const awnings = getCourseStallAwnings(document);
-      const runOns = getWorkshopRunOns(objects);
-      const neighbors = getCourseCottageNeighbors(objects);
-      const rows = getCourseCottageRows(objects);
-      for (const object of objects) {
-        if (object.visual.shape !== "box") continue;
-        const size = object.visual.scale;
-        const model = object.model;
-        if (model) {
-          units.push({
-            object,
-            turned: true,
-            build: () => getCourseModelMesh(model),
-            // Each placed object adds its own seed to its mineral finish's code.
-            seed: Math.min(stream(object.id, "seed")(), 0.998),
-          });
-          continue;
-        }
-        const piece = (build: () => Built) => units.push({ object, build });
-        switch (object.kit) {
-          case "house-row":
-          case "arch-house": {
-            const plan = object.kit === "arch-house" ? planArchHouse(size, object.id) : planHouseRow(size, object.id);
-            plan.houses.forEach((_, house) =>
-              units.push({
-                object,
-                build: () => {
-                  const built = { meshes: createEmptyKitMeshes(), standIn: createEmptyKitShadow() };
-                  buildHouseRowHouse(plan, house, built.meshes);
-                  return built;
-                },
-              }),
-            );
+    const units: Unit[] = [];
+    const awnings = getCourseStallAwnings(document);
+    const runOns = getWorkshopRunOns(objects);
+    yield;
+    const neighbors = getCourseCottageNeighbors(objects);
+    const rows = getCourseCottageRows(objects);
+    yield;
+    for (const object of objects) {
+      if (object.visual.shape !== "box") continue;
+      const size = object.visual.scale;
+      const model = object.model;
+      if (model) {
+        units.push({
+          object,
+          turned: true,
+          build: () => getCourseModelMesh(model),
+          // Each placed object adds its own seed to its mineral finish's code.
+          seed: Math.min(stream(object.id, "seed")(), 0.998),
+        });
+        continue;
+      }
+      const piece = (build: () => Built) => units.push({ object, build });
+      switch (object.kit) {
+        case "house-row":
+        case "arch-house": {
+          const plan = object.kit === "arch-house" ? planArchHouse(size, object.id) : planHouseRow(size, object.id);
+          plan.houses.forEach((_, house) =>
             units.push({
               object,
               build: () => {
                 const built = { meshes: createEmptyKitMeshes(), standIn: createEmptyKitShadow() };
-                buildHouseRowShell(plan, built.meshes, built.standIn);
+                buildHouseRowHouse(plan, house, built.meshes);
                 return built;
               },
-            });
-            break;
-          }
-          case "workshop":
-            piece(() => buildWorkshop(planWorkshop(size, object.id, backDecks.get(object.id)), runOns.get(object.id)));
-            break;
-          case "hall":
-            piece(() => buildHall(planHall(size, object.id)));
-            break;
-          case "turret":
-            // Its hand stands where the sun does: overhead, at noon, with the
-            // mirror at 45°, and moving twice as far as the mirror.
-            piece(() => buildTurret(planTurret(size, object.id, ((2 * mirrorAngle - 90) * Math.PI) / 180)));
-            break;
-          case "lean-to":
-            piece(() => buildLeanTo(planLeanTo(size, object.id)));
-            break;
-          case "yard-wall":
-            piece(() => buildYardWall(planYardWall(size, object.id)));
-            break;
-          case "market-stall": {
-            const awning = awnings.get(object.id);
-            piece(() => buildMarketStall(planMarketStall(size, object.id, awning)));
-            break;
-          }
-          case "cottage":
-          case "open-cottage": {
-            const kind = object.kit;
-            // Every cottage has its place (getCourseCottageRows); without one it would plan by its ID alone.
-            const place = rows.get(object.id);
-            const options = { wash: place?.wash, frontPaint: place?.frontPaint, adjoined: neighbors.get(object.id) };
-            // A row of cottages draws in one street block, its right-hand
-            // end's (as its pipes and stacks stand at their right-hand
-            // ends), so a row across a block's edge adds no second set of
-            // meshes.
-            units.push({ object, build: () => buildCottage(planCottage(kind, size, object.id, options)), blockAt: place?.end });
-            break;
-          }
+            }),
+          );
+          units.push({
+            object,
+            build: () => {
+              const built = { meshes: createEmptyKitMeshes(), standIn: createEmptyKitShadow() };
+              buildHouseRowShell(plan, built.meshes, built.standIn);
+              return built;
+            },
+          });
+          break;
+        }
+        case "workshop":
+          piece(() => buildWorkshop(planWorkshop(size, object.id, backDecks.get(object.id)), runOns.get(object.id)));
+          break;
+        case "hall":
+          piece(() => buildHall(planHall(size, object.id)));
+          break;
+        case "turret":
+          // Its hand stands where the sun does: overhead, at noon, with the
+          // mirror at 45°, and moving twice as far as the mirror.
+          piece(() => buildTurret(planTurret(size, object.id, ((2 * mirrorAngle - 90) * Math.PI) / 180)));
+          break;
+        case "lean-to":
+          piece(() => buildLeanTo(planLeanTo(size, object.id)));
+          break;
+        case "yard-wall":
+          piece(() => buildYardWall(planYardWall(size, object.id)));
+          break;
+        case "market-stall": {
+          const awning = awnings.get(object.id);
+          piece(() => buildMarketStall(planMarketStall(size, object.id, awning)));
+          break;
+        }
+        case "cottage":
+        case "open-cottage": {
+          const kind = object.kit;
+          // Every cottage has its place (getCourseCottageRows); without one it would plan by its ID alone.
+          const place = rows.get(object.id);
+          const options = { wash: place?.wash, frontPaint: place?.frontPaint, adjoined: neighbors.get(object.id) };
+          // A row of cottages draws in one street block, its right-hand
+          // end's (as its pipes and stacks stand at their right-hand
+          // ends), so a row across a block's edge adds no second set of
+          // meshes.
+          units.push({ object, build: () => buildCottage(planCottage(kind, size, object.id, options)), blockAt: place?.end });
+          break;
         }
       }
-      gatherModelsBesideBuildings(units);
-      cached = {
-        document,
-        key,
-        units,
-        built: 0,
-        geometry: { blocks: [], standIn: createEmptyKitShadow() },
-      };
     }
-  }
-  const { units, geometry } = cached;
-  const until = performance.now() + budgetMs;
-  while (cached.built < units.length) {
-    addUnit(geometry, units[cached.built]!);
-    cached.built++;
-    if (performance.now() >= until) break;
-  }
-  return cached.built === units.length ? geometry : null;
-}
+    // Each model's mesh is read from its file the first time it is asked for.
+    for (const model of new Set(units.flatMap(({ object }) => object.model ?? []))) {
+      yield;
+      getCourseModelMesh(model);
+    }
+    yield;
+    gatherModelsBesideBuildings(units);
+    const geometry: CourseKitGeometry = { blocks: [], standIn: createEmptyKitShadow() };
+    for (const unit of units) {
+      yield;
+      yield* addUnit(geometry, unit);
+    }
+    return geometry;
+  },
+  key: (document) =>
+    JSON.stringify([document.enclosure.mirrorAngle, document.objects.filter(isDrawnByCourseKit), [...getWorkshopBackDecks(document.objects)]]),
+});
 
 /**
  * How near a street block holding models alone a model in a block with
@@ -556,8 +547,9 @@ function gatherModelsBesideBuildings(units: Unit[]) {
   }
 }
 
-function addUnit(geometry: CourseKitGeometry, { object, build, turned, seed, blockAt }: Unit) {
+function* addUnit(geometry: CourseKitGeometry, { object, build, turned, seed, blockAt }: Unit): Parts<void> {
   const { meshes, standIn } = build();
+  yield;
   // The editor can express an upright yaw as (180, 180 - y, 180).
   const right = rotateByEulerAngles(object.transform.rotation, { x: 1, y: 0, z: 0 });
   const angle = Math.atan2(-right.z, right.x);
@@ -596,7 +588,7 @@ function addUnit(geometry: CourseKitGeometry, { object, build, turned, seed, blo
     found = { key, meshes: createEmptyKitMeshes() };
     geometry.blocks.push(found);
   }
-  mergeKitMeshes(found.meshes, meshes, place, turn, { seed });
+  yield* mergeKitMeshesInParts(found.meshes, meshes, place, turn, { seed });
   // Nothing indoors is lit by the sun, so an indoor model casts no sun shadow.
   if (!object.indoors) mergeKitShadow(geometry.standIn, standIn, place, turn);
 }

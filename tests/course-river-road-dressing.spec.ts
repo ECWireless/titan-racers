@@ -63,6 +63,7 @@ async function withDressedScene(
     const material = () => new engine.StandardMaterial();
     const scene = addCourseBackRoad(app, PARK, {
       asphalt: material(),
+      fence: { mesh: material(), steel: material() },
       kit: () => ({ coat: material(), mineral: material() }),
       orchardGrass: material(),
       ...(riverModels ? { riverModels } : {}),
@@ -191,6 +192,7 @@ test("draws its near models and reeds only about the kart, and its gateway and o
     const material = () => new engine.StandardMaterial();
     const scene = addCourseBackRoad(app, PARK, {
       asphalt: material(),
+      fence: { mesh: material(), steel: material() },
       kit: () => ({ coat: material(), mineral: material() }),
       orchardGrass: material(),
       surfaceResolver: { addStandaloneSurface: () => undefined } as never,

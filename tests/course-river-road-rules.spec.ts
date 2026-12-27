@@ -12,6 +12,7 @@ import {
   riverRoadLampLight,
   riverRoadLanternGlow,
 } from "../src/game/course/course-river-road-lamps";
+import { vergeLawnShare } from "../src/game/course/course-river-road-materials";
 import { createRiverReturn, RIVER_RETURN, seeRiverReturn } from "../src/game/course/course-river-road-return";
 import { COURSE_CLEARING_FENCE } from "../src/game/course/course-clearing";
 import { OPPONENT_MOTION } from "../src/game/room/opponent-motion";
@@ -437,6 +438,9 @@ test("puts the lamps out by day, and lights them at dusk", () => {
   expect(riverRoadEyeGain(RIVER_ROAD_EYES.from, 1)).toBe(1);
   expect(riverRoadEyeGain(RIVER_ROAD_EYES.to, 1)).toBeCloseTo(RIVER_ROAD_EYES.gain, 9);
   expect(riverRoadEyeGain(900, 1)).toBeCloseTo(RIVER_ROAD_EYES.gain, 9);
+  // The verge's green: at dusk as it always was, by day nearly the meadow's own.
+  expect(vergeLawnShare(dusk.lampsOn)).toBe(0.65);
+  expect(vergeLawnShare(day.lampsOn)).toBeLessThan(0.2);
   // Lamps stand all along the road, ordered, the bridge's one low on its rail.
   expect(road.lamps.length).toBeGreaterThanOrEqual(39);
   const ordered = road.lamps.map(({ s }) => s);

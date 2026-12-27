@@ -8,6 +8,7 @@ import {
   getCourseSurfaceLayerSlopeDepthBias,
 } from "../course/course-visual-policy";
 import { HABITAT_WORLD_ENVIRONMENT } from "../physics/world-environment";
+import type { RigidTurn } from "../physics/rigid-turn";
 import type { DynamicWheelTelemetry } from "./dynamic-kart-controller";
 import {
   getLateralScrubPower,
@@ -286,6 +287,15 @@ export class TireMarkTrails {
     return strength * this.maxOpacity * pressureFade;
   }
 
+  /** Every mark, and each wheel's strip, moved with the ground they lie on into another course's coordinates. */
+  turn({ direction, point }: RigidTurn) {
+    turnAll(this.positions, this.written === 0 ? 0 : this.positions.length, point);
+    this.trails.forEach((trail) => {
+      for (const place of [trail.left, trail.point, trail.right]) point(place);
+      direction(trail.normal);
+    });
+  }
+
   clear() {
     this.trails.forEach((trail) => {
       trail.active = false;
@@ -418,6 +428,22 @@ export class SprayPool {
     this.live = 0;
   }
 
+  /** Every particle moved with the kart into another course's coordinates. */
+  turn({ direction, point }: RigidTurn) {
+    turnAll(this.positions, this.live * 3, point);
+    turnAll(this.velocities, this.live * 3, direction);
+    for (let index = 0; index < this.live; index++) {
+      const plane = index * 4;
+      const normal = { x: this.planes[plane], y: this.planes[plane + 1], z: this.planes[plane + 2] };
+      // A point of the plane, moved, says how far off the plane lies there.
+      const on = vec();
+      addScaled(on, on, normal, this.planes[plane + 3]);
+      point(on);
+      writeVec3(this.planes, plane, direction(normal));
+      this.planes[plane + 3] = dot(normal, on);
+    }
+  }
+
   private remove(index: number) {
     const last = --this.live;
     if (index === last) return;
@@ -435,6 +461,17 @@ function writeVec3(target: Float32Array, offset: number, vector: Vec3Like) {
   target[offset] = vector.x;
   target[offset + 1] = vector.y;
   target[offset + 2] = vector.z;
+}
+
+/** Turns the first `count` numbers of `target`, three to a place or a direction. */
+function turnAll(target: Float32Array, count: number, turn: (vector: Vec3Like) => Vec3Like) {
+  const each = vec();
+  for (let offset = 0; offset < count; offset += 3) {
+    each.x = target[offset];
+    each.y = target[offset + 1];
+    each.z = target[offset + 2];
+    writeVec3(target, offset, turn(each));
+  }
 }
 
 type SurfaceEffectWheelMount = {
@@ -517,7 +554,6 @@ export class KartSurfaceEffects {
   // compiles then instead of stalling the first slide.
   private warmUp: "pending" | "drawn" | "done" = "pending";
 
-  /** `lightLevel` is the course's light relative to a low sun's (at most 1). */
   constructor(
     app: pc.AppBase,
     private readonly wheels: readonly SurfaceEffectWheelMount[],
@@ -535,8 +571,6 @@ export class KartSurfaceEffects {
       material.useSkybox = false;
       material.diffuse = new pc.Color(0, 0, 0);
       material.emissive = new pc.Color(0.02, 0.02, 0.02);
-      // Colours are linearised; intensity scales the linear light.
-      material.emissiveIntensity = lightLevel;
       material.opacityVertexColor = true;
       material.opacityVertexColorChannel = "a";
       material.blendType = pc.BLEND_NORMAL;
@@ -560,6 +594,7 @@ export class KartSurfaceEffects {
         trails,
       };
     });
+    this.setLightLevel(lightLevel);
 
     const flakeMaterial = new pc.StandardMaterial();
     flakeMaterial.diffuseVertexColor = true;
@@ -586,6 +621,15 @@ export class KartSurfaceEffects {
     this.flakePositions = new Float32Array(policy.sprayCapacity * 12);
     this.flakeNormals = new Float32Array(policy.sprayCapacity * 12);
     this.flakeColors = new Uint8Array(policy.sprayCapacity * 16);
+  }
+
+  /** The course's light relative to a low sun's (at most 1), which the marks dim with. */
+  setLightLevel(lightLevel: number) {
+    this.markLayers.forEach(({ material }) => {
+      // Colours are linearised; intensity scales the linear light.
+      material.emissiveIntensity = lightLevel;
+      material.update();
+    });
   }
 
   /** Habitat gravity near the kart and the spin vector, rad/s. */
@@ -622,6 +666,15 @@ export class KartSurfaceEffects {
       this.renderSpray(camera);
     }
     this.markLayers.forEach((layer) => this.renderMarks(layer));
+  }
+
+  /** The marks and the spray moved with the kart into another course's coordinates. */
+  turn(move: RigidTurn) {
+    this.markLayers.forEach((layer) => {
+      layer.trails.turn(move);
+      layer.dirty = !layer.trails.isEmpty;
+    });
+    this.spray.turn(move);
   }
 
   /** Clears marks and spray for a new race. */

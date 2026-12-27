@@ -6,6 +6,7 @@ import type {
   KartControllerState,
 } from "../contracts";
 import type { WorldEnvironment } from "../physics/world-environment";
+import type { RigidTurn } from "../physics/rigid-turn";
 import {
   createHabitatField,
   hasFallenOut,
@@ -14,7 +15,7 @@ import {
 } from "../physics/rotating-habitat";
 import type { CourseEnclosure } from "../enclosure/island-three";
 import type { CourseSurfaceResolver } from "../course/course-surface-resolver";
-import { isDrivableSurfaceTopContact } from "../physics/drivable-surface-support";
+import { getDrivableTop } from "../physics/drivable-surface-support";
 import {
   allocateDriveForce,
   getRequestedDriveForce,
@@ -61,6 +62,7 @@ import {
   type TireCompoundReference,
   type TireSurfaceInteractionProfile,
 } from "./tire-surface-interaction";
+import { turnRigidBody } from "../runtime/ammo-rigid-body";
 import {
   AmmoWheelSweep,
   requireAmmoDynamicsWorld,
@@ -199,7 +201,10 @@ export class DynamicKartController implements KartController {
 
   private physicalProfile: KartPhysicalProfile;
   private environment: WorldEnvironment;
-  private habitatField: HabitatField;
+  // The course the kart is on (setCourse).
+  private enclosure!: CourseEnclosure;
+  private habitatField!: HabitatField;
+  private surfaceResolver!: CourseSurfaceResolver;
   private readonly localGravityVector = new pc.Vec3(0, -9.81, 0);
   private tireSurfaceInteraction: TireSurfaceInteractionProfile;
   private readonly drivenWheelCount: number;
@@ -210,10 +215,6 @@ export class DynamicKartController implements KartController {
   constructor(private readonly options: DynamicKartControllerOptions) {
     this.physicalProfile = options.physicalProfile;
     this.environment = options.environment;
-    this.habitatField = createHabitatField(
-      options.enclosure,
-      options.environment.gravity,
-    );
     this.tireSurfaceInteraction = options.tireSurfaceInteraction;
     this.drivenWheelCount = options.wheels.filter(
       (wheel) => wheel.driven,
@@ -243,7 +244,29 @@ export class DynamicKartController implements KartController {
         ),
       );
     }
-    this.applyHabitatGravity(options.kart.getPosition());
+    this.setCourse(options.enclosure, options.surfaceResolver);
+  }
+
+  /** Puts the kart on a course: its habitat, whose gravity acts at once, and its ground. */
+  setCourse(enclosure: CourseEnclosure, surfaceResolver: CourseSurfaceResolver) {
+    this.enclosure = enclosure;
+    this.surfaceResolver = surfaceResolver;
+    this.setEnvironment(this.environment);
+  }
+
+  /**
+   * Moves the kart, just as it is, into another course's coordinates: its
+   * place, its speeds, and what it knows of its wheels' ground (setCourse
+   * gives it that course's own).
+   */
+  turn(move: RigidTurn) {
+    const { direction, point } = move;
+    turnRigidBody(this.options.kart, move);
+    direction(this.state.localUp);
+    for (const { contactNormal, contactPoint } of this.state.wheelTelemetry) {
+      if (contactNormal) direction(contactNormal);
+      if (contactPoint) point(contactPoint);
+    }
   }
 
   get habitat() {
@@ -292,7 +315,7 @@ export class DynamicKartController implements KartController {
   setEnvironment(environment: WorldEnvironment) {
     this.environment = environment;
     this.habitatField = createHabitatField(
-      this.options.enclosure,
+      this.enclosure,
       environment.gravity,
     );
     this.applyHabitatGravity(this.options.kart.getPosition());
@@ -463,19 +486,21 @@ export class DynamicKartController implements KartController {
         continue;
       }
 
-      if (!isDrivableSurfaceTopContact(hit.entity, hit.point)) {
+      const top = getDrivableTop(hit.entity, hit.point);
+      if (!top) {
         // Stable authored support axes prevent finite-wheel edge normals from
         // manufacturing suspension spikes, but only an actual top/cap hit may
         // opt into that replacement. Primitive sides and undersides remain
         // non-drivable.
         continue;
       }
+      const contactNormal = top.up;
 
       // Demo drivable primitives expose their intended top face through the
-      // entity transform. Ammo's finite-cylinder sweep normal can come from a
-      // wheel edge even on a flat box, so use the authored support axis for
-      // boxes, ramps, and cylinder caps; their side faces are non-supporting.
-      const contactNormal = hit.entity.up.clone().normalize();
+      // entity transform, and joined ground through its boxes'. Ammo's
+      // finite-cylinder sweep normal can come from a wheel edge even on a flat
+      // box, so use the authored support axis for boxes, ramps, and cylinder
+      // caps; their side faces are non-supporting.
       if (contactNormal.dot(suspensionDirection) > 0) {
         // Drivable support is one-sided. Ammo can alternate the normal of a
         // thin box when a finite sweep begins close to its top face, so orient
@@ -498,8 +523,8 @@ export class DynamicKartController implements KartController {
         .clone()
         .sub(contactNormal.clone().mulScalar(wheel.radius));
       telemetry.contactPoint = stableContactPoint.clone();
-      const surface = this.options.surfaceResolver.resolve(
-        hit.entity.name, hit.point, contactNormal,
+      const surface = this.surfaceResolver.resolve(
+        top.surface, hit.point, contactNormal,
       );
       const material = surface?.collision.surfaceMaterial;
       telemetry.surfaceMaterial = material ?? null;

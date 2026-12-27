@@ -1,13 +1,15 @@
 import * as pc from "playcanvas";
 
+import { villageEyeGain } from "../enclosure/habitat-light";
 import { NEUTRAL_WHITE } from "../enclosure/island-three";
 import {
-  createDirectionalEnvironmentAtlasPixels,
-  createEnvironmentAtlasPixels,
   ENVIRONMENT_ATLAS_SIZE,
+  growDirectionalEnvironmentAtlasPixels,
+  growEnvironmentAtlasPixels,
   type LinearColor,
 } from "../render/habitat-environment-atlas";
 import { applyAdaptedEnvironmentAtlas } from "../render/scene-look";
+import { finishParts, growLast, type Parts } from "../runtime/keep-last";
 import {
   type CourseDocument,
   getCourseInteriorKind,
@@ -44,10 +46,14 @@ export function createCourseTunnelAtlasPixels(
   sceneUnitsPerLux: number,
   adaptation: number,
 ) {
+  return finishParts(growTunnelAtlasPixels(sceneUnitsPerLux, adaptation));
+}
+
+function growTunnelAtlasPixels(sceneUnitsPerLux: number, adaptation: number): Parts<Uint8Array> {
   const radiance = (exitance: number) =>
     (exitance / Math.PI) * sceneUnitsPerLux * adaptation;
   const [r, g, b] = NEUTRAL_WHITE;
-  return createEnvironmentAtlasPixels((sine) => {
+  return growEnvironmentAtlasPixels((sine) => {
     const value = radiance(
       sine < FLOOR_SINE
         ? COURSE_INTERIOR_EXITANCE.floor
@@ -119,6 +125,33 @@ export const COURSE_ROOM_LIGHT = {
  */
 export const ROOM_EYE_ADAPTATION = 220;
 
+/**
+ * The same in a tunnel, driven in to by day: its lamps are a real tunnel's,
+ * which only dusk's exposure shows. Falls View Park's own dusk brightens the
+ * picture about 48 times, and its tunnel was lit under that, so by day it is
+ * brightened 48 times instead and reads the same.
+ */
+export const TUNNEL_EYE_ADAPTATION = 48;
+
+/**
+ * How many times brighter than real a room is drawn for the eye, where the
+ * race's own exposure is already up by `adaptation` (1 by day): what is left
+ * of the brightening after that, and never less than none. By day it has all
+ * its 220, and at a village's dusk about 2.
+ */
+export function roomEyeGain(adaptation: number) {
+  return Math.max(1, ROOM_EYE_ADAPTATION / (adaptation * villageEyeGain(adaptation)));
+}
+
+/**
+ * The same for a tunnel: exactly none while the habitat's lamps are on, however
+ * far a course's own lamps leave the exposure up, as a tunnel is lit for
+ * dusk; and what is left of its 48 while they are off.
+ */
+export function tunnelEyeGain(adaptation: number, lampsOn: number) {
+  return lampsOn > 0 ? 1 : Math.max(1, TUNNEL_EYE_ADAPTATION / adaptation);
+}
+
 // Light colours, linear at unit luminance: the daylight seen out of a house
 // on its shaded side, near 6,500 K (sRGB's own white); and the bounce off
 // its walls, ceiling, and floor under its warm-white lamps and the daylight,
@@ -132,7 +165,9 @@ const ROOM_BOUNCE = [1.11, 1.0, 0.82] as const;
  * The light arriving from a world direction in a room whose ends lie along
  * `axis`, in scene units, brightened by the eye's adaptation indoors and the
  * race's adaptation, as the habitat's atlas is stored. By the island's
- * convention a luminance of one cd/m² is π lux of scene light.
+ * convention a luminance of one cd/m² is π lux of scene light. The daylight
+ * at its ends fades with the light outside, which the race's adaptation makes
+ * up for: 1 / `adaptation` of a full day's.
  */
 export function createCourseRoomRadiance(
   axis: { x: number; z: number },
@@ -141,7 +176,8 @@ export function createCourseRoomRadiance(
   seen: "lit" | "mirrored" = "lit",
 ) {
   const light = COURSE_ROOM_LIGHT;
-  const scale = Math.PI * sceneUnitsPerLux * ROOM_EYE_ADAPTATION * adaptation;
+  const scale = Math.PI * sceneUnitsPerLux * roomEyeGain(adaptation) * adaptation;
+  const dayScale = Math.PI * sceneUnitsPerLux * ROOM_EYE_ADAPTATION;
   const sine = (degrees: number) => Math.sin((degrees * Math.PI) / 180);
   const step = (from: number, to: number, value: number) => {
     const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
@@ -169,7 +205,7 @@ export function createCourseRoomRadiance(
     z: end * axis.z * elevation,
   }));
   const radius = (light.daylight.radius * Math.PI) / 180;
-  const mirroredDay = light.daylight.mirrored * sceneUnitsPerLux * adaptation;
+  const mirroredDay = light.daylight.mirrored * sceneUnitsPerLux;
   return (direction: { x: number; y: number; z: number }): LinearColor => {
     const y = direction.y;
     const surfaces = mix(
@@ -183,7 +219,7 @@ export function createCourseRoomRadiance(
       const angle = Math.acos(Math.min(1, Math.max(-1, cosine)));
       return sum + (1 - step(radius * 0.5, radius, angle));
     }, 0);
-    const day = tinted(DAYLIGHT_WHITE, daylight * (seen === "lit" ? light.daylight.luminance * scale : mirroredDay));
+    const day = tinted(DAYLIGHT_WHITE, daylight * (seen === "lit" ? light.daylight.luminance * dayScale : mirroredDay));
     const shown = 1 - Math.min(1, daylight);
     return {
       b: surfaces.b * shown * scale + day.b,
@@ -197,29 +233,43 @@ export function createCourseRoomRadiance(
  * The interior's environment atlas pixels for a course: a room's light by
  * direction, along its roof's axis, if its indoors is rooms; otherwise the
  * tunnel's by elevation. A room's take a tenth of a second or more to build,
- * so the last are kept, by axis and light, for the race to find ready when
+ * so the last two are kept, by axis and light, for the race to find ready when
  * the home screen built them (course-prewarm.ts).
  */
 export function createCourseInteriorAtlasPixels(
   document: CourseDocument,
   sceneUnitsPerLux: number,
   adaptation: number,
+  lampsOn: number,
+) {
+  return growCourseInteriorAtlasPixels(document, sceneUnitsPerLux, adaptation, lampsOn, Infinity)!;
+}
+
+/** The same for up to `budgetMs`; undefined until they are all built. */
+export function growCourseInteriorAtlasPixels(
+  document: CourseDocument,
+  sceneUnitsPerLux: number,
+  adaptation: number,
+  lampsOn: number,
+  budgetMs: number,
 ) {
   const axis = getCourseInteriorKind(document) === "room" ? getCourseRoomAxis(document) : null;
-  if (!axis) return createCourseTunnelAtlasPixels(sceneUnitsPerLux, adaptation);
-  const key = `${axis.x}:${axis.z}:${sceneUnitsPerLux}:${adaptation}`;
-  if (cachedRoomPixels?.key !== key) {
-    cachedRoomPixels = {
-      key,
-      pixels: createDirectionalEnvironmentAtlasPixels(
-        createCourseRoomRadiance(axis, sceneUnitsPerLux, adaptation),
-        createCourseRoomRadiance(axis, sceneUnitsPerLux, adaptation, "mirrored"),
-      ),
-    };
-  }
-  return cachedRoomPixels.pixels;
+  return growInteriorPixels([axis?.x ?? null, axis?.z ?? null, sceneUnitsPerLux, adaptation, lampsOn], budgetMs);
 }
-let cachedRoomPixels: { key: string; pixels: Uint8Array } | undefined;
+// Two, one for each of the courses a back road joins.
+const growInteriorPixels = growLast<[x: number | null, z: number | null, lux: number, adaptation: number, lampsOn: number], Uint8Array>(
+  2,
+  {
+    grow: (x, z, sceneUnitsPerLux, adaptation, lampsOn) =>
+      x === null || z === null
+        ? growTunnelAtlasPixels(sceneUnitsPerLux * tunnelEyeGain(adaptation, lampsOn), adaptation)
+        : growDirectionalEnvironmentAtlasPixels(
+            createCourseRoomRadiance({ x, z }, sceneUnitsPerLux, adaptation),
+            createCourseRoomRadiance({ x, z }, sceneUnitsPerLux, adaptation, "mirrored"),
+          ),
+    key: (...source) => source.join(":"),
+  },
+);
 
 /**
  * The interior's environment: a room's or a tunnel's (above), in scene units
@@ -232,8 +282,9 @@ export function createCourseInteriorAtlas(
   document: CourseDocument,
   sceneUnitsPerLux: number,
   adaptation: number,
+  lampsOn: number,
 ) {
-  const pixels = createCourseInteriorAtlasPixels(document, sceneUnitsPerLux, adaptation);
+  const pixels = createCourseInteriorAtlasPixels(document, sceneUnitsPerLux, adaptation, lampsOn);
   return new pc.Texture(device, {
     addressU: pc.ADDRESS_CLAMP_TO_EDGE,
     addressV: pc.ADDRESS_CLAMP_TO_EDGE,
@@ -296,7 +347,8 @@ export function createCourseInteriorTest(document: CourseDocument) {
  * the habitat's atlas themselves, as a material atlas scaled back by the
  * adaptation, so crossing a portal only swaps a texture, and its mesh instances take light from outdoor or indoor lights
  * by mask. Dynamic batches clone their materials and copy masks when built,
- * so both the originals and any current batches change.
+ * so both the originals and any current batches change. `release` puts the
+ * kart's finishes back as they were, in the scene's own light.
  */
 export function createKartInteriorLighting(
   app: pc.AppBase,
@@ -316,21 +368,17 @@ export function createKartInteriorLighting(
     root: pc.Entity;
   },
 ) {
-  materials.forEach((material) =>
+  // The kart's own finishes, and the copies any batch of it draws in now.
+  const getFinishes = () => [
+    ...materials,
+    ...getBatchMeshInstances(app, batchGroupId).flatMap(({ material }) =>
+      material instanceof pc.StandardMaterial ? [material] : [],
+    ),
+  ];
+  getFinishes().forEach((material) =>
     applyAdaptedEnvironmentAtlas(material, habitatAtlas, adaptation),
   );
-  let current: boolean | null = null;
-  return (indoors: boolean) => {
-    if (indoors === current) return;
-    current = indoors;
-    const atlas = indoors ? interiorAtlas : habitatAtlas;
-    const mask = indoors ? pc.MASK_AFFECT_LIGHTMAPPED : pc.MASK_AFFECT_DYNAMIC;
-    const swap = (material: pc.Material | null) => {
-      if (!(material instanceof pc.StandardMaterial)) return;
-      material.envAtlas = atlas;
-      material.update();
-    };
-    materials.forEach(swap);
+  const setMask = (mask: number) => {
     root.forEach((node) =>
       (node as pc.Entity).render?.meshInstances.forEach((meshInstance) => {
         meshInstance.mask = mask;
@@ -339,13 +387,34 @@ export function createKartInteriorLighting(
     // Rebuilding the batch instead would hitch each portal.
     getBatchMeshInstances(app, batchGroupId).forEach((meshInstance) => {
       meshInstance.mask = mask;
-      swap(meshInstance.material);
     });
+  };
+  let current: boolean | null = null;
+  return {
+    release() {
+      setMask(pc.MASK_AFFECT_DYNAMIC);
+      getFinishes().forEach((material) => {
+        material.envAtlas = null;
+        // As a finish is made.
+        material.ambient = new pc.Color(1, 1, 1);
+        material.reflectivity = 1;
+        material.update();
+      });
+    },
+    setIndoors(indoors: boolean) {
+      if (indoors === current) return;
+      current = indoors;
+      setMask(indoors ? pc.MASK_AFFECT_LIGHTMAPPED : pc.MASK_AFFECT_DYNAMIC);
+      getFinishes().forEach((material) => {
+        material.envAtlas = indoors ? interiorAtlas : habitatAtlas;
+        material.update();
+      });
+    },
   };
 }
 
 /** A batch group's current batches. */
-function getBatches(app: pc.AppBase, batchGroupId: number) {
+export function getBatches(app: pc.AppBase, batchGroupId: number) {
   // PlayCanvas 2.20.6 types `getBatches` as private; re-verify it on an
   // engine upgrade.
   const batcher = app.batcher as unknown as {

@@ -1,6 +1,7 @@
 import * as pc from "playcanvas";
 
 import { getBatchMeshInstances } from "../course/course-interior";
+import { createKartPipeShare, PIPE_LIGHT } from "../course/kart-pipe-light";
 import {
   createKartAssemblyVisual,
   poseKartWheelVisual,
@@ -8,6 +9,7 @@ import {
 import type { KartPartFinish } from "../kart/kart-part-visual-geometry";
 import type { GhostKart } from "./device-ghost";
 import type { GhostPose } from "./ghost-playback";
+import { createSeeThroughSwitch } from "./see-through-switch";
 
 /** The site's technical blue, so the ghost reads as a readout, not a kart. */
 const GHOST_COLOR = new pc.Color(0x42 / 255, 0xa5 / 255, 0xff / 255);
@@ -33,36 +35,6 @@ export function createGhostMaterial(sceneExposure: number) {
   material.opacityDither = pc.DITHER_BAYER8;
   material.update();
   return material;
-}
-
-/**
- * Switches a kart's drawn parts between their own materials and the
- * see-through one `seeThrough` gives, rebuilding its batch on each switch.
- */
-export function createSeeThroughSwitch(
-  app: pc.AppBase,
-  root: pc.Entity,
-  batchGroupId: number,
-  seeThrough: () => pc.Material,
-) {
-  const parts: Array<{ instance: pc.MeshInstance; solid: pc.Material }> = [];
-  root.forEach((node) => {
-    if (!(node instanceof pc.Entity) || !node.render) return;
-    for (const instance of node.render.meshInstances) {
-      parts.push({ instance, solid: instance.material });
-    }
-  });
-  let current = false;
-  /** Returns whether it changed, marking the batch for a rebuild. */
-  return (on: boolean) => {
-    if (on === current) return false;
-    current = on;
-    for (const { instance, solid } of parts) {
-      instance.material = on ? seeThrough() : solid;
-    }
-    app.batcher.markGroupDirty(batchGroupId);
-    return true;
-  };
 }
 
 /**
@@ -117,6 +89,7 @@ export function createGhostKartVisual(
   const rotation = new pc.Quat();
   const position = new pc.Vec3();
   let faded = false;
+  const pipeShare = createKartPipeShare();
   const switchSeeThrough = seeThrough
     ? createSeeThroughSwitch(app, visual, batchGroup.id, seeThrough)
     : () => false;
@@ -173,6 +146,14 @@ export function createGhostKartVisual(
         );
       }
     },
+    /** Draws it in so much of daylight, from 0 to 1, where a pipe is (kart-pipe-light.ts): its own share, though its finishes are this page's kart's too. */
+    light(daylight: number) {
+      pipeShare[0] = daylight;
+      // The batcher may have replaced them.
+      for (const instance of getBatchMeshInstances(app, batchGroup.id)) instance.setParameter(PIPE_LIGHT, pipeShare);
+    },
+    /** What it is drawn in batches of. */
+    batchGroupId: batchGroup.id,
     visible: () => root.enabled && !faded,
     /** Draws it see-through, or solid again. */
     setSeeThrough,

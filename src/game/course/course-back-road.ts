@@ -9,6 +9,7 @@ import {
   valueNoise,
 } from "../enclosure/habitat-land";
 import { add, cross, dot, scaled, type Vector3 } from "../enclosure/island-three";
+import { finishParts } from "../runtime/keep-last";
 import {
   COURSE_CLEARING_GROUND,
   COURSE_CLEARING_VERGE,
@@ -23,6 +24,8 @@ import { CONCRETE, KIT_MINERAL_CODE, linear } from "./course-building-kit-geomet
 import type { CourseDocument } from "./course-document";
 import { COURSE_MODELS, type CourseModel } from "./course-models";
 import { getParkShadeTreeTrunk } from "./course-park-geometry";
+import { isInBore, layPipe, pipeEnd, type PipeFrame, toPipe } from "./course-pipe";
+import { layWayFence, PAST_WAY_FENCE } from "./course-way-fence";
 
 // The back road (PR 8.9): a village's lane on past its orchard's gate, over
 // the land's hills to a halt on the valley's way, and under the way's bank
@@ -105,7 +108,11 @@ export const BACK_ROAD_BEECH = { scale: 1.43, seed: 7, sink: 0.15, yaw: 0 } as c
  * bore's ring `headwall.ring` proud of its face), and a screen of upright
  * round bars, `pipe.bar` across at `pipe.bars` from the bore's middle, is
  * shut across the halt's, `pipe.screen` in front of the ring (its model's
- * box `pipe.screenDepth` deep).
+ * box `pipe.screenDepth` deep). The way's fence (course-way-fence.ts)
+ * stands `fence.before` the bank's foot, from the dock wall to each edge of
+ * the bank's real ground; about each end of the wall it goes out round the
+ * foot of the earth heaped there, in `fence.bays` bays that keep
+ * `fence.clear` of the wall's end, each to a post against the wall's face.
  */
 export const BACK_ROAD_HALT = {
   apron: [-8, 10] as const,
@@ -113,6 +120,7 @@ export const BACK_ROAD_HALT = {
   bankT: [-30, 34] as const,
   endRound: 1,
   endSlope: 2,
+  fence: { bays: 4, before: 0.03, clear: 3.05 },
   forebay: { from: 760, side: 3, width: 1.5 },
   headwall: {
     height: COURSE_MODELS["pipe-headwall"].size.y,
@@ -162,7 +170,7 @@ export const BACK_ROAD_FREE_DRIVE = {
 export type BackRoadMarker = { s: number; t: number; way: 1 | -1 };
 
 /** A point in the road's frame, as `toRoad` gives it. */
-type RoadPlace = { s: number; t: number };
+export type RoadPlace = { s: number; t: number };
 
 /**
  * A half of the back road's free drive, in its own frame: the `line` a solo
@@ -480,7 +488,14 @@ type Row = { columns: readonly number[]; from: number; to: number };
  * each small enough to build within a frame, so the race builds them only
  * once the gate opens; `chunks` groups slices for drawing.
  */
-export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<CourseSite, "courseId">) {
+export function getBackRoad(course: BackRoadCourse) {
+  return finishParts(backRoadSteps(course));
+}
+
+type BackRoadCourse = Pick<CourseDocument, "enclosure"> & Pick<CourseSite, "courseId">;
+
+/** The working out of the back road (getBackRoad), stopping between steps of a few milliseconds, as the river road's does (riverRoadSteps). */
+export function* backRoadSteps(course: BackRoadCourse) {
   const enclosure = course.enclosure;
   const lane = getCourseClearingLane(enclosure);
   if (!lane || !enclosure.clearing) return null;
@@ -572,6 +587,7 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
   // the land's own creases (one at s 369 turns 6% in 2 m) would throw a
   // kart off the ground; a lane's builders would have eased them.
   const smoothing = 12;
+  yield;
   const hillSamples: number[] = [];
   for (let s = -smoothing; s <= R.hillTo + smoothing + 1; s += 1) hillSamples.push(natural(Math.max(s, 0), 0));
   const hillSum = [0];
@@ -759,6 +775,7 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
   // edge crosses it: rows start behind the farthest-back crossing.
   const footprint = getClearingFootprint(enclosure)!;
   const vergeWidth = COURSE_CLEARING_VERGE.width;
+  yield;
   const stripBreaks = breaks(-CLEARING_RADIUS, CLEARING_RADIUS, COURSE_CLEARING_GROUND.stripWidth, [
     footprint.s[0], footprint.s[1], footprint.s[0] - vergeWidth, footprint.s[1] + vergeWidth,
   ]);
@@ -824,6 +841,7 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
     }
     return best;
   };
+  yield;
   const edgeByColumn = new Map(wide.map((t) => [t, clearingEdge(t)]));
   const edgeAt = (t: number) => edgeByColumn.get(t) ?? clearingEdge(t);
 
@@ -1201,7 +1219,8 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
     const depth = 0.03;
     // A pin's head, `pin` either side of the bar's middle line and as far along it.
     const pin = 0.011;
-    B.at.forEach((s0, index) => {
+    for (const [index, s0] of B.at.entries()) {
+      yield;
       const geometry = emptyGeometry();
       // Its way across (`d`) falls toward the drain; `up` is square to it, up the lane.
       const downhill = Math.sign(height(s0 - 1, 0) - height(s0 + 1, 0)) || 1;
@@ -1262,7 +1281,7 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
       box(`back-road-drain-stone-${index + 1}`, { s: spill.s, t: stoneT }, height(spill.s, stoneT), [0.16, 0.13, F.drain.depth + 0.006], [0.2, 0.19, 0.175], "drawn", {
         yaw: 8 + 30 * hash(index + 9),
       });
-    });
+    }
   }
 
   // The bench's solids, as the village's (longeron-crossing-blockout.ts):
@@ -1302,6 +1321,7 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
   const run: RoadTreePlanting = { added: true, from: lane.toFence, to: lane.toFence + footR };
   const addedTrees: number[] = [];
   const shadeless: Array<[number, number]> = [];
+  yield;
   {
     const gate0 = clearingAt(0, 0);
     const toRoadPlan = (qx: number, qy: number) => {
@@ -1460,6 +1480,8 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
     const sideways = { s: -pipeAlong.t, t: pipeAlong.s };
     return { s: s + sideways.s * across, t: t + sideways.t * across, h: pipeFloor + rise };
   };
+  /** The frame its longer inside is laid in, from the halt's mouth (course-pipe.ts). */
+  let pipeInside: PipeFrame;
   {
     const sides = H.pipe.sides;
     const plank = 2 * apothem * Math.tan(Math.PI / sides);
@@ -1503,6 +1525,11 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
     for (const [end, alongPipe, front] of [["halt", -T / 2, -1], ["river", H.pipe.length + T / 2, 1]] as const) {
       const at = pipeFrame(alongPipe, 0, 0);
       const wall = placeModel("pipe-headwall", "halt", at, at.h, { s: front * pipeAlong.s, t: front * pipeAlong.t });
+      if (end === "halt") {
+        // Behind this headwall, along the line of the planks: the floor's plank faces up.
+        const { forward, up } = boxes.find(({ name }) => name === "back-road-pipe-drawn-1")!;
+        pipeInside = layPipe({ foot: wall.at, forward, thickness: T, up, wallUp: wall.y });
+      }
       for (const side of [-1, 1]) {
         const x: [number, number] = side < 0 ? [-headHalf, -apothem] : [apothem, headHalf];
         modelSolid(`back-road-headwall-${end}-${side > 0 ? "left" : "right"}`, wall, [x[0], -0.3, -T / 2], [x[1], H.headwall.height, T / 2]);
@@ -1527,6 +1554,27 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
       modelSolid(`back-road-pipe-bar-${index + 1}`, screen, [x - H.pipe.bar / 2, middle - half, -H.pipe.screenDepth / 2], [x + H.pipe.bar / 2, middle + half, H.pipe.screenDepth / 2]);
     });
   }
+
+  yield;
+  // The way's fence, either side of the dock wall, in the bank's own plan:
+  // across the road, and square out from the bank's foot.
+  const wayFence = (() => {
+    const { bays, before, clear } = H.fence;
+    const out = clear / Math.cos(Math.PI / bays / 2);
+    const lines = [0, 1].map((end) => {
+      const side = end === 0 ? -1 : 1;
+      const round = Array.from({ length: bays + 1 }, (_, k): [number, number] => {
+        const turn = (Math.PI * k) / bays;
+        return [H.wallT[end]! - side * out * Math.cos(turn), -before - out * Math.sin(turn)];
+      });
+      return [...round, [H.bankT[end]!, -before] as [number, number]];
+    });
+    return layWayFence("back-road-way-fence", footR - 1, lines, ([t, d]) => {
+      const s = footR + waySlope * t + d * stretch;
+      return { base: point(s, t, height(s, t)), up: upAt(s, t) };
+    });
+  })();
+  boxes.push(...wayFence.boxes);
 
   /** The bench's place: its seat's middle, facing +s (the model's own front, +z, turned to it). */
   const bench = {
@@ -2091,6 +2139,7 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
     return out;
   };
 
+  yield;
   // The ring of the clearing's ground outside its fence, out to the
   // clearing's edge: tall meadow grass all round, but where the lane and
   // its verges cross it. Laid as thin slabs just over the clearing's own
@@ -2261,6 +2310,10 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
     return { drawn, gapsLawn, gapsMeadow, liftAt, slices };
   })();
 
+  /** Whether a kart at a road place is past the way's fence, over the bank's foot by PAST_WAY_FENCE, and not in the pipe under it. */
+  const pastFence = ({ above, s, t }: { above: number; s: number; t: number }) =>
+    (s - footR - waySlope * t) / stretch > PAST_WAY_FENCE && !isInBore(toPipe(pipeInside, point(s, t, above)), pipeEnd());
+
   return {
     /** Which of the two halves of the back road it is: the village's lane, or the park's river road (course-river-road.ts). */
     kind: "lane" as const,
@@ -2272,10 +2325,14 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
     /**
      * Whether a kart at a road place has gone off its edge and fallen:
      * BACK_ROAD_FALL_DEPTH below its ground, past its band's edge (and the
-     * banks', at the halt), where there is none.
+     * banks', at the halt), where there is none. One past the way's fence
+     * counts as fallen too, wherever it is there: on the bank or the dock,
+     * on the way, or off its far side.
      */
-    fallen: ({ above, s, t }: { above: number; s: number; t: number }) =>
-      Math.abs(t) > 15 && (s < 740 || t < -30 || t > 34) && s > 0 && s < 800 && above < height(s, t) - BACK_ROAD_FALL_DEPTH,
+    fallen: (at: { above: number; s: number; t: number }) => {
+      const { above, s, t } = at;
+      return (Math.abs(t) > 15 && (s < 740 || t < -30 || t > 34) && s > 0 && s < 800 && above < height(s, t) - BACK_ROAD_FALL_DEPTH) || pastFence(at);
+    },
     /** The bench's place, for the village's bench model. */
     bench,
     /** The modelled objects it draws, each over solids of its own among `boxes`. */
@@ -2338,7 +2395,7 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
     haltLevel,
     height,
     natural,
-    pipe: { floor: pipeFloor, length: H.pipe.length, mouth: { s: mouthS, t: forebayT } },
+    pipe: { floor: pipeFloor, inside: pipeInside!, length: H.pipe.length, mouth: { s: mouthS, t: forebayT } },
     point,
     rows,
     slice,
@@ -2348,6 +2405,8 @@ export function getBackRoad(course: Pick<CourseDocument, "enclosure"> & Pick<Cou
     surfaceAt,
     upAt,
     way: { level: wayLevel, s: wayS, slope: waySlope },
+    /** The fence along the way's bank, drawn; its solids are among `boxes`. */
+    wayFence: wayFence.fence,
     /** The run down to the halt: its held slope, its foot's length, where it starts. */
     run: { departure, foot: chosen.foot, held: chosen.held },
   };

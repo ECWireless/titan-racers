@@ -1,5 +1,7 @@
 import * as pc from "playcanvas";
 
+import type { RigidTurn } from "../physics/rigid-turn";
+import type { Steps } from "../runtime/frame-jobs";
 import type { DynamicWheelTelemetry } from "./dynamic-kart-controller";
 import {
   REFERENCE_KART_MASS_SCALE,
@@ -58,8 +60,6 @@ type DriftSmokeEmitter = {
   component: pc.ParticleSystemComponent;
   entity: pc.Entity;
   level: 1 | 2;
-  // Unlit, so the smoke dims with the course's light.
-  lightLevel: number;
   wheelName: string;
 };
 
@@ -153,7 +153,6 @@ export function shouldEmitDriftSmoke(
 function createSmokeEmitter(
   mount: DriftSmokeWheelMount,
   level: 1 | 2,
-  lightLevel: number,
 ): DriftSmokeEmitter {
   const layerName = level === 1 ? "light" : "heavy";
   const entity = new pc.Entity(`kart-drift-smoke-${layerName}-${mount.name}`);
@@ -242,7 +241,6 @@ function createSmokeEmitter(
     component,
     entity,
     level,
-    lightLevel,
     wheelName: mount.name,
   };
 }
@@ -251,7 +249,12 @@ function getEmitterIntensity(level: number, layer: 1 | 2) {
   return layer === 1 ? clamp(level, 0, 1) : clamp(level - 1, 0, 1);
 }
 
-function setEmitterIntensity(emitter: DriftSmokeEmitter, intensity: number) {
+/** `lightLevel` dims the smoke, which is unlit, with the course's light. */
+function setEmitterIntensity(
+  emitter: DriftSmokeEmitter,
+  intensity: number,
+  lightLevel: number,
+) {
   const shouldEmit = intensity > 0;
 
   if (shouldEmit) {
@@ -264,7 +267,7 @@ function setEmitterIntensity(emitter: DriftSmokeEmitter, intensity: number) {
     // is linearised.
     emitter.component.emitter?.material?.setParameter(
       "colorMult",
-      intensity * emitter.lightLevel,
+      intensity * lightLevel,
     );
   }
 
@@ -281,17 +284,46 @@ function setEmitterIntensity(emitter: DriftSmokeEmitter, intensity: number) {
   emitter.active = shouldEmit;
 }
 
+/** One of the engine's emitters, by what is changed on it to draw its smoke turned. */
+type DrawnEmitter = { localSpace: boolean; material: pc.Material; meshInstance: pc.MeshInstance };
+const getDrawnEmitter = ({ component }: DriftSmokeEmitter) => component.emitter as unknown as DrawnEmitter;
+
+/**
+ * Has an emitter's smoke drawn as `frame` lies: where the kart was before it
+ * was turned, for smoke left behind there. Null for where it is, as ever.
+ * Its places are the graphics card's own, so only their drawing is turned.
+ */
+function setSmokeFrame(emitter: DriftSmokeEmitter, frame: pc.Entity | null) {
+  const drawn = getDrawnEmitter(emitter);
+  drawn.localSpace = frame !== null;
+  drawn.meshInstance.node = frame ?? emitter.entity;
+  // Its bounds are about the kart, and the smoke may not be.
+  drawn.meshInstance.cull = frame === null;
+  drawn.material.clearVariants();
+}
+
 export class KartDriftSmoke {
-  private readonly emitters: DriftSmokeEmitter[];
+  private emitters: DriftSmokeEmitter[];
+  /** A second set, which takes over where the kart is turned, and the first in its turn. */
+  private spare: DriftSmokeEmitter[] | null = null;
+  /** How the smoke left behind by a turn lies now. */
+  private readonly left = new pc.Entity("kart-drift-smoke-left");
   private readonly currentLevels = new Map<string, number>();
   private countdownLifted = false;
 
-  /** `lightLevel` is the course's light relative to a low sun's (at most 1). */
-  constructor(wheels: readonly DriftSmokeWheelMount[], lightLevel = 1) {
+  private lightLevel = 1;
+
+  constructor(private readonly wheels: readonly DriftSmokeWheelMount[], lightLevel = 1) {
+    this.setLightLevel(lightLevel);
     this.emitters = wheels.flatMap((wheel) => [
-      createSmokeEmitter(wheel, 1, lightLevel),
-      createSmokeEmitter(wheel, 2, lightLevel),
+      createSmokeEmitter(wheel, 1),
+      createSmokeEmitter(wheel, 2),
     ]);
+  }
+
+  /** The course's light relative to a low sun's (at most 1); smoke out now takes it as its next step sets it. */
+  setLightLevel(lightLevel: number) {
+    this.lightLevel = lightLevel;
   }
 
   get activeWheelNames() {
@@ -306,14 +338,67 @@ export class KartDriftSmoke {
     );
   }
 
+  /**
+   * Makes ready for the kart to be turned (`turn`), an emitter a step: a
+   * second set of them, and, asked for by `ask`, the shader that draws smoke
+   * left behind.
+   */
+  *turnSteps(ask: (instance: pc.MeshInstance) => void): Steps {
+    if (this.spare) return;
+    const spare: DriftSmokeEmitter[] = [];
+    try {
+      for (const wheel of this.wheels) {
+        for (const level of [1, 2] as const) {
+          yield "drift smoke ahead";
+          spare.push(createSmokeEmitter(wheel, level));
+        }
+      }
+      yield "drift smoke ahead";
+      const [first] = spare;
+      if (first) {
+        setSmokeFrame(first, this.left);
+        ask(getDrawnEmitter(first).meshInstance);
+        setSmokeFrame(first, null);
+      }
+      this.spare = spare;
+    } finally {
+      if (this.spare !== spare) spare.forEach((emitter) => emitter.entity.destroy());
+    }
+  }
+
+  /**
+   * The kart is turned, and all about it: the smoke in the air hangs where
+   * it was beside it and fades as it would have, and the wheels go on
+   * smoking from the other set. Before `turnSteps` it is left behind.
+   */
+  turn(move: RigidTurn) {
+    const left = this.emitters;
+    if (!this.spare) return;
+    const { x, y, z } = move.point({ x: 0, y: 0, z: 0 });
+    const turned = move.rotation({ w: 1, x: 0, y: 0, z: 0 });
+    this.left.setPosition(x, y, z);
+    this.left.setRotation(new pc.Quat(turned.x, turned.y, turned.z, turned.w));
+    // It is in no scene, which would work this out for it.
+    this.left.getWorldTransform();
+    left.forEach((emitter) => {
+      setEmitterIntensity(emitter, 0, this.lightLevel);
+      setSmokeFrame(emitter, this.left);
+    });
+    this.spare.forEach((emitter) => setSmokeFrame(emitter, null));
+    this.emitters = this.spare;
+    this.spare = left;
+  }
+
   destroy() {
-    this.emitters.forEach((emitter) => emitter.entity.destroy());
+    [...this.emitters, ...(this.spare ?? [])].forEach((emitter) => emitter.entity.destroy());
     this.emitters.length = 0;
+    this.spare = null;
+    this.left.destroy();
     this.currentLevels.clear();
   }
 
   stop() {
-    this.emitters.forEach((emitter) => setEmitterIntensity(emitter, 0));
+    this.emitters.forEach((emitter) => setEmitterIntensity(emitter, 0, this.lightLevel));
     this.currentLevels.clear();
   }
 
@@ -360,6 +445,7 @@ export class KartDriftSmoke {
           nextLevels.get(emitter.wheelName) ?? 0,
           emitter.level,
         ),
+        this.lightLevel,
       ),
     );
   }

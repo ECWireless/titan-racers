@@ -2,6 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests",
+  // It needs the park's river road open: playwright.crossing.config.ts.
+  testIgnore: "course-crossing-browser.spec.ts",
   fullyParallel: true,
   // Physics-heavy desktop and mobile scenes contend when both projects run in
   // parallel, producing timing-dependent failures in the canonical aggregate

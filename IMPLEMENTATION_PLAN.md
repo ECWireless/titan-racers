@@ -20,7 +20,8 @@ accepted; the app, README, and durable docs take over from there.
   the Phase 6 closeout, the Phase 6 addendum #71–#76, and #77–#80 with
   Phase 7's integration review).
 - **Now:** Phase 8's second official course, Longeron Crossing; PR 8.9,
-  the back road: PRs 8.9.1 and 8.9.2 built, next PR 8.9.3, the pipe.
+  the back road, is built (PRs 8.9.1 to 8.9.3); next PR 8.10, publish and
+  close.
 - **Next:** Phase 9, starting with PR 9.1, Steam Deck.
 
 ## Guiding Decisions
@@ -913,7 +914,7 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
     ([phone budget](docs/visual-identity.md#phone-performance-budget)).
   - **Rollout:** deploy only. The course format stays 16 and stored
     courses load as they were. PR 8.10 publishes Longeron Crossing.
-- [ ] PR 8.9: The back road. An easter egg, built before the course is
+- [x] PR 8.9: The back road. An easter egg, built before the course is
       published: knock the orchard's gate open and drive a back road
       between Longeron Crossing and Falls View Park, either way. The
       courses stand 1.7 km apart; the road is about 2.15 km, three to
@@ -929,9 +930,9 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
     1,157 m from the park, where neither course shows detail. In the pipe
     the game drops one course and builds the other, carrying the kart's
     place, speed, and sound across. The time of day stays that of the
-    course first chosen. The pipe's grate stays shut whenever the other
-    course cannot be loaded, as in production until PR 8.10 publishes
-    Longeron Crossing.
+    course first chosen. The pipe's screen stays shut whenever the other
+    course cannot be loaded, and on the live site until PR 8.10 opens the
+    river road.
   - **The race.** A line 62 m past the gate, at the orchard's edge where
     the asphalt ends, ends a solo race quietly into a free drive: no clock, gates, ghost, result, or posted
     time, recorded as a race the player left. Reset returns to the last
@@ -986,8 +987,7 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
   - **Checks on a phone:** the swap test, then, once the whole road is
     built (the end of PR 8.9.3), a warm race on `main` as it stood before
     PR 8.9.1 (`b6f7c421`), the same on the branch, and one drive of the
-    road. Until then nothing of PRs 8.9.1 to 8.9.3 is measured on a
-    phone.
+    road, there and back. Read 2026-12-26: see PR 8.9.3.
   - [x] Swap test (2026-12-18, not committed): a switch dropped one
         course's world and built the other's with no cover. On the phone,
         from Falls View Park into Longeron Crossing, the heavier way: the
@@ -1028,11 +1028,12 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
       machine's headless browser the frame in which the road starts took
       about 350 ms; the feature lead saw no pause there when driving.
     - **Left.** If the road's models fail to download there is no
-      shelter, carrier, fingerpost, or screen, and the pipe is open; if
-      they arrive after a kart is parked where one stands, it is pushed
+      shelter, carrier, or fingerpost, and the pipe's bars are drawn plain;
+      if they arrive after a kart is parked where one stands, it is pushed
       out. A gate leaf moved in the editor parts from its solid. On a
       browser that cannot prepare shaders in the background, the road's
-      start stops the picture once: checked on the phone with the rest.
+      start stops the picture once; on the iPhone the longest frame of the
+      road was 52 ms (PR 8.9.3).
   - [x] PR 8.9.2: The river road, from the park to the same pipe's other
         end, still barred. Debriefed and approved 2026-12-21. Laid out and
         painted, blocked out, dressed, and driven by the feature lead alone
@@ -1052,8 +1053,7 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
       19,322 more triangles. Six new shaders link as the road appears,
       52–228 ms each on the test machine's GPU; build steps take up to
       about 6.3 ms.
-    - **Left.** Build steps over 4 ms and the shader links are checked on
-      the phone at the end of PR 8.9.3. The footbridge's pickets appear at
+    - **Left.** The footbridge's pickets appear at
       about 40 m; the outlet's two end piers are plain; the corner lamp is
       a speck from the chute; the river is dark under the wood at dusk;
       karts run wide at the square turn at full speed; the feature lead
@@ -1094,10 +1094,167 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
       view. Reeds and tall grass are drawn only near the kart.
     - **New models:** footbridge, boardwalk, boat landing, rowing boat,
       reeds, path lamp, gateway posts, river outlet, and life ring.
-  - [ ] PR 8.9.3: The pipe. The swap both ways, the other course fetched
-        on the way, rooms across the swap, the light fixes each course
-        needs at the other's time of day (the orchard glows at dusk; the
-        park's start tunnel is dark by day), and the far-course tricks.
+  - [x] PR 8.9.3: The pipe. The swap both ways, the other course fetched
+        on the way, rooms across the swap, and each course lit at the
+        other's time of day. Debriefed 2026-12-22 and 23 with four
+        throwaway tests, none of their code committed.
+    - **As built.** As planned below; the road's half in the park, and so
+      the pipe, stays behind `NEXT_PUBLIC_RIVER_ROAD`.
+      - *The pipe* is 25 modeled sections. While the other course is still
+        being built more are added ahead of the kart, five at a time, up to
+        50; every measured crossing took 35, and the weak desktop 35 to 45.
+        If the build is later still, the kart is eased to a stop short of
+        the end. A concrete ramp and lip lead onto the bed, and a steel
+        plate covers the village's drain. The screen at each mouth hangs
+        from its top edge and swings up in about 1.5 s.
+      - *The way's bank* is fenced at both mouths with the clearing's own
+        fence, and a kart that gets past it is set back at once.
+      - *The road's ground* is joined into still bodies of at most 64 boxes.
+        Longeron Crossing holds 3,646 bodies with the lane built (18,716
+        apart) and Falls View Park 3,268 (6,134), and a physics step costs
+        about what it does with no road.
+      - *The village's road* is worked out in steps, as the river road is:
+        12 of at most about 7 ms on the desktop, where it was one of 44 ms.
+        A kart already within 40 m of the gate gets it at once.
+      - *`?perf=1`* also records a solo kart's drive: the road's frames
+        ("Road p50/p95", "Long frames" with their place along the road),
+        "Build step max", "Ready after", the "Pipe" (time, sections, worst
+        frame, "Held to"), the first 20 s "Arrived", and "Memory" where the
+        browser tells it.
+      - *When something fails:* the screen stays shut if the pipe's own
+        shaders do not link. A road built for a kart coming back waits at
+        most 10 s for its models, then stands plain for that visit.
+      - *A browser spec* drives a solo kart through the pipe each way and
+        checks that Restart brings the first race back behind its loading
+        screen: `pnpm exec playwright test -c playwright.crossing.config.ts`,
+        on its own server with the river road open, about two minutes. The
+        standard run leaves it out. It does not check the picture.
+      - *With the river road closed,* Falls View Park is exactly `main`.
+        Longeron Crossing, not on the live site until PR 8.10, has its
+        pipe's inside, the way's fence, and its joined road either way.
+    - **Cost on a desktop.** The start lines are `main`'s: Longeron Crossing
+      78 draw calls, 658,956 triangles, and 60 shaders; Falls View Park 76
+      draw calls and 50 shaders, with 374,943 triangles with the river road
+      open and 374,941 closed. Arrived through the pipe, the village at dusk
+      draws 60 calls and about 455,800 triangles (no sun shadows), and the
+      park by day 108 and about 751,600, of which the sun's shadows are 26
+      calls and 364,494 triangles, about 1 ms a frame. On the weak desktop
+      (an Intel UHD 630) the other course is ready 20 to 26 s after the kart
+      takes the road on a first drive, and at once on later ones; the worst
+      frame in the pipe is 119 to 150 ms on a first crossing and 17 to 49 ms
+      on later ones; and a shader link freezes the picture for 39 to 317 ms.
+    - **On the iPhone** (2026-12-26, one run each, Longeron Crossing with an
+      empty board; [full reading](docs/visual-identity.md#phone-performance-budget)):
+      - *The race,* `main` before the road (`b6f7c421`) and then the branch:
+        frame time (17 ms median, p95 18 ms), CPU work (4 ms, p95 5 ms), and
+        hitches (none) are the same; draw calls a 78 median and 105 at most
+        against 76 and 117 on the branch. The two were entered differently
+        after the reload, so their first frames and ready times do not
+        compare. Building the course read 276 ms on the branch against
+        241 ms, one reading each: unsettled.
+      - *The road and the pipe,* village to park and back: 17 ms frames
+        (p95 18 ms) on the road and after arriving, both ways. The longest
+        frame was 52 ms on the road, 44 ms in the pipe, and 56 ms after
+        arriving. The park was ready 19.5 s and 292 m along the road, the
+        village at once on the way back. The pipe took 7.4 and 7.3 s with 35
+        sections and never held the kart. The page did not reload; Safari
+        gives no memory figure.
+      - The longest build step, 24 ms, was the village road's working out,
+        since put into steps. The iPhone has not been read again after that.
+    - **Left.**
+      - No lamp or window in the village is lit at dusk: that art is PR
+        8.10's. The park's shaded concrete looks olive by day, left as the
+        light model has it.
+      - In a room: a rival far ahead in the pipe steps back with the far
+        mouth when this page's pipe lengthens, by up to about 11 m right at
+        the mouth and not at all within about 15 m of this kart. A rival
+        driving fast past a mouth outside can open the screen briefly. While
+        a rival holds the screen open on a page that is not ready, the bars
+        still stop that page's kart, and until it is ready a rival inside is
+        drawn in daylight. A Reset across shows on other pages as a quick
+        slide.
+      - Not run: a room of two driven by a person (the feature lead chose
+        not to), three or more players, a phone in a room across the pipe,
+        and `tests/rooms.spec.ts`. Rooms are proved by the node specs and by
+        two pages against a real local room server; that spec needs a probe
+        build and is kept outside the repository.
+      - A crossing that fails twice ends on the screen for a race that
+        could not start ("Unable to start the race"), in the middle of a
+        drive; Reload and Exit work. Its wording is the feature lead's.
+      - No spec fails if the canvas stops asking whether the pipe's shaders
+        linked, or if a Restart from the other course loses its warm-ups;
+        the browser spec sees neither, nor a drive back, nor a room.
+      - On the weak desktop two long frames remain as the village road
+        starts, about 300 and 133 ms, from shader links; a Restart from the
+        other course stands still for up to about 0.8 s behind its loading
+        screen; and looking back from inside the pipe once froze the picture
+        for 0.2 to 0.4 s, unexplained.
+      - Joining the village's own 2,072 ground slabs, which cost about 2 ms
+        of a fast physics step in every village race, was raised and not
+        decided.
+    - **The feeling:** I am driving through a drain in the world, not
+      loading a map. Nothing ever covers the picture: no black, no
+      white, no fade, no loading screen.
+    - **The pipe.** 60 m long inside, bore 1.2 m, of modelled precast
+      concrete sections 2.4 m long with a joint between them, and a flat
+      bed about 10 cm up and 0.66 m wide. The two mouths stay where PRs
+      8.9.1 and 8.9.2 put them, 18 m apart: each world shows only its own
+      mouth, so the inside may be longer than the outside.
+    - **Its light.** Going in, the inside is black, as it looks from
+      outside, and comes up in about 0.6 s as the camera opens to the
+      dark. Inside, the only light is what the two mouths let in, and
+      each mouth is a white opening with a little light on the wall
+      round it. From about 8 m to 2.5 m before a mouth the white gives
+      way to the real view through it, so the kart drives out into a
+      world it can already see.
+    - **Its camera.** Inside, the chase view rides a rail on the pipe's
+      center line behind the kart, looking down the pipe, and does not
+      copy the kart's bobbing or its turns; it eases on and off the rail
+      over the first and last 3 m. The chase camera's pull-in from walls
+      is off on the rail.
+    - **The swap.** The pipe's middle is the border between the two
+      worlds, crossed either way. There the game drops one course and
+      builds the other in small slices each frame, on the same graphics
+      engine. The kart stays in the old course's coordinates until the new
+      one stands and has been drawn once, then is taken into it in a single
+      frame with its place, speed, sound, and drift smoke. The old course's
+      solids leave the physics world first and the new one's are held out of
+      it until all of them stand, so the driving kart pays for neither.
+    - **Arriving** is as PR 8.9 has it: a plain free drive at the first
+      course's time of day, with no countdown, ghost, run, or telemetry,
+      and Restart starts the first-chosen race again behind the usual
+      loading screen.
+    - **Getting ready on the way.** Nothing of the other course is
+      fetched or prepared until the kart is out on the back road, past the
+      line that ends a race. Then it is downloaded, its light (for the time
+      of day in force), shapes, ground, and road are worked out in small
+      slices, and its shaders are asked for from hidden meshes and linked
+      one at a time, the kart's own for the pipe among them. The screen
+      opens only once all of that is done. If a load fails it stays shut,
+      with no message, and the game tries again quietly.
+    - **Rooms.** No room server or protocol change. Every page sends its
+      kart's place on one road line: the room's own course, the pipe
+      squeezed to the 18 m between its mouths, then the other course set
+      rigidly beyond. A rival who has crossed is not drawn to a player at
+      home, and from outside one is drawn for the pipe's first stretch only.
+      Karts pass through each other in the pipe, and on board one passing
+      through is not drawn up close. A rival nearing the mouth opens the
+      screen on a page that is not ready, by its time to the mouth; one not
+      heard from for a second lets go of it. A Reset across stays across.
+      After the race a player in the other course gets the room's course
+      back behind the lobby's loading.
+    - **Light at the other's time of day.** Correct and legible only.
+      Nothing assumes its own course's time of day: the brightening of
+      rooms and tunnels follows the exposure in force; with the habitat's
+      lamps off, a tunnel's no longer reach outdoors; the orchard's fill is
+      brightened once; the river path's verge matches the meadow by day; and
+      each course's distant view of the other fits the hour (the park's
+      lamps at dusk, the village's houses and streets by day). A village at
+      dusk has an eye gain of 1.6, chosen by the feature lead from pictures.
+    - **Tried and turned down by the feature lead:** a black hold, a flap
+      in the dark, a scrolling stand-in pipe ("a warp tunnel"), and a full
+      white on the way out ("reads as a trick").
+    - **New model:** one precast pipe section.
 - [ ] PR 8.10: Publish and close. Thumbnail, publication, leaderboard, and
       the phase's integration review. Before publication, one warm
       two-player iPhone room race on Longeron Crossing with `?perf=1`
@@ -1105,6 +1262,8 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
       player also listens for the loose things (PR 8.8.3): their own
       wherever they land, the other's only when their own kart touches one,
       and looks at how an opponent inside the house is lit (PR 8.8.4).
+      PR 8.10 also opens the river road, and with it the pipe, on the live
+      site (`NEXT_PUBLIC_RIVER_ROAD`).
   - **Left from PR 8.8.4:** the home straight's north run-off is grass,
     revisited only if it proves annoying to drive. The models' chunk, which
     a page fetches once when a course with models is chosen, grew from
@@ -1114,6 +1273,11 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
     and on `main` too, stops the picture for 20 to 38 ms on a desktop
     while the drift smoke's shader is prepared. Prepare it before the
     race starts.
+  - **Left from PR 8.9.2:** red and orange smears on the tree billboards'
+    trunks up close, on `main` too, from their bake
+    (`scripts/bake-tree-billboards.ts`).
+  - **Left from PR 8.9.3:** the village's lamps and windows at dusk, which
+    a kart that comes through the pipe from Falls View Park sees unlit.
 - [ ] PR 8.11: Automated course QA. On request ("run QA on a course for
       an hour"), drive a course without a person, give a short report, and
       fix what the feature lead picks from it. It covers three things:

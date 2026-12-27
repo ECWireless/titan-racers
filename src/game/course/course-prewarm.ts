@@ -138,9 +138,6 @@ export function prewarmCourseScene(document: CourseDocument) {
 function prewarmRoomAtlas(document: CourseDocument) {
   const definition = getApprovedEnclosure(document.enclosure);
   if (!definition || !document.objects.some((object) => object.indoors)) return;
-  createCourseInteriorAtlasPixels(
-    document,
-    sceneLux(definition),
-    getHabitatLight(document.enclosure, courseLampLux(document)).adaptation,
-  );
+  const { adaptation, lampsOn } = getHabitatLight(document.enclosure, courseLampLux(document));
+  createCourseInteriorAtlasPixels(document, sceneLux(definition), adaptation, lampsOn);
 }

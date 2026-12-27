@@ -1,6 +1,7 @@
 import type * as pc from "playcanvas";
 
 import type { Position3 } from "../contracts";
+import { findJoinedPiece } from "./joined-body";
 
 export type DrivableSurfaceSupportShape =
   | Readonly<{
@@ -74,4 +75,26 @@ export function isDrivableSurfaceTopContact(
     .transformVector(entityLocalPoint, entityLocalPoint);
 
   return isCollisionLocalTopContact(shape, entityLocalPoint);
+}
+
+/**
+ * The drivable top a wheel's sweep met at `worldPoint`: its up, and the name
+ * of its surface (CourseSurfaceResolver). Its entity's own, or in a joined
+ * body (joined-body.ts), whose own are no one box's, those of the box it met.
+ * Null where the point is on no top: a side, an underside, or a body wheels
+ * do not ride.
+ */
+export function getDrivableTop(
+  entity: pc.Entity,
+  worldPoint: pc.Vec3,
+): { surface: string; up: pc.Vec3 } | null {
+  const met = findJoinedPiece(entity, worldPoint);
+  if (!met) {
+    return isDrivableSurfaceTopContact(entity, worldPoint)
+      ? { surface: entity.name, up: entity.up.clone().normalize() }
+      : null;
+  }
+  if (!met.onTop) return null;
+  const { surface, up } = met.piece;
+  return { surface: surface ?? entity.name, up: worldPoint.clone().set(up.x, up.y, up.z).normalize() };
 }

@@ -162,8 +162,9 @@ phone budget. Art direction and the budget itself live in
   shadows, and measures the illuminance they put on the track, which the
   race's exposure counts. Under each `lamp: "tunnel"` object, the luminaire's
   housing, it adds a glowing lens and a downward LED spot light (8,600 cd,
-  fading out between 40° and 80° from straight down, 12 m reach) that burns day and night and reaches both indoor
-  and outdoor objects, so its light spills from a portal; tunnel lamps do not
+  fading out between 40° and 80° from straight down, 12 m reach) that burns day and night and, while the
+  habitat's lamps are on, reaches both indoor and outdoor objects, so its
+  light spills from a portal; tunnel lamps do not
   count toward the exposure. A `lamp: "work"` object, the youth's battery
   work light, adds a lens and a dimmer spot light (1,500 cd, 6 m reach) the
   same way. A `lamp: "household"` object, a house's ceiling fitting or
@@ -206,9 +207,12 @@ phone budget. Art direction and the budget itself live in
   service tunnel's floor, walls, and ceiling give back
   (`COURSE_INTERIOR_EXITANCE`); a room's (`COURSE_ROOM_LIGHT`) by direction
   along its roof's axis, cool daylight from the window and doors at its
-  ends and warm bounce off its walls, ceiling, and floor. A room is drawn as
-  an eye adjusted to it sees it: its atlas and household lamps are
-  brightened by `ROOM_EYE_ADAPTATION` (220), and the exposure never moves.
+  ends and warm bounce off its walls, ceiling, and floor. Both are drawn as
+  an eye adjusted to them sees them, their atlas and lamps brightened by what
+  the course's exposure leaves to make up, and the exposure never moves for
+  them: a room by `roomEyeGain` (220 by day, about 2 at a village's dusk), a
+  tunnel by `tunnelEyeGain` (none while the habitat's lamps are on, else up
+  to 48, and then its lamps reach indoor objects only).
   It also owns the test for whether a point lies beneath an
   overhead indoor object (a roof), and the race kart's switch between outdoor
   and indoor light. `createCourseSurfaceMaterials` builds a second set of
@@ -248,7 +252,10 @@ phone budget. Art direction and the budget itself live in
   structures, trees, buildings, the shell with the course valley's relief,
   the glass, the translucent falls, and the distant lights at dusk
   (`distant-lights.ts`: additive discs at least a pixel wide that keep each
-  light's total, dimmed by the haze, placed on the land like the trees).
+  light's total, dimmed by the haze, placed on the land like the trees; the
+  valley's other course's lamps among them). A village seen by day from the
+  other course has blocks for houses and a painted ground
+  (`village-from-afar.ts`).
   Valley land, relief shading, mirrors, the sun's image, and haze are
   computed per pixel, with no
   textures; the relief's height comes from the same GLSL in the vertex
@@ -278,7 +285,8 @@ phone budget. Art direction and the budget itself live in
   `PlayCanvasRuntime.onFrameSample` and show the budget readout, with the
   loading screen's cover, race-ready, and reveal times from the tap, and
   the first frame split into waiting for physics and scans, building the
-  scene, and its first render.
+  scene, and its first render. A solo drive on the back road has its own
+  record ([back road](../back-road/README.md#reading-a-road-drive)).
 
 Callers: the race (`src/components/solo-time-trial-canvas.tsx`), the kart and
 course editor scenes in `src/game/editor/`, and
@@ -286,6 +294,11 @@ course editor scenes in `src/game/editor/`, and
 
 ## Invariants
 
+- A course may be lit at the other's time of day, by the
+  [back road](../back-road/README.md): take the hour from its document's
+  `mirrorAngle` as given (`adaptation`, `lampsOn`), never from which course it
+  is. The race's exposure already carries `adaptation`; a finish that
+  multiplies by it too is brightened twice.
 - All four applications call `applySceneLook` and release it before
   `app.destroy()`.
 - The enclosure keeps its own depth range, cleared before the course
@@ -380,8 +393,9 @@ course editor scenes in `src/game/editor/`, and
 - Any change to the look, kart material, or thumbnail lighting changes kart
   thumbnails and must advance `KART_THUMBNAIL_RENDER_VERSION`
   ([kart thumbnails](../kart-thumbnails/README.md)).
-- The overlay records only the racing state, publishes to React only when the
-  race state changes, and never sends or stores data. The runtime reads and
+- The overlay records only the racing state (and a road drive, apart),
+  publishes to React only when the race state changes or a road drive reaches
+  its next stage, and never sends or stores data. The runtime reads and
   resets PlayCanvas's per-frame counters itself, because its fixed-step loop
   replaces the engine tick that normally resets them.
 
@@ -407,10 +421,9 @@ course editor scenes in `src/game/editor/`, and
   mid-gloss finishes reflect a little sharply. Matching the engine would
   change every kart thumbnail.
 - GPU time is not measured; shadow and fill cost show only through frame time.
-- One exposure serves the whole race, set for the outdoor course: by day an
-  interior lit like a dusk tunnel is several stops darker than the sunlit
-  course. A house's rooms are brightened as an adjusted eye sees them
-  instead. Unlit effects (tire marks, drift smoke) keep the outdoor light level
-  indoors.
+- Exposure is set for a course's outdoors, never for its indoors. It moves
+  only by place: out on the river road at dusk, all over a village at dusk
+  (`VILLAGE_EYE_GAIN`), and in the pipe. Unlit effects (tire marks, drift
+  smoke) keep the outdoor light level indoors.
 - Indoor surfaces never take sunlight, so a low sun cannot reach the first
   metres inside a portal.

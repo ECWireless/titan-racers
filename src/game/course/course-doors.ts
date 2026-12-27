@@ -402,6 +402,9 @@ export class CourseDoorJoint {
   }
 }
 
+/** The way a leaf opens: toward its opening face (1), or, of one that swings both ways, the other (−1). */
+export type CourseDoorWay = 1 | -1;
+
 type CourseDoorStep = CourseDoorEvent & { id: string; position: Vec3 };
 
 type CourseDoors = {
@@ -423,9 +426,11 @@ type CourseDoors = {
    * Opens a shut door as another page's kart did, swinging (free edge,
    * m/s) or at rest on its stop (null), and lights its lamp. A door that
    * swings both ways swings away from `from`, where its opener was, if
-   * given; otherwise toward its opening face.
+   * given; otherwise toward its opening face. Or `from` is the way itself.
    */
-  open(id: string, swing: number | null, from?: Vec3): void;
+  open(id: string, swing: number | null, from?: Vec3 | CourseDoorWay): void;
+  /** Which way each open door's leaf stands from shut. */
+  ways(): Map<string, CourseDoorWay>;
   /** Every door closed at rest, any latch held, its lamp dark: a race's start. */
   reset(): void;
   destroy(): void;
@@ -578,8 +583,11 @@ export function addCourseDoors(
       const door = hung.find((candidate) => candidate.id === id);
       if (!door || door.joint.opened) return;
       const face = door.body.getRotation().transformVector(new pc.Vec3(0, 0, door.opens === "front" ? 1 : -1));
-      door.joint.open(swing, getDoorSwingWay(door.body.getPosition(), face, from));
+      door.joint.open(swing, typeof from === "number" ? from : getDoorSwingWay(door.body.getPosition(), face, from));
       door.light(true);
+    },
+    ways() {
+      return new Map(hung.flatMap(({ id, joint }) => (joint.opened ? [[id, joint.openAngle < 0 ? -1 : 1] as const] : [])));
     },
     reset() {
       hung.forEach(({ joint, light }) => {
@@ -588,7 +596,11 @@ export function addCourseDoors(
       });
     },
     destroy() {
-      hung.forEach(({ joint }) => joint.destroy());
+      // Each hinge first, then the body it held, and what that carried.
+      hung.splice(0).forEach(({ body, joint }) => {
+        joint.destroy();
+        body.destroy();
+      });
     },
   };
 }

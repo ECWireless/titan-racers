@@ -1,15 +1,19 @@
 import * as pc from "playcanvas";
 
 import { PHYSICS_GROUP, PHYSICS_MASK } from "../physics/collision-groups";
-import { createBicycleGeometry } from "./course-bicycle-geometry";
+import { finishSteps, type Steps } from "../runtime/frame-jobs";
+import { growLast } from "../runtime/keep-last";
+import { type createBicycleGeometry, growBicycleGeometry } from "./course-bicycle-geometry";
 import type { CourseBicycle, CourseDocument } from "./course-document";
 import { createCourseHedgeCutGeometry, growCourseHedgeGeometry } from "./course-hedge-geometry";
 import { growCourseKitGeometry, KIT_INDOORS } from "./course-building-kit";
 import { KIT_FINISHES, type KitMeshData } from "./course-building-kit-geometry";
 import type { CourseKitIndoorMaterials, CourseKitMaterials } from "./course-building-kit-materials";
+import { dropChildren } from "./course-drop";
 import { growCourseParkGeometry } from "./course-park";
 import { BOUGHS_CUT, type CrownCoverageLevels } from "./course-crown-coverage";
 import { PARK_FINISHES } from "./course-park-geometry";
+import type { KeepTexture } from "./course-textures";
 import {
   createNurseryStakeGeometry,
   createNurseryTreeGeometry,
@@ -55,11 +59,13 @@ export function createLeafTexture(
  * hedges carry (and great trees' crowns), the parked bicycles' two
  * finishes, and the park's coated solids, for one scene. Without the leaf
  * images there are no leaves: trees stand bare, and hedges show their
- * cores. The caller destroys them.
+ * cores. The caller destroys them, and any textures it gives a place to be
+ * kept in (`keep`), which are then not theirs.
  */
 export function createCourseTreeMaterials(
   device: pc.GraphicsDevice,
   leafImages: CourseLeafImages | null,
+  keep?: KeepTexture,
 ) {
   const bark = new pc.StandardMaterial();
   bark.diffuse = new pc.Color().fromString(BARK_COLOR);
@@ -69,11 +75,13 @@ export function createCourseTreeMaterials(
   bark.update();
 
   const textures: pc.Texture[] = [];
-  const texture = (name: string, image: HTMLImageElement, format: number) => {
-    const result = createLeafTexture(device, name, image, format);
-    textures.push(result);
-    return result;
-  };
+  const shared: KeepTexture = keep ?? ((_, make) => {
+    const made = make();
+    textures.push(made);
+    return made;
+  });
+  const texture = (name: string, image: HTMLImageElement, format: number) =>
+    shared(name, () => createLeafTexture(device, name, image, format));
   const foliage = (name: string, images: LeafImages, alphaTest: number) => {
     const leaves = new pc.StandardMaterial();
     leaves.diffuseMap = texture(
@@ -116,8 +124,7 @@ export function createCourseTreeMaterials(
   const crowns = (crownLevels && boughs?.clone()) || null;
   if (crowns && boughs && crownLevels) {
     crowns.name = "course-crowns";
-    crowns.opacityMap = createCrownCoverage(device, "course-crowns-coverage", crownLevels);
-    textures.push(crowns.opacityMap);
+    crowns.opacityMap = shared("course-crowns-coverage", () => createCrownCoverage(device, "course-crowns-coverage", crownLevels));
     crowns.update();
   }
   // A bicycle's coated and rubber parts, and its bare metal, coloured per
@@ -260,35 +267,27 @@ const BICYCLE_PARTS: Record<CourseBicycle, BicyclePart[]> = {
   ],
 };
 
-function span(values: number[]) {
-  let [low, high] = [Infinity, -Infinity];
-  for (const value of values) {
-    low = Math.min(low, value);
-    high = Math.max(high, value);
-  }
-  return [low, high] as const;
-}
-
 // Each bicycle variant's geometry, built once (it takes 5 to 40 ms) and
 // only for the variants a course parks, with its footprint's centre.
 const bicycleGeometry = new Map<
   CourseBicycle,
   ReturnType<typeof createBicycleGeometry> & { centre: [number, number] }
 >();
-function getBicycleGeometry(bicycle: CourseBicycle) {
+function* growBicycle(bicycle: CourseBicycle) {
   let geometry = bicycleGeometry.get(bicycle);
   if (!geometry) {
-    const built = createBicycleGeometry(bicycle);
-    const meshes = [built.dielectric, built.metal];
-    const along = (axis: number) =>
-      span(
-        meshes.flatMap(({ positions }) =>
-          positions.filter((_, index) => index % 3 === axis),
-        ),
-      );
-    const [left, right] = along(0);
-    const [near, far] = along(2);
-    const centre: [number, number] = [(left + right) / 2, (near + far) / 2];
+    const built = yield* growBicycleGeometry(bicycle);
+    const extent = { far: -Infinity, left: Infinity, near: Infinity, right: -Infinity };
+    for (const { positions } of [built.dielectric, built.metal]) {
+      yield;
+      for (let index = 0; index < positions.length; index += 3) {
+        extent.left = Math.min(extent.left, positions[index]!);
+        extent.right = Math.max(extent.right, positions[index]!);
+        extent.near = Math.min(extent.near, positions[index + 2]!);
+        extent.far = Math.max(extent.far, positions[index + 2]!);
+      }
+    }
+    const centre: [number, number] = [(extent.left + extent.right) / 2, (extent.near + extent.far) / 2];
     geometry = { ...built, centre };
     bicycleGeometry.set(bicycle, geometry);
   }
@@ -323,6 +322,20 @@ export function getCourseBicycleColliders(document: CourseDocument) {
  * space: a bicycle stands centred in its box, on its floor, turned with it.
  */
 export function createCourseBicycleGeometry(document: CourseDocument) {
+  return growCourseBicycleGeometry([document])!;
+}
+
+/**
+ * The same for up to so many milliseconds; undefined until they are all
+ * built. Kept for the last two courses, as the park and hedges are.
+ */
+export const growCourseBicycleGeometry = growLast(2, {
+  grow: buildCourseBicycles,
+  key: ({ objects }: CourseDocument) =>
+    JSON.stringify(objects.flatMap(({ bicycle, transform, visual }) => (bicycle ? [[bicycle, transform, visual]] : []))),
+});
+
+function* buildCourseBicycles(document: CourseDocument) {
   const merged = {
     coat: {
       colors: [],
@@ -337,9 +350,10 @@ export function createCourseBicycleGeometry(document: CourseDocument) {
       positions: [],
     } as TreeMeshData,
   };
-  document.objects.forEach(({ bicycle, transform, visual }) => {
-    if (!bicycle || visual.shape !== "box") return;
-    const bike = getBicycleGeometry(bicycle);
+  for (const { bicycle, transform, visual } of document.objects) {
+    if (!bicycle || visual.shape !== "box") continue;
+    const bike = yield* growBicycle(bicycle);
+    yield;
     const [cx, cz] = bike.centre;
     const yaw = (transform.rotation.y * Math.PI) / 180;
     const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
@@ -369,8 +383,9 @@ export function createCourseBicycleGeometry(document: CourseDocument) {
       }
       for (const value of colors!) part.colors!.push(value);
       for (const corner of indices) part.indices.push(corner + first);
+      yield;
     }
-  });
+  }
   return merged;
 }
 
@@ -385,39 +400,93 @@ export function createCourseBicycleGeometry(document: CourseDocument) {
  * boxes; untagged as obstacles, trees and bicycles leave the chase
  * camera's view clear.
  */
-export function addCourseTrees(
+export function addCourseTrees(app: pc.AppBase, document: CourseDocument, options: CourseTreesOptions) {
+  return finishSteps(courseTreesSteps(app, document, options));
+}
+
+export type CourseTrees = ReturnType<typeof addCourseTrees>;
+
+type CourseTreesOptions = {
+  colliders: boolean;
+  /**
+   * The kit's indoor mineral and coat, which models standing indoors draw
+   * in, taking only indoor light. Without them (the editor) they draw in
+   * the kit's own.
+   */
+  indoorKit?: CourseKitIndoorMaterials | null;
+  /** The kit's materials, which its buildings draw in. */
+  kit?: CourseKitMaterials;
+  materials: CourseTreeMaterials;
+  /**
+   * Leaves the hedges' boughs and the park out until `growPark` has
+   * built them, for a race, which grows them behind its loading screen.
+   */
+  parkLater?: boolean;
+  /** The course finishes that stakes and park pieces are made of. */
+  surfaces: Record<"kerb" | "mulch" | "timber", pc.Material>;
+};
+
+/** How much of a frame the park's pieces are built for at a time, in milliseconds, in steps. */
+const GROW_STEP_MS = 3;
+
+/** The same (addCourseTrees), in steps. Let go of part way, or failing, it leaves nothing. */
+export function* courseTreesSteps(app: pc.AppBase, document: CourseDocument, options: CourseTreesOptions) {
+  const made: TreesMade = { drop: null };
+  try {
+    const trees = yield* plantSteps(app, document, options, made);
+    made.drop = null;
+    return trees;
+  } finally {
+    if (made.drop) finishSteps(made.drop());
+  }
+}
+
+/** How to take away what trees are planted so far, until they are handed on. */
+type TreesMade = { drop: (() => Steps) | null };
+
+function* plantSteps(
   app: pc.AppBase,
   document: CourseDocument,
-  {
-    colliders,
-    indoorKit,
-    kit,
-    materials,
-    parkLater = false,
-    surfaces,
-  }: {
-    colliders: boolean;
-    /**
-     * The kit's indoor mineral and coat, which models standing indoors draw
-     * in, taking only indoor light. Without them (the editor) they draw in
-     * the kit's own.
-     */
-    indoorKit?: CourseKitIndoorMaterials | null;
-    /** The kit's materials, which its buildings draw in. */
-    kit?: CourseKitMaterials;
-    materials: CourseTreeMaterials;
-    /**
-     * Leaves the hedges' boughs and the park out until `growPark` has
-     * built them, for a race, which grows them behind its loading screen.
-     */
-    parkLater?: boolean;
-    /** The course finishes that stakes and park pieces are made of. */
-    surfaces: Record<"kerb" | "mulch" | "timber", pc.Material>;
-  },
+  { colliders, indoorKit, kit, materials, parkLater = false, surfaces }: CourseTreesOptions,
+  made: TreesMade,
 ) {
   const device = app.graphicsDevice;
   const root = new pc.Entity("course-trees");
   const buffers: pc.VertexBuffer[] = [];
+  // The kit's shadow stand-in casts in the world layer's shadow pass and is
+  // never drawn in the main view.
+  let standIn: { layer: pc.Layer; meshInstance: pc.MeshInstance } | null = null;
+  // The park's boughs' shadow caster (addParkDraws), the same.
+  const shadowsOnly: Array<{ layer: pc.Layer; meshInstance: pc.MeshInstance }> = [];
+  // Draws of a range of another mesh's buffers, which go with that one.
+  const borrowed: Array<{ entity: pc.Entity; mesh: pc.Mesh }> = [];
+  const warming = new Set<() => void>();
+  /** Takes it all away, a draw or a solid a step. */
+  function* dropSteps(): Steps {
+    yield "drop trees";
+    warming.forEach((coolDown) => app.off("postrender", coolDown));
+    warming.clear();
+    if (standIn) {
+      standIn.layer.removeShadowCasters([standIn.meshInstance]);
+      // Its mesh goes with it, its last reference.
+      standIn.meshInstance.destroy();
+      standIn = null;
+    }
+    // Gone with their buffers, before the next frame would draw them.
+    for (const { entity, mesh } of borrowed.splice(0)) {
+      mesh.vertexBuffer = null!;
+      mesh.indexBuffer = [];
+      entity.destroy();
+    }
+    for (const { layer, meshInstance } of shadowsOnly.splice(0)) {
+      layer.removeShadowCasters([meshInstance]);
+      meshInstance.destroy();
+    }
+    yield* dropChildren(root);
+    root.destroy();
+    buffers.splice(0).forEach((buffer) => buffer.destroy());
+  }
+  made.drop = dropSteps;
   const trees = getCourseTreeInstances(document);
 
   const addDraw = (
@@ -484,8 +553,14 @@ export function addCourseTrees(
   // and upload behind the loading screen, not when the kart first sees them.
   const warmOnce = (drawn: (pc.MeshInstance | null)[]) => {
     const warmed = drawn.filter((meshInstance) => meshInstance !== null);
+    if (warmed.length === 0) return;
     warmed.forEach((meshInstance) => (meshInstance.cull = false));
-    app.once("postrender", () => warmed.forEach((meshInstance) => (meshInstance.cull = true)));
+    const coolDown = () => {
+      warming.delete(coolDown);
+      warmed.forEach((meshInstance) => (meshInstance.cull = true));
+    };
+    warming.add(coolDown);
+    app.once("postrender", coolDown);
   };
 
   for (let variant = 0; variant < NURSERY_TREE_VARIANTS; variant++) {
@@ -493,6 +568,7 @@ export function addCourseTrees(
       .filter((tree) => tree.variant === variant)
       .map((tree) => place(tree.position, tree.yaw, tree.scale));
     if (placed.length === 0) continue;
+    yield "nursery tree";
     const geometry = createNurseryTreeGeometry(variant);
     addDraw(
       `course-tree-bark-${variant}`,
@@ -517,8 +593,10 @@ export function addCourseTrees(
       trees.map((tree) => place(tree.stake, 0, 1)),
     );
   }
+  yield "bicycles";
   const bicycles = createCourseBicycleGeometry(document);
   addDraw("course-bicycle-coat", bicycles.coat, materials.bicycleCoat);
+  yield "bicycles";
   // Spokes and chain are too fine for a shadow map to draw.
   addDraw(
     "course-bicycle-metal",
@@ -553,15 +631,15 @@ export function addCourseTrees(
     root.addChild(collider);
   };
   if (colliders) {
-    getCourseBicycleColliders(document).forEach((box, index) =>
-      addCollider(`course-bicycle-collider-${index + 1}`, box),
-    );
-    trees.forEach((tree, index) =>
-      addCollider(
-        `course-tree-collider-${index + 1}`,
-        getCourseTreeCollider(tree),
-      ),
-    );
+    yield "bicycle solids";
+    for (const [index, box] of getCourseBicycleColliders(document).entries()) {
+      yield "tree solid";
+      addCollider(`course-bicycle-collider-${index + 1}`, box);
+    }
+    for (const [index, tree] of trees.entries()) {
+      yield "tree solid";
+      addCollider(`course-tree-collider-${index + 1}`, getCourseTreeCollider(tree));
+    }
   }
 
   // The park's furniture and planting, one mesh per finish. Its slats,
@@ -579,22 +657,20 @@ export function addCourseTrees(
   let hedgesStand = !materials.boughs;
   let parkStands = false;
   let kitStands = !kit;
-  // The kit's shadow stand-in casts in the world layer's shadow pass and is
-  // never drawn in the main view.
-  let standIn: { layer: pc.Layer; meshInstance: pc.MeshInstance } | null = null;
-  // The park's boughs' shadow caster (addParkDraws), the same.
-  const shadowsOnly: Array<{ layer: pc.Layer; meshInstance: pc.MeshInstance }> = [];
-  // Meshes drawing a range of another's buffers, which go with that one.
-  const borrowed: pc.Mesh[] = [];
-  const addKit = (kitMaterials: CourseKitMaterials) => {
+  // Drawn whole for their first frame, so every block's shaders compile
+  // and its buffers upload before the race is ready, then culled. This
+  // first frame alone warms the kit, its indoor finishes too: the scene's
+  // one-a-frame warm-up leaves the kit out, as it may stand after that
+  // warm-up has finished.
+  function* kitSteps(kitMaterials: CourseKitMaterials): Steps {
     const geometry = growCourseKitGeometry(document, Infinity)!;
-    const drawn: pc.MeshInstance[] = [];
     for (const block of geometry.blocks) {
       // Models indoors draw apart, one draw a finish, in the room's light.
       const indoors = block.key.endsWith(KIT_INDOORS);
       for (const finish of KIT_FINISHES) {
         const data = block.meshes[finish];
         if (data.indices.length === 0) continue;
+        yield "kit block";
         const meshInstance = new pc.MeshInstance(
           createKitMesh(device, data),
           indoors && indoorKit && finish !== "window" ? indoorKit[finish] : kitMaterials[finish],
@@ -608,18 +684,10 @@ export function addCourseTrees(
         // component has its mesh instances (keepCourseVisualIndoors).
         if (indoors && indoorKit) meshInstance.mask = pc.MASK_AFFECT_LIGHTMAPPED;
         root.addChild(entity);
-        drawn.push(meshInstance);
+        warmOnce([meshInstance]);
       }
     }
-    // Drawn whole for their first frame, so every block's shaders compile
-    // and its buffers upload before the race is ready, then culled. This
-    // first frame alone warms the kit, its indoor finishes too: the scene's
-    // one-a-frame warm-up leaves the kit out, as it may stand after that
-    // warm-up has finished.
-    drawn.forEach((meshInstance) => (meshInstance.cull = false));
-    app.once("postrender", () =>
-      drawn.forEach((meshInstance) => (meshInstance.cull = true)),
-    );
+    yield "kit shadow";
     const layer = app.scene.layers.getLayerById(pc.LAYERID_WORLD);
     if (layer && geometry.standIn.indices.length > 0) {
       const mesh = new pc.Mesh(device);
@@ -634,37 +702,51 @@ export function addCourseTrees(
       layer.addShadowCasters([meshInstance]);
       standIn = { layer, meshInstance };
     }
-  };
-  const growPark = (budgetMs: number) => {
-    if (parkStands && kitStands) return true;
+  }
+  function* hedgeSteps(boughs: TreeMeshData): Steps {
+    yield "hedge leaves";
+    // The hedge's core beneath already casts its shadow.
+    warmOnce([addDraw("course-hedge-leaves", boughs, materials.boughs!, undefined, false)]);
+    yield "hedge cuts";
+    // Where a hedge's boxes meet, the stems cut through at its cut ends
+    // (none on a course whose hedges meet no other).
+    warmOnce([addDraw("course-hedge-cuts", createCourseHedgeCutGeometry(document), materials.parkCoat, undefined, false)]);
+  }
+  /**
+   * The next of the hedges, then of the park, then of the kit, worked out for
+   * up to `budgetMs` each: the steps that draw one once it is whole, none
+   * while there is more of it to work out, and null once all stand.
+   */
+  const growNext = (budgetMs: number): Steps | "more" | null => {
     if (!hedgesStand) {
       const boughs = growCourseHedgeGeometry(document, budgetMs);
-      if (!boughs) return false;
+      if (!boughs) return "more";
       hedgesStand = true;
-      // The hedge's core beneath already casts its shadow.
-      warmOnce([
-        addDraw("course-hedge-leaves", boughs, materials.boughs!, undefined, false),
-        // Where a hedge's boxes meet, the stems cut through at its cut ends
-        // (none on a course whose hedges meet no other).
-        addDraw("course-hedge-cuts", createCourseHedgeCutGeometry(document), materials.parkCoat, undefined, false),
-      ]);
+      return hedgeSteps(boughs);
     }
     if (!parkStands) {
       const park = growCourseParkGeometry(document, budgetMs);
-      if (!park) return false;
+      if (!park) return "more";
       parkStands = true;
-      addParkDraws(park);
+      return parkSteps(park);
     }
     if (!kitStands) {
-      if (!growCourseKitGeometry(document, budgetMs)) return false;
+      if (!growCourseKitGeometry(document, budgetMs)) return "more";
       kitStands = true;
-      addKit(kit!);
+      return kitSteps(kit!);
+    }
+    return null;
+  };
+  const growPark = (budgetMs: number) => {
+    for (let next = growNext(budgetMs); next; next = growNext(budgetMs)) {
+      if (next === "more") return false;
+      finishSteps(next);
     }
     return true;
   };
-  const addParkDraws = (
+  function* parkSteps(
     park: NonNullable<ReturnType<typeof growCourseParkGeometry>>,
-  ) => {
+  ): Steps {
     // All the park's boughs are one mesh, the shade trees' triangles last.
     // Without crowns' material it draws whole and casts, as the rest do;
     // with it, the rest and the crowns (`crowns`) draw as ranges of it,
@@ -674,11 +756,11 @@ export function addCourseTrees(
     const rest = boughs.indices.length;
     const layer = app.scene.layers.getLayerById(pc.LAYERID_WORLD);
     const ranges = materials.boughs && materials.crowns && layer && park.crowns.length > 0;
-    const drawn: (pc.MeshInstance | null)[] = [];
     if (materials.boughs && rest + park.crowns.length > 0) {
+      yield "park boughs";
       const whole = { ...boughs, indices: park.crowns.length > 0 ? boughs.indices.concat(park.crowns) : boughs.indices };
       if (!ranges) {
-        drawn.push(addDraw("course-park-boughs", whole, materials.boughs));
+        warmOnce([addDraw("course-park-boughs", whole, materials.boughs)]);
       } else {
         const mesh = createMesh(device, whole);
         const node = new pc.GraphNode("course-park-boughs-shadow");
@@ -694,43 +776,37 @@ export function addCourseTrees(
           part.indexBuffer[0] = mesh.indexBuffer[0]!;
           part.primitive[0] = { type: pc.PRIMITIVE_TRIANGLES, base, baseVertex: 0, count, indexed: true };
           part.aabb = mesh.aabb;
-          borrowed.push(part);
           const meshInstance = new pc.MeshInstance(part, material);
           const entity = new pc.Entity(name);
           entity.addComponent("render", { castShadows: false, meshInstances: [meshInstance] });
           root.addChild(entity);
+          borrowed.push({ entity, mesh: part });
           return meshInstance;
         };
-        drawn.push(
+        warmOnce([
           range("course-park-boughs", materials.boughs, 0, rest),
           range("course-park-crowns", materials.crowns!, rest, park.crowns.length),
-        );
+        ]);
       }
     }
-    warmOnce([
-      ...drawn,
-      ...PARK_FINISHES.map((finish) => {
-        const material = parkFinishes[finish];
-        return material && finish !== "boughs"
-          ? addDraw(
-              `course-park-${finish}`,
-              park.meshes[finish],
-              material,
-              undefined,
-              finish === "timber" || finish === "bark",
-            )
-          : null;
-      }),
-    ]);
-    if (colliders) {
-      // Named for its object, which gives a hit its sound.
-      park.colliders.forEach((box, index) =>
-        addCollider(`${box.id}-collision-${index + 1}`, box, !box.tree),
-      );
+    for (const finish of PARK_FINISHES) {
+      const material = parkFinishes[finish];
+      if (!material || finish === "boughs") continue;
+      yield "park finish";
+      warmOnce([
+        addDraw(`course-park-${finish}`, park.meshes[finish], material, undefined, finish === "timber" || finish === "bark"),
+      ]);
     }
-  };
+    if (!colliders) return;
+    // Named for its object, which gives a hit its sound.
+    for (const [index, box] of park.colliders.entries()) {
+      yield "park solid";
+      addCollider(`${box.id}-collision-${index + 1}`, box, !box.tree);
+    }
+  }
   if (!parkLater) growPark(Infinity);
 
+  yield "trees";
   app.root.addChild(root);
   return {
     root,
@@ -740,23 +816,18 @@ export function addCourseTrees(
      * draws (and colliders) once it is whole. True once all stand.
      */
     growPark,
+    /** The same, to its end, in steps. */
+    *growSteps(): Steps {
+      for (;;) {
+        yield !hedgesStand ? "grow hedges" : !parkStands ? "grow park" : "grow kit";
+        const next = growNext(GROW_STEP_MS);
+        if (!next) return;
+        if (next !== "more") yield* next;
+      }
+    },
+    dropSteps,
     destroy() {
-      if (standIn) {
-        standIn.layer.removeShadowCasters([standIn.meshInstance]);
-        // Its mesh goes with it, its last reference.
-        standIn.meshInstance.destroy();
-        standIn = null;
-      }
-      for (const mesh of borrowed.splice(0)) {
-        mesh.vertexBuffer = null!;
-        mesh.indexBuffer = [];
-      }
-      for (const { layer, meshInstance } of shadowsOnly.splice(0)) {
-        layer.removeShadowCasters([meshInstance]);
-        meshInstance.destroy();
-      }
-      root.destroy();
-      buffers.forEach((buffer) => buffer.destroy());
+      finishSteps(dropSteps());
     },
   };
 }

@@ -7,6 +7,7 @@ import {
   HABITAT_PATTERN_GLSL,
   SHADELESS_PARKLAND_GLSL,
 } from "../enclosure/habitat-glsl";
+import { getEnclosureLight } from "../enclosure/habitat-light";
 import type { CourseDocument } from "./course-document";
 import { getLandPaint } from "./course-land-paint";
 import { RIVER_ROAD } from "./course-river-road";
@@ -48,7 +49,15 @@ float riverEdge(float s, float side, float pixel) {
 }
 `;
 
-const GROUND_ALBEDO = /* glsl */ `
+/**
+ * How far the short grass beside the path goes toward the park's lawn, whose
+ * green is bluer: two thirds at dusk, which hides the step to the meadow, and
+ * little by day, which does not.
+ */
+export const VERGE_LAWN = { day: 0.12, dusk: 0.65 } as const;
+export const vergeLawnShare = (lampsOn: number) => VERGE_LAWN.day * (1 - lampsOn) + VERGE_LAWN.dusk * lampsOn;
+
+const groundAlbedo = (lampsOn: number) => /* glsl */ `
 ${CYLINDER_GLSL}
 ${HABITAT_PATTERN_GLSL}
 ${SHADELESS_PARKLAND_GLSL}
@@ -138,7 +147,7 @@ void getAlbedo() {
   float edge = riverEdge(s, side, across);
   float open = (1.0 - step(0.02, mud)) * (1.0 - onBank);
   float mown = inside(abs(t) - ${glslFloat(R.mown)} - 1.4 * edge, max(across, 0.14)) * open;
-  vec3 shortGrass = mix(grass, LAWN, 0.65) * (0.84 + 0.2 * tuft + 0.16 * blade);
+  vec3 shortGrass = mix(grass, LAWN, ${glslFloat(vergeLawnShare(lampsOn))}) * (0.84 + 0.2 * tuft + 0.16 * blade);
   color = mix(color, shortGrass, mown);
   // At the boat landing the path widens to its apron, in over a couple of meters at each end.
   float landing = smoothstep(uApron.x - 1.5, uApron.x + 1.0, s) * (1.0 - smoothstep(uApron.y - 1.0, uApron.y + 1.5, s));
@@ -197,7 +206,7 @@ function createSurface(document: CourseDocument, device: pc.GraphicsDevice, albe
  * and the worn track over the clearing's lawn, blended over it.
  */
 export function createRiverRoadMaterials(document: CourseDocument, device: pc.GraphicsDevice) {
-  const ground = createSurface(document, device, GROUND_ALBEDO);
+  const ground = createSurface(document, device, groundAlbedo(getEnclosureLight(document.enclosure).lampsOn));
   // The path lamps' pools where no real light is (RIVER_ROAD_LAMP_POOLS_GLSL): none until its lamps stand.
   ground.shaderChunks.glsl.set("emissivePS", RIVER_ROAD_LAMP_POOLS_GLSL);
   ground.setParameter("uLamps[0]", new Float32Array(RIVER_ROAD_LAMP_MOST * 4));

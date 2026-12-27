@@ -10,6 +10,7 @@ import {
   getClearingUv,
   getCourseClearingLane,
 } from "./course-clearing";
+import { finishParts, growLast, type Parts } from "../runtime/keep-last";
 import type { CourseDocument } from "./course-document";
 import appleTree from "./tree-textures/apple-tree.json";
 
@@ -130,10 +131,11 @@ function getVillageClearance(
  * A village's orchard trees, among the course's `objects`; none for a park
  * or a village without a lane.
  */
-export function getCourseOrchardTrees(
-  enclosure: CourseDocument["enclosure"],
-  objects: CourseDocument["objects"],
-): CourseOrchardTree[] {
+export function getCourseOrchardTrees(...orchard: Orchard) {
+  return finishParts(plantOrchard(...orchard));
+}
+
+function* plantOrchard(...[enclosure, objects]: Orchard): Parts<CourseOrchardTree[]> {
   const lane = getCourseClearingLane(enclosure);
   const footprint = getClearingFootprint(enclosure);
   if (!lane || !footprint) return [];
@@ -158,6 +160,7 @@ export function getCourseOrchardTrees(
   const reach = Math.ceil(outer / rowSpacing) + Math.ceil(Math.hypot(lane.start.a, lane.start.s) / rowSpacing);
   const steps = Math.ceil((outer + Math.hypot(lane.start.a, lane.start.s)) / treeSpacing);
   for (let row = -reach; row <= reach; row++) {
+    yield;
     // The lane runs midway between rows 0 and -1.
     const across = (row + 0.5) * rowSpacing;
     // Each tree is one of the baked trees, mirrored or not, never the same
@@ -201,16 +204,28 @@ export function getCourseOrchardTrees(
   return trees;
 }
 
-let cachedOrchard:
-  | {
-      enclosure: CourseDocument["enclosure"];
-      objects: CourseDocument["objects"];
-      key: string;
-      trees: CourseOrchardTree[] | null;
-      shade: Uint8Array | null;
-      cards: CourseOrchardCards | null;
-    }
-  | undefined;
+type Orchard = [enclosure: CourseDocument["enclosure"], objects: CourseDocument["objects"]];
+const orchardKey = (...orchard: Orchard) => JSON.stringify(orchard);
+/** Its trees, their cards, and their shade, each for up to a given time: undefined until it is whole. */
+export const growOrchardTrees = growLast(1, { grow: plantOrchard, key: orchardKey });
+export const growOrchardCards = growLast(1, {
+  *grow(...orchard: Orchard) {
+    const [enclosure] = orchard;
+    const trees = growOrchardTrees(orchard)!;
+    yield;
+    return yield* layOrchardCards(enclosure, trees);
+  },
+  key: orchardKey,
+});
+export const growOrchardShade = growLast(1, {
+  *grow(...orchard: Orchard) {
+    const [enclosure] = orchard;
+    const trees = growOrchardTrees(orchard)!;
+    yield;
+    return yield* paintOrchardShade(enclosure, trees);
+  },
+  key: orchardKey,
+});
 
 /**
  * A course's orchard, its trees, their shade, and their cards, each worked
@@ -219,27 +234,16 @@ let cachedOrchard:
  * race finds them ready, or works out what is left. Keyed by content, so
  * an equal course from elsewhere shares them; callers never change them.
  */
-export function getCourseOrchard(
-  enclosure: CourseDocument["enclosure"],
-  objects: CourseDocument["objects"],
-) {
-  if (cachedOrchard?.enclosure !== enclosure || cachedOrchard.objects !== objects) {
-    const key = `${JSON.stringify(enclosure)}|${JSON.stringify(objects)}`;
-    if (cachedOrchard?.key === key) {
-      cachedOrchard.enclosure = enclosure;
-      cachedOrchard.objects = objects;
-    } else {
-      cachedOrchard = { cards: null, enclosure, key, objects, shade: null, trees: null };
-    }
-  }
-  const entry = cachedOrchard;
-  const trees = () => (entry.trees ??= getCourseOrchardTrees(enclosure, objects));
+export function getCourseOrchard(...orchard: Orchard) {
   return {
-    cards: () => (entry.cards ??= getCourseOrchardCards(enclosure, trees())),
-    shade: () => (entry.shade ??= getCourseOrchardShade(enclosure, trees())),
-    trees,
+    cards: () => growOrchardCards(orchard)!,
+    shade: () => growOrchardShade(orchard)!,
+    trees: () => growOrchardTrees(orchard)!,
   };
 }
+
+/** Trees worked out, carded, or shaded between pauses. */
+const ORCHARD_TREES_A_PART = 40;
 
 /** The orchard's trees inside the fence, whose trunks stop a kart. */
 export function getCourseOrchardTrunks(trees: readonly CourseOrchardTree[]) {
@@ -268,10 +272,14 @@ const CARDS = 3;
  * clamps them, tint each tree a little and shade each crown darker toward
  * its foot, as it shades itself.
  */
-export function getCourseOrchardCards(
+export function getCourseOrchardCards(...laid: Parameters<typeof layOrchardCards>) {
+  return finishParts(layOrchardCards(...laid));
+}
+
+function* layOrchardCards(
   enclosure: CourseDocument["enclosure"],
   trees: readonly CourseOrchardTree[],
-): CourseOrchardCards {
+): Parts<CourseOrchardCards> {
   const { frame, up } = getClearingFloor(enclosure);
   // Each stands on the ground: the floor, or over a village's verge and
   // footprint the grass graded to its level.
@@ -287,7 +295,8 @@ export function getCourseOrchardCards(
   let vertex = 0;
   let index = 0;
   const corners = [[-1, 0], [1, 0], [1, 1], [-1, 1]] as const;
-  for (const tree of trees) {
+  for (const [at, tree] of trees.entries()) {
+    if (at % ORCHARD_TREES_A_PART === 0) yield;
     const base = floor(tree.a, tree.s);
     const u = up(tree.a, tree.s);
     // Level axes at the tree, square to its up: the floor's up never leans
@@ -425,14 +434,19 @@ const SHADE = { depth: 0.5, radius: 2.9 } as const;
  * the clearing (getClearingUv): soft pools under each crown, deepest at the
  * trunk, one channel; texels span 0.86 m, so pools blur at their edges.
  */
-export function getCourseOrchardShade(
+export function getCourseOrchardShade(...painted: Parameters<typeof paintOrchardShade>) {
+  return finishParts(paintOrchardShade(...painted));
+}
+
+function* paintOrchardShade(
   enclosure: CourseDocument["enclosure"],
   trees: readonly CourseOrchardTree[],
-) {
+): Parts<Uint8Array> {
   const size = COURSE_ORCHARD_SHADE_SIZE;
   const light = new Float32Array(size * size).fill(1);
   const texel = (2 * CLEARING_RADIUS) / size;
-  for (const tree of trees) {
+  for (const [at, tree] of trees.entries()) {
+    if (at % ORCHARD_TREES_A_PART === 0) yield;
     if (Math.hypot(tree.a, tree.s) > CLEARING_RADIUS) continue;
     const [u, v] = getClearingUv(tree.a, tree.s);
     const cx = u * size - 0.5;
@@ -448,6 +462,7 @@ export function getCourseOrchardShade(
       }
     }
   }
+  yield;
   // A plain loop: Uint8Array.from's mapping callback is many times slower.
   const bytes = new Uint8Array(light.length);
   for (let i = 0; i < light.length; i++) bytes[i] = Math.round(light[i]! * 255);

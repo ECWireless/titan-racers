@@ -189,6 +189,12 @@ export const RIVER_ROAD_LANDING = {
  * - The paved slope from the path down into it, across `b` from `from`.
  * - The bank's top runs level to `edge` past the channel, then down over
  *   `fall`.
+ * - The way's fence (course-way-fence.ts) stands along its bank's foot,
+ *   `fence.before` it, from the stone about the pipe out both ways, open
+ *   only across the steps. Its corners from there on, as `a` and `b`: where
+ *   the ground begins to fall away and has reached the land, then on well
+ *   past the ground's edge, where a kart that flies off it has fallen too far
+ *   to come down on the bank beyond the fence's end.
  */
 export const RIVER_ROAD_END = {
   back: [1134.4, 186.0522],
@@ -200,6 +206,11 @@ export const RIVER_ROAD_END = {
   },
   edge: 8,
   fall: 4,
+  fence: {
+    before: 0.1,
+    channel: [[8, 2.1], [12, 1.1], [18, 1.1], [22, 1.86]],
+    path: [[-16.1, 2.1], [-26.4, 1.1], [-31, 1.1], [-35, 1.86]],
+  },
   floor: 0.348,
   mouth: [1131.5856, 168.2736],
   paved: { b: [-19, -7.6], from: -10.6 },

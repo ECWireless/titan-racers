@@ -1109,6 +1109,7 @@ export function addCourseLooseObjects(
     destroy() {
       app.systems.rigidbody?.off("contact", onContact);
       loose.destroy();
+      roots.splice(0).forEach((root) => root.destroy());
     },
   };
 }

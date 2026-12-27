@@ -58,15 +58,11 @@ import {
   getBodyScrapeLevel,
   getContactObjectId,
   getLooseDistanceLevel,
-  getLooseSizeLevel,
   getLooseStrength,
   getMotorAudioState,
   getRaceCue,
   ImpactAudioGate,
   LandingAudioDetector,
-  LooseAudioGate,
-  getObjectImpactMaterial,
-  PARK_IMPACT_MATERIALS,
   resolveImpactMaterial,
   SILENT_MOTOR,
   TIPPED_UPRIGHTNESS,
@@ -95,82 +91,45 @@ import {
   FirstPersonCamera,
 } from "@/game/camera/first-person-camera";
 import { readFirstPersonView } from "@/game/camera/first-person-setting";
+import { ENCLOSURE_SUN_ID } from "@/game/course/build-course-lighting";
+import { type CourseParts, loadCourseParts } from "@/game/course/course-parts";
+import { standBackRoadSteps } from "@/game/course/course-back-road-scene";
+import { type CrossingCourse, createCourseCrossing, getCourseAcross, loadCourseAcross } from "@/game/course/course-crossing";
+import { drawFirstSteps } from "@/game/course/course-first-drawing";
+import { prepareCourseSteps } from "@/game/course/course-prepare";
+import { dropRoadAhead } from "@/game/course/course-road-plan";
+import { createKartInPipe } from "@/game/course/kart-in-pipe";
+import { createKartPipeShare, kartPipeLightSteps, type LightKartByPipe } from "@/game/course/kart-pipe-light";
+import { createPipeInside, type PipeInside } from "@/game/course/course-pipe-scene";
+import { createCourseTextures } from "@/game/course/course-textures";
+import { type CourseLightBefore, type CourseWorld, createCourseWorld } from "@/game/course/course-world";
 import {
-  buildCourseLighting,
-  ENCLOSURE_SUN_ID,
-  projectCourseLighting,
-} from "@/game/course/build-course-lighting";
-import {
-  addCourseClearing,
-  buildRoughCourse,
-} from "@/game/course/build-rough-course";
-import { getCourseMovingModels } from "@/game/course/course-moving-models";
-import { addCourseStaticShadow } from "@/game/course/course-static-shadow";
-import {
-  createCourseInteriorAtlas,
-  createCourseInteriorTest,
-  createKartInteriorLighting,
   countPartsBatchedTwice,
   getBatchMeshInstances,
 } from "@/game/course/course-interior";
-import { createCourseSurfaceMaterials } from "@/game/course/course-surface-materials";
-import { getCourseBrickWear } from "@/game/course/course-visual-policy";
-import {
-  getCourseWaterDistance,
-  getCourseWaterVolumes,
-  isUnderCourseWater,
-} from "@/game/course/course-water";
-import { joinCourseBatchGroup } from "@/game/course/course-batch-groups";
-import {
-  drawsCourseIndoorModels,
-  loadCourseModelMeshes,
-  needsCourseModelMeshes,
-} from "@/game/course/course-model-meshes";
-import { loadCourseKitImages, loadCourseSurfaceImages } from "@/game/course/course-surface-textures";
-import {
-  getCourseClearingLane,
-  hasCourseClearingGateDoor,
-  isCourseClearingGateDoor,
-} from "@/game/course/course-clearing";
+import { isUnderCourseWater } from "@/game/course/course-water";
+import { isCourseClearingGateDoor } from "@/game/course/course-clearing";
 import {
   type BackRoadMarker,
   crossesBackRoadLine,
   passedBackRoadMarker,
 } from "@/game/course/course-back-road";
-import { addCourseBackRoad } from "@/game/course/course-back-road-scene";
-import { riverRoadEyeGain } from "@/game/course/course-river-road-lamps";
-import { hasRiverRoad } from "@/game/course/course-river-road-plan";
-import { isOutsideParkWalls } from "@/game/course/course-river-road";
+import {
+  fromPipe,
+  PIPE_INSIDE,
+  type PipeMarker,
+} from "@/game/course/course-pipe";
 import { createRiverReturn, seeRiverReturn } from "@/game/course/course-river-road-return";
-import { addCourseOrchard, loadCourseOrchardImages } from "@/game/course/course-orchard-scene";
 import {
   type CourseDocument,
-  getCourseInteriorKind,
   getCourseStartTransform,
-  isDrawnByCourseKit,
   ROUGH_COURSE_DOCUMENT,
 } from "@/game/course/course-document";
-import {
-  createEnclosureView,
-  drawsEnclosure,
-} from "@/game/enclosure/enclosure-view";
-import { getHabitatLight } from "@/game/enclosure/habitat-light";
-import { getApprovedEnclosure, sceneLux } from "@/game/enclosure/island-three";
-import { addCourseDoors } from "@/game/course/course-doors";
-import {
-  addCourseLooseObjects,
-  COURSE_LOOSE_RIVAL,
-} from "@/game/course/course-loose-objects";
-import { getCourseLooseSound, getCourseLooseType } from "@/game/course/course-loose-types";
+import { COURSE_LOOSE_RIVAL } from "@/game/course/course-loose-objects";
 import {
   addKartWheelPushers,
   type AmmoKartBody,
 } from "@/game/course/kart-wheel-pushers";
-import { addCourseLamps, courseLampLux } from "@/game/course/course-lamps";
-import {
-  addCourseTrees,
-  createCourseTreeMaterials,
-} from "@/game/course/course-trees";
 import { PlayerInputManager } from "@/game/input/player-input-manager";
 import { isEditableKeyboardTarget } from "@/game/input/keyboard-input";
 import { useControllerMenuNavigation } from "@/game/input/use-controller-menu-navigation";
@@ -243,6 +202,7 @@ import {
   type PersistedResolvedKartSnapshot,
   type ResolvedKartWheelStation,
 } from "@/game/kart/kart-derivation";
+import { turnKartAcross } from "@/game/kart/kart-course-turn";
 import {
   deriveKartPrincipalAxes,
   type KartInertiaTensor,
@@ -252,28 +212,30 @@ import {
   type KartReferenceVector,
 } from "@/game/kart/kart-reference-construction";
 import { PHYSICS_GROUP, PHYSICS_MASK } from "@/game/physics/collision-groups";
+import { type BodyWorld, holdBodies, takeOutBodies } from "@/game/physics/held-bodies";
 import {
   COURSE_LEVEL_REACH,
+  createHabitatField,
   getLevelRotation,
   getRaceUp,
+  type HabitatField,
 } from "@/game/physics/rotating-habitat";
 import {
   createPlayCanvasRuntime,
   loadAmmoPhysics,
 } from "@/game/runtime/playcanvas-application";
+import { createFrameJobs, type Steps } from "@/game/runtime/frame-jobs";
 import {
   configureRigidBodyCcd,
   getRigidBodyCcdConfiguration,
   setExplicitRigidBodyInertia,
 } from "@/game/runtime/ammo-rigid-body";
-import {
-  applySceneLook,
-  applyShadowPolicy,
-  EXPOSURE,
-  getNearShadowCascadeReach,
-  steadyShadowFit,
-} from "@/game/render/scene-look";
-import { FrameBudgetRecorder } from "@/game/runtime/frame-budget";
+import { EXPOSURE, steadyShadowFit } from "@/game/render/scene-look";
+import { askForShaders } from "@/game/render/ask-for-shaders";
+import { letGoOfImages } from "@/game/render/decode-image";
+import { createShaderLinks, type ShaderLinks } from "@/game/render/shader-links";
+import { FrameBudgetRecorder, type FrameBudgetSample } from "@/game/runtime/frame-budget";
+import { createRoadReadout } from "@/game/runtime/road-readout";
 import { createRaceSessionConfig } from "@/game/race/race-course";
 import { holdRun } from "@/game/race/held-run";
 import { CURRENT_PHYSICS_VERSION } from "@/game/physics/physics-version";
@@ -320,19 +282,27 @@ import {
   fetchRaceGhost,
   type RaceGhost,
 } from "@/game/ghost/board-ghost";
+import { takeNextGhost } from "@/game/ghost/next-ghost";
 import {
   createGhostKartVisual,
   createGhostMaterial,
-  createSeeThroughSwitch,
   type GhostKartVisual,
 } from "@/game/ghost/ghost-kart-visual";
 import { createGhostPose, GhostPlayback } from "@/game/ghost/ghost-playback";
+import { createSeeThroughSwitch, getSolidFinish } from "@/game/ghost/see-through-switch";
 import { kartContactShape } from "@/game/room/kart-contact";
 import { isOwnKartOutOfTouch, PageContacts } from "@/game/room/page-contacts";
-import type { PageThingMotion } from "@/game/room/page-things";
+import {
+  createPlainMove,
+  createRoadLine,
+  isOutOnRoad,
+  KNOCKS_IN_PIPE,
+} from "@/game/room/road-line";
+import { createRivalLooks } from "@/game/room/rival-look";
 import { ROOM_CONTACT } from "@/game/room/room-contacts";
+import { createRoomLooseThings } from "@/game/room/room-loose-things";
 import { roomGridStart } from "@/game/room/room-course";
-import { dueRoomDoorOpenings } from "@/game/room/room-doors";
+import { createRoomDoorsAway, dueRoomDoorOpenings } from "@/game/room/room-doors";
 import {
   ROOM_DOOR_SWING_LIMIT,
   ROOM_RACE_LIMIT_MS,
@@ -639,13 +609,21 @@ function setTouchJoystickPresentation(
 const ROOM_FINISH_REPEAT_MS = 500;
 /** Opponents further than this from the camera cast no shadow. */
 const OPPONENT_SHADOW_METRES = 40;
-/**
- * Room left for a kart's shadow to fall away from it, as off a jump: only
- * this far inside the sun's near cascade does the kart cast into no other.
- */
-const KART_SHADOW_REACH_METRES = 4;
 /** A kart's tire can shove a loose thing whose middle is within this of the kart's. */
 const LOOSE_KART_REACH_METRES = 1.5;
+/** How long, in the pipe, one course's light takes to give way to the other's on the kart, in seconds. */
+const PIPE_LIGHT_SECONDS = 0.3;
+/** How many finishes of a course no part of which has been drawn in the race are first drawn in one frame. */
+const FIRST_FINISHES_A_FRAME = 2;
+/** How many of the kart's finishes are put in a pipe's light in one frame, on the road to it: each is then first drawn with a shader of its own. */
+const KART_FINISHES_A_FRAME = 1;
+/**
+ * How much of a frame goes to the back road under a kart out on it and, once
+ * that is laid, to preparing the course at its end, in milliseconds: less for
+ * a fast kart, whose physics steps are each worked out in more than
+ * `easySubsteps` parts and take the longer for it.
+ */
+const PREPARE_MS = { easySubsteps: 2, fast: 4, slow: 8 } as const;
 
 type RoomKartStateMessage = Extract<RoomClientMessage, { type: "state" }>;
 
@@ -671,7 +649,9 @@ export function SoloTimeTrialCanvas({
   submitsRuns = false,
   room,
 }: SoloTimeTrialCanvasProps) {
-  const COURSE_DOCUMENT = courseDocument;
+  // The course the race was started on. The scene reads the one the kart is
+  // on now through its world (course-world.ts).
+  const RACE_COURSE = courseDocument;
   const [ROOM] = useState(room ?? null);
   const raceIdentity = useMemo<GameplayRaceIdentity>(
     () => ({
@@ -689,13 +669,7 @@ export function SoloTimeTrialCanvas({
   }, [raceIdentity]);
   // Races mount only after a click, so reading storage here is safe.
   // The board's ghost if one was loaded, else your best on this device.
-  const [
-    {
-      fromDevice: initialGhostFromDevice,
-      ghost: initialGhost,
-      kind: initialGhostKind,
-    },
-  ] = useState(
+  const [initialRaceGhost] = useState(
     (): RaceGhost =>
       boardGhost || ghosts
         ? boardGhostOrDeviceBest(
@@ -705,6 +679,10 @@ export function SoloTimeTrialCanvas({
           )
         : { fromDevice: true, ghost: null, kind: "own_best" },
   );
+  const { ghost: initialGhost, kind: initialGhostKind } = initialRaceGhost;
+  // The ghost the scene begins with: another once a Restart has made the
+  // scene again.
+  const raceGhostRef = useRef(initialRaceGhost);
   // A racer's ghost picked from a link or the board shows even if the
   // setting was Off; the pause menu can still hide it.
   const [ghostOn, setGhostOn] = useState(
@@ -879,10 +857,10 @@ export function SoloTimeTrialCanvas({
     steeringGeometry: KART_STEERING_GEOMETRY,
   } = kartRuntime;
   const { START_POSITION, START_ROTATION } = useMemo(() => {
-    const startTransform = getCourseStartTransform(COURSE_DOCUMENT);
+    const startTransform = getCourseStartTransform(RACE_COURSE);
     // A room's karts line up two by two behind the start.
     const start = ROOM
-      ? roomGridStart(COURSE_DOCUMENT, ROOM.slot)
+      ? roomGridStart(RACE_COURSE, ROOM.slot)
       : startTransform.position;
     return {
       START_POSITION: new pc.Vec3(start.x, start.y, start.z),
@@ -892,7 +870,7 @@ export function SoloTimeTrialCanvas({
         startTransform.rotation.z,
       ),
     };
-  }, [COURSE_DOCUMENT, ROOM]);
+  }, [RACE_COURSE, ROOM]);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const finishMenuRef = useRef<HTMLDivElement | null>(null);
   const restartButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -960,6 +938,10 @@ export function SoloTimeTrialCanvas({
   const [sceneStatus, setSceneStatus] = useState<
     "initializing" | "ready" | "context_lost" | "failed"
   >("initializing");
+  // Counted up to make the whole scene again, behind this canvas's own
+  // loading screen: a Restart once the race's course is no longer the one
+  // built.
+  const [sceneRebuilds, setSceneRebuilds] = useState(0);
   const [sceneFailureCode, setSceneFailureCode] =
     useState<GameplayRunFailureCode | null>(null);
   const [frameBudgetReport, setFrameBudgetReport] =
@@ -1091,21 +1073,16 @@ export function SoloTimeTrialCanvas({
     const activeCanvas = canvas;
     const mountedAt = performance.now();
     const sceneTestControl = getSceneInitializationTestControl();
+    const isRebuild = sceneRebuilds > 0;
     let cancelled = false;
     let activeRuntime: ReturnType<typeof createPlayCanvasRuntime> | null = null;
     let contextRestoreTimeoutId: number | null = null;
 
     const initializeScene = async () => {
       // The race waits for the scanned finishes so they never pop in.
-      const drawsKit = COURSE_DOCUMENT.objects.some(isDrawnByCourseKit);
-      const [, courseSurfaceImages, orchardImages, kitImages, modelMeshFailure] = await Promise.all([
+      const [, courseParts] = await Promise.all([
         loadAmmoPhysics(),
-        loadCourseSurfaceImages(),
-        getCourseClearingLane(COURSE_DOCUMENT.enclosure) ? loadCourseOrchardImages() : null,
-        drawsKit ? loadCourseKitImages() : null,
-        needsCourseModelMeshes(COURSE_DOCUMENT)
-          ? loadCourseModelMeshes().then(() => null, (error: unknown) => ({ error }))
-          : null,
+        loadCourseParts(RACE_COURSE),
       ]);
       const loadedAt = performance.now();
 
@@ -1119,7 +1096,7 @@ export function SoloTimeTrialCanvas({
 
       // Thrown once the runtime stands: a failure before then is reported as
       // the physics engine's.
-      if (modelMeshFailure) throw modelMeshFailure.error;
+      if (courseParts.modelMeshFailure) throw courseParts.modelMeshFailure.error;
 
       if (sceneTestControl?.forcePostRuntimeFailure) {
         throw new Error("Forced post-runtime scene initialization failure");
@@ -1147,7 +1124,7 @@ export function SoloTimeTrialCanvas({
       }
 
       const raceSession = new RaceSession(
-        createRaceSessionConfig(COURSE_DOCUMENT),
+        createRaceSessionConfig(RACE_COURSE),
       );
       let raceStartReported = false;
       const ghostRecorder = new GhostRecorder();
@@ -1199,45 +1176,6 @@ export function SoloTimeTrialCanvas({
       runtime.addCleanup(() =>
         kartVisualMaterials.forEach((material) => material.destroy()),
       );
-      const habitatLight = getHabitatLight(
-        COURSE_DOCUMENT.enclosure,
-        courseLampLux(COURSE_DOCUMENT),
-      );
-      // Indoor objects are lit as a lit interior surrounds them, not by the
-      // habitat; the kart follows them in under a roof.
-      const enclosureDefinition = getApprovedEnclosure(
-        COURSE_DOCUMENT.enclosure,
-      );
-      const interiorAtlas =
-        enclosureDefinition &&
-        COURSE_DOCUMENT.objects.some((object) => object.indoors)
-          ? createCourseInteriorAtlas(
-              app.graphicsDevice,
-              COURSE_DOCUMENT,
-              sceneLux(enclosureDefinition),
-              habitatLight.adaptation,
-            )
-          : null;
-      if (interiorAtlas) runtime.addCleanup(() => interiorAtlas.destroy());
-      const courseSurfaces = createCourseSurfaceMaterials(
-        app.graphicsDevice,
-        interiorAtlas
-          ? { adaptation: habitatLight.adaptation, atlas: interiorAtlas }
-          : undefined,
-      );
-      runtime.addCleanup(() => courseSurfaces.destroy());
-      courseSurfaces.wearBricks(getCourseBrickWear(COURSE_DOCUMENT));
-      // A model standing indoors (a laid table's crockery, a kitchen chair)
-      // draws in the kit's indoor finishes, in the room's light; only a
-      // course with one makes them.
-      const indoorKit = drawsCourseIndoorModels(COURSE_DOCUMENT)
-        ? courseSurfaces.indoorKitMaterials()
-        : null;
-      if (courseSurfaceImages) courseSurfaces.useScans(courseSurfaceImages);
-      if (kitImages) courseSurfaces.useKitScans(kitImages);
-      const courseWater = getCourseWaterVolumes(COURSE_DOCUMENT);
-      const obstacleBarrelMaterial = courseSurfaces.materials.obstacleBarrel;
-
       function createChildCollisionBox(
         parent: pc.Entity,
         name: string,
@@ -1282,245 +1220,117 @@ export function SoloTimeTrialCanvas({
         return entity;
       }
 
-      const {
-        cameraFixtureEntities,
-        collisionFixtureEntities,
-        collisionObstacles,
-        courseEntities,
-        obstacleEntities,
-        rampEntities,
-        surfaceResolver,
-      } = buildRoughCourse(app, {
-        indoorMaterials: courseSurfaces.indoorMaterials,
-        materials: courseSurfaces.materials,
-        movingCoat: (indoors) =>
-          (indoors ? indoorKit?.coat : undefined) ?? courseSurfaces.kitMaterials().coat,
-        posters: courseSurfaces.posters,
-        signs: courseSurfaces.signs,
-        topFaces: courseSurfaces.topFaces,
-        document: COURSE_DOCUMENT,
-        includeCollisionFixtures:
-          includeCollisionFixtures ||
-          (ENABLE_SCENE_TEST_HOOKS &&
-            new URLSearchParams(window.location.search).has(
-              "collision-fixtures",
-            )),
-      });
-
-      runtime.addCleanup(
-        addCourseLamps(courseEntities, COURSE_DOCUMENT, {
-          lampsOn: habitatLight.lampsOn,
-          steel: courseSurfaces.materials.steel,
-          tunnelLampsOn: true,
-        }),
-      );
-      // Doors swing on their hinges, so they and the parts and lamps they
-      // carry stay out of the static batch.
-      // A weighted door (a field gate hung to fall open) takes the
-      // habitat's gravity where it hangs.
-      const courseDoors = addCourseDoors(app, COURSE_DOCUMENT, courseEntities, () => kartController.habitat);
-      if (courseDoors) runtime.addCleanup(() => courseDoors.destroy());
+      // Behind a loading screen the park grows after the first frame
+      // (below).
+      const parkLater = countdownHeldRef.current || isRebuild;
+      /** Whether a loading screen is over the race: home's or a room's, or, while the scene is made again, this canvas's own. */
+      const isCovered = () => countdownHeldRef.current || (isRebuild && !sceneReady);
+      // The course at the other end of the pipe between the two back roads,
+      // for this kart to drive in to; null where there is none.
+      const courseAcross = getCourseAcross(RACE_COURSE);
+      // One for the race, made as its kart first nears a back road.
+      let shaderLinks: ShaderLinks | null = null;
+      const getShaderLinks = () => (shaderLinks ??= createShaderLinks(app.graphicsDevice));
+      runtime.addCleanup(() => shaderLinks?.destroy());
+      const courseTextures = createCourseTextures();
+      runtime.addCleanup(() => courseTextures.destroy());
+      // The course the kart is on now, which the race reads wherever it asks
+      // where the kart is, what it touches, or what is drawn about it.
+      // RACE_COURSE is the one the race was started on: its session, gates,
+      // laps, ghost, telemetry, and room keep to that one.
+      const createWorld = (
+        document: CourseDocument,
+        parts: CourseParts,
+        options: { lightBefore?: CourseLightBefore; parkLater: boolean },
+      ): CourseWorld => {
+        let ownHabitat: HabitatField | null = null;
+        const made: CourseWorld = createCourseWorld(app, document, parts, {
+          covered: isCovered,
+          // Its own, while the kart is not on it yet.
+          habitat: () =>
+            made === world
+              ? kartController.habitat
+              : (ownHabitat ??= createHabitatField(
+                  document.enclosure,
+                  activeDynamics.environment.gravity,
+                )),
+          includeCollisionFixtures:
+            includeCollisionFixtures ||
+            (ENABLE_SCENE_TEST_HOOKS &&
+              new URLSearchParams(window.location.search).has(
+                "collision-fixtures",
+              )),
+          keepTexture: courseTextures.keep,
+          pipe: courseAcross ? getPipe : null,
+          shaderLinks: getShaderLinks,
+          ...options,
+        });
+        return made;
+      };
+      let world = createWorld(RACE_COURSE, courseParts, { parkLater });
+      runtime.addCleanup(() => world.destroy());
+      // The course across, while it is built and the kart is not on it yet
+      // (buildAcross). Until it is, `world` is what is left of the one the
+      // kart came from, which has nothing for it to touch, hear, or be near.
+      let nextWorld: CourseWorld | null = null;
+      // Those whose shaders the graphics card has drawn with in this race.
+      const coursesDrawn = new Set([RACE_COURSE.courseId]);
+      // Its solids, until all of it stands.
+      let heldBodies: ReturnType<typeof holdBodies> | null = null;
+      /** The physics world takes bodies as ever again: every way out of a building ends here. */
+      const letGoOfBodies = () => {
+        heldBodies?.letGo();
+        heldBodies = null;
+      };
+      // Once what it held has been taken away.
+      runtime.addCleanup(letGoOfBodies);
+      runtime.addCleanup(() => nextWorld?.destroy());
+      /** The course whose light is on. */
+      const getLitWorld = () => (nextWorld && nextWorld.lights.size > 0 ? nextWorld : world);
+      // The pipe between the two back roads (course-pipe-scene.ts): the
+      // race's, from the first road it is laid with to the race's end.
+      let pipe: PipeInside | null = null;
+      runtime.addCleanup(() => pipe?.destroy());
+      // The kart's share of its light, and what has the kart drawn by it, once
+      // the shaders for that are ready.
+      const kartPipeShare = createKartPipeShare();
+      let lightKartByPipe: LightKartByPipe | null = null;
+      let kartPipeLightAsked = false;
+      // How many parts the last physics step was worked out in: more the faster the kart.
+      let physicsSubsteps = 1;
+      // The exposure the course has set, as eyes have adjusted to it so far.
+      let shownExposure = 0;
+      function getPipe() {
+        if (pipe) return pipe;
+        pipe = createPipeInside(app, camera, {
+          daylight: () => EXPOSURE / shownExposure,
+          dusk: () => getLitWorld().lampsOn,
+          kartShare: kartPipeShare,
+        });
+        getShaderLinks().add(pipe.materials);
+        return pipe;
+      }
+      world.layGround();
       // In a room, the doors open on this page, by its own kart or as the
       // room's records say another's did.
       const roomDoorsOpen = new Set<string>();
-      // Loose things move, so they and their parts stay out of the static
-      // batch. They take the course's gravity where they are. In a room
-      // they are shared through the room (page-things.ts, below).
-      const courseLoose = addCourseLooseObjects(
-        app,
-        COURSE_DOCUMENT,
-        courseEntities,
-        () => kartController.habitat,
-      );
-      if (courseLoose) runtime.addCleanup(() => courseLoose.destroy());
-      const treeMaterials = createCourseTreeMaterials(
-        app.graphicsDevice,
-        courseSurfaceImages?.leaves ?? null,
-      );
-      runtime.addCleanup(() => treeMaterials.destroy());
-      // Low hedges' cores are drawn in their boughs' leaves.
-      if (treeMaterials.boughs) {
-        courseSurfaces.useHedgeLeaves(treeMaterials.boughs.diffuseMap!, treeMaterials.boughs.opacityMap!);
-      }
-      // Behind a loading screen the park grows after the first frame
-      // (below). With none, it would be seen arriving, so it is built now.
-      const parkLater = countdownHeldRef.current;
-      const trees = addCourseTrees(app, COURSE_DOCUMENT, {
-        colliders: true,
-        indoorKit,
-        kit: drawsKit ? courseSurfaces.kitMaterials() : undefined,
-        materials: treeMaterials,
-        parkLater,
-        surfaces: courseSurfaces.materials,
-      });
-      runtime.addCleanup(() => trees.destroy());
-
-      // Static course visuals batch by finish. Authored entities and colliders
-      // remain intact; the test-adapter barrels stay movable, and the editor
-      // keeps separate meshes for live editing.
-      const courseBatch = app.batcher.addGroup(
-        "course-static",
-        false,
-        Number.POSITIVE_INFINITY,
-      );
-      courseEntities.forEach((entity, id) => {
-        if (obstacleEntities.has(id as CourseTestObstacleId)) return;
-        if (courseDoors?.movingIds.has(id)) return;
-        if (courseLoose?.movingIds.has(id)) return;
-        // A kit building's box keeps only its collision.
-        joinCourseBatchGroup(entity, courseBatch.id);
-      });
-      // Loose things draw in one moving batch per finish, as the kart does,
-      // rather than one draw each. A gate drawn as its model wears the same
-      // coat, so its leaf draws with them. Which leaves are drawn as models
-      // is decided as buildRoughCourse decides it, attached parts and all.
-      const { placements: movingPlacements } = getCourseMovingModels(COURSE_DOCUMENT.objects);
-      const modelledLeaves = COURSE_DOCUMENT.objects.flatMap((object) => {
-        const leaf =
-          object.door && courseDoors?.movingIds.has(object.id) && movingPlacements.has(object.id)
-            ? courseEntities.get(object.id)
-            : undefined;
-        return leaf ? [leaf] : [];
-      });
-      const looseBatch =
-        courseLoose || modelledLeaves.length > 0
-          ? app.batcher.addGroup("course-loose", true, Number.POSITIVE_INFINITY)
-          : null;
-      // A chair drawn as its model leaves its back's and legs' boxes out:
-      // the batcher would draw them, hidden or not.
-      [...(courseLoose?.roots ?? []), ...modelledLeaves].forEach((root) => joinCourseBatchGroup(root, looseBatch!.id));
-      // The habitat floor around the course, in its clearing, and its
-      // fence; the ground and posts batch with the course's finishes.
-      // A village's clearing is an orchard: its grass, lane, and gate are
-      // laid with the clearing; its trees and their shade grow later.
-      const orchard = addCourseOrchard(app, COURSE_DOCUMENT, {
-        grass: courseSurfaces.materials.orchardGrass,
-        images: orchardImages,
-      });
-      if (orchard) {
-        runtime.addCleanup(() => orchard.destroy());
-        // With no loading screen, it stands from the start, as the park does.
-        if (!parkLater) orchard.grow();
-      }
-      const clearing = addCourseClearing(app, COURSE_DOCUMENT, {
-        asphalt: courseSurfaces.materials.asphalt,
-        lawn: orchard ? courseSurfaces.materials.orchardGrass : courseSurfaces.materials.baseLawn,
-        leafCoat: hasCourseClearingGateDoor(COURSE_DOCUMENT.objects) && drawsKit ? courseSurfaces.kitMaterials().coat : undefined,
-        steel: courseSurfaces.materials.steel,
-        surfaceResolver,
-        timber: courseSurfaces.materials.timber,
-      });
-      if (clearing) {
-        runtime.addCleanup(() => clearing.destroy());
-        // A gate hung as doors swings its two five-bar leaves.
-        clearing.gateLeaves.forEach(({ entity, id }) => courseDoors?.dress(id, entity));
-        clearing.batched.forEach((entity) => {
-          if (entity.render) entity.render.batchGroupId = courseBatch.id;
-        });
-        // A village's floor slabs grow with the park; with no loading
-        // screen, they stand from the start, as the park does.
-        if (!parkLater) clearing.grow();
-      }
-      // A village's back road, beyond its field gate: nothing of it until
-      // a kart nears the gate (or the gate gives), then a few slices a
-      // frame, nearest first, so nothing is left to do at the hit. Falls
-      // View Park's half, the river road, once it is open: nothing until a
-      // kart is out past the park's walls.
-      const backRoad =
-        clearing && (hasCourseClearingGateDoor(COURSE_DOCUMENT.objects) || hasRiverRoad(COURSE_DOCUMENT.enclosure))
-          ? addCourseBackRoad(app, COURSE_DOCUMENT, {
-              asphalt: courseSurfaces.materials.asphalt,
-              kit: () => courseSurfaces.kitMaterials(),
-              orchardGrass: courseSurfaces.materials.orchardGrass,
-              riverWater: () => courseSurfaces.riverWater(),
-              lamps: enclosureDefinition
-                ? { exposure: EXPOSURE * habitatLight.adaptation, lux: sceneLux(enclosureDefinition), on: habitatLight.lampsOn }
-                : undefined,
-              surfaceResolver,
-              trees: treeMaterials,
-            })
-          : null;
-      if (backRoad) runtime.addCleanup(() => backRoad.destroy());
-      // The course's own water, and the river beside the river road once it stands.
-      const river = () => (backRoad?.road?.kind === "river" ? backRoad.road : null);
-      const isUnderWater = (point: { x: number; y: number; z: number }) =>
-        isUnderCourseWater(courseWater, point) || (river()?.isUnderWater(point) ?? false);
-      const getWaterDistance = (point: { x: number; y: number; z: number }) =>
-        Math.min(getCourseWaterDistance(courseWater, point), river()?.waterDistance(point) ?? Infinity);
-      // Behind the loading screen, from the second frame on, one batch a
-      // frame is drawn (and cast) wherever it stands, so its shaders compile
-      // then, a frame's worth at a time, and not all at once on the first
-      // frame or when the kart first sees it: the course's indoor batches,
-      // lit only by its own lamps and atlas (their lamps' lenses among
-      // them); the house's own finishes in daylight, its glass among them,
-      // and its back yards' fences, flagstones, and clay pavers; the low
-      // hedges' leafy cores;
-      // and the loose things, a batch a finish (those indoors in the kit's
-      // indoor coat). The kit's own draws, its indoor ones too, are left to
-      // the kit's first frame, which draws them all (course-trees.ts), so
-      // each has one owner; so are the hedges' leaves and cut stems and the
-      // park's finishes, to theirs. PlayCanvas 2.20 builds
-      // each frame's batches in `render` after `prerender` and before
-      // culling, which the scene's `precull` begins, so they are taken as
-      // built; an unculled caster casts too.
-      if (COURSE_DOCUMENT.objects.some((object) => object.indoors)) {
-        const { brick, clayTile, fence, flagstone, glass, hedgeLeafy, paint, plaster } = courseSurfaces.materials;
-        const houseFinishes = new Set<pc.Material>([brick, clayTile, fence, flagstone, glass, hedgeLeafy, paint, plaster]);
-        const candidates = () => [
-          ...getBatchMeshInstances(app, courseBatch.id).filter(
-            (meshInstance) =>
-              meshInstance.mask === pc.MASK_AFFECT_LIGHTMAPPED ||
-              houseFinishes.has(meshInstance.material),
-          ),
-          ...(looseBatch ? getBatchMeshInstances(app, looseBatch.id) : []),
-        ];
-        const warmed = new Set<string>();
-        const key = (meshInstance: pc.MeshInstance) => `${meshInstance.material.id}:${meshInstance.mask}`;
-        let warmThisFrame = false;
-        const nextFrame = () => (warmThisFrame = true);
-        const warmNext = () => {
-          if (!warmThisFrame) return;
-          warmThisFrame = false;
-          const next = candidates().find(
-            (meshInstance) => meshInstance.cull && !warmed.has(key(meshInstance)),
-          );
-          if (!next) {
-            stopWarming();
-            return;
-          }
-          warmed.add(key(next));
-          next.cull = false;
-          app.once("postrender", () => (next.cull = true));
-        };
-        const stopWarming = () => {
-          app.off("prerender", nextFrame);
-          app.scene.off("precull", warmNext);
-        };
-        app.once("postrender", () => {
-          app.on("prerender", nextFrame);
-          app.scene.on("precull", warmNext);
-        });
-        runtime.addCleanup(stopWarming);
-      }
-      // Under a sun that casts shadows, the still course casts as one mesh
-      // (course-static-shadow.ts), not once per finish in each cascade.
-      if (projectCourseLighting(COURSE_DOCUMENT).directionalLights.some((light) => light.shadows)) {
-        const stillVisuals: (pc.RenderComponent | pc.ModelComponent)[] = [];
-        const collect = (node: pc.GraphNode) => {
-          const visual = (node as pc.Entity).render ?? (node as pc.Entity).model;
-          if (visual?.batchGroupId === courseBatch.id) stillVisuals.push(visual);
-        };
-        courseEntities.forEach((entity) => entity.forEach(collect));
-        clearing?.batched.forEach(collect);
-        const staticShadow = addCourseStaticShadow(app, stillVisuals);
-        if (staticShadow) runtime.addCleanup(() => staticShadow.destroy());
-      }
+      // Where a room's karts are once they can take the road to the other
+      // course (road-line.ts): opponents are drawn and touched on its line,
+      // and this kart is sent by it. Whether this kart is out on the road,
+      // past a solo race's line; and a reset there, on its way to the room.
+      const roadLine = ROOM ? createRoadLine() : null;
+      let roomKartOut = false;
+      const roomMove = createPlainMove();
+      const roomDoorsAway = createRoomDoorsAway<Position3>();
+      let lastRoomState: { p: readonly number[]; t: number } | null = null;
+      ROOM?.followRoad(roadLine);
+      runtime.addCleanup(() => ROOM?.followRoad(null));
 
       function syncObstacleCollision(
         id: CourseTestObstacleId,
         position: pc.Vec3,
       ) {
-        const collisionObstacle = collisionObstacles.find(
+        const collisionObstacle = world.course.collisionObstacles.find(
           (obstacle) => obstacle.id === id,
         );
 
@@ -1600,7 +1410,8 @@ export function SoloTimeTrialCanvas({
       let ghostVisualKart: GhostKart | null = null;
       let pendingGhost: DeviceGhost | null = null;
       // Racing a faster run of your own makes the ghost your best.
-      let activeGhostKind = initialGhostKind;
+      const firstGhost = raceGhostRef.current;
+      let activeGhostKind = firstGhost.kind;
       let lastGhostTimeMicroseconds = 0;
       const ghostPose = createGhostPose();
       const installGhost = (ghost: DeviceGhost): boolean => {
@@ -1663,8 +1474,7 @@ export function SoloTimeTrialCanvas({
       // fades within 0.6 kart lengths of the lens.
       const lensFadeDistance = 0.6 * kartRuntime.dimensions.z;
       const lensShowDistance = 0.75 * kartRuntime.dimensions.z;
-      // Opponents faded at the lens, see-through ones only.
-      const lensFadedOpponents = new Set<string>();
+      const getRivalLook = createRivalLooks({ fade: lensFadeDistance, show: lensShowDistance });
       let ghostFaded = false;
       runtime.addCleanup(() => {
         ghostVisual?.destroy();
@@ -1710,6 +1520,8 @@ export function SoloTimeTrialCanvas({
       const drawnTurn = new pc.Quat();
       const drawnCenter = new pc.Vec3();
       let lastOpponentFrameAt: number | null = null;
+      // Whether one has the screen open across the pipe in the room's course.
+      let rivalOpensScreen = false;
       const opponentAudio = new Map<string, RemoteMotorState>();
       const heardCamera = new HeardMotion();
       const listener = {
@@ -2004,97 +1816,27 @@ export function SoloTimeTrialCanvas({
       let manualRightingSettling = false;
       let manualRightingSettlingRemainingSeconds = 0;
 
-      const lightingEntities = buildCourseLighting(app, {
-        document: COURSE_DOCUMENT,
-      });
-      lightingEntities.forEach((entity) => {
-        if (entity.light?.castShadows) applyShadowPolicy(entity.light);
-      });
-      // The kart's own shadow falls beside it, a few meters from the camera,
-      // where only the sun's near cascade is read; so it is drawn into that
-      // one, not every one. A view from far off returns it to them all.
-      // Batches copy no cascade mask when built, so theirs is set each frame.
-      const sunLight = lightingEntities.get(ENCLOSURE_SUN_ID)?.light;
-      const castKartShadow = () => {
-        if (!sunLight?.castShadows) return;
-        const reach =
-          getNearShadowCascadeReach(sunLight, camera.camera!) -
-          KART_SHADOW_REACH_METRES;
-        const cascades =
-          camera.getPosition().distance(kartAssemblyFrame.getPosition()) < reach
-            ? pc.SHADOW_CASCADE_0
-            : pc.SHADOW_CASCADE_ALL;
-        for (const meshInstance of getBatchMeshInstances(app, kartBatchGroup.id)) {
-          meshInstance.shadowCascadeMask = cascades;
-        }
+      // The kart, as the course lights it.
+      const litKart = {
+        assemblyFrame: kartAssemblyFrame,
+        batchGroupId: kartBatchGroup.id,
+        camera,
+        entity: kart,
+        finishes: kartVisualMaterials,
+        visual: kartVisual,
       };
-      runtime.onRender(castKartShadow);
-      runtime.addCleanup(applySceneLook(app, camera.camera!, habitatLight));
-      // The exposure the look sets, which the river road's eyes ease up from.
-      const lookExposure = app.scene.exposure;
-      if (initialGhost) {
-        installRaceGhost({
-          fromDevice: initialGhostFromDevice,
-          ghost: initialGhost,
-          kind: initialGhostKind,
-        });
-        if (activeGhostKind !== initialGhostKind) {
+      runtime.onRender(() => getLitWorld().lightKart());
+      world.light(litKart);
+      shownExposure = world.lookExposure;
+      if (firstGhost.ghost) {
+        installRaceGhost(firstGhost);
+        if (activeGhostKind !== firstGhost.kind) {
           setRunningGhostKind(activeGhostKind);
           // A racer's ghost this build cannot draw left your best instead.
           setRacerChosen(false);
         }
       }
-      const isUnderRoof = createCourseInteriorTest(COURSE_DOCUMENT);
-      // Its indoors is a tunnel's or a house's rooms: lit and heard as one.
-      const courseInteriorKind = getCourseInteriorKind(COURSE_DOCUMENT);
-      const habitatAtlas = app.scene.envAtlas;
-      if (interiorAtlas && isUnderRoof && habitatAtlas) {
-        const setKartIndoors = createKartInteriorLighting(app, {
-          adaptation: habitatLight.adaptation,
-          batchGroupId: kartBatchGroup.id,
-          habitatAtlas,
-          interiorAtlas,
-          materials: [...kartVisualMaterials.values()],
-          root: kartVisual,
-        });
-        // While the loading screen still covers it, its first frames light
-        // it both ways once, so crossing a portal compiles nothing mid-race.
-        let warmFrames = 2;
-        runtime.onRender(() => {
-          let indoors = isUnderRoof(kart.getPosition());
-          if (warmFrames > 0) {
-            if (warmFrames === 1 && countdownHeldRef.current) {
-              indoors = !indoors;
-            }
-            warmFrames -= 1;
-          }
-          setKartIndoors(indoors);
-        });
-      }
-      if (drawsEnclosure()) {
-        runtime.addCleanup(
-          createEnclosureView(
-            app,
-            camera,
-            COURSE_DOCUMENT,
-            habitatLight,
-            // Trees on the back road's ground stand on it once it has started;
-            // once its ground stands, the hills give way to it, its trees
-            // join the rest, and no shade is painted where it left no tree.
-            {
-              backRoad: () => {
-                const trees = backRoad?.trees;
-                const road = backRoad?.road;
-                // The river road's ground lies on the land, which gives way to it nowhere.
-                return trees && road ? { ...trees, band: road.kind === "lane" ? road.band : null } : null;
-              },
-              treeFeet: () => backRoad?.road?.trees ?? null,
-              // Its beeches take their trees' places.
-              beeches: () => backRoad?.beeches ?? [],
-            },
-          ),
-        );
-      }
+      world.surround(litKart);
 
       let driftSmoke: KartDriftSmoke | null = null;
       let surfaceEffects: KartSurfaceEffects | null = null;
@@ -2122,7 +1864,7 @@ export function SoloTimeTrialCanvas({
         objectId: CourseTestObstacleId,
         transform: { position?: Position3; rotation?: Position3 },
       ) {
-        const entity = obstacleEntities.get(objectId);
+        const entity = world.course.obstacleEntities.get(objectId);
         if (!entity) {
           return;
         }
@@ -2192,6 +1934,7 @@ export function SoloTimeTrialCanvas({
         surfaceEffects?.clear();
         snapKartPresentationState();
         previousRacePosition.copy(kart.getPosition());
+        setDownAtPipe();
         latestCameraImpact = null;
         inputManager?.clear();
         snapCameras(getChaseCameraSnapshot(dynamicWheels.length));
@@ -2417,6 +2160,12 @@ export function SoloTimeTrialCanvas({
       // markers, and the last one its kart passed (null in a race).
       let backRoadMarkers: ReadonlyArray<{ s: number; t: number }> | null = null;
       let freeDriveMarker: BackRoadMarker | null = null;
+      // The last of the pipe's own markers it passed, while it is in the pipe.
+      const kartInPipe = createKartInPipe({ crossing: () => crossing, pipe: () => pipe });
+      let pipeRailed = false;
+      // `?perf=1`'s record of the road, the pipe, and the arrival; null without it.
+      const wantsFrameBudget = new URLSearchParams(window.location.search).get("perf") === "1";
+      let roadReadout: ReturnType<typeof createRoadReadout> | null = null;
 
       /**
        * A kart set down on the back road at (s, t), facing `way` along it
@@ -2426,7 +2175,7 @@ export function SoloTimeTrialCanvas({
        * river road from over its bridge's crown, so it finds the deck.
        */
       function getBackRoadPose(s: number, t: number, way: 1 | -1, over = 1.5) {
-        const road = backRoad!.road!;
+        const road = world.backRoad!.road!;
         const up = road.upAt(s, t);
         const upVector = new pc.Vec3(up.x, up.y, up.z);
         const expected = s >= 0 ? road.height(s, t) : 0;
@@ -2446,48 +2195,238 @@ export function SoloTimeTrialCanvas({
         const ground = hit?.point ?? new pc.Vec3(fallback.x, fallback.y, fallback.z);
         const ahead = road.point(s + way, t, expected);
         const here = road.point(s, t, expected);
-        const forward = new pc.Vec3(ahead.x - here.x, ahead.y - here.y, ahead.z - here.z);
+        return getStandingPose(ground, upVector, new pc.Vec3(ahead.x - here.x, ahead.y - here.y, ahead.z - here.z));
+      }
+
+      /** A kart standing at a point of the ground, whose up is `up`, facing as nearly along `ahead` as that lets it. */
+      function getStandingPose(ground: pc.Vec3, up: pc.Vec3, ahead: pc.Vec3) {
         // Square to the ground's up.
-        forward.sub(upVector.clone().mulScalar(forward.dot(upVector))).normalize();
-        const right = new pc.Vec3().cross(forward, upVector).normalize();
+        const forward = ahead.clone().sub(up.clone().mulScalar(ahead.dot(up))).normalize();
+        const right = new pc.Vec3().cross(forward, up).normalize();
         // The kart's nose is its local −z.
         const basis = new pc.Mat4();
         basis.data.set([
           right.x, right.y, right.z, 0,
-          upVector.x, upVector.y, upVector.z, 0,
+          up.x, up.y, up.z, 0,
           -forward.x, -forward.y, -forward.z, 0,
           0, 0, 0, 1,
         ]);
         return {
-          datum: new pc.Vec3(
-            ground.x + upVector.x * KART_DATUM_HEIGHT,
-            ground.y + upVector.y * KART_DATUM_HEIGHT,
-            ground.z + upVector.z * KART_DATUM_HEIGHT,
-          ),
+          datum: ground.clone().add(up.clone().mulScalar(KART_DATUM_HEIGHT)),
+          ground,
           rotation: new pc.Quat().setFromMat4(basis),
         };
       }
 
+      /** On the pipe's bed, at its marker `z` meters in, facing `way` along it (+1 in, −1 out). */
+      function getPipePose({ way, z }: PipeMarker) {
+        const frame = pipe!.frame!;
+        const ground = fromPipe(frame, 0, -PIPE_INSIDE.bed, z);
+        const { forward, up } = frame;
+        return getStandingPose(
+          new pc.Vec3(ground.x, ground.y, ground.z),
+          new pc.Vec3(up.x, up.y, up.z),
+          new pc.Vec3(forward.x, forward.y, forward.z).mulScalar(way),
+        );
+      }
+
+      /** Tells the pipe the kart has been set down where it is: its solids and its light are right there at once. */
+      function setDownAtPipe() {
+        kartInPipe.setDown(kart.getPosition());
+        followRoadLine();
+        roadLine?.settle();
+      }
+
+      /** Tells a room's road line where this kart is in the pipe, if it is in it. */
+      function followRoadLine() {
+        if (!roadLine) return;
+        // Not from the race's start: working a road out waits until it is
+        // wanted. A rival's page being out on it has every page do so, long
+        // before that rival is in the pipe.
+        const mouth = roadLine.laid ? null : world.backRoad?.mouth;
+        if (mouth) {
+          roadLine.lay(mouth.frame);
+          ROOM!.followRoad(roadLine);
+        }
+        roadLine.follow(kartInPipe.depth, pipe?.end ?? 0);
+      }
+
+      /**
+       * Works out what it can of the course across while the kart is out on
+       * the road to it (CrossingRace's `prepare`), and, before the first
+       * crossing, what the kart itself needs for the pipe.
+       */
+      function* prepareAcross(course: CrossingCourse): Steps {
+        const links = getShaderLinks();
+        const race = { camera, keepTexture: courseTextures.keep, links };
+        yield* driftSmoke!.turnSteps((instance) => askForShaders(app, links, camera, instance));
+        if (!kartPipeLightAsked) {
+          lightKartByPipe = yield* kartPipeLightSteps(app, { batchGroupId: kartBatchGroup.id, camera, finishes: kartVisualMaterials.values(), links, rivals: opponentVisuals.map(({ visual }) => visual.batchGroupId), share: kartPipeShare, solidFinish: getSolidFinish });
+          kartPipeLightAsked = true;
+        }
+        yield* prepareCourseSteps(app, course, race);
+      }
+
+      /**
+       * Builds the course across (CrossingRace's `build`) while the kart
+       * drives on in the pipe, in the old course's coordinates, where nothing
+       * of the new one comes near it. The old course's light stays on the
+       * kart until the new one's takes its place, and the new one's solids
+       * are put into the physics world last, all together.
+       */
+      function* buildAcross({ document, parts }: CrossingCourse): Steps {
+        pipe!.leaveMouth();
+        pipe!.cover(true);
+        // Only the kart is in sight; it must not go missing for a frame.
+        getShaderLinks().everything([
+          ...kartVisualMaterials.values(),
+          ...getBatchMeshInstances(app, kartBatchGroup.id).map(({ material }) => material),
+        ]);
+        backRoadMarkers = null;
+        backRoadDue = false;
+        riverReturn.clear();
+        // What this page moves for the room comes to rest while it has a floor.
+        roomThings?.leave();
+        if (ROOM && !nextWorld && world.document === RACE_COURSE) roomDoorsAway.leave(world.doors?.ways() ?? new Map());
+        const { lightNow } = nextWorld ?? world;
+        yield* takeOutBodies(app.root, pipe!.root);
+        if (nextWorld) yield* nextWorld.dropSteps();
+        yield* world.dropSteps();
+        yield "habitat light";
+        const next = createWorld(document, parts, { lightBefore: lightNow, parkLater: true });
+        nextWorld = next;
+        // One for the change, kept if it fails: what the next try takes away may be in it.
+        const held = (heldBodies ??= holdBodies(app.systems.rigidbody!.dynamicsWorld as unknown as BodyWorld));
+        yield* held.during(standAcross(next));
+        const road = next.backRoad!;
+        // Drawn as it stands to a kart coming out.
+        const { forward, origin } = road.mouth!.frame;
+        const outward = { x: -forward.x, y: -forward.y, z: -forward.z };
+        yield* drawFirstSteps(app, getShaderLinks(), () =>
+          road.frame(origin, outward, origin, performance.now() / 1000), coursesDrawn.has(document.courseId) ? Infinity : FIRST_FINISHES_A_FRAME);
+        coursesDrawn.add(document.courseId);
+        yield* held.addSteps();
+        letGoOfBodies();
+      }
+
+      /** All of a course and its whole back road, the screen there open already. */
+      function* standAcross(next: CourseWorld): Steps {
+        yield* next.groundSteps();
+        yield* next.surroundSteps(litKart);
+        yield* next.growSteps();
+        yield* standBackRoadSteps(next.backRoad!);
+      }
+
+      /**
+       * Takes the kart into the course across, just as it is, and all that
+       * goes with it (CrossingRace's `arrive`): what the race keeps in course
+       * coordinates is turned with the pipe about it, so nothing is seen or
+       * felt to change.
+       */
+      function arriveAcross() {
+        const next = nextWorld!;
+        const { mouth, road } = next.backRoad!;
+        kartInPipe.marker = turnKartAcross(
+          {
+            chaseCamera,
+            contactShadow,
+            controller: kartController,
+            driftSmoke,
+            firstPersonCamera,
+            impact: latestCameraImpact,
+            marker: kartInPipe.marker,
+            pipe: pipe!,
+            presentation: kartPresentation,
+            previousRacePosition,
+            surfaceEffects,
+          },
+          { enclosure: next.document.enclosure, lightLevel: next.lightLevel, mouth: mouth!, surfaceResolver: next.course.surfaceResolver },
+        );
+        // Out on its road, a reset goes to the last marker before the pipe, facing home.
+        const { markers } = road!.freeDrive;
+        const s = road!.toRoad(mouth!.frame.origin).s;
+        backRoadMarkers = markers;
+        freeDriveMarker = { ...(markers.filter((marker) => marker.s <= s).at(-1) ?? markers[0]!), way: -1 };
+        world = next;
+        nextWorld = null;
+        fitWheelPushers();
+        if (ROOM) {
+          const home = world.document === RACE_COURSE;
+          roadLine?.cross(home ? null : mouth!.frame);
+          roomThings?.bind(world.loose, home);
+          if (home) roomDoorsAway.reopen(world.doors, roomDoorsOpen);
+          // Heard from where they are now, with no rush of the move itself.
+          heardCamera.lose();
+          for (const { heard } of opponentVisuals) heard.lose();
+        }
+        return kartInPipe.depth;
+      }
+
+      /** The new course has been drawn from where the kart is: its mouth may come. */
+      function uncoverAcross() {
+        pipe!.cover(false);
+        getShaderLinks().everything(null);
+      }
+
+      // The kart's way through the pipe into the other course, and back.
+      const crossing = courseAcross ? startCrossing(courseAcross) : null;
+      function startCrossing(across: NonNullable<typeof courseAcross>) {
+        const jobs = createFrameJobs(app);
+        runtime.addCleanup(() => jobs.destroy());
+        const made = createCourseCrossing({
+          first: { document: RACE_COURSE, parts: courseParts, revision: raceIdentityRef.current.courseRevision },
+          jobs,
+          load: () => loadCourseAcross(across, RACE_COURSE, () => !cancelled),
+          letGo: letGoOfImages,
+          onStep: wantsFrameBudget ? (ms) => roadReadout?.step(ms) : undefined,
+          race: {
+            arrive: arriveAcross,
+            build: buildAcross,
+            isSettled: () => getShaderLinks().left === 0 && pipe !== null && getShaderLinks().haveLinked(pipe.materials),
+            prepare: prepareAcross,
+            fail: (error) => {
+              // Too late to matter: the scene it was for has gone.
+              if (cancelled || !activeRuntime) return;
+              console.error("Unable to change the course", error);
+              failGraphicsRuntime("scene_initialization_failed");
+              letGoOfBodies();
+            },
+            uncover: uncoverAcross,
+          },
+        });
+        runtime.addCleanup(() => {
+          made.destroy();
+          dropRoadAhead();
+        });
+        return made;
+      }
+
       /**
        * In a free drive, a recovered kart is set at the last road marker it
-       * passed, facing the way it was going along the road then; null in a
-       * race (a room's included), where the course's own recovery points
-       * serve.
+       * passed, or the pipe's own while it is in the pipe, facing the way it
+       * was going along the road then; null in a
+       * race, where the course's own recovery points serve. A room's race
+       * goes on in the other course, which has none of them: there, and
+       * between the two, it is as in a free drive.
        */
       function getBackRoadRecovery() {
-        const road = backRoad?.road;
-        if (!road || !raceSession.isFreeDrive || !freeDriveMarker) return null;
+        if (!raceSession.isFreeDrive && !(ROOM && isAway())) return null;
+        // The pipe's bed is there whatever becomes of the course outside.
+        const inPipe = kartInPipe.getResetPlace();
+        if (inPipe) return getPipePose(inPipe);
+        const road = world.backRoad?.road;
+        if (!road || !freeDriveMarker) return null;
         const { s, t, way } = freeDriveMarker;
         return getBackRoadPose(s, t, way, road.kind === "river" ? 4.5 : 1.5);
       }
 
       // Out of the river road's water (course-river-road-return.ts): a kart
-      // under it, or fallen off the road's edge, held, then set back beside
-      // where it went in by a plain move.
+      // under it, fallen off the road's edge, or past the way's fence, held,
+      // then set back beside where it went in by a plain move.
       const riverReturn = createRiverReturn();
       /** The way a kart is going along the river road: +1 out, −1 home. */
       const riverWay = (): 1 | -1 => {
-        const road = river();
+        const road = world.river();
         const velocity = kart.rigidbody?.linearVelocity;
         if (!road || !velocity) return 1;
         const { s, t } = road.toRoad(kart.getPosition());
@@ -2497,7 +2436,7 @@ export function SoloTimeTrialCanvas({
       };
       /** What the water return needs to know of a kart at `position` (seeRiverReturn). */
       const riverSeen = (position: pc.Vec3) => {
-        const road = river();
+        const road = world.river();
         return road ? seeRiverReturn(road, position, riverReturn.holding) : { below: false, fallen: false, sunk: false, under: false };
       };
       /**
@@ -2509,7 +2448,7 @@ export function SoloTimeTrialCanvas({
        * move. Until then it is held still where it is.
        */
       function stepRiverReturn(seconds: number) {
-        const road = river();
+        const road = world.river();
         if (!road || !raceSession.acceptsDriving) {
           riverReturn.clear();
           return;
@@ -2519,7 +2458,7 @@ export function SoloTimeTrialCanvas({
         const { at, way } = riverReturn.entry!;
         const { s, t } = road.returnPlace(at);
         // The ground there built at once, the first step the move is due: not again each step it waits.
-        if (riverReturn.firstDue()) backRoad?.settle(road.point(s, t, road.height(s, t)));
+        if (riverReturn.firstDue()) world.backRoad?.settle(road.point(s, t, road.height(s, t)));
         const pose = getBackRoadPose(s, t, way, Math.max(0, 0.5 - road.height(s, t)) + 4);
         // A free drive keeps no recording, and has no room.
         if (!raceSession.isFreeDrive && !riverReturn.allows(raceSession.raceMicroseconds, pose.datum)) {
@@ -2557,6 +2496,7 @@ export function SoloTimeTrialCanvas({
         resetCollisionMetrics();
         snapKartPresentationState();
         previousRacePosition.copy(kart.getPosition());
+        setDownAtPipe();
         latestCameraImpact = null;
         snapCameras(getChaseCameraSnapshot(dynamicWheels.length));
       }
@@ -2568,17 +2508,33 @@ export function SoloTimeTrialCanvas({
        * line's marker is the first a reset returns to.
        */
       function enterFreeDrive() {
-        const road = backRoad?.road;
-        if (!road || !raceSession.enterFreeDrive()) return;
+        const road = world.backRoad?.road;
+        if (!road || !leaveRace()) return;
+        const { markers } = road.freeDrive;
+        backRoadMarkers = markers;
+        freeDriveMarker = { ...markers[0]!, way: 1 };
+      }
+
+      /** Ends the race itself so; true once it is a free drive. */
+      function leaveRace() {
+        if (raceSession.isFreeDrive) return true;
+        if (!raceSession.enterFreeDrive()) return false;
         gameplayTelemetry.exit();
         runTicketRef.current = null;
-        backRoadMarkers ??= road.freeDrive.markers;
-        freeDriveMarker = { ...backRoadMarkers[0]!, way: 1 };
         lastRaceAnnouncementResult = { kind: "none" };
         ghostVisual?.update(null, 0);
+        return true;
+      }
+
+      /** Whether the race's own course is not the one the kart is on, whole. */
+      function isAway() {
+        return crossing?.changing === true || world.document !== RACE_COURSE;
       }
 
       function requestRaceRecovery() {
+        const onRoad = getBackRoadRecovery();
+        // The race's own recovery points are its own course's.
+        if (!onRoad && isAway()) return false;
         const sessionSnapshot = raceSession.snapshot;
         const requestedTransform = raceSession.requestRecovery();
 
@@ -2607,7 +2563,6 @@ export function SoloTimeTrialCanvas({
             .find((transform) => transform !== null) ??
           candidates.at(-1)?.transform ??
           requestedTransform;
-        const onRoad = getBackRoadRecovery();
         const resetAssemblyRotation =
           onRoad?.rotation ??
           new pc.Quat().setFromEulerAngles(
@@ -2641,7 +2596,13 @@ export function SoloTimeTrialCanvas({
         kartController.reset();
         ghostRecorder.markReset();
         riverReturn.clear();
-        roomResetPending = true;
+        // The room takes a reset to its own course's points alone.
+        roomResetPending = !onRoad;
+        if (onRoad) roomMove.begin(lastRoomState);
+        else {
+          roomMove.clear();
+          roomKartOut = false;
+        }
         kartGhostPending = true;
         manualRightingCapturePending = false;
         manualRightingSettling = false;
@@ -2651,7 +2612,8 @@ export function SoloTimeTrialCanvas({
         resetCollisionMetrics();
         snapKartPresentationState();
         previousRacePosition.copy(kart.getPosition());
-        if (sceneReady) backRoad?.settle(kart.getPosition());
+        if (sceneReady) world.backRoad?.settle(kart.getPosition());
+        setDownAtPipe();
         latestCameraImpact = null;
         inputManager?.clear();
         clearTouchPresentation();
@@ -2715,7 +2677,7 @@ export function SoloTimeTrialCanvas({
       }
 
       function collidesWithObstacle(position: pc.Vec3) {
-        return collisionObstacles.some((obstacle) => {
+        return world.course.collisionObstacles.some((obstacle) => {
           const distance = Math.hypot(
             position.x - obstacle.x,
             position.z - obstacle.z,
@@ -2728,7 +2690,7 @@ export function SoloTimeTrialCanvas({
       const kartController = new DynamicKartController({
         app,
         assemblyFrame: kartAssemblyFrame,
-        enclosure: COURSE_DOCUMENT.enclosure,
+        enclosure: world.document.enclosure,
         environment: activeDynamics.environment,
         fallResetY: KART_RESET_FALL_Y,
         kart,
@@ -2739,24 +2701,29 @@ export function SoloTimeTrialCanvas({
         steeringGeometry: KART_STEERING_GEOMETRY,
         tireCompound: KART_SNAPSHOT.registryReferences.tireCompound,
         tireSurfaceInteraction: activeDynamics.tireSurfaceInteraction,
-        surfaceResolver,
+        surfaceResolver: world.course.surfaceResolver,
         wheels: dynamicWheels,
       });
       runtime.addCleanup(() => kartController.destroy());
       // Where there are loose things, the tires are solids that shove the
       // light ones; the wheels' raycasts sense only the ground.
-      const wheelPushers = courseLoose
-        ? addKartWheelPushers(
-            app,
-            {
-              body: kart.rigidbody!.body as unknown as AmmoKartBody,
-              inertia: KART_PRINCIPAL_INERTIA,
-              mass: KART_MASS,
-            },
-            dynamicWheels,
-          )
-        : null;
-      if (wheelPushers) runtime.addCleanup(() => wheelPushers.destroy());
+      let wheelPushers: ReturnType<typeof addKartWheelPushers> | null = null;
+      function fitWheelPushers() {
+        wheelPushers?.destroy();
+        wheelPushers = world.loose
+          ? addKartWheelPushers(
+              app,
+              {
+                body: kart.rigidbody!.body as unknown as AmmoKartBody,
+                inertia: KART_PRINCIPAL_INERTIA,
+                mass: KART_MASS,
+              },
+              dynamicWheels,
+            )
+          : null;
+      }
+      fitWheelPushers();
+      runtime.addCleanup(() => wheelPushers?.destroy());
       const wheelHub = new pc.Vec3();
       const wheelDrop = new pc.Vec3();
       const wheelSteer = new pc.Quat();
@@ -2780,13 +2747,13 @@ export function SoloTimeTrialCanvas({
           wheelPushers.setHub(index, wheelHub, wheelTurn);
         }
       }
-      driftSmoke = new KartDriftSmoke(dynamicWheels, habitatLight.lightLevel);
+      driftSmoke = new KartDriftSmoke(dynamicWheels, world.lightLevel);
       const activeDriftSmoke = driftSmoke;
       runtime.addCleanup(() => activeDriftSmoke.destroy());
       surfaceEffects = new KartSurfaceEffects(
         app,
         dynamicWheels,
-        habitatLight.lightLevel,
+        world.lightLevel,
       );
       const activeSurfaceEffects = surfaceEffects;
       runtime.addCleanup(() => activeSurfaceEffects.destroy());
@@ -2846,42 +2813,6 @@ export function SoloTimeTrialCanvas({
         const timer = window.setTimeout(() => ensureRaceAudio()?.prepare(), 0);
         runtime.addCleanup(() => window.clearTimeout(timer));
       });
-      // What each course object looks like, and how its solid ones sound.
-      const courseLooks = new Map<string, string>(
-        COURSE_DOCUMENT.objects.map((object) => [
-          object.id,
-          object.visual.material,
-        ]),
-      );
-      const solidImpactMaterials = new Map<string, ImpactMaterial>();
-      // Drivable ground sounds only under a tipped kart: its body tumbling
-      // onto it or sliding along it.
-      // With its authoring order: where ground pieces overlap, the later one
-      // is what shows. (Coarser than the wheels' resolver, which decides per
-      // contact point: the kart takes the topmost piece it touches at all.)
-      const groundImpactMaterials = new Map<
-        string,
-        { material: ImpactMaterial; order: number }
-      >();
-      COURSE_DOCUMENT.objects.forEach((object, order) => {
-        // Loose things sound of themselves (below).
-        if (courseLoose?.movingIds.has(object.id)) return;
-        // A park piece's colliders are its own (see course-park.ts).
-        if (object.park) {
-          solidImpactMaterials.set(
-            object.id,
-            PARK_IMPACT_MATERIALS[object.park],
-          );
-        }
-        const role = object.collision?.role;
-        if (!role) return;
-        const material = getObjectImpactMaterial(object);
-        if (role === "solid-obstacle") {
-          solidImpactMaterials.set(object.id, material);
-        } else {
-          groundImpactMaterials.set(object.id, { material, order });
-        }
-      });
       // A floor-like contact faces up within about 30°, which keeps the
       // course's steepest drivable pieces (28°) and drops the edges at seams.
       const FLOOR_CONTACT_UP = 0.85;
@@ -2891,21 +2822,6 @@ export function SoloTimeTrialCanvas({
       // The kart's hits on loose things, judged apart: a cup must not hush
       // the wall hit a moment later.
       const looseImpactAudioGate = new ImpactAudioGate();
-      // Each loose thing's own sound, in the order of their bodies, whose
-      // contacts carry the things' ids.
-      const looseNames = courseLoose?.ids() ?? [];
-      const looseOrder = new Map(looseNames.map((id, index) => [id, index]));
-      const looseObjects = new Map(
-        COURSE_DOCUMENT.objects.flatMap(({ id, loose }) =>
-          loose ? [[id, loose] as const] : [],
-        ),
-      );
-      const looseSounds = looseNames.map((id) => {
-        const type = looseObjects.get(id)!;
-        const { mass } = getCourseLooseType(type)!;
-        return { ...getCourseLooseSound(type.id)!, mass, size: getLooseSizeLevel(mass) };
-      });
-      const looseAudioGate = new LooseAudioGate(looseSounds.length);
       // Things this step's kart jolted, by index: how fast, m/s. A tire's
       // contacts reach no observer, so this is how its hits are heard.
       const looseJolts = new Map<number, number>();
@@ -2915,7 +2831,7 @@ export function SoloTimeTrialCanvas({
         struck: LooseStruck,
         reach = 1,
       ) => {
-        const { mass, material, pieces, size } = looseSounds[index]!;
+        const { mass, material, pieces, size } = world.sounds.looseSounds[index]!;
         raceAudio?.playLooseHit({
           level: size * reach,
           mass,
@@ -2928,10 +2844,10 @@ export function SoloTimeTrialCanvas({
       // A loose thing hits something that is not this kart: heard from where
       // it is, whatever the race is doing.
       const hearLooseHit: Parameters<
-        NonNullable<typeof courseLoose>["afterStep"]
+        NonNullable<typeof world.loose>["afterStep"]
       >[2] = (index, speed, met) => {
         if (!raceAudio || met === kart) return;
-        const away = courseLoose!.roots[index]!
+        const away = world.loose!.roots[index]!
           .getPosition()
           .distance(kart.getPosition());
         if (met === "kart") {
@@ -2941,10 +2857,10 @@ export function SoloTimeTrialCanvas({
           return;
         }
         const reach = getLooseDistanceLevel(away);
-        const strength = looseAudioGate.admit(
+        const strength = world.sounds.looseAudioGate.admit(
           index,
           speed,
-          reach * looseSounds[index]!.size,
+          reach * world.sounds.looseSounds[index]!.size,
         );
         if (strength === null) return;
         playLooseHit(
@@ -2954,9 +2870,9 @@ export function SoloTimeTrialCanvas({
             ? null
             : met.name === COURSE_LOOSE_RIVAL
               ? "kart"
-              : (resolveImpactMaterial(met.name, solidImpactMaterials) ??
+              : (resolveImpactMaterial(met.name, world.sounds.solidImpactMaterials) ??
                 // Off the course's objects, the habitat floor is turf.
-                groundImpactMaterials.get(getContactObjectId(met.name))
+                world.sounds.groundImpactMaterials.get(getContactObjectId(met.name))
                   ?.material ??
                 "soft"),
           reach,
@@ -2974,12 +2890,22 @@ export function SoloTimeTrialCanvas({
         wheel.supported
           ? getAudioSurface(
               wheel.surfaceMaterial?.id ?? null,
-              wheel.surfaceName ? courseLooks.get(wheel.surfaceName) : undefined,
+              wheel.surfaceName ? world.sounds.courseLooks.get(wheel.surfaceName) : undefined,
               wheel.contactPoint
-                ? isUnderWater(wheel.contactPoint)
+                ? world.isUnderWater(wheel.contactPoint)
                 : false,
             )
           : null;
+      /** Hears the next step afresh: nothing touched before it, nor in the air. */
+      function forgetSounds() {
+        impactAudioGate.reset();
+        looseImpactAudioGate.reset();
+        landingAudioDetector.reset();
+        touchedObjects.clear();
+        previouslyTouchedObjects.clear();
+        looseJolts.clear();
+        bodyScrapeLevel = 0;
+      }
       // Impacts and landings, read once per fixed step from physics results.
       const captureAudioEvents = (stepSeconds: number) => {
         if (!raceAudio) return;
@@ -2987,13 +2913,7 @@ export function SoloTimeTrialCanvas({
         // or hits.
         const raceState = raceSession.snapshot.state;
         if (raceState === "countdown" || raceState === "recovering") {
-          impactAudioGate.reset();
-          looseImpactAudioGate.reset();
-          landingAudioDetector.reset();
-          touchedObjects.clear();
-          previouslyTouchedObjects.clear();
-          looseJolts.clear();
-          bodyScrapeLevel = 0;
+          forgetSounds();
           return;
         }
         const up = kartController.state.localUp;
@@ -3037,7 +2957,7 @@ export function SoloTimeTrialCanvas({
         let continuingLooseSpeed = 0;
         let continuingLoose = -1;
         const considerLoose = (loose: number, approachSpeed: number) => {
-          const objectId = looseNames[loose]!;
+          const objectId = world.sounds.looseNames[loose]!;
           touchedObjects.add(objectId);
           if (!previouslyTouchedObjects.has(objectId)) {
             if (approachSpeed > freshLooseSpeed) {
@@ -3060,20 +2980,20 @@ export function SoloTimeTrialCanvas({
           // A loose thing is hit only as hard as the kart gains on it, and
           // only if pushed. A kart resting on a chair or a cushion is not on
           // the ground.
-          const loose = looseOrder.get(contact.otherEntityName);
+          const loose = world.sounds.looseOrder.get(contact.otherEntityName);
           if (loose !== undefined) {
             if (contact.impulse > 0) {
               considerLoose(
                 loose,
                 contact.approachSpeed +
-                  courseLoose!.speedAlong(loose, contact.point, contact.normal),
+                  world.loose!.speedAlong(loose, contact.point, contact.normal),
               );
             }
             continue;
           }
           const material = resolveImpactMaterial(
             contact.otherEntityName,
-            solidImpactMaterials,
+            world.sounds.solidImpactMaterials,
           );
           if (material) {
             consider(
@@ -3093,7 +3013,7 @@ export function SoloTimeTrialCanvas({
           }
           groundContact = true;
           groundSpeed = Math.max(groundSpeed, contact.approachSpeed);
-          const ground = groundImpactMaterials.get(
+          const ground = world.sounds.groundImpactMaterials.get(
             getContactObjectId(contact.otherEntityName),
           );
           if (ground && ground.order > groundOrder) {
@@ -3202,11 +3122,6 @@ export function SoloTimeTrialCanvas({
         minimumChassisClearance: Number.POSITIVE_INFINITY,
         minimumSupportedWheels: dynamicWheels.length,
       };
-      const collisionEntityNames = new Set([
-        ...cameraFixtureEntities.map((entity) => entity.name),
-        ...collisionFixtureEntities.map((entity) => entity.name),
-        ...obstacleEntities.keys(),
-      ]);
       const collisionMetrics = {
         contactedEntityNames: new Set<string>(),
         impactFrameCount: 0,
@@ -3238,7 +3153,7 @@ export function SoloTimeTrialCanvas({
 
       function captureCameraImpact() {
         const solidContacts = collisionObserver.lastFrame?.contacts.filter(
-          (contact) => collisionEntityNames.has(contact.otherEntityName),
+          (contact) => world.collisionEntityNames.has(contact.otherEntityName),
         );
 
         if (!solidContacts || solidContacts.length === 0) {
@@ -3288,7 +3203,7 @@ export function SoloTimeTrialCanvas({
       function captureCollisionMetrics() {
         const frame = collisionObserver.lastFrame;
         const solidContacts = frame?.contacts.filter((contact) =>
-          collisionEntityNames.has(contact.otherEntityName),
+          world.collisionEntityNames.has(contact.otherEntityName),
         );
 
         if (!frame || !solidContacts || solidContacts.length === 0) {
@@ -3592,6 +3507,48 @@ export function SoloTimeTrialCanvas({
         }
       });
 
+      /** The ghost of the race a restart begins: one chosen in the pause menu, or a new best, or the one raced before. */
+      const putOnNextGhost = () => {
+        const nextGhost = nextGhostRef.current;
+        let chosen: RaceGhost | undefined;
+        if (nextGhost && nextGhost.boardGhost !== undefined) {
+          nextGhostRef.current = null;
+          setNextGhostChoice(null);
+          const { courseId, courseRevision } = raceIdentityRef.current;
+          chosen = boardGhostOrDeviceBest(
+            nextGhost.boardGhost,
+            courseId,
+            courseRevision,
+          );
+        }
+        const next = takeNextGhost(
+          {
+            chosen,
+            install: (ghost) => {
+              installRaceGhost(ghost);
+              return activeGhostKind;
+            },
+            installOwn: installGhost,
+            kind: activeGhostKind,
+            pending: pendingGhost,
+          },
+          readGhostSetting,
+        );
+        pendingGhost = null;
+        activeGhostKind = next.kind;
+        if (next.followsSetting) setRacerChosen(false);
+        if (next.shown !== null) {
+          ghostOnRef.current = next.shown;
+          setGhostOn(next.shown);
+        }
+        setRunningGhostKind(activeGhostKind);
+        raceGhostRef.current = {
+          fromDevice: activeGhostKind === "own_best",
+          ghost: activeGhost,
+          kind: activeGhostKind,
+        };
+      };
+
       sceneApiRef.current = {
         clearInput: () => inputManager.clear(),
         pressTouchButton: (pointerId, action) =>
@@ -3611,6 +3568,27 @@ export function SoloTimeTrialCanvas({
                 ghostFaded,
               ),
         restartRace: () => {
+          // The race's own course is no longer the one built, or the kart is
+          // between the two: all of it is made again, as it was first.
+          if (isAway()) {
+            gameplayTelemetry.exit();
+            putOnNextGhost();
+            gameplayTelemetry.start(raceIdentityRef.current, {
+              ghost: activeGhost && ghostOnRef.current ? activeGhostKind : "none",
+              raceAgain: false,
+            });
+            if (submitsRuns) {
+              runTicketRef.current = requestRunTicket(raceIdentityRef.current);
+            }
+            runNumberRef.current += 1;
+            setRunStanding(null);
+            setCopyNote(null);
+            setSceneStatus("initializing");
+            // Once that is on the screen: taking this scene down and making
+            // the next holds the page.
+            requestAnimationFrame(() => window.setTimeout(() => setSceneRebuilds((count) => count + 1)));
+            return true;
+          }
           // A restart from the pause menu leaves its run unfinished.
           const abandoned = raceSession.snapshot.state !== "finished";
           if (!raceSession.restart()) {
@@ -3618,46 +3596,7 @@ export function SoloTimeTrialCanvas({
           }
           if (abandoned) gameplayTelemetry.exit();
 
-          const nextGhost = nextGhostRef.current;
-          if (nextGhost && nextGhost.boardGhost !== undefined) {
-            // The best chosen in the pause menu, unless a run just finished
-            // faster than it, which is raced as a faster run always is.
-            nextGhostRef.current = null;
-            setNextGhostChoice(null);
-            const { courseId, courseRevision } = raceIdentityRef.current;
-            const chosen = boardGhostOrDeviceBest(
-              nextGhost.boardGhost,
-              courseId,
-              courseRevision,
-            );
-            installRaceGhost(
-              pendingGhost &&
-                pendingGhost.timeMicroseconds <
-                  (chosen.ghost?.timeMicroseconds ?? Infinity)
-                ? { fromDevice: true, ghost: pendingGhost, kind: "own_best" }
-                : chosen,
-            );
-            pendingGhost = null;
-            // The racer chosen again shows, whatever the saved setting;
-            // anything else follows it, and the menu shows it again.
-            const racerRunning = isRacerGhostKind(activeGhostKind);
-            if (!racerRunning) setRacerChosen(false);
-            const on = racerRunning || readGhostSetting() !== "off";
-            ghostOnRef.current = on;
-            setGhostOn(on);
-          } else if (pendingGhost) {
-            installGhost(pendingGhost);
-            pendingGhost = null;
-            // A beaten racer's ghost made way for your own best, which
-            // follows your Ghost setting again, and the menu shows it.
-            if (activeGhostKind !== "own_best" && readGhostSetting() === "off") {
-              ghostOnRef.current = false;
-              setGhostOn(false);
-            }
-            if (isRacerGhostKind(activeGhostKind)) setRacerChosen(false);
-            activeGhostKind = "own_best";
-          }
-          setRunningGhostKind(activeGhostKind);
+          putOnNextGhost();
           gameplayTelemetry.start(raceIdentityRef.current, {
             ghost: activeGhost && ghostOnRef.current ? activeGhostKind : "none",
             raceAgain: !abandoned,
@@ -3677,10 +3616,10 @@ export function SoloTimeTrialCanvas({
           lastRaceAnnouncementResult = { kind: "none" };
           // Every race starts with its doors shut; a kart's own reset leaves
           // them as they are.
-          courseDoors?.reset();
+          world.doors?.reset();
           roomDoorsOpen.clear();
           // Loose things too go back where they were authored.
-          courseLoose?.reset();
+          world.loose?.reset();
           resetKart();
           runtime.setPaused(false);
           setGamePaused(false);
@@ -3699,29 +3638,35 @@ export function SoloTimeTrialCanvas({
       };
 
       const getCollisionDebugState = () => {
+        const {
+          collisionObstacles,
+          courseEntities,
+          obstacleEntities,
+          rampEntities,
+        } = world.course;
         const firstObstacle = collisionObstacles[0];
         const obstacleA = collisionObstacles.find(
           (obstacle) => obstacle.id === "obstacle-barrel-a",
         );
         const obstacleAEntity = obstacleEntities.get("obstacle-barrel-a");
         const ground = courseEntities.get("ground");
-        const sun = lightingEntities.get(ENCLOSURE_SUN_ID);
+        const sun = world.lights.get(ENCLOSURE_SUN_ID);
         const startFinishLine = courseEntities.get("start-finish-line");
 
         return {
-          backRoad: backRoad
+          backRoad: world.backRoad
             ? {
-                built: backRoad.built,
-                drawn: backRoad.drawn,
+                built: world.backRoad.built,
+                drawn: world.backRoad.drawn,
                 exposure: app.scene.exposure,
-                hidden: backRoad.hidden,
-                lampLights: backRoad.lampLights,
+                hidden: world.backRoad.hidden,
+                lampLights: world.backRoad.lampLights,
                 riverReturn: { due: riverReturn.due, holding: riverReturn.holding },
-                meshTimings: [...backRoad.meshTimings],
-                slices: backRoad.timings.length,
-                started: backRoad.started,
-                timingKinds: [...backRoad.timingKinds],
-                timings: [...backRoad.timings],
+                meshTimings: [...world.backRoad.meshTimings],
+                slices: world.backRoad.timings.length,
+                started: world.backRoad.started,
+                timingKinds: [...world.backRoad.timingKinds],
+                timings: [...world.backRoad.timings],
               }
             : null,
           barrelCollisionAxis: obstacleAEntity?.collision?.axis ?? null,
@@ -3729,30 +3674,32 @@ export function SoloTimeTrialCanvas({
           barrelCollisionRadius: obstacleAEntity?.collision?.radius ?? null,
           barrelMaterialMapped:
             obstacleAEntity?.model?.meshInstances?.[0]?.material ===
-            obstacleBarrelMaterial,
+            world.surfaces?.materials.obstacleBarrel,
           barrelPhysicsFriction: obstacleAEntity?.rigidbody?.friction ?? null,
           barrelPhysicsGroup: obstacleAEntity?.rigidbody?.group ?? null,
           barrelPhysicsMask: obstacleAEntity?.rigidbody?.mask ?? null,
           barrelPhysicsRestitution:
             obstacleAEntity?.rigidbody?.restitution ?? null,
-          courseDoors: courseDoors?.describe() ?? [],
+          courseDoors: world.doors?.describe() ?? [],
           courseLoose:
-            courseLoose?.ids().map((id, index) => ({
+            world.loose?.ids().map((id, index) => ({
               id,
-              ...courseLoose.getPose(id)!,
-              role: courseLoose.role(index),
-              state: courseLoose.state(index),
+              ...world.loose!.getPose(id)!,
+              role: world.loose!.role(index),
+              state: world.loose!.state(index),
             })) ?? [],
           courseEntityCount: courseEntities.size,
           coursePark: {
-            colliders: trees.root.children.filter((child) =>
-              /^park-.*-collision-\d+$/.test(child.name),
-            ).length,
-            draws: trees.root.children.filter((child) =>
-              child.name.startsWith("course-park-"),
-            ).length,
+            colliders:
+              world.trees?.root.children.filter((child) =>
+                /^park-.*-collision-\d+$/.test(child.name),
+              ).length ?? 0,
+            draws:
+              world.trees?.root.children.filter((child) =>
+                child.name.startsWith("course-park-"),
+              ).length ?? 0,
           },
-          directionalLightCount: lightingEntities.size,
+          directionalLightCount: world.lights.size,
           groundCollisionHalfExtentX: ground?.collision?.halfExtents?.x ?? null,
           groundCollisionOffsetY: ground?.collision?.linearOffset?.y ?? null,
           groundCollisionShape: ground?.collision?.type ?? null,
@@ -4099,8 +4046,9 @@ export function SoloTimeTrialCanvas({
         );
         // A paused frame runs no render listeners: the back road's meadow and hiding follow the pose here.
         // Set down on the river road, it finds the ground about it there at once.
-        if (sceneReady) backRoad?.settle(kart.getPosition());
-        if (backRoad?.started) backRoad.frame(kartVisual.getPosition(), kartVisual.forward, camera.getPosition(), performance.now() / 1000);
+        if (sceneReady) world.backRoad?.settle(kart.getPosition());
+        setDownAtPipe();
+        if (world.backRoad?.started) world.backRoad.frame(kartVisual.getPosition(), kartVisual.forward, camera.getPosition(), performance.now() / 1000);
       };
 
       const setKartDebugAngularVelocity = (angularVelocity: Position3) => {
@@ -4200,11 +4148,8 @@ export function SoloTimeTrialCanvas({
             getCollisionResponseDebugState,
             getKartDebugState,
             getKartLightingDebugState: () => {
-              if (!interiorAtlas || !isUnderRoof || !habitatAtlas) return null;
-              const atlases = {
-                habitat: habitatAtlas,
-                interior: interiorAtlas,
-              };
+              const atlases = world.kartAtlases;
+              if (!atlases) return null;
               return {
                 batched: describeKartLighting(
                   getBatchMeshInstances(app, kartBatchGroup.id),
@@ -4227,7 +4172,7 @@ export function SoloTimeTrialCanvas({
               // A ghost shown before the first frame once doubled every
               // batch (withoutFirstBatch, playcanvas-application.ts).
               batchedTwice: countPartsBatchedTwice(app, [
-                courseBatch.id,
+                world.staticBatchId!,
                 kartBatchGroup.id,
               ]),
               finishMicroseconds: ghostPlayback?.finishMicroseconds ?? null,
@@ -4290,7 +4235,7 @@ export function SoloTimeTrialCanvas({
       );
       runtime.setPhysicsSubsteps((stepSeconds) => {
         const body = kart.rigidbody;
-        const substeps = body
+        const substeps = physicsSubsteps = body
           ? selectKartPhysicsSubsteps({
               angularSpeed: body.angularVelocity.length(),
               linearSpeed: body.linearVelocity.length(),
@@ -4302,7 +4247,8 @@ export function SoloTimeTrialCanvas({
           collisionMetrics.maximumPhysicsSubsteps,
           substeps,
         );
-        courseDoors?.setSubstepSeconds(stepSeconds / substeps);
+        world.doors?.setSubstepSeconds(stepSeconds / substeps);
+        nextWorld?.doors?.setSubstepSeconds(stepSeconds / substeps);
         return substeps;
       });
 
@@ -4311,6 +4257,12 @@ export function SoloTimeTrialCanvas({
       // one it missed. A push changes only velocity and spin, so the step's
       // own contacts with the course still hold.
       const contactRotation = new pc.Quat();
+      /** Whether this kart touches no other for being in the pipe. */
+      const passesInPipe = () => !KNOCKS_IN_PIPE && kartInPipe.inside;
+      // Out of touch only for being in the pipe, a kart is drawn solid: a
+      // see-through one cannot take the pipe's light. So is this one until
+      // the step after it is out, which says whether it is still out of touch.
+      let contactStepsOutOfPipe = 0;
       // The slowest step's contacts, for `?perf=1`.
       let contactStepMaxMs = 0;
       // When the last step ran: a long pause between (a pause, or a hitch)
@@ -4319,6 +4271,7 @@ export function SoloTimeTrialCanvas({
       let lastContactStepAt: number | null = null;
       const stepKartContacts = (dt: number) => {
         kartTouches.length = 0;
+        contactStepsOutOfPipe = kartInPipe.inside ? 0 : contactStepsOutOfPipe + 1;
         const steppedAt = performance.now();
         if (
           lastContactStepAt !== null &&
@@ -4341,12 +4294,17 @@ export function SoloTimeTrialCanvas({
         const atUs = raceSession.raceMicroseconds - Math.round(dt * 1_000_000);
         const reset = kartGhostPending || lifecycle === "recovering";
         kartGhostPending = false;
-        const position = kart.getPosition();
         contactRotation.mul2(
           kart.getRotation(),
           KART_ASSEMBLY_TO_PRINCIPAL_ROTATION,
         );
-        const { linearVelocity: velocity, angularVelocity: spin } = body;
+        // On the road line, as the opponents are.
+        const { position, rotation, velocity, spin } = roadLine!.onLine({
+          position: kart.getPosition(),
+          rotation: contactRotation,
+          velocity: body.linearVelocity,
+          spin: body.angularVelocity,
+        });
         const startedAt = performance.now();
         const opponents = opponentVisuals.flatMap(({ id, contact }) => {
           const estimate = ROOM.opponentEstimate(id);
@@ -4357,16 +4315,15 @@ export function SoloTimeTrialCanvas({
           stepSeconds: dt,
           body: {
             position: { x: position.x, y: position.y, z: position.z },
-            rotation: {
-              x: contactRotation.x,
-              y: contactRotation.y,
-              z: contactRotation.z,
-              w: contactRotation.w,
-            },
+            rotation: { x: rotation.x, y: rotation.y, z: rotation.z, w: rotation.w },
             velocity: { x: velocity.x, y: velocity.y, z: velocity.z },
             spin: { x: spin.x, y: spin.y, z: spin.z },
           },
-          out: isOwnKartOutOfTouch(lifecycle, ROOM.outOfTouch(), riverReturn.holding),
+          out: isOwnKartOutOfTouch(
+            lifecycle,
+            ROOM.outOfTouch(),
+            riverReturn.holding || roomMove.waiting || passesInPipe(),
+          ),
           reset,
           opponents,
         });
@@ -4390,236 +4347,28 @@ export function SoloTimeTrialCanvas({
           touches.push({ id: record.with, closingSpeed: push.closingSpeed });
         }
         if (touches.length === 0) return;
+        roadLine!.turnHere(impulse);
+        roadLine!.turnHere(turn);
         body.applyImpulse(impulse.x, impulse.y, impulse.z);
         body.applyTorqueImpulse(turn.x, turn.y, turn.z);
         kartTouches.push(...touches);
       };
 
-      // In a room, loose things are shared (page-things.ts): this page moves
-      // the ones its kart touches and reports them on its states; a rival's
-      // are placed each step from its reports, as late as its kart is drawn;
-      // and each rival drawn here is a solid box that this page's own moving
-      // things bounce off. A thing's number is its place among the course's
-      // loose objects, in the document's order, as the room's course has it.
-      const roomThings = ROOM && courseLoose ? ROOM.things : null;
-      const looseIds = courseLoose?.ids() ?? [];
-      const thingIds = roomThings
-        ? COURSE_DOCUMENT.objects.flatMap((object) =>
-            object.loose ? [object.id] : [],
-          )
-        : [];
-      // A number's body, by its index among the bodies (-1: none), and back.
-      const thingIndex = thingIds.map((id) => looseIds.indexOf(id));
-      const looseNumbers = looseIds.map((id) => thingIds.indexOf(id));
-      // The book's change each thing last had applied, and the book's.
-      const thingApplied = thingIds.map(() => 0);
-      let thingsVersion = -1;
-      // Rivals' things just theirs, to ease onto their first placing.
-      const thingsEasing = new Set<number>();
-      // Each rival's thing's velocity as placed, to tell a touch after the step.
-      const thingPlacedVelocity = new Float64Array(3 * thingIds.length);
-      const thingMotion: PageThingMotion = {
-        p: [0, 0, 0],
-        q: [0, 0, 0, 1],
-        v: [0, 0, 0],
-        w: [0, 0, 0],
-      };
-      const thingPose = {
-        position: { x: 0, y: 0, z: 0 },
-        rotation: { w: 1, x: 0, y: 0, z: 0 },
-      };
-      const thingVelocity = { x: 0, y: 0, z: 0 };
-      const thingSpin = { x: 0, y: 0, z: 0 };
-      const rivalBoxes = roomThings
-        ? opponentVisuals.map(({ contact }) =>
-            courseLoose!.addRivalBox(
-              contact.halfExtents,
-              DEFAULT_KART_COLLISION_CONSTRUCTION.bodyContactMaterial,
-            ),
-          )
-        : [];
-      runtime.addCleanup(() => {
-        for (const box of rivalBoxes) box.destroy();
-      });
-      const wirePose = ({ p, q }: { p: number[]; q: number[] }) => ({
-        position: { x: p[0]!, y: p[1]!, z: p[2]! },
-        rotation: { x: q[0]!, y: q[1]!, z: q[2]!, w: q[3]! },
-      });
-      const wireVector = (value: number[]) => ({
-        x: value[0]!,
-        y: value[1]!,
-        z: value[2]!,
-      });
-      // Each change in the book, once: whose each thing is, and where a
-      // record or a rest put it. A room's race mounts its own canvas, which
-      // starts by applying whatever the book already holds.
-      const applyRoomThings = () => {
-        if (!roomThings || roomThings.version === thingsVersion) return;
-        thingsVersion = roomThings.version;
-        for (const [i, thing] of roomThings.all()) {
-          const id = thingIds[i];
-          if (!id || thingIndex[i]! < 0 || thingApplied[i] === thing.change) {
-            continue;
-          }
-          thingApplied[i] = thing.change;
-          courseLoose!.setRole(id, thing.role);
-          const { pose } = thing;
-          if (thing.role === "theirs") {
-            thingsEasing.add(i);
-          } else if (thing.role === "rest") {
-            const at = pose ? wirePose(pose) : courseLoose!.authored(id)!;
-            courseLoose!.setPose(id, at, undefined, undefined, true);
-          } else if (pose?.v && pose.w) {
-            courseLoose!.setPose(
-              id,
-              wirePose(pose),
-              wireVector(pose.v),
-              wireVector(pose.w),
-              true,
-            );
-          }
-        }
-      };
-      // Before each step: every rival's thing where its owner is drawn
-      // (or, its owner not drawn, its newest report), and every rival's box.
-      const stepRoomThings = () => {
-        if (!roomThings || !courseLoose) return;
-        applyRoomThings();
-        if (roomThings.theirs.size > 0) {
-          for (const i of roomThings.theirs) {
-            const id = thingIds[i];
-            if (!id || thingIndex[i]! < 0) continue;
-            const owner = roomThings.get(i)!.by!;
-            const shown = ROOM!.opponentEstimate(owner)?.shownUs ?? null;
-            const sampled = roomThings.sample(i, shown, thingMotion);
-            if (sampled === "rest") continue;
-            if (sampled === "hold") {
-              // Before its first report it stays where it is, still.
-              thingVelocity.x = thingVelocity.y = thingVelocity.z = 0;
-              thingSpin.x = thingSpin.y = thingSpin.z = 0;
-              courseLoose.setPose(
-                id,
-                courseLoose.getPose(id)!,
-                thingVelocity,
-                thingSpin,
-              );
-            } else {
-              const { p, q, v, w } = thingMotion;
-              thingPose.position.x = p[0];
-              thingPose.position.y = p[1];
-              thingPose.position.z = p[2];
-              thingPose.rotation.x = q[0];
-              thingPose.rotation.y = q[1];
-              thingPose.rotation.z = q[2];
-              thingPose.rotation.w = q[3];
-              thingVelocity.x = v[0];
-              thingVelocity.y = v[1];
-              thingVelocity.z = v[2];
-              thingSpin.x = w[0];
-              thingSpin.y = w[1];
-              thingSpin.z = w[2];
-              courseLoose.setPose(
-                id,
-                thingPose,
-                thingVelocity,
-                thingSpin,
-                thingsEasing.delete(i),
-              );
-            }
-            thingPlacedVelocity[3 * i] = thingVelocity.x;
-            thingPlacedVelocity[3 * i + 1] = thingVelocity.y;
-            thingPlacedVelocity[3 * i + 2] = thingVelocity.z;
-          }
-          // Rests the samples reached.
-          applyRoomThings();
-        }
-        for (let index = 0; index < rivalBoxes.length; index += 1) {
-          const { drawn, heard } = opponentVisuals[index]!;
-          const box = rivalBoxes[index]!;
-          if (!drawn.shown) {
-            box.remove();
-          } else if (drawn.fresh) {
-            drawn.fresh = false;
-            box.place(drawn.position, drawn.rotation, heard.velocity);
-          }
-        }
-      };
-      // While racing, this page takes each thing at rest that its kart, a
-      // tire, or one of its own moving things set moving, as `roomThingWoke`
-      // finds them through the step. Awake is not enough: Bullet wakes a
-      // thing whose bounds a passing kart's only overlap, and that near
-      // miss must not take it from a rival who hits it.
-      let roomThingsTaking = false;
-      const roomThingWoke = roomThings
-        ? (index: number) => {
-            const i = looseNumbers[index]!;
-            if (
-              roomThingsTaking &&
-              i >= 0 &&
-              courseLoose!.role(index) === "rest" &&
-              courseLoose!.moving(index)
-            ) {
-              roomThings.take(i);
-            }
-          }
-        : undefined;
-      const beforeRoomThingsStep = () => {
-        const lifecycle = raceSession.lifecycleState;
-        roomThingsTaking = lifecycle === "racing" || lifecycle === "recovering";
-        // A finished kart moves nothing more: the room hands its things on.
-        courseLoose?.setKartPasses(roomThings !== null && lifecycle === "finished");
-      };
-      // After each step, while racing: a rival's thing whose velocity this
-      // step changed was touched by this kart or a tire (nothing else meets
-      // it here), so this page takes it; one of its own that fell asleep or
-      // left the world has come to rest.
-      const afterRoomThingsStep = () => {
-        if (!roomThings || !courseLoose || !roomThingsTaking) return;
-        if (roomThings.theirs.size > 0) {
-          for (const i of roomThings.theirs) {
-            const id = thingIds[i];
-            const at = thingIndex[i];
-            if (!id || at === undefined || at < 0) continue;
-            if (courseLoose.state(at) !== "awake") continue;
-            const { velocity } = courseLoose.getMotion(id)!;
-            if (
-              Math.abs(velocity.x - thingPlacedVelocity[3 * i]!) > 0.01 ||
-              Math.abs(velocity.y - thingPlacedVelocity[3 * i + 1]!) > 0.01 ||
-              Math.abs(velocity.z - thingPlacedVelocity[3 * i + 2]!) > 0.01
-            ) {
-              roomThings.take(i);
-            }
-          }
-        }
-        if (roomThings.mine.size > 0) {
-          for (const i of roomThings.mine) {
-            const id = thingIds[i];
-            const at = thingIndex[i];
-            if (!id || at === undefined || at < 0) continue;
-            if (courseLoose.state(at) === "awake") continue;
-            const { position: p, rotation: q } = courseLoose.getPose(id)!;
-            roomThings.rest(i, [p.x, p.y, p.z], [q.x, q.y, q.z, q.w]);
-          }
-        }
-      };
-      // This page's own things, as they stand now, for its next state.
-      const roomThingReport = roomThings
-        ? () =>
-            roomThings.report((i) => {
-              const id = thingIds[i];
-              const pose = id ? courseLoose!.getPose(id) : null;
-              const motion = id ? courseLoose!.getMotion(id) : null;
-              if (!pose || !motion) return null;
-              const { position: p, rotation: q } = pose;
-              const { velocity: v, spin: w } = motion;
-              return {
-                p: [p.x, p.y, p.z],
-                q: [q.x, q.y, q.z, q.w],
-                v: [v.x, v.y, v.z],
-                w: [w.x, w.y, w.z],
-              };
+      // In a room, loose things are shared (room-loose-things.ts), numbered
+      // by the room's own course, not the one built now: every page counts
+      // its things alike.
+      const roomThings =
+        ROOM && world.loose
+          ? createRoomLooseThings({
+              book: ROOM.things,
+              numbers: RACE_COURSE.objects.flatMap((object) => (object.loose ? [object.id] : [])),
+              rivalMaterial: DEFAULT_KART_COLLISION_CONSTRUCTION.bodyContactMaterial,
+              rivals: opponentVisuals,
+              shownUs: (id) => ROOM.opponentEstimate(id)?.shownUs ?? null,
             })
-        : null;
+          : null;
+      roomThings?.bind(world.loose, true);
+      runtime.addCleanup(() => roomThings?.destroy());
 
       runtime.onFixedStep((dt) => {
         collisionObserver.beginStep();
@@ -4685,10 +4434,15 @@ export function SoloTimeTrialCanvas({
             : NEUTRAL_DRIVING_INPUT;
         kartController.update(latestDrivingInput, dt);
         stepKartContacts(dt);
-        stepRoomThings();
-        beforeRoomThingsStep();
-        courseLoose?.beforeStep();
-        courseDoors?.beforeStep();
+        if (roomThings) {
+          roomThings.beforeStep();
+          const lifecycle = raceSession.lifecycleState;
+          roomThings.beginTaking(lifecycle === "racing" || lifecycle === "recovering", lifecycle === "finished");
+        }
+        for (const each of nextWorld ? [world, nextWorld] : [world]) {
+          each.loose?.beforeStep();
+          each.doors?.beforeStep();
+        }
         placeWheelPushers();
       });
 
@@ -4721,17 +4475,23 @@ export function SoloTimeTrialCanvas({
         gateFrom?: Position3,
       ): RoomKartStateMessage => {
         roomRotation.mul2(kart.getRotation(), KART_ASSEMBLY_TO_PRINCIPAL_ROTATION);
-        const velocity = kart.rigidbody?.linearVelocity ?? pc.Vec3.ZERO;
-        const spin = kart.rigidbody?.angularVelocity ?? pc.Vec3.ZERO;
+        // In the room's own course's frame, as the room checks it, whichever
+        // course the kart is in.
+        const { position, rotation, velocity, spin } = roadLine!.toWire({
+          position: kart.getPosition(),
+          rotation: roomRotation,
+          velocity: kart.rigidbody?.linearVelocity ?? pc.Vec3.ZERO,
+          spin: kart.rigidbody?.angularVelocity ?? pc.Vec3.ZERO,
+        });
         const state: RoomKartStateMessage = {
           type: "state",
           t,
-          p: roomPoint(kart.getPosition()),
+          p: roomPoint(position),
           q: [
-            roundTo(roomRotation.x, 4),
-            roundTo(roomRotation.y, 4),
-            roundTo(roomRotation.z, 4),
-            roundTo(roomRotation.w, 4),
+            roundTo(rotation.x, 4),
+            roundTo(rotation.y, 4),
+            roundTo(rotation.z, 4),
+            roundTo(rotation.w, 4),
           ],
           v: [
             clampSpeed(velocity.x),
@@ -4748,10 +4508,11 @@ export function SoloTimeTrialCanvas({
         if (gateFrom) state.g = roomPoint(gateFrom);
         else roomResetPending = false;
         // Out of touch here (too slow to answer in time, recovering,
-        // finished, or not yet clear after one of those): out of touch
-        // everywhere.
+        // finished, in the pipe, or not yet clear after one of those): out
+        // of touch everywhere.
         if (
           ROOM?.outOfTouch() ||
+          passesInPipe() ||
           raceSession.lifecycleState !== "racing" ||
           pageContacts?.ownSeeThrough
         ) {
@@ -4771,24 +4532,29 @@ export function SoloTimeTrialCanvas({
         }
         roomStepsSinceState = 0;
         lastRoomStateMicroseconds = state.t;
+        lastRoomState = state;
         // With the things this page moves, kept off the state itself, so
         // the finish's repeat goes without them.
-        const things = roomThingReport?.();
+        const things = roomThings?.report();
         ROOM?.send(things ? { ...state, things } : state);
       };
 
       runtime.onPostFixedStep((dt) => {
         collisionObserver.endStep();
-        looseAudioGate.advance(dt);
-        courseLoose?.afterStep(dt, roomThingWoke, hearLooseHit);
-        afterRoomThingsStep();
+        world.sounds.looseAudioGate.advance(dt);
+        world.loose?.afterStep(dt, roomThings?.woke, hearLooseHit);
+        // The course being built stands where no kart is: its things are kept still, and not heard.
+        nextWorld?.loose?.afterStep(dt);
+        nextWorld?.doors?.step(dt);
+        roomThings?.afterStep();
         wheelPushers?.afterStep();
         captureCollisionMetrics();
         captureCameraImpact();
+        // The room's course's doors, among those of the course built now.
         // In a room, another page's opening waits until its opener is seen
         // reaching the door, then swings it as it swung there; one long
         // past opens it at rest (room-doors.ts).
-        if (ROOM && courseDoors) {
+        if (ROOM && world.doors && !isAway()) {
           const due = dueRoomDoorOpenings(ROOM.doorOpenings(), {
             applied: roomDoorsOpen,
             nowUs: raceSession.raceMicroseconds,
@@ -4801,8 +4567,8 @@ export function SoloTimeTrialCanvas({
           // was coming from at the opening; with no word of that (a page
           // that joined since), toward its opening face.
           for (const { by, door, swing, t } of due) {
-            const opener = ROOM.opponentEstimate(by)?.cameFrom(t);
-            courseDoors.open(door, swing, opener ?? undefined);
+            const opener = ROOM.opponentEstimate(by)?.cameFrom(t) ?? roomDoorsAway.openedFrom(door);
+            world.doors.open(door, swing, opener ?? undefined);
             // The back road is built on every page once its gate opens,
             // here from the frame the opening is applied, even at rest;
             // but never before the race is ready (a page that rejoins is
@@ -4810,16 +4576,20 @@ export function SoloTimeTrialCanvas({
             if (isCourseClearingGateDoor(door)) backRoadDue = true;
             roomDoorsOpen.add(door);
           }
+        } else if (ROOM && isAway()) {
+          roomDoorsAway.hear(ROOM.doorOpenings(), raceSession.raceMicroseconds, (id, t) => ROOM.opponentEstimate(id)?.cameFrom(t) ?? null);
         }
         // A door's latch and stops sound from where it is, fading with
         // distance from the kart; a door with no latch opens without a
         // clack. One this kart opened goes to the room.
-        for (const event of courseDoors?.step(dt) ?? []) {
+        for (const event of world.doors?.step(dt) ?? []) {
           if (event.kind === "opened" && isCourseClearingGateDoor(event.id)) {
-            backRoad?.start();
+            world.backRoad?.start();
           }
           if (
             ROOM &&
+            // The other course's doors are this page's own.
+            !isAway() &&
             event.kind === "opened" &&
             !event.remote &&
             !roomDoorsOpen.has(event.id)
@@ -4857,7 +4627,9 @@ export function SoloTimeTrialCanvas({
         const currentRacePosition = kart.getPosition();
         let crossedGate = false;
         if (raceSession.acceptsDriving) {
-          const progressionResult = raceSession.processMovement(
+          // The race's gates are its own course's: a room's race goes on in
+          // the other one, and none is crossed there.
+          const progressionResult: RaceProgressionResult = ROOM && isAway() ? { kind: "none" } : raceSession.processMovement(
             {
               x: previousRacePosition.x,
               y: previousRacePosition.y,
@@ -4929,13 +4701,22 @@ export function SoloTimeTrialCanvas({
         }
         // On the back road in a solo race: across the line at the orchard's
         // edge the race ends into a free drive, whose resets then go to the
-        // last road marker passed. A room's race has no line.
+        // last road marker passed. A room's race goes on past it, and its
+        // kart is out on the road.
         // The same past the river road's line, 45 m beyond its gateway.
-        const road = backRoad?.road;
-        if (road && !ROOM && raceSession.acceptsDriving) {
+        const road = world.backRoad?.road;
+        const held = kartInPipe.step(previousRacePosition, currentRacePosition, kart.rigidbody?.linearVelocity ?? null);
+        if (held) {
+          kart.rigidbody!.linearVelocity = new pc.Vec3(held.x, held.y, held.z);
+          roadReadout?.held(Math.hypot(held.x, held.y, held.z));
+        }
+        followRoadLine();
+        if (road && !kartInPipe.inside && raceSession.acceptsDriving) {
           const from = road.toRoad(previousRacePosition);
           const to = road.toRoad(currentRacePosition);
-          if (!raceSession.isFreeDrive) {
+          if (ROOM && !isAway()) {
+            roomKartOut = isOutOnRoad(roomKartOut, from, to, road.freeDrive);
+          } else if (!ROOM && !raceSession.isFreeDrive) {
             if (crossesBackRoadLine(from, to, { room: false }, road.freeDrive)) enterFreeDrive();
           } else if (backRoadMarkers) {
             freeDriveMarker =
@@ -4946,9 +4727,12 @@ export function SoloTimeTrialCanvas({
         // A 1:10 kart whose centre of mass goes under the course's water is
         // drowned, as a real one would be; recover it as if the player had
         // reset. The river road's river keeps it a second, then sets it back.
-        if (
+        // In the pipe it is under the ground, but in no water.
+        if (kartInPipe.inside) {
+          riverReturn.clear();
+        } else if (
           raceSession.acceptsDriving &&
-          isUnderCourseWater(courseWater, currentRacePosition)
+          isUnderCourseWater(world.water, currentRacePosition)
         ) {
           requestRaceRecovery();
         } else {
@@ -5058,7 +4842,9 @@ export function SoloTimeTrialCanvas({
             lastRoomStateAt + ROOM_STATE_INTERVAL_MS,
             now - ROOM_STATE_INTERVAL_MS / 2,
           );
-          sendRoomState(roomKartState(t));
+          const state = roomKartState(t);
+          // Set down in the other course, it waits for the room's pace.
+          if (roomMove.allows(t, state.p)) sendRoomState(state);
         });
       }
 
@@ -5189,15 +4975,15 @@ export function SoloTimeTrialCanvas({
           raceAudio.updateBodyScrape(bodyScrapeLevel, bodyScrapeHard);
           indoorAudio = approachIndoors(
             indoorAudio,
-            isUnderRoof?.(kart.getPosition()) ?? false,
+            world.isUnderRoof?.(kart.getPosition()) ?? false,
             frameSeconds,
           );
           raceAudio.updateAmbience(
             indoorAudio,
             getStreamLevel(
-              getWaterDistance(kart.getPosition()),
+              world.getWaterDistance(kart.getPosition()),
             ),
-            courseInteriorKind,
+            world.interiorKind,
           );
         }
         interpolatedKartPosition.lerp(
@@ -5269,12 +5055,12 @@ export function SoloTimeTrialCanvas({
         // Under the loading screen, this kart is drawn once see-through and
         // once solid, so neither builds a shader mid-race.
         const warmingSeeThrough =
-          seeThroughWarmFrames > 0 && countdownHeldRef.current;
-        if (!countdownHeldRef.current) seeThroughWarmFrames = 0;
+          seeThroughWarmFrames > 0 && isCovered();
+        if (!isCovered()) seeThroughWarmFrames = 0;
         setKartSeeThrough(
           warmingSeeThrough
             ? seeThroughWarmFrames === 2
-            : (pageContacts?.ownSeeThrough ?? false),
+            : (pageContacts?.ownSeeThrough ?? false) && contactStepsOutOfPipe > 1,
         );
         if (ROOM && opponentVisuals.length > 0) {
           // Each is drawn a little in the past, as its states' lateness
@@ -5304,16 +5090,18 @@ export function SoloTimeTrialCanvas({
                           DEFAULT_FIXED_STEP_SECONDS *
                           1_000_000
                       : roomTime,
-                  viewer: interpolatedKartPosition,
+                  viewer: roadLine!.placeOnLine(interpolatedKartPosition),
                 };
           // Heard from the camera, as placed this frame.
           const cameraPosition = camera.getPosition();
           heardCamera.follow(cameraPosition, opponentSeconds);
           listener.right.copy(camera.right);
           opponentAudio.clear();
+          roadLine!.settle(opponentSeconds);
+          rivalOpensScreen = false;
           for (const [index, opponent] of opponentVisuals.entries()) {
             const shadow = opponentShadows[index];
-            const pose =
+            const onLine =
               roomTime === null
                 ? null
                 : ROOM.opponentPose(
@@ -5323,7 +5111,26 @@ export function SoloTimeTrialCanvas({
                     opponentPose,
                     near,
                   );
-            const seeThrough = pageContacts?.seeThrough(opponent.id) ?? false;
+            const heardOf = onLine && crossing ? ROOM.opponentEstimate(opponent.id) : null;
+            const newest = heardOf?.present(heardOf.newestUs) ?? null;
+            if (onLine && newest && roadLine!.opensScreen({ position: onLine.position, velocity: newest.velocity }, now - heardOf!.heardAt)) rivalOpensScreen = true;
+            // Where it is here; not at all in the course this kart is not in.
+            const where = onLine && roadLine!.showHere(onLine);
+            const pose = where ? onLine : null;
+            const { faded, seeThrough } = getRivalLook(opponent.id, {
+              gap: pose
+                ? Math.hypot(
+                    pose.position.x - cameraPosition.x,
+                    pose.position.y - cameraPosition.y,
+                    pose.position.z - cameraPosition.z,
+                  )
+                : Infinity,
+              // Drawn a moment ago, it may be out of touch for the pipe it is just going in to.
+              goingIn: newest !== null && roadLine!.isInPipe(newest.position),
+              onBoard: onboardShown,
+              outOfTouch: pageContacts?.seeThrough(opponent.id) ?? false,
+              where,
+            });
             opponent.visual.setSeeThrough(seeThrough);
             const { drawn } = opponent;
             drawn.shown = pose !== null && !seeThrough;
@@ -5349,24 +5156,12 @@ export function SoloTimeTrialCanvas({
               Object.assign(drawn.rotation, pose.rotation);
               drawn.fresh = true;
             }
-            if (pose && seeThrough && onboardShown) {
-              const gap = Math.hypot(
-                pose.position.x - cameraPosition.x,
-                pose.position.y - cameraPosition.y,
-                pose.position.z - cameraPosition.z,
-              );
-              if (gap < lensFadeDistance) lensFadedOpponents.add(opponent.id);
-              else if (gap > lensShowDistance) {
-                lensFadedOpponents.delete(opponent.id);
-              }
-            } else {
-              lensFadedOpponents.delete(opponent.id);
-            }
             opponent.visual.update(
               pose,
               opponentSeconds,
-              lensFadedOpponents.has(opponent.id),
+              faded,
             );
+            if (pose && pipe) opponent.visual.light(where === "pipe" ? pipe.getShareAt(pose.position) : 1);
             if (!pose) {
               shadow.entity.enabled = false;
               opponent.heard.lose();
@@ -5374,10 +5169,12 @@ export function SoloTimeTrialCanvas({
             }
             // An opponent out on the river road starts it here too, so it is
             // drawn on ground, not over the river (once the race is ready, below).
-            if (backRoad && !backRoad.started && backRoad.opponentNears(pose.position)) backRoadDue = true;
+            if (world.backRoad && !world.backRoad.started && world.backRoad.opponentNears(pose.position)) backRoadDue = true;
             const { position } = pose;
             // Too far to see, its shadow needs no ground found.
             const shadowed =
+              // Nor in the pipe, seen from outside: its bed stands for this page's kart alone.
+              (where !== "pipe" || kartInPipe.inside) &&
               Math.hypot(
                 position.x - cameraPosition.x,
                 position.y - cameraPosition.y,
@@ -5411,30 +5208,59 @@ export function SoloTimeTrialCanvas({
         // another page has opened it (or, the river road, an opponent is out
         // on it), and only when the race is ready;
         // then its next slices, a few milliseconds' worth a frame.
-        if (backRoad && !backRoad.started && sceneReady && (backRoadDue || backRoad.nears(kart.getPosition()))) backRoad.start();
-        if (backRoad?.started) {
+        if (world.backRoad && !world.backRoad.started && sceneReady && (backRoadDue || world.backRoad.nears(kart.getPosition()))) world.backRoad.start();
+        // What a frame has for the road, and then for the course at its end.
+        let prepareMs: number = physicsSubsteps > PREPARE_MS.easySubsteps ? PREPARE_MS.fast : PREPARE_MS.slow;
+        if (world.backRoad?.started) {
           const kartPosition = kart.getPosition();
-          backRoad.grow(3, kartPosition);
+          const growing = performance.now();
+          world.backRoad.grow(3, kartPosition);
+          prepareMs -= performance.now() - growing;
           // Its meadow about the kart as drawn, and what the hill hides from it.
-          backRoad.frame(kartVisual.getPosition(), kartVisual.forward, camera.getPosition(), performance.now() / 1000);
-          // Off the back road's edge: put back once 3 m below its ground.
-          const road = backRoad.road;
-          if (road && raceSession.acceptsDriving && Math.hypot(kartPosition.x, kartPosition.z) > COURSE_LEVEL_REACH.from) {
+          world.backRoad.frame(kartVisual.getPosition(), kartVisual.forward, camera.getPosition(), performance.now() / 1000);
+          // Off the back road's edge, or past the way's fence: put back once
+          // 3 m below its ground, or at once.
+          const road = world.backRoad.road;
+          // The chase view takes to the pipe's rail once the pipe is laid.
+          if (pipe?.rail && !pipeRailed) {
+            pipeRailed = true;
+            chaseCamera.setRail(pipe.rail);
+          }
+          // Not in the pipe, which runs on under it.
+          if (road && !kartInPipe.inside && raceSession.acceptsDriving && Math.hypot(kartPosition.x, kartPosition.z) > COURSE_LEVEL_REACH.from) {
             // The river road's own: set back beside it (stepRiverReturn).
             if (road.kind === "lane" && road.fallen(road.toRoad(kartPosition))) requestRaceRecovery();
           }
         }
-        // Out on the river road at dusk eyes adjust, by place (RIVER_ROAD_EYES):
-        // on this page only, near its path, and the ghost with them.
-        {
-          const road = river();
-          let gain = 1;
-          if (road && isOutsideParkWalls(COURSE_DOCUMENT.enclosure, kartVisual.getPosition())) {
-            const { s, t } = road.toRoad(kartVisual.getPosition());
-            const near = 1 - Math.min(1, Math.max(0, (Math.abs(t) - 25) / 35));
-            gain = 1 + (riverRoadEyeGain(s, habitatLight.lampsOn) - 1) * near;
+        // Out on the back road, past the race's line, the course at the
+        // other end is fetched and prepared; the screen across the pipe opens
+        // once it is ready and the kart's finishes are in the pipe's light,
+        // which out here looks as before. Until then a rival's going through
+        // opens it, and it shuts again behind.
+        if (crossing) {
+          // Nothing in the pipe: past the change it would be for the way back, which has time.
+          const isOut = (raceSession.isFreeDrive || roomKartOut || (ROOM !== null && isAway())) && world.backRoad?.started === true && !kartInPipe.inside;
+          crossing.frame(frameSeconds, isOut, prepareMs);
+          // Not in a race begun again meanwhile.
+          if (isOut) shaderLinks?.linkNext(frameSeconds, physicsSubsteps > PREPARE_MS.easySubsteps);
+          if (crossing.ready) {
+            if (lightKartByPipe?.(KART_FINISHES_A_FRAME) ?? true) {
+              lightKartByPipe = null;
+              world.backRoad?.openScreen();
+            }
           }
-          const exposure = lookExposure * gain;
+          if (ROOM && !isAway()) world.backRoad?.holdScreen(rivalOpensScreen);
+        }
+        // Out on the river road at dusk eyes adjust, by place, on this page
+        // only, and the ghost with them.
+        {
+          const lit = getLitWorld();
+          const eyesAt = lit === world ? kartVisual.getPosition() : lit.backRoad?.mouth?.frame.origin;
+          const called = lit.lookExposure * (eyesAt ? lit.adjustEyes(eyesAt) : 1);
+          // In the pipe one course's light gives way to the other's, slowly.
+          shownExposure = kartInPipe.inside ? pc.math.lerp(shownExposure, called, 1 - Math.exp(-frameSeconds / PIPE_LIGHT_SECONDS)) : called;
+          // There they adjust to the dark.
+          const exposure = shownExposure * (pipe?.update(frameSeconds, kartVisual.getPosition(), kart.rigidbody?.linearVelocity ?? pc.Vec3.ZERO) ?? 1);
           if (Math.abs(app.scene.exposure - exposure) > 1e-4) {
             app.scene.exposure = exposure;
             if (ghostMaterial) {
@@ -5492,7 +5318,7 @@ export function SoloTimeTrialCanvas({
       });
 
       app.on("update", (stepSeconds: number) => {
-        courseSurfaces.advanceWater(stepSeconds);
+        world.surfaces?.advanceWater(stepSeconds);
         captureKartPresentationState();
         captureWheelPresentationState(stepSeconds);
         suspensionMetrics.maximumCompression = Math.max(
@@ -5515,19 +5341,20 @@ export function SoloTimeTrialCanvas({
         );
       });
 
-      if (new URLSearchParams(window.location.search).get("perf") === "1") {
-        observeFrameBudget();
-      }
+      if (wantsFrameBudget) observeFrameBudget();
 
       // Samples only the racing state, so countdowns, pauses, and results
       // never count against the budget. A new countdown starts a new run.
       // The report publishes only on state changes so the overlay's own
-      // React work never lands inside a measured frame.
+      // React work never lands inside a measured frame. Once a solo race's
+      // kart takes the road its race is over, and the road's own record
+      // (road-readout.ts) goes on from there.
       function observeFrameBudget() {
         const recorder = new FrameBudgetRecorder();
         let firstFrameMs: number | null = null;
         let previousState = raceSession.snapshot.state;
         let previousRecorded = false;
+        const observeRoad = ROOM ? null : createRoadObserver();
         const report = (recording: boolean): FrameBudgetReport => ({
           backBuffer: {
             height: app.graphicsDevice.height,
@@ -5536,14 +5363,17 @@ export function SoloTimeTrialCanvas({
           firstFrameMs,
           recording,
           startup: { buildMs: startedAt - loadedAt, waitMs: loadedAt - mountedAt },
+          road: roadReadout?.figures ?? null,
           summary: recording ? null : recorder.summarize(),
           opponents: ROOM?.opponentStats(),
           contacts: pageContacts
             ? { ...pageContacts.stats, maxStepMs: contactStepMaxMs }
             : undefined,
         });
-        const publish = (recording: boolean) =>
+        const publish = (recording: boolean) => {
           setFrameBudgetReport(report(recording));
+          roadReadout?.shown();
+        };
         // A room can end the race before this kart finishes; what it
         // recorded goes to the page as the race unmounts, once it drew.
         runtime.addCleanup(() => {
@@ -5556,18 +5386,74 @@ export function SoloTimeTrialCanvas({
           const { state } = raceSession.snapshot;
           if (state === "countdown" && previousState !== "countdown") {
             recorder.reset();
+            observeRoad?.reset();
           }
-          const recording = state === "racing";
+          const recording = state === "racing" && !raceSession.isFreeDrive;
           if (recording) {
             recorder.record({
               ...sample,
               frameIntervalMs: previousRecorded ? sample.frameIntervalMs : null,
             });
           }
-          if (state !== previousState) publish(recording);
+          const isRoadNews = observeRoad?.frame(sample) ?? false;
+          if (state !== previousState || isRoadNews) publish(recording);
           previousState = state;
           previousRecorded = recording;
         });
+      }
+
+      /** Tells the road's record where the race's kart is as each frame is drawn, and each step the road is built by. */
+      function createRoadObserver() {
+        // Looked up each time: the browser gives a reading, not a gauge.
+        const heap = () => (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? null;
+        const at = { above: 0, s: 0, t: 0 };
+        const place = { along: 0, isOnRoad: false, line: 0, toMouth: 0 };
+        let watched: CourseWorld["backRoad"] = null;
+        // How many of the watched road's steps have been told of.
+        let told = 0;
+        let toldMeshes = 0;
+        const reset = () => {
+          roadReadout = createRoadReadout({ heap });
+        };
+        reset();
+        return {
+          frame(sample: FrameBudgetSample) {
+            const { backRoad } = world;
+            if (backRoad !== watched) {
+              watched = backRoad;
+              told = backRoad?.timings.length ?? 0;
+              toldMeshes = backRoad?.meshTimings.length ?? 0;
+            }
+            if (backRoad) {
+              for (; told < backRoad.timings.length; told++) roadReadout!.step(backRoad.timings[told]!);
+              for (; toldMeshes < backRoad.meshTimings.length; toldMeshes++) roadReadout!.step(backRoad.meshTimings[toldMeshes]!);
+            }
+            const road = backRoad?.road;
+            if (road) {
+              const { x, y, z } = kart.getPosition();
+              const { gate, half, line } = road.freeDrive;
+              const { origin } = road.pipe.inside;
+              road.toRoadInto(x, y, z, at);
+              place.along = at.s - gate.s;
+              place.isOnRoad = Math.abs(at.t) <= half;
+              place.line = line - gate.s;
+              place.toMouth = Math.hypot(x - origin.x, y - origin.y, z - origin.z);
+            }
+            const { state } = raceSession.snapshot;
+            return roadReadout!.frame({
+              course: world.document.courseId,
+              isFreeDrive: raceSession.isFreeDrive,
+              isInPipe: kartInPipe.inside,
+              isReady: crossing?.ready === true && lightKartByPipe === null,
+              isRoadStarted: backRoad?.started ?? false,
+              isRunning: state === "racing" || state === "recovering",
+              place: road ? place : null,
+              sample,
+              sections: pipe?.sections ?? 0,
+            });
+          },
+          reset,
+        };
       }
 
       raceSession.markReady();
@@ -5592,18 +5478,9 @@ export function SoloTimeTrialCanvas({
           const budget = document.hidden
             ? Infinity
             : Math.max(PARK_SLICE_MS, (performance.now() - parkSliceEnded) / 2);
-          // The orchard grows alongside it, a step a slice and more in
-          // what the slice has left.
-          const sliceStart = performance.now();
-          const parkStands = trees.growPark(budget);
-          const orchardStands =
-            orchard?.grow(budget - (performance.now() - sliceStart)) ?? true;
-          // Then the village's floor slabs, in what is left: all stand
-          // before the race is ready, as the trunks' colliders do.
-          const stands =
-            parkStands &&
-            orchardStands &&
-            (clearing?.grow(budget - (performance.now() - sliceStart)) ?? true);
+          // The orchard grows alongside it, then the village's floor slabs:
+          // all stand before the race is ready, as the trunks' colliders do.
+          const stands = world.grow(budget);
           parkSliceEnded = performance.now();
           if (!stands) {
             parkTimer = window.setTimeout(growPark);
@@ -5716,8 +5593,9 @@ export function SoloTimeTrialCanvas({
       activeRuntime?.destroy();
     };
   }, [
-    COURSE_DOCUMENT,
+    RACE_COURSE,
     ROOM,
+    sceneRebuilds,
     START_POSITION,
     START_ROTATION,
     INITIAL_KART_DEVELOPMENT_VALUES,
@@ -5739,9 +5617,6 @@ export function SoloTimeTrialCanvas({
     gameplayTelemetry,
     ghosts,
     includeCollisionFixtures,
-    initialGhost,
-    initialGhostFromDevice,
-    initialGhostKind,
     kartRuntime,
     showHabitatReadout,
     submitsRuns,
@@ -6226,8 +6101,8 @@ export function SoloTimeTrialCanvas({
         id="application"
         onContextMenu={(event) => event.preventDefault()}
         data-collision-fixtures={includeCollisionFixtures ? "true" : "false"}
-        data-course-document-id={COURSE_DOCUMENT.courseId}
-        data-course-document-name={COURSE_DOCUMENT.name}
+        data-course-document-id={RACE_COURSE.courseId}
+        data-course-document-name={RACE_COURSE.name}
         data-kart-accent-color={kartDocument.visualIdentity.accentColor}
         data-kart-component-color={componentVisualColor}
         data-kart-component-count={kartDocument.componentInstances.length}

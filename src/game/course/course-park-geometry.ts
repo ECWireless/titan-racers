@@ -58,6 +58,9 @@ const piece = (): ParkGeometry => ({
   colliders: [],
 });
 
+/** How many lobes of a climbing rose, or clusters of its blooms, grow between pauses. */
+const ROSE_LOBES_A_STEP = 12;
+
 const ONE = { x: 1, y: 1, z: 1 };
 export const smooth = (from: number, to: number, value: number) => {
   const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
@@ -797,9 +800,10 @@ function addApple(mesh: TreeMeshData, at: V, across: number, flush: number, spin
  * path under it. Its blooms, pink on two roses and cream on the other two,
  * open in clusters where a kart sees them: across the top and on its outer
  * upper growth, and 0.8 to 1.8 m up on the swags and posts, turned to
- * `toSun` (the sun's direction, in the piece's frame).
+ * `toSun` (the sun's direction, in the piece's frame). It pauses every
+ * millisecond or two, for a race that builds it with no loading screen.
  */
-export function buildParkRoseClimber(seed: number, toSun: V): ParkGeometry {
+export function* growParkRoseClimber(seed: number, toSun: V): Generator<void, ParkGeometry> {
   const p = piece();
   const rng = random(seed);
   const { bark, boughs, solid } = p.meshes;
@@ -981,7 +985,9 @@ export function buildParkRoseClimber(seed: number, toSun: V): ParkGeometry {
       }
     }
   }
-  for (const lobe of lobes) {
+  yield;
+  for (const [k, lobe] of lobes.entries()) {
+    if (k % ROSE_LOBES_A_STEP === ROSE_LOBES_A_STEP - 1) yield;
     const first = boughs.normals.length;
     addLobe(boughs, lobe.crown, lobe.centre, lobe.radius, lobe.count, lobe.size, rng);
     if (!lobe.low) continue;
@@ -1023,7 +1029,8 @@ export function buildParkRoseClimber(seed: number, toSun: V): ParkGeometry {
     .sort((a, b) => b.score - a.score);
   const blooms: V[] = [];
   const counts = { top: 0, low: 0 };
-  for (const { aim, lobe } of spots) {
+  for (const [k, { aim, lobe }] of spots.entries()) {
+    if (k % ROSE_LOBES_A_STEP === 0) yield;
     const kind = lobe.top ? "top" : "low";
     if (counts[kind] >= (lobe.top ? 45 : 55)) continue;
     const [x, , z] = lobe.centre;

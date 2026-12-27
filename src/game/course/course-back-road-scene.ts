@@ -1,5 +1,6 @@
 import * as pc from "playcanvas";
 
+import { type ImpactMaterial, resolveImpactMaterial } from "../audio/race-audio-mapping";
 import {
   CYLINDER_GLSL,
   glslFloat,
@@ -9,10 +10,14 @@ import {
   setShadeless,
 } from "../enclosure/habitat-glsl";
 import { getRoadTreeCells, getRoadTreeStrips, plantCourseTrees, type RoadTreePlanting } from "../enclosure/enclosure-structures";
-import { add } from "../enclosure/island-three";
+import { add, cross, type Vector3 } from "../enclosure/island-three";
 import { ORCHARD_GLSL } from "../enclosure/orchard-glsl";
 import { PHYSICS_GROUP, PHYSICS_MASK } from "../physics/collision-groups";
+import { createShaderLinks, type ShaderLinks } from "../render/shader-links";
 import { registerDrivableSurfaceSupportShape } from "../physics/drivable-surface-support";
+import type { JoinedPiece } from "../physics/joined-body";
+import { finishSteps, type Steps } from "../runtime/frame-jobs";
+import type { Parts } from "../runtime/keep-last";
 import { COURSE_ROLLING_FRICTION } from "./build-rough-course";
 import {
   addBackRoadBox,
@@ -26,18 +31,21 @@ import {
   type BackRoadModel,
   type BackRoadSlab,
   type BackRoadSurface,
-  getBackRoad,
+  backRoadSteps,
   stretchModelAcross,
 } from "./course-back-road";
 import { BACK_ROAD_MEADOW, getMeadowPatchGeometry, type Meadow, MEADOW_SURFACE_GLSL, RIVER_ROAD_MEADOW } from "./course-back-road-meadow";
 import {
   COURSE_CLEARING_FENCE,
+  type CourseClearingGeometry,
   COURSE_CLEARING_LANE_SURFACE,
   COURSE_CLEARING_SURFACE,
   COURSE_VILLAGE_GRASS_SURFACE,
   isCourseClearingGateDoor,
 } from "./course-clearing";
 import type { CourseDocument } from "./course-document";
+import { dropChildren } from "./course-drop";
+import { createJoinedSolids, type JoinedBodyKind } from "./course-joined-solids";
 import {
   areCourseModelMeshesLoaded,
   getCourseModelMesh,
@@ -48,6 +56,8 @@ import {
   loadRiverRoadModelMeshes,
 } from "./course-model-meshes";
 import { COURSE_MODELS, type CourseModel, type RiverRoadModel } from "./course-models";
+import { crossesPipe, fromPipe, isMouthFoot, PIPE_INSIDE, PIPE_SCREEN, pipeDrainPlate, pipeWayIn, swingPipeScreen, toPipe } from "./course-pipe";
+import type { PipeInside, PipeMouth } from "./course-pipe-scene";
 import { getLandPaint } from "./course-land-paint";
 import {
   buildRiverRoadLampGeometry,
@@ -63,6 +73,7 @@ import {
 import { createRiverRoadMaterials } from "./course-river-road-materials";
 import { hasRiverRoad } from "./course-river-road-plan";
 import { isOutsideParkWalls, type RiverRoad, riverRoadSteps } from "./course-river-road";
+import { takeRoadAhead } from "./course-road-plan";
 import { buildParkShadeTree, growParkShadeTree } from "./course-park-geometry";
 import type { CourseSurfaceResolver } from "./course-surface-resolver";
 import { createMesh as createTreeMesh, type CourseTreeMaterials } from "./course-trees";
@@ -73,6 +84,9 @@ export const COURSE_MEADOW_SURFACE = {
   restitution: 0,
   surfaceMaterial: { id: "surface.meadow-grass", version: 1 },
 } as const;
+
+/** No solids of the course's own: the road's sound by their names (resolveImpactMaterial). */
+const NO_SOLIDS: ReadonlyMap<string, ImpactMaterial> = new Map();
 
 /** How each surface of the road drives: paving and concrete as the village's smooth asphalt. */
 const PHYSICS: Record<BackRoadSurface, { friction: number; restitution: number; surfaceMaterial: { id: string; version: number } }> = {
@@ -164,7 +178,7 @@ void getAlbedo() {
  * The material the road's grass is drawn in (GRASS_ALBEDO), for a village
  * course: `gives` for where the old lane's lawn gives way to it.
  */
-function createBackRoadGrassMaterial(document: CourseDocument, gives: boolean, device: pc.GraphicsDevice) {
+export function createBackRoadGrassMaterial(document: CourseDocument, gives: boolean, device: pc.GraphicsDevice) {
   const paint = getLandPaint(document);
   const material = new pc.StandardMaterial();
   material.diffuse = new pc.Color(1, 1, 1);
@@ -336,7 +350,7 @@ vec3 getWorldPosition() {
 `;
 
 /** The meadow's blades' material (meadowVertex), lit as the ground is, both sides drawn. */
-function createMeadowMaterial(document: CourseDocument, ground: pc.Texture, river: boolean) {
+export function createMeadowMaterial(document: CourseDocument, ground: pc.Texture, river: boolean) {
   const paint = getLandPaint(document);
   const material = new pc.StandardMaterial();
   material.diffuse = new pc.Color(1, 1, 1);
@@ -362,6 +376,20 @@ function createMeadowMaterial(document: CourseDocument, ground: pc.Texture, rive
  * lane): a kart never reaches ground not yet built.
  */
 export const BACK_ROAD_AHEAD = 40;
+
+/**
+ * The tiles the road's ground and still boxes are joined into bodies by
+ * (createJoinedSolids), in meters. Every body costs each physics step, and
+ * every box of a body whose bounds a wheel's sweep meets costs the sweep, so
+ * the tiles are set for the least of the two together: a strip `middle`
+ * either side of the road's line, one out to `beside`, and past that, where
+ * karts seldom are, strips `acrossFar` wide, each `along` long in turn; and
+ * `solids` long for what only a kart's body meets. As measured, the road
+ * then adds about a tenth to its course's physics, but up to a sixth while
+ * a kart drives the river road, whose park costs little to begin with:
+ * smaller tiles cost the steps more, larger ones the sweeps.
+ */
+const BACK_ROAD_TILE = { acrossFar: 48, along: [24, 16, 64], beside: 16, middle: 1, solids: 128 } as const;
 
 /**
  * How near its gate a kart inside the fence starts the road (metres): a
@@ -440,26 +468,40 @@ export function addCourseBackRoad(
   {
     asphalt,
     backRoadModels = loadBackRoadModelMeshes,
+    fence,
     kit,
     lamps: lampLight,
     orchardGrass,
+    pipe: openedPipe,
     riverModels = loadRiverRoadModelMeshes,
     riverWater,
+    shaderLinks,
     surfaceResolver,
     trees,
   }: {
     asphalt: pc.Material;
     /** Loads a village's road's own models' files (loadBackRoadModelMeshes); a test's may never come. */
     backRoadModels?: () => Promise<void>;
+    /** The clearing's fence's steel and its weld mesh (addCourseClearing), which draw the way's fence too. */
+    fence: { mesh: pc.Material; steel: pc.Material };
     /** The river road's lamps: scene light per lux (sceneLux), how far the habitat's lamps are on (0 by day), and the race's exposure before the eyes adjust. */
     lamps?: { exposure: number; lux: number; on: number };
     /** The kit's coat and mineral finishes, asked for only once it starts. */
     kit: () => { coat: pc.Material; mineral: pc.Material };
     orchardGrass: pc.Material;
+    /**
+     * The race's pipe between the two roads (course-pipe-scene.ts), asked for
+     * only once it starts: laid with this road if it is the race's first.
+     * Null where no course lies across, so the pipe is shut for good: then
+     * it is short, and closed at its far end.
+     */
+    pipe?: () => PipeInside | null;
     /** Loads the river road's models' files (loadRiverRoadModelMeshes); a test's may fail, as offline. */
     riverModels?: () => Promise<void>;
     /** The river road's water (createCourseSurfaceMaterials), asked for only once it starts. */
     riverWater?: () => pc.Material;
+    /** Lets its shaders link while the race goes on (createShaderLinks), asked for only once it starts; else its own. */
+    shaderLinks?: () => ShaderLinks;
     surfaceResolver: CourseSurfaceResolver;
     /** The course trees' finishes its beeches are drawn in, as the park's (course-trees.ts). */
     trees?: Pick<CourseTreeMaterials, "bark" | "boughs" | "crowns" | "leaves">;
@@ -469,9 +511,9 @@ export function addCourseBackRoad(
   if (!river && document.enclosure.clearing?.setting !== "village") return null;
   let road: BackRoad | RiverRoad | null | undefined;
   // The village's road, with all that it alone has (a lane's meadow, its
-  // hill, and its models); and the river road's working out, while it lasts.
+  // hill, and its models); and the working out of either, while it lasts.
   let lane: BackRoad | null = null;
-  let making: ReturnType<typeof riverRoadSteps> | null = null;
+  let making: Parts<BackRoad | RiverRoad | null> | null = null;
   // The single trees' cells no shade is painted in, once found.
   const shadeless: {
     cells: Array<[number, number]>;
@@ -485,6 +527,8 @@ export function addCourseBackRoad(
   // planks (BackRoadBox's `lod`), is drawn instead beyond RIVER_ROAD_DETAIL,
   // if it has any (`far`).
   let chunks: Array<{
+    /** What crosses the pipe's inside, drawn apart while the pipe is open (crossesPipe). */
+    across: BackRoadGeometry[];
     /** The pipe's bars' plain look, while their model is not drawn (standsWithoutFile). */
     bars: BackRoadGeometry;
     built: BackRoadGeometry[];
@@ -525,24 +569,19 @@ export function addCourseBackRoad(
   // The grass's own materials, made once it starts, and the meadow's.
   const grass: pc.StandardMaterial[] = [];
   // Its meshes take new shaders: the grass's, which hold the land's whole
-  // paint, and new variants of the village's own for its meshes. Waiting
-  // for one to link stops the race for a third of a second on a desktop.
-  // The device can go on without it (setShader's asyncCompile, which the
-  // engine's forward pass never asks for): until a shader of the road's
-  // has linked its draws are skipped, and the land's own paint shows
-  // there, the same ground from as far off as a kart can be.
+  // paint, and new variants of the village's own for its meshes. They link
+  // while the race goes on (shader-links.ts), and until each has, the land's
+  // own paint shows there, the same ground from as far off as a kart can be.
   const drawnWith: pc.Material[] = [];
-  const isRoadShader = (shader: pc.Shader) => drawnWith.some((material) => [...material.variants.values()].includes(shader));
-  // Puts the device's own setShader back.
-  let linkSeen: (() => void) | null = null;
-  const linkUnseen = () => {
-    const device = app.graphicsDevice as pc.GraphicsDevice & { setShader(shader: pc.Shader, asyncCompile?: boolean): void };
-    const setShader = device.setShader;
-    device.setShader = function (shader: pc.Shader, asyncCompile?: boolean) {
-      return setShader.call(this, shader, asyncCompile || (!shader.ready && isRoadShader(shader)));
-    };
-    linkSeen = () => (device.setShader = setShader);
+  let links: ShaderLinks | null = null;
+  let ownLinks: ShaderLinks | null = null;
+  const linkUnseen = (finishes: readonly pc.Material[]) => {
+    drawnWith.push(...finishes);
+    links!.add(finishes);
   };
+  // The race's pipe, from its start on, where it is open; and this road's own mouth of it.
+  let pipe: PipeInside | null = null;
+  let mouth: PipeMouth | null = null;
   // The middle of its gate, from the gate's own leaves.
   const leaves = document.objects.filter((object) => isCourseClearingGateDoor(object.id));
   const gate = leaves.length > 0
@@ -568,35 +607,101 @@ export function addCourseBackRoad(
       } as const,
     ]),
   );
+  // Its ground's slabs and still boxes, joined into a few bodies.
+  let joined: ReturnType<typeof createJoinedSolids> | null = null;
+  let groundBodies = 0;
+  const pieceAt = { above: 0, s: 0, t: 0 };
+  const tileOf = ({ center }: BackRoadSlab) => {
+    const { acrossFar, along, beside, middle } = BACK_ROAD_TILE;
+    const { s, t } = road!.toRoadInto(center.x, center.y, center.z, pieceAt);
+    const out = Math.abs(t);
+    // 0 down the middle, then 1, 2... out to one side and -1, -2... to the other.
+    const strip = out < middle ? 0 : Math.sign(t) * (out < beside ? 1 : 2 + Math.floor((out - beside) / acrossFar));
+    return `${strip} ${Math.floor(s / along[Math.min(Math.abs(strip), 2)]!)}`;
+  };
+  /** What a body of its is: ground wheels ride, driven as its `surface`; or a solid (one of a `tree` the camera looks past). */
+  const bodyKind = (name: string, { surface, tree }: { surface: BackRoadSurface; tree?: true }, drivable: boolean): JoinedBodyKind => ({
+    friction: drivable ? PHYSICS[surface].friction : 0.6,
+    group: drivable ? PHYSICS_GROUP.drivableSurface : PHYSICS_GROUP.solidObstacle,
+    mask: drivable ? PHYSICS_MASK.drivableSurface : PHYSICS_MASK.solidObstacle,
+    name,
+    rollingFriction: COURSE_ROLLING_FRICTION,
+    // The chase camera keeps clear of what is tagged, and looks past trees.
+    tag: drivable ? "drivable-surface" : tree ? null : "obstacle",
+  });
+  /** The name a surface of the road's goes by with the resolver, wherever it lies. */
+  const surfaceName = (surface: BackRoadSurface) => `course-back-road-${surface}`;
+  const addSlab = (slab: BackRoadSlab) => {
+    const { center, forward, halfExtents, right, surface, up } = slab;
+    addGround({ center, forward, halfExtents, right, surface: surfaceName(surface), up }, slab, null);
+  };
+  /** Joins a box wheels ride with those near it, whatever its surface: a body's friction is one for all, and a wheel drives on the box it meets. */
+  const addGround = (piece: JoinedPiece, item: BackRoadSlab, impact: ImpactMaterial | null) =>
+    joined!.add(piece, `ground ${PHYSICS[item.surface].friction} ${impact} ${tileOf(item)}`, () =>
+      bodyKind(impact ? piece.name! : `course-back-road-ground-${++groundBodies}`, item, true));
+  /**
+   * A still box of its: joined with those near it that a kart drives, hits,
+   * and hears alike, each keeping its own name for a hit (JoinedPiece). Some
+   * of the pipe's stand alone (standsAlone).
+   */
+  const addBoxSolid = (item: BackRoadBox) => {
+    if (pipe && crossesPipe(item.name)) return addAlone(item, shell!);
+    if (standsAlone(item)) return addAlone(item, screen && standsWithoutFile(item) ? screen.shut : root!);
+    const name = `course-${item.name}`;
+    const { center, forward, halfExtents, right, surface, up } = item;
+    const impact = resolveImpactMaterial(name, NO_SOLIDS);
+    if (item.kind === "drivable") return addGround({ center, forward, halfExtents, name, right, surface: surfaceName(surface), up }, item, impact);
+    const { s } = road!.toRoadInto(center.x, center.y, center.z, pieceAt);
+    joined!.add({ center, forward, halfExtents, name, right, up }, `${item.tree ? "tree" : "solid"} ${impact} ${Math.floor(s / BACK_ROAD_TILE.solids)}`, () =>
+      bodyKind(name, item, false));
+  };
+  /**
+   * What of the pipe is not joined: its screen's bars, for the screen to
+   * move, and the planks round its inside, each tilted 15 degrees against
+   * the next, where a wheel must know just which it met.
+   */
+  const standsAlone = (item: BackRoadBox) => standsWithoutFile(item) || /^(river|back)-road-pipe-(plank-)?\d+$/.test(item.name);
   // Made on first use: nothing of the road is made before it starts.
   let axes: pc.Mat4;
   let rotation: pc.Quat;
-  const addBody = (name: string, item: BackRoadSlab & { tree?: true }, drivable: boolean) => {
+  /** A still box with a body of its own. */
+  const addAlone = (item: BackRoadBox, parent = root!) => {
     const { center, forward, halfExtents, right, up } = item;
+    const drivable = item.kind === "drivable";
+    const { friction, group, mask, name, rollingFriction, tag } = bodyKind(`course-${item.name}`, item, drivable);
     const entity = new pc.Entity(name);
     axes.data.set([right.x, right.y, right.z, 0, up.x, up.y, up.z, 0, forward.x, forward.y, forward.z, 0, 0, 0, 0, 1]);
     entity.setPosition(center.x, center.y, center.z);
     entity.setRotation(rotation.setFromMat4(axes));
-    // The chase camera keeps clear of what is tagged, and looks past trees.
-    if (drivable || !item.tree) entity.tags.add(drivable ? "drivable-surface" : "obstacle");
+    if (tag) entity.tags.add(tag);
     entity.addComponent("collision", { halfExtents: new pc.Vec3(halfExtents.x, halfExtents.y, halfExtents.z), type: "box" });
-    const physics = PHYSICS[item.surface];
-    entity.addComponent("rigidbody", {
-      friction: drivable ? physics.friction : 0.6,
-      group: drivable ? PHYSICS_GROUP.drivableSurface : PHYSICS_GROUP.solidObstacle,
-      mask: drivable ? PHYSICS_MASK.drivableSurface : PHYSICS_MASK.solidObstacle,
-      restitution: 0,
-      rollingFriction: COURSE_ROLLING_FRICTION,
-      type: pc.BODYTYPE_STATIC,
-    });
+    entity.addComponent("rigidbody", { friction, group, mask, restitution: 0, rollingFriction, type: pc.BODYTYPE_STATIC });
+    parent.addChild(entity);
+    if (!drivable) return;
+    registerDrivableSurfaceSupportShape(entity, { angularOffset: zero, halfExtents, linearOffset: zero, shape: "box" });
+    surfaceResolver.addStandaloneSurface(name, surfaces.get(item.surface)!);
+  };
+  /**
+   * One part of the way's fence, in the clearing's fence's own streams, so
+   * its shaders draw it. It casts no shadow, which would cost two more draw
+   * calls by day for its posts' thin lines on the grass.
+   */
+  const addFenceMesh = (name: string, geometry: CourseClearingGeometry, material: pc.Material) => {
+    const mesh = new pc.Mesh(app.graphicsDevice);
+    mesh.setPositions(geometry.positions);
+    mesh.setNormals(geometry.normals);
+    mesh.setUvs(0, geometry.uvs);
+    mesh.setUvs(1, geometry.uvs);
+    mesh.setIndices(geometry.indices);
+    mesh.update();
+    meshes.push(mesh);
+    const entity = new pc.Entity(name);
+    entity.addComponent("render", { castShadows: false, meshInstances: [new pc.MeshInstance(mesh, material)] });
     root!.addChild(entity);
-    if (drivable) {
-      registerDrivableSurfaceSupportShape(entity, { angularOffset: zero, halfExtents, linearOffset: zero, shape: "box" });
-      surfaceResolver.addStandaloneSurface(name, surfaces.get(item.surface)!);
-    }
+    return entity;
   };
   /** A mesh of the given parts, in the kit's streams, drawn as an entity of the road's; null if empty. */
-  const addMesh = (name: string, parts: BackRoadGeometry[], material: pc.Material, castShadows = false) => {
+  const addMesh = (name: string, parts: BackRoadGeometry[], material: pc.Material, castShadows = false, parent = root!) => {
     const merged: BackRoadGeometry = { colors: [], indices: [], normals: [], positions: [], uvs: [], uvs1: [] };
     for (const part of parts) {
       const offset = merged.positions.length / 3;
@@ -620,7 +725,7 @@ export function addCourseBackRoad(
     meshes.push(mesh);
     const entity = new pc.Entity(name);
     entity.addComponent("render", { castShadows, meshInstances: [new pc.MeshInstance(mesh, material)] });
-    root!.addChild(entity);
+    parent.addChild(entity);
     return entity;
   };
 
@@ -645,6 +750,10 @@ export function addCourseBackRoad(
     let screenDrawn = false;
     {
       const parts: BackRoadGeometry[] = [];
+      // With the pipe open, what stands across its inside: the headwall on its other side.
+      const across: BackRoadGeometry[] = [];
+      // And its screen, which swings.
+      const hung: BackRoadGeometry[] = [];
       for (const { at, model, x, y, z } of placed) {
         // The road's own models only once their files have come; the
         // village's bench either way, as its solids stand either way.
@@ -661,10 +770,14 @@ export function addCourseBackRoad(
           const [nx, ny, nz] = [source.normals[i]!, source.normals[i + 1]!, source.normals[i + 2]!];
           normals.push(x.x * nx + y.x * ny + z.x * nz, x.y * nx + y.y * ny + z.y * nz, x.z * nx + y.z * ny + z.z * nz);
         }
-        parts.push({ colors: source.colors, indices: source.indices, normals, positions, uvs: source.uvs, uvs1: source.uvs1 });
+        const far = pipe && model === "pipe-headwall" && toPipe(road!.pipe.inside, at).z > PIPE_INSIDE.through;
+        (far ? across : pipe && model === "pipe-screen" ? hung : parts).push({ colors: source.colors, indices: source.indices, normals, positions, uvs: source.uvs, uvs1: source.uvs1 });
       }
-      const entity = addMesh(`course-back-road-${group}-${finish}`, parts, material, true);
-      if (entity) kept.entities.push(entity);
+      if (pipe && across.length > 0) addMesh(`course-back-road-${group}-${finish}-across-pipe`, across, material, true, beyond!);
+      for (const entity of [
+        addMesh(`course-back-road-${group}-${finish}`, parts, material, true),
+        addMesh(`course-back-road-${group}-${finish}-screen`, hung, material, true, screen?.hinge),
+      ]) if (entity) kept.entities.push(entity);
     }
     if (screenDrawn && !barsModelled) dropPlainBars();
     shown.s = Number.NaN;
@@ -987,12 +1100,14 @@ export function addCourseBackRoad(
     const started = performance.now();
     const { boxes, drawn, slabs } = road!.slice(index);
     const at = road!.slices[index]!.s[0];
-    slabs.forEach((slab, k) => pending.push({ at, body: () => addBody(`course-back-road-ground-${index + 1}-${k + 1}`, slab, true), slice: index }));
+    for (const slab of slabs) pending.push({ at, body: () => addSlab(slab), slice: index });
     const shapes: BackRoadGeometry = { colors: [], indices: [], normals: [], positions: [], uvs: [], uvs1: [] };
     const shapesFar: BackRoadGeometry = { colors: [], indices: [], normals: [], positions: [], uvs: [], uvs1: [] };
+    const shapesAcross = emptyGeometry();
     const chunk = chunks[road!.chunkOf[index]!]!;
-    boxes.forEach((item: BackRoadBox) => {
-      const body = { at, body: () => addBody(`course-${item.name}`, item, item.kind === "drivable"), slice: index };
+    const standing: readonly BackRoadBox[] = pipe ? openPipe(boxes, index) : boxes;
+    standing.forEach((item: BackRoadBox) => {
+      const body = { at, body: () => addBoxSolid(item), slice: index };
       // A road model's solids wait for its file, and go if it never comes:
       // but for the pipe's bars, solid at once, so no kart is ever shut in
       // the pipe when they come; drawn plain from their boxes until their
@@ -1002,11 +1117,13 @@ export function addCourseBackRoad(
       const waits = item.model !== undefined && waitsForFile(item.model) && !bar;
       if (item.kind !== "drawn" && !waits) pending.push(body);
       else if (item.kind !== "drawn" && roadModels === "loading") held.push({ ...body, item });
-      if (bar && !barsModelled) addBackRoadBox(roadModels === "failed" ? shapes : chunk.bars, item);
+      if (bar && !barsModelled) addBackRoadBox(roadModels === "failed" && !screen ? shapes : chunk.bars, item);
       if (item.hidden) return;
+      if (pipe && crossesPipe(item.name)) return addBackRoadBox(shapesAcross, item);
       if (item.lod !== "far") addBackRoadBox(shapes, item);
       if (item.lod !== "near" && chunk.far) addBackRoadBox(shapesFar, item);
     });
+    chunk.across.push(shapesAcross);
     chunk.built.push(drawn.built, shapes);
     if (chunk.far) chunk.builtFar.push(drawn.built, shapesFar);
     chunk.orchard.push(drawn.orchard);
@@ -1018,9 +1135,118 @@ export function addCourseBackRoad(
     // A finished chunk's meshes are their own steps, from the next turn.
     if (chunk.left === 0) meshesDue.push([road!.chunkOf[index]!, 0]);
   };
+  /**
+   * A slice's boxes with the pipe open: without the feet a kart coming in
+   * off its line would meet;
+   * the short pipe's planks drawn back from its bore, dark behind the
+   * sections that line it; and, in its mouth's own slice, the way in.
+   */
+  const openPipe = (boxes: readonly BackRoadBox[], index: number) => {
+    const { inside } = road!.pipe;
+    const back = 0.03;
+    const kept = boxes
+      .filter((item) => !isMouthFoot(item.name))
+      .map((item) =>
+        /-road-pipe-drawn-\d+$/.test(item.name)
+          ? { ...item, center: add(item.center, item.up, -back / 2), halfExtents: { ...item.halfExtents, y: item.halfExtents.y - back / 2 } }
+          : item);
+    const mouth = road!.toRoad(inside.origin).s;
+    if (road!.sliceOfBox(mouth) !== index) return kept;
+    const groundAt = (z: number) => {
+      const { above, s, t } = road!.toRoad(fromPipe(inside, 0, 0, z));
+      return road!.height(s, t) - above;
+    };
+    return [...kept, ...pipeWayIn(inside, river ? "river" : "back", groundAt), ...(lane ? [pipeDrainPlate(lane)] : [])];
+  };
+  // What stands across the pipe's inside, and what is drawn across it, on this side (PipeMouth).
+  let shell: pc.Entity | null = null;
+  let beyond: pc.Entity | null = null;
+  // The screen across the pipe's mouth, where it can open: its bars' solids
+  // while it is shut; all that is drawn of it, turned about its top edge; and
+  // the solid it is once it hangs open.
+  let screen: { hinge: pc.Entity; hung: pc.Entity; shut: pc.Entity; turn: (degrees: number) => void } | null = null;
+  // How long it has been opening, in seconds; null while it has never been opened.
+  let swung: number | null = null;
+  // Whether it is open to this page's kart, for good; and, until it is,
+  // whether it is held open for a rival's, which this page's cannot follow in.
+  let isOpen = false;
+  let isHeld = false;
+  const hangScreen = () => {
+    const model: BackRoadModel = road!.models.find(({ model }) => model === "pipe-screen")!;
+    const bar = road!.boxes.find(standsWithoutFile)!;
+    const { size } = COURSE_MODELS["pipe-screen"];
+    // Its own axes: across, up, and out of the mouth.
+    const { at, x: right, y: up, z: out } = model;
+    const top = add(at, up, size.y);
+    const [hinge, hung, shut] = ["hinge", "hung", "shut"].map((name) => new pc.Entity(`course-back-road-pipe-screen-${name}`)) as [pc.Entity, pc.Entity, pc.Entity];
+    for (const entity of [hinge, hung, shut]) root!.addChild(entity);
+    hung.enabled = false;
+    addAlone({ ...bar, center: add(top, out, size.y / 2), forward: out, halfExtents: { x: size.x / 2, y: size.z / 2, z: size.y / 2 }, name: `${river ? "river" : "back"}-road-pipe-screen`, right, up }, hung);
+    // From hanging down to standing straight out.
+    const axis = cross({ x: -up.x, y: -up.y, z: -up.z }, out);
+    const axle = new pc.Vec3(axis.x, axis.y, axis.z);
+    const from = new pc.Vec3(top.x, top.y, top.z);
+    const turned = new pc.Quat();
+    screen = {
+      hinge,
+      hung,
+      shut,
+      turn(degrees) {
+        turned.setFromAxisAngle(axle, degrees);
+        hinge.setLocalRotation(turned);
+        // What hangs on it is drawn in course coordinates, so it turns about the top edge there.
+        hinge.setLocalPosition(turned.transformVector(from).mulScalar(-1).add(from));
+      },
+    };
+    swingScreen(0);
+  };
+  /**
+   * Moves the screen on, if it is opening, or shutting again behind a rival.
+   * Opened to this page's kart, its bars stop nothing from the first, and it
+   * is solid again where it comes to hang.
+   */
+  const swingScreen = (seconds: number) => {
+    if (swung === null || !screen || screen.hung.enabled) return;
+    const opening = isOpen || isHeld;
+    swung = opening ? swung + seconds : Math.max(0, Math.min(swung, PIPE_SCREEN.seconds) - seconds);
+    screen.shut.enabled = !isOpen;
+    screen.turn(swingPipeScreen(swung));
+    screen.hung.enabled = isOpen && swung >= PIPE_SCREEN.seconds;
+    // Shut again, it hangs still.
+    if (!opening && swung === 0) swung = null;
+  };
+  // When `frame` last moved it.
+  let screenSeconds = Number.NaN;
+  // The steps that lay the pipe's inside, if this road is the race's first; and whether its model is still to be drawn.
+  let pipeDue: Array<() => void> = [];
+  let pipeModelDue = false;
+  const setOutPipe = () => {
+    if (!pipe || !road) return;
+    mouth = {
+      beyond: beyond!,
+      frame: road.pipe.inside,
+      friction: PHYSICS.concrete.friction,
+      rollingFriction: COURSE_ROLLING_FRICTION,
+      shell: shell!,
+      surface: surfaceName("concrete"),
+    };
+    hangScreen();
+    pipeModelDue = !pipe.modelled;
+    if (!pipe.frame) pipeDue = pipe.lay(mouth);
+  };
+  const buildPipe = () => {
+    const started = performance.now();
+    if (pipeDue.length > 0) pipeDue.shift()!();
+    else {
+      pipeModelDue = false;
+      if (roadModels === "loaded") pipe!.useModel((river ? getRiverRoadModelMesh("pipe-section") : getCourseModelMesh("pipe-section")).meshes.mineral);
+    }
+    timings.push(performance.now() - started);
+    timingKinds.push("pipe");
+  };
   const meshesDue: Array<[number, number]> = [];
   // A chunk's meshes are a step each (its built things', its orchard lawn's
-  // and the lawn giving way, its grass's last), so none takes a frame's budget.
+  // and the lawn giving way, its grass's, the way's fence's), so none takes a frame's budget.
   const buildMeshes = ([number, part]: [number, number]) => {
     const started = performance.now();
     if (number < 0) {
@@ -1040,9 +1266,11 @@ export function addCourseBackRoad(
         const far = keep(addMesh(`course-back-road-${number + 1}-far`, chunk.builtFar, mineral));
         chunk.far = { far, near };
       }
+      if (pipe) addMesh(`course-back-road-${number + 1}-across-pipe`, chunk.across, mineral, false, beyond!);
       // The pipe's plain bars, unless their screen's model is drawn already.
-      const bars = barsModelled ? null : keep(addMesh(`course-back-road-${number + 1}-bars`, [chunk.bars], mineral));
+      const bars = barsModelled ? null : keep(addMesh(`course-back-road-${number + 1}-bars`, [chunk.bars], mineral, false, screen?.hinge));
       if (bars) plainBars.push(bars);
+      chunk.across = [];
       chunk.built = [];
       chunk.builtFar = [];
       chunk.bars = emptyGeometry();
@@ -1053,9 +1281,15 @@ export function addCourseBackRoad(
       chunk.orchard = [];
       chunk.gives = [];
       meshesDue.unshift([number, 2]);
-    } else {
+    } else if (part === 2) {
       keep(addMesh(`course-back-road-grass-${number + 1}`, chunk.grass, grass[0]!));
       chunk.grass = [];
+      if (road!.chunkOf[road!.sliceOfBox(road!.wayFence.s)] === number) meshesDue.unshift([number, 3]);
+    } else {
+      // The way's fence, shown and hidden with the chunk its solids stand in.
+      const { panels, posts } = road!.wayFence;
+      keep(addFenceMesh("course-back-road-way-fence-posts", posts, fence.steel));
+      keep(addFenceMesh("course-back-road-way-fence-mesh", panels, fence.mesh));
     }
     // What is shown is chosen again for the new meshes, though the kart has not moved.
     shown.s = Number.NaN;
@@ -1065,8 +1299,8 @@ export function addCourseBackRoad(
   // The ring outside the fence: its slices among the road's, by distance
   // from the gate; drawn as one mesh once it all stands.
   let nextRing = 0;
-  // Bodies waiting to be added, a batch a step (adding one costs about a
-  // tenth of a millisecond); each with the road distance it stands at, and its slice.
+  // The ground's slabs and the boxes' bodies waiting to be added, a batch a
+  // step; each with the road distance it stands at, and its slice.
   const pending: Array<{ at: number; body: () => void; slice: number }> = [];
   // The road's own models' files (BACK_ROAD_MODELS), loaded once it starts,
   // and the solids of those models held until they come.
@@ -1107,17 +1341,22 @@ export function addCourseBackRoad(
     const own = root;
     void load.then(
       () => {
-        if (!own || root !== own) return;
+        // Too late for a road that stands without them.
+        if (!own || root !== own || roadModels !== "loading") return;
         roadModels = "loaded";
         pending.push(...held.splice(0));
         pending.sort((a, b) => a.at - b.at);
       },
       () => {
-        if (!own || root !== own) return;
-        roadModels = "failed";
-        held.length = 0;
+        if (own && root === own) goWithoutModels();
       },
     );
+  };
+  /** The road stands with what it has, for good: its models' files failed, or are waited for no longer. */
+  const goWithoutModels = () => {
+    if (roadModels !== "loading") return;
+    roadModels = "failed";
+    held.length = 0;
   };
   const BODY_BATCH = 20;
   const BODY_BUDGET = 2.5;
@@ -1136,7 +1375,7 @@ export function addCourseBackRoad(
   };
   const buildRing = (index: number) => {
     const started = performance.now();
-    road!.ring.slices[index]!.slabs.forEach((slab, k) => addBody(`course-back-road-ring-${index + 1}-${k + 1}`, slab, true));
+    road!.ring.slices[index]!.slabs.forEach(addSlab);
     timings.push(performance.now() - started);
     timingKinds.push(`ring ${index}`);
     // Its mesh is a step of its own, after its last slice.
@@ -1312,7 +1551,7 @@ export function addCourseBackRoad(
   };
   // The meadow's draw, and the window of its ground about the kart.
   let meadow: { entity: pc.Entity; material: pc.StandardMaterial; texture: pc.Texture; texels: Float32Array } | null = null;
-  const windowAt = { s: Number.NaN, t: Number.NaN, version: -1 };
+  const windowAt = { inPipe: false, s: Number.NaN, t: Number.NaN, version: -1 };
   const meadowWindow = new Float32Array(4);
   const meadowKart = new Float32Array(4);
   const here = { above: 0, s: 0, t: 0 };
@@ -1335,7 +1574,7 @@ export function addCourseBackRoad(
     texels.fill(-1);
     texture.unlock();
     const material = createMeadowMaterial(document, texture, river);
-    drawnWith.push(material);
+    linkUnseen([material]);
     const patch = getMeadowPatchGeometry(river ? RIVER_ROAD_MEADOW : BACK_ROAD_MEADOW);
     const mesh = new pc.Mesh(app.graphicsDevice);
     mesh.setPositions(patch.positions);
@@ -1427,6 +1666,15 @@ export function addCourseBackRoad(
   /** Fills the window about road node (s, t) from the meadow's ground. */
   const fillWindow = (s: number, t: number) => {
     const { texels, texture } = meadow!;
+    const inPipe = pipe?.cameraIn ?? false;
+    // Where the pipe's inside is drawn no blade stands across it: to a camera
+    // in it, all along, as it runs on over the meadow; to one outside, just
+    // behind its mouth, where one stands between the channel and the bank.
+    const [wide, deep] = inPipe ? [1.5, pipe!.end + 2] : [1.1, 1.2];
+    const isOverPipe = (ground: Vector3) => {
+      const { x, z } = toPipe(road!.pipe.inside, ground, ground);
+      return Math.abs(x) < wide && z > 0 && z < deep;
+    };
     texture.lock();
     for (let y = 0; y < MEADOW_WINDOW; y++) {
       const row = s + y - grid.s[0];
@@ -1441,10 +1689,12 @@ export function addCourseBackRoad(
         texels[texel] = gridPlace[index * 3]!;
         texels[texel + 1] = gridPlace[index * 3 + 1]!;
         texels[texel + 2] = gridPlace[index * 3 + 2]!;
-        texels[texel + 3] = gridStand[index]!;
+        const across = pipe !== null && isOverPipe({ x: texels[texel]!, y: texels[texel + 1]!, z: texels[texel + 2]! });
+        texels[texel + 3] = across ? 0 : gridStand[index]!;
       }
     }
     texture.unlock();
+    windowAt.inPipe = inPipe;
     windowAt.s = s;
     windowAt.t = t;
     windowAt.version = gridVersion;
@@ -1461,7 +1711,7 @@ export function addCourseBackRoad(
         const cellT = Math.floor(here.t);
         const half = MEADOW_WINDOW / 2;
         if (Number.isNaN(windowAt.s) || Math.abs(cellS - (windowAt.s + half)) > 3 || Math.abs(cellT - (windowAt.t + half)) > 3) fillWindow(cellS - half, cellT - half);
-        else if (windowAt.version !== gridVersion) fillWindow(windowAt.s, windowAt.t);
+        else if (windowAt.version !== gridVersion || windowAt.inPipe !== (pipe?.cameraIn ?? false)) fillWindow(windowAt.s, windowAt.t);
         road!.toRoadInto(kartAt.x + kartForward.x * 0.5, kartAt.y + kartForward.y * 0.5, kartAt.z + kartForward.z * 0.5, ahead);
         road!.toRoadInto(cameraAt.x, cameraAt.y, cameraAt.z, seen);
         const ds = ahead.s - here.s;
@@ -1561,6 +1811,7 @@ export function addCourseBackRoad(
     // Those with a far drawing: any of whose boxes is drawn only far.
     const drawnFar = new Set(found.boxes.filter((box) => box.lod === "far").map((box) => found.chunkOf[found.sliceOfBox(box.s)]));
     chunks = Array.from({ length: found.chunkCount }, (_, k) => ({
+      across: [],
       bars: emptyGeometry(),
       built: [],
       builtFar: [],
@@ -1577,41 +1828,75 @@ export function addCourseBackRoad(
       c.left += 1;
       c.s = [Math.min(c.s[0], found.slices[index]!.s[0]), Math.max(c.s[1], found.slices[index]!.s[1])];
     });
+    setOutPipe();
+  };
+  /** Sets the village's road out to be built, and lays its asphalt. */
+  const setOutLane = (found: BackRoad | null) => {
+    road = lane = found;
+    ({ coat, mineral } = kit());
+    if (!found) return;
+    grass.push(createBackRoadGrassMaterial(document, false, app.graphicsDevice), createBackRoadGrassMaterial(document, true, app.graphicsDevice));
+    linkUnseen([...grass, asphalt, coat, mineral, orchardGrass, fence.mesh, fence.steel]);
+    ({ seed: shadeless.seed, strips: treeStrips } = getRoadTreeStrips(document, found.treeRun, ROAD_TREE_STRIPS));
+    plantedStrips = [...treeStrips];
+    setOut(found);
+    addMesh("course-back-road-asphalt", [found.asphalt()], asphalt);
+    modelsDue.push(["crest", "mineral"], ["crest", "coat"], ["halt", "mineral"], ["halt", "coat"]);
+    // The models' mesh files: the village's kit has loaded them; if not, they load now and are drawn once they have.
+    if (!areCourseModelMeshesLoaded()) void loadCourseModelMeshes().catch(() => undefined);
+    loadRoadModels(backRoadModels());
+    gridPlace = new Float32Array(gridS * gridT * 3);
+    gridHeight = new Float32Array(gridS * gridT);
+    gridStand = new Float32Array(gridS * gridT);
+    gridRows = new Uint8Array(gridS);
+    meadowDue = true;
+    if (trees) queueBeeches();
+  };
+  /** Sets the river road out to be built, with its record of the single trees' cells about it. */
+  const setOutRiverRoad = (found: RiverRoad) => {
+    road = found;
+    setOut(found);
+    setOutGrid(found.meadowFrom, found.meadowTo);
+    meadowDue = true;
+    lampsDue = true;
+    const { cells, seed, strips } = found.treeCells;
+    // A tree its path leaves no room for goes, and its shade with it.
+    const bare = cells.filter(({ at }) => found.cleared.some((tree) => tree[0] === at[0] && tree[1] === at[1])).map(({ cell }) => cell);
+    beechesShown.push(...found.cleared);
+    const kept = createTreeCells(getRoadTreeCells(strips, seed, cells, bare));
+    Object.assign(shadeless, { cells: bare, seed, treeCells: kept });
+    for (const material of grass) setShadeless(material, seed, bare, kept);
+    // The track widens to the path over its last meters.
+    grass[1]!.setParameter("uGateway", [found.stations.gateway - 8, found.stations.gateway]);
+    grass[0]!.setParameter("uApron", [found.apron.from, found.apron.to, found.apron.right, found.apron.left]);
+    roadTrees = { added: found.addedTrees, seed, shadeless: bare, treeCells: kept };
+    if (trees) queueBeeches();
   };
   /**
-   * Works out the river road, a step or a few a frame within its budget, or
-   * at once for a kart set down beyond RIVER_ROAD_MADE; then sets it out to
-   * be built, with its record of the single trees' cells about it.
+   * Works out the road, a step or a few a frame within its budget, or at once
+   * for a kart set down beyond RIVER_ROAD_MADE, or already within
+   * BACK_ROAD_AHEAD of the lane's gate; then sets it out to be built.
    */
-  const makeRiverRoad = (begun: number, budgetMs: number, kartAt?: { x: number; z: number }) => {
-    const now = kartAt !== undefined && Math.hypot(kartAt.x, kartAt.z) > RIVER_ROAD_MADE;
+  const makeRoad = (begun: number, budgetMs: number, kartAt?: { x: number; z: number }) => {
+    const now =
+      kartAt !== undefined &&
+      (river ? Math.hypot(kartAt.x, kartAt.z) > RIVER_ROAD_MADE : gate !== null && Math.hypot(kartAt.x - gate.x, kartAt.z - gate.z) < BACK_ROAD_AHEAD);
     let last = 0;
     do {
       const stepBegun = performance.now();
       const step = making!.next();
       last = performance.now() - stepBegun;
-      timings.push(last);
-      timingKinds.push("working out");
-      if (!step.done) continue;
+      if (!step.done) {
+        timings.push(last);
+        timingKinds.push("working out");
+        continue;
+      }
       making = null;
-      const found = step.value;
-      road = found;
-      setOut(found);
-      setOutGrid(found.meadowFrom, found.meadowTo);
-      meadowDue = true;
-      lampsDue = true;
-      const { cells, seed, strips } = found.treeCells;
-      // A tree its path leaves no room for goes, and its shade with it.
-      const bare = cells.filter(({ at }) => found.cleared.some((tree) => tree[0] === at[0] && tree[1] === at[1])).map(({ cell }) => cell);
-      beechesShown.push(...found.cleared);
-      const kept = createTreeCells(getRoadTreeCells(strips, seed, cells, bare));
-      Object.assign(shadeless, { cells: bare, seed, treeCells: kept });
-      for (const material of grass) setShadeless(material, seed, bare, kept);
-      // The track widens to the path over its last meters.
-      grass[1]!.setParameter("uGateway", [found.stations.gateway - 8, found.stations.gateway]);
-      grass[0]!.setParameter("uApron", [found.apron.from, found.apron.to, found.apron.right, found.apron.left]);
-      roadTrees = { added: found.addedTrees, seed, shadeless: bare, treeCells: kept };
-      if (trees) queueBeeches();
+      if (step.value?.kind === "river") setOutRiverRoad(step.value);
+      else setOutLane(step.value);
+      // Its last step, and the setting out that follows it at once.
+      timings.push(performance.now() - stepBegun);
+      timingKinds.push("working out");
     } while (making && (now || performance.now() - begun + last < budgetMs));
   };
   // Draws what of the river road the kart is near enough to see, looked at
@@ -1694,12 +1979,13 @@ export function addCourseBackRoad(
     opponentNears(opponentAt: { x: number; z: number }) {
       return river && isOutsideParkWalls(document.enclosure, opponentAt);
     },
+    goWithoutModels,
     /** Whether all of it stands: its ground, its models (once their files load), and its meadow's ground. */
     get built() {
       return (
         road !== undefined && road !== null && due.length === 0 && nextRing >= road.ring.slices.length && meshesDue.length === 0 &&
         pending.length === 0 && roadTrees !== null && beechesDue.length === 0 &&
-        !waterDue && !lampsDue &&
+        !waterDue && !lampsDue && pipeDue.length === 0 && !(pipeModelDue && roadModels !== "loading") &&
         (river ? (modelsDue.length === 0 && nearDue.length === 0) || roadModels === "failed" : ((modelsDue.length === 0 || !areCourseModelMeshesLoaded()) && roadModels !== "loading" && gridLeft === 0 && meadow !== null && hill !== null))
       );
     },
@@ -1747,8 +2033,7 @@ export function addCourseBackRoad(
     /** Each finished chunk's mesh build time, ms. */
     meshTimings,
     /**
-     * Begins it: works out its shape (a few milliseconds) and lays its
-     * asphalt, the rest to follow in `grow`.
+     * Begins it: its shape is worked out, and all of it built, in `grow`.
      */
     start() {
       if (root) return;
@@ -1756,14 +2041,24 @@ export function addCourseBackRoad(
       rotation = new pc.Quat();
       root = new pc.Entity("course-back-road");
       app.root.addChild(root);
+      joined = createJoinedSolids(app, root);
+      links = shaderLinks?.() ?? (ownLinks = createShaderLinks(app.graphicsDevice));
+      pipe = openedPipe?.() ?? null;
+      if (pipe) {
+        shell = new pc.Entity("course-pipe-shell");
+        beyond = new pc.Entity("course-pipe-beyond");
+        root.addChild(shell);
+        root.addChild(beyond);
+      }
+      surfaces.forEach((surface, kind) => surfaceResolver.addStandaloneSurface(surfaceName(kind as BackRoadSurface), surface));
       if (river) {
-        making = riverRoadSteps(document);
+        const ahead = takeRoadAhead(document) as RiverRoad | null;
+        making = ahead ? handOver(ahead) : riverRoadSteps(document);
         grass.push(...createRiverRoadMaterials(document, app.graphicsDevice));
         ({ coat, mineral } = kit());
         water = riverWater?.() ?? null;
         lampMaterial = createRiverRoadLampMaterial(lampLight?.on ?? 0, lampLight?.exposure ?? 1);
-        drawnWith.push(...grass, coat, mineral, lampMaterial, ...(water ? [water] : []));
-        linkUnseen();
+        linkUnseen([...grass, coat, mineral, lampMaterial, fence.mesh, fence.steel, ...(water ? [water] : [])]);
         modelsDue.push(["landing", "mineral"], ["landing", "coat"], ["lawn", "mineral"], ["lawn", "coat"], ["end", "mineral"], ["end", "coat"]);
         nearDue.push(
           drawNear("near", "coat", RIVER_ROAD_NEAR.reach, RIVER_ROAD_NEAR.ahead),
@@ -1773,26 +2068,8 @@ export function addCourseBackRoad(
         loadRoadModels(riverModels());
         return;
       }
-      road = lane = getBackRoad(document);
-      ({ coat, mineral } = kit());
-      if (!road) return;
-      grass.push(createBackRoadGrassMaterial(document, false, app.graphicsDevice), createBackRoadGrassMaterial(document, true, app.graphicsDevice));
-      drawnWith.push(...grass, asphalt, coat, mineral, orchardGrass);
-      linkUnseen();
-      ({ seed: shadeless.seed, strips: treeStrips } = getRoadTreeStrips(document, lane!.treeRun, ROAD_TREE_STRIPS));
-      plantedStrips = [...treeStrips];
-      setOut(road);
-      addMesh("course-back-road-asphalt", [lane!.asphalt()], asphalt);
-      modelsDue.push(["crest", "mineral"], ["crest", "coat"], ["halt", "mineral"], ["halt", "coat"]);
-      // The models' mesh files: the village's kit has loaded them; if not, they load now and are drawn once they have.
-      if (!areCourseModelMeshesLoaded()) void loadCourseModelMeshes().catch(() => undefined);
-      loadRoadModels(backRoadModels());
-      gridPlace = new Float32Array(gridS * gridT * 3);
-      gridHeight = new Float32Array(gridS * gridT);
-      gridStand = new Float32Array(gridS * gridT);
-      gridRows = new Uint8Array(gridS);
-      meadowDue = true;
-      if (trees) queueBeeches();
+      const ahead = takeRoadAhead(document) as BackRoad | null;
+      making = ahead ? handOver(ahead) : thenRest(backRoadSteps(document));
     },
     /**
      * Builds its next slices while `budgetMs` lasts (at least one a call),
@@ -1801,14 +2078,15 @@ export function addCourseBackRoad(
      */
     grow(budgetMs: number, kartAt?: { x: number; y: number; z: number }) {
       const begun = performance.now();
-      if (making) makeRiverRoad(begun, budgetMs, kartAt);
+      if (making) makeRoad(begun, budgetMs, kartAt);
       if (!road) return;
       const place = kartAt ? road.toRoadInto(kartAt.x, kartAt.y, kartAt.z, here) : null;
       const ring = road.ring.slices;
       const modelsReady = () => modelsDue.length > 0 && (river || areCourseModelMeshesLoaded()) && roadModels !== "loading";
       const nearReady = () => nearDue.length > 0 && roadModels === "loaded";
+      const pipeReady = () => pipeDue.length > 0 || (pipeModelDue && roadModels !== "loading");
       const left = () =>
-        lampsDue || due.length > 0 || nextRing < ring.length || meshesDue.length > 0 || pending.length > 0 || modelsReady() || nearReady() || meadowDue || waterDue || treeStrips.length > 0 || beechesDue.length > 0;
+        pipeReady() || lampsDue || due.length > 0 || nextRing < ring.length || meshesDue.length > 0 || pending.length > 0 || modelsReady() || nearReady() || meadowDue || waterDue || treeStrips.length > 0 || beechesDue.length > 0;
       if (left()) {
         const ahead = place ? place.s + BACK_ROAD_AHEAD : -Infinity;
         const ringAhead = place ? Math.hypot(place.s, place.t) + BACK_ROAD_AHEAD : -Infinity;
@@ -1825,6 +2103,8 @@ export function addCourseBackRoad(
         const needed = (slice: number, at: number) => (near ? near.has(slice) : at < ahead);
         const roadNeeded = () => due.length > 0 && needed(due[0]!, road!.slices[due[0]!]!.s[0]);
         const ringNeeded = () => nextRing < ring.length && ring[nextRing]!.key < ringAhead;
+        const toMouth = pipe && kartAt ? toPipe(road.pipe.inside, kartAt) : null;
+        const pipeNeeded = () => pipeDue.length > 0 && toMouth !== null && Math.hypot(toMouth.x, toMouth.y, toMouth.z) < BACK_ROAD_AHEAD;
         const bodiesNeeded = () => pending.length > 0 && needed(pending[0]!.slice, pending[0]!.at);
         let last = 0;
         // One step a call at least, and another only while the last one's
@@ -1840,6 +2120,7 @@ export function addCourseBackRoad(
             buildSlice(due.shift()!);
             nearBodiesFirst();
           }
+          else if (pipeNeeded() || (pipeReady() && due.length === 0)) buildPipe();
           else if (waterDue) buildWater();
           else if (meshesDue.length > 0) buildMeshes(meshesDue.shift()!);
           else if (meadowDue) {
@@ -1852,7 +2133,7 @@ export function addCourseBackRoad(
           else if (beechesDue.length > 0) buildBeech();
           else if (modelsReady()) buildModels();
           last = performance.now() - stepBegun;
-        } while (left() && (bodiesNeeded() || roadNeeded() || ringNeeded() || performance.now() - begun + last < budgetMs));
+        } while (left() && (bodiesNeeded() || pipeNeeded() || roadNeeded() || ringNeeded() || performance.now() - begun + last < budgetMs));
       }
       if (gridLeft > 0) growGrid(Math.max(0.3, budgetMs - (performance.now() - begun)), place ? place.s : null);
       else if (lane && !hill && !left()) buildHill();
@@ -1874,6 +2155,8 @@ export function addCourseBackRoad(
      */
     frame(kartAt: { x: number; y: number; z: number }, kartForward: { x: number; y: number; z: number }, cameraAt: { x: number; y: number; z: number }, seconds: number) {
       if (!road) return;
+      swingScreen(Number.isNaN(screenSeconds) ? 0 : Math.min(0.1, Math.max(0, seconds - screenSeconds)));
+      screenSeconds = seconds;
       if (road.kind === "river") {
         showRiverRoad(road, kartAt, kartForward);
         showNear(kartAt, kartForward);
@@ -1896,9 +2179,37 @@ export function addCourseBackRoad(
         });
       }
     },
-    destroy() {
-      linkSeen?.();
-      linkSeen = null;
+    /** This side's mouth of the pipe, once it is worked out, where the pipe is open. */
+    get mouth() {
+      return mouth;
+    },
+    /**
+     * Opens the screen across the pipe, where it can open: from now on
+     * (PIPE_SCREEN), or `atOnce` for a kart that comes out by it.
+     */
+    openScreen(atOnce = false) {
+      if (isOpen && !atOnce) return;
+      isOpen = true;
+      swung = atOnce ? PIPE_SCREEN.seconds : (swung ?? 0);
+      swingScreen(0);
+    },
+    /**
+     * Holds it open for a rival going through, or lets it shut again: only
+     * its drawing, for its bars stop this page's kart until `openScreen`.
+     */
+    holdScreen(open: boolean) {
+      isHeld = open;
+      if (open) swung ??= 0;
+    },
+    /** Takes it all away, a few things a frame: nothing of it may be asked for from then on. */
+    *dropSteps(): Steps {
+      links?.remove(drawnWith);
+      ownLinks?.destroy();
+      links = ownLinks = null;
+      if (joined) yield* joined.dropSteps();
+      joined = null;
+      if (root) yield* dropChildren(root);
+      yield "drop road finishes";
       root?.destroy();
       root = null;
       meshes.forEach((mesh) => mesh.destroy());
@@ -1915,6 +2226,9 @@ export function addCourseBackRoad(
       }
       shadeless.treeCells?.texture.destroy();
       shadeless.treeCells = null;
+    },
+    destroy() {
+      finishSteps(this.dropSteps());
     },
   };
 }
@@ -1946,6 +2260,39 @@ function sortNearest(items: number[], of: (item: number) => number) {
     first = k;
   });
   if (first > 0) items.unshift(...items.splice(first, 1));
+}
+
+/** How long a road a kart is about to come out on waits for its models' files, in milliseconds, before it stands without them. */
+const MODELS_WAIT_MS = 10_000;
+
+/**
+ * Builds a whole back road, a step at a time, its screen open already: for a
+ * kart in the pipe, with nowhere else to go. So it is never waited for
+ * without end: its models' files, asked for when the kart first drove out by
+ * it if this is its way back, may never come.
+ */
+export function* standBackRoadSteps(road: NonNullable<ReturnType<typeof addCourseBackRoad>>, waitMs = MODELS_WAIT_MS): Steps {
+  const begun = performance.now();
+  road.openScreen(true);
+  road.start();
+  while (!road.built) {
+    yield "back road";
+    if (performance.now() - begun > waitMs) road.goWithoutModels();
+    // One part of it.
+    road.grow(0);
+  }
+}
+
+/** A road worked out already, as one whose working out is done at its first step. */
+function* handOver<Road>(road: Road): Parts<Road> {
+  return road;
+}
+
+/** A road's working out, with what is done with it left for another step. */
+function* thenRest<Road>(steps: Parts<Road>): Parts<Road> {
+  const road = yield* steps;
+  yield;
+  return road;
 }
 
 /** A mesh's parts with nothing in them yet. */

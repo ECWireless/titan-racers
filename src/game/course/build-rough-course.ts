@@ -3,6 +3,7 @@ import * as pc from "playcanvas";
 import type { CourseTestObstacleId } from "../contracts";
 import { PHYSICS_GROUP, PHYSICS_MASK } from "../physics/collision-groups";
 import { registerDrivableSurfaceSupportShape } from "../physics/drivable-surface-support";
+import { finishSteps, type Steps } from "../runtime/frame-jobs";
 import type {
   CourseDocument,
   CourseObject,
@@ -59,6 +60,7 @@ import { CourseSurfaceResolver } from "./course-surface-resolver";
 import { getCourseOrchardLane } from "./course-orchard";
 import { createCourseFenceGeometry } from "./course-fence";
 import { createCourseTimberGeometry } from "./course-timber";
+import { dropChildren } from "./course-drop";
 import { createKitMesh } from "./course-trees";
 import {
   createCourseWaterSurfaceGeometry,
@@ -153,6 +155,8 @@ type BuildRoughCourseOptions = {
    * Without it, each draws as its plain boxes.
    */
   movingCoat?: (indoors: boolean) => pc.StandardMaterial;
+  /** Told of each thing as it is put in the scene. */
+  onStanding?: (entity: pc.Entity) => void;
   /** Without them, a poster draws as its plain box. */
   posters?: CoursePosterFinishes;
   /** Without them, a sign draws as its plain box. */
@@ -213,7 +217,56 @@ export function projectCourseObject(object: CourseObject) {
   } as const;
 }
 
-export function buildRoughCourse(
+/**
+ * What each of a course's things is drawn in: for its build, and for its
+ * shaders' linking ahead of it (course-shaders-ahead.ts).
+ */
+export function dressCourse(
+  document: CourseDocument,
+  objects: readonly CourseObject[],
+  { indoorMaterials, materials, movingCoat, posters, signs }: Pick<BuildRoughCourseOptions, "indoorMaterials" | "materials" | "movingCoat" | "posters" | "signs">,
+) {
+  const village = document.enclosure.clearing?.setting === "village";
+  // Moving things drawn as models, and the parts those models draw too.
+  const movingModels = movingCoat ? getCourseMovingModels(objects) : null;
+  // Hedge boxes whose ends meet grow as one hedge.
+  const hedgeJoins = getCourseHedgeJoins(objects.filter(isCourseHedge));
+  return {
+    hedgeJoins,
+    movingModels,
+    village,
+    /** Whether something else draws it whole: a building, a model, or the piece it is part of. */
+    isDrawnWhole: (object: CourseObject) =>
+      isDrawnByCourseKit(object) || Boolean(object.part) || movingModels?.drawnByModel.has(object.id) === true,
+    materialOf(object: CourseObject): pc.StandardMaterial {
+      const finishes = (object.indoors && indoorMaterials) || materials;
+      const indoors = finishes !== materials;
+      const { material, shape } = object.visual;
+      if (movingModels?.placements.has(object.id)) return movingCoat!(Boolean(object.indoors));
+      if (object.poster && posters) return posters.material(object.poster, indoors);
+      if (object.sign && signs) return signs.material(material, indoors);
+      if (drawsCourseFlags(object, village)) return finishes.flags;
+      if (drawsCourseGrassUnlayered(object)) return material === "lawn" ? finishes.baseLawn : finishes.baseGround;
+      if (drawsCourseAsphaltUnlayered(object)) return finishes.baseAsphalt;
+      if (material in LAYER_FINISHES && drawsCourseTopFaceOnly(object)) {
+        return finishes[LAYER_FINISHES[material as keyof typeof LAYER_FINISHES]];
+      }
+      if (shape !== "arc" && isCourseHedge(object) && isLowCourseHedge(object.visual.scale, hedgeJoins.get(object.id))) {
+        return finishes.hedgeLeafy;
+      }
+      return finishes[material];
+    },
+  };
+}
+
+export function buildRoughCourse(app: pc.AppBase, options: BuildRoughCourseOptions) {
+  return finishSteps(roughCourseSteps(app, options));
+}
+
+export type RoughCourse = ReturnType<typeof buildRoughCourse>;
+
+/** The same, a thing a step. Let go of part way, or failing, it leaves nothing. */
+export function* roughCourseSteps(
   app: pc.AppBase,
   {
     createEntity = createCourseEntity,
@@ -222,6 +275,7 @@ export function buildRoughCourse(
     indoorMaterials = null,
     materials,
     movingCoat,
+    onStanding,
     posters,
     signs,
     topFaces,
@@ -236,130 +290,112 @@ export function buildRoughCourse(
   const stagedEntities: pc.Entity[] = [];
   const objects = selectCourseObjectsForBuild(document, includeCollisionFixtures);
   const surfaceResolver = new CourseSurfaceResolver(objects);
-  const village = document.enclosure.clearing?.setting === "village";
-  // Moving things drawn as models, and the parts those models draw too.
-  const movingModels = movingCoat ? getCourseMovingModels(objects) : null;
-  // Hedge boxes whose ends meet grow as one hedge.
-  const hedgeJoins = getCourseHedgeJoins(objects.filter(isCourseHedge));
+  const dressing = dressCourse(document, objects, { indoorMaterials, materials, movingCoat, posters, signs });
+  const { hedgeJoins, movingModels, village } = dressing;
+  let whole = false;
 
   try {
-    objects.forEach(
-      (object) => {
-        const projection = projectCourseObject(object);
-        const finishes = (object.indoors && indoorMaterials) || materials;
-        const indoors = finishes !== materials;
-        const lettered = object.sign !== undefined && signs !== undefined;
-        const printed = object.poster !== undefined && posters !== undefined;
-        const flags = drawsCourseFlags(object, village);
-        const topOnly = drawsCourseTopFaceOnly(object) || drawsCourseGroundTopOnly(object, village);
-        const movingModel = movingModels?.placements.get(object.id) ?? null;
-        const generated = movingModel
-          ? createCourseMovingMesh(app.graphicsDevice, movingModel, isCourseMovingModelMirrored(object))
-          : flags
-          ? createCourseFlagsMesh(app.graphicsDevice, object, topOnly)
-          : createCourseObjectMesh(app.graphicsDevice, object, signs, printed, hedgeJoins.get(object.id));
-        let entity: pc.Entity;
-        try {
-          entity = createEntity(
-            projection,
-            movingModel
-              ? movingCoat!(Boolean(object.indoors))
-              : printed
-              ? posters.material(object.poster!, indoors)
-              : lettered
-              ? signs.material(projection.visual.material, indoors)
-              : flags
-              ? finishes.flags
-              : drawsCourseGrassUnlayered(object)
-                ? projection.visual.material === "lawn"
-                  ? finishes.baseLawn
-                  : finishes.baseGround
-                : drawsCourseAsphaltUnlayered(object)
-                  ? finishes.baseAsphalt
-                  : projection.visual.material in LAYER_FINISHES && drawsCourseTopFaceOnly(object)
-                    ? finishes[LAYER_FINISHES[projection.visual.material as keyof typeof LAYER_FINISHES]]
-                    : isCourseHedge(object) && isLowCourseHedge(object.visual.scale, hedgeJoins.get(object.id))
-                      ? finishes.hedgeLeafy
-                      : finishes[projection.visual.material],
-            generated ??
-              (object.visual.shape !== "arc" &&
-              object.visual.shape !== "sphere" &&
-              topOnly &&
-              topFaces
-                ? { castShadows: false, mesh: topFaces[object.visual.shape] }
-                : undefined),
-          );
-        } catch (error) {
-          // Free the mesh the entity never took; destroying it twice is safe.
-          generated?.mesh.destroy();
-          throw error;
-        }
+    for (const object of objects) {
+      yield "course thing";
+      const projection = projectCourseObject(object);
+      const finishes = (object.indoors && indoorMaterials) || materials;
+      const indoors = finishes !== materials;
+      const printed = object.poster !== undefined && posters !== undefined;
+      const flags = drawsCourseFlags(object, village);
+      const topOnly = drawsCourseTopFaceOnly(object) || drawsCourseGroundTopOnly(object, village);
+      const movingModel = movingModels?.placements.get(object.id) ?? null;
+      const generated = movingModel
+        ? createCourseMovingMesh(app.graphicsDevice, movingModel, isCourseMovingModelMirrored(object))
+        : flags
+        ? createCourseFlagsMesh(app.graphicsDevice, object, topOnly)
+        : createCourseObjectMesh(app.graphicsDevice, object, signs, printed, hedgeJoins.get(object.id));
+      let entity: pc.Entity;
+      try {
+        entity = createEntity(
+          projection,
+          dressing.materialOf(object),
+          generated ??
+            (object.visual.shape !== "arc" &&
+            object.visual.shape !== "sphere" &&
+            topOnly &&
+            topFaces
+              ? { castShadows: false, mesh: topFaces[object.visual.shape] }
+              : undefined),
+        );
+      } catch (error) {
+        // Free the mesh the entity never took; destroying it twice is safe.
+        generated?.mesh.destroy();
+        throw error;
+      }
 
-        // Staged first, so a kit that fails to build is freed with it.
-        stagedEntities.push(entity);
-        const kit = getCourseKit(object);
-        if (kit) {
-          const frame = addCourseKit(
-            app.graphicsDevice,
-            entity,
-            kit.scale,
-            kit.boxes,
-            finishes.steel,
-          );
-          if (indoors) keepCourseVisualIndoors(frame);
-        }
-        if (indoors) keepCourseVisualIndoors(entity);
-        // Bicycles and park pieces draw with the trees; only the editor
-        // keeps their unseen selection boxes.
-        if (object.bicycle || object.park) entity.enabled = false;
-        // A building of the kit draws with them too, but keeps its box's
-        // collision: only its box's visual goes. So does a modelled object,
-        // and a part, which a kit piece or modelled object draws whole.
-        // So does a part attached to a loose thing drawn as its model, which
-        // draws it whole (a chair's back and legs).
-        if (isDrawnByCourseKit(object) || object.part || movingModels?.drawnByModel.has(object.id)) {
-          const visual = entity.render ?? entity.model;
-          if (visual) visual.enabled = false;
-        }
-        // A pane of glass casts no shadow.
-        if (object.visual.material === "glass") {
-          const visual = entity.render ?? entity.model;
-          if (visual) visual.castShadows = false;
-        }
-        courseEntities.set(object.id, entity);
+      // Staged first, so a kit that fails to build is freed with it.
+      stagedEntities.push(entity);
+      const kit = getCourseKit(object);
+      if (kit) {
+        const frame = addCourseKit(
+          app.graphicsDevice,
+          entity,
+          kit.scale,
+          kit.boxes,
+          finishes.steel,
+        );
+        if (indoors) keepCourseVisualIndoors(frame);
+      }
+      if (indoors) keepCourseVisualIndoors(entity);
+      // Bicycles and park pieces draw with the trees; only the editor
+      // keeps their unseen selection boxes.
+      if (object.bicycle || object.park) entity.enabled = false;
+      // A building of the kit draws with them too, but keeps its box's
+      // collision: only its box's visual goes. So does a modelled object,
+      // and a part, which a kit piece or modelled object draws whole.
+      // So does a part attached to a loose thing drawn as its model, which
+      // draws it whole (a chair's back and legs).
+      if (dressing.isDrawnWhole(object)) {
+        const visual = entity.render ?? entity.model;
+        if (visual) visual.enabled = false;
+      }
+      // A pane of glass casts no shadow.
+      if (object.visual.material === "glass") {
+        const visual = entity.render ?? entity.model;
+        if (visual) visual.castShadows = false;
+      }
+      courseEntities.set(object.id, entity);
 
-        if (object.availability === "collision-test") {
-          collisionFixtureEntities.push(entity);
-        } else if (object.category === "fixture") {
-          cameraFixtureEntities.push(entity);
-        }
+      if (object.availability === "collision-test") {
+        collisionFixtureEntities.push(entity);
+      } else if (object.category === "fixture") {
+        cameraFixtureEntities.push(entity);
+      }
 
-        if (object.visual.material === "ramp") {
-          rampEntities.push(entity);
-        }
+      if (object.visual.material === "ramp") {
+        rampEntities.push(entity);
+      }
 
-        if (
-          object.category === "obstacle" &&
-          object.visual.shape !== "arc" &&
-          isCourseTestObstacleId(object.id)
-        ) {
-          obstacleEntities.set(object.id, entity);
-          collisionObstacles.push({
-            id: object.id,
-            // Preserve the deterministic reset-clearance and runtime test
-            // footprint. Physics consumes the independent collision radius.
-            radius: Math.max(object.visual.scale.x, object.visual.scale.z),
-            x: object.transform.position.x,
-            z: object.transform.position.z,
-          });
-        }
-      },
-    );
+      if (
+        object.category === "obstacle" &&
+        object.visual.shape !== "arc" &&
+        isCourseTestObstacleId(object.id)
+      ) {
+        obstacleEntities.set(object.id, entity);
+        collisionObstacles.push({
+          id: object.id,
+          // Preserve the deterministic reset-clearance and runtime test
+          // footprint. Physics consumes the independent collision radius.
+          radius: Math.max(object.visual.scale.x, object.visual.scale.z),
+          x: object.transform.position.x,
+          z: object.transform.position.z,
+        });
+      }
+    }
 
-    stagedEntities.forEach((entity) => app.root.addChild(entity));
-  } catch (error) {
-    stagedEntities.forEach((entity) => entity.destroy());
-    throw error;
+    for (const entity of stagedEntities) {
+      yield "course thing standing";
+      app.root.addChild(entity);
+      onStanding?.(entity);
+    }
+    whole = true;
+  } finally {
+    if (!whole) stagedEntities.forEach((entity) => entity.destroy());
   }
 
   return {
@@ -489,6 +525,11 @@ export function addCourseVisual(
   entity.model?.meshInstances?.forEach((meshInstance) => {
     meshInstance.material = material;
   });
+  // The engine takes such a model off its entity and forgets to free it. Its
+  // material would keep it, and on going hand it to the engine's own default
+  // material, which never goes.
+  const { model } = entity.model!;
+  entity.once("destroy", () => model!.destroy());
 }
 
 /**
@@ -766,9 +807,10 @@ function addCourseElbowCollision(
  * The fence's posts are one steel mesh and its weld-mesh panels one
  * see-through mesh, with static obstacle colliders. `batched` lists the
  * entities drawn in course finishes, to join their static batch. Null for
- * a course without a clearing.
+ * a course without a clearing. Built in steps; let go of part way, or
+ * failing, it leaves nothing.
  */
-export function addCourseClearing(
+export function* courseClearingSteps(
   app: pc.AppBase,
   document: CourseDocument,
   {
@@ -792,10 +834,13 @@ export function addCourseClearing(
     timber: pc.Material;
   },
 ) {
+  yield "clearing ground";
   const ground = getCourseClearingGround(document.enclosure, document.objects);
+  yield "clearing fence";
   const fence = getCourseClearingFence(document.enclosure, document.objects);
   const lane = getCourseOrchardLane(document.enclosure);
   if (!ground || !fence) return null;
+  yield "clearing fence draws";
   const root = new pc.Entity("course-clearing");
   const meshTexture = new pc.Texture(app.graphicsDevice, {
     addressU: pc.ADDRESS_REPEAT,
@@ -809,26 +854,14 @@ export function addCourseClearing(
     name: "course-fence-mesh",
     width: COURSE_FENCE_MESH.texels,
   });
-  // Galvanised wire in the posts' finish, seen from either side.
-  const meshMaterial = new pc.StandardMaterial();
-  meshMaterial.diffuse = steel.diffuse.clone();
-  meshMaterial.useMetalness = true;
-  meshMaterial.metalness = 0;
-  meshMaterial.gloss = steel.gloss;
-  meshMaterial.opacityMap = meshTexture;
-  meshMaterial.opacityMapChannel = "r";
-  // Wire covers about a ninth of a panel; a low threshold lets alpha to
-  // coverage thin it to a haze at distance rather than cut it off.
-  meshMaterial.alphaTest = 0.05;
-  meshMaterial.alphaToCoverage = true;
-  meshMaterial.cull = pc.CULLFACE_NONE;
-  meshMaterial.twoSidedLighting = true;
-  meshMaterial.update();
-  const destroy = () => {
+  const meshMaterial = createClearingFenceMesh(steel, meshTexture);
+  function* dropSteps(): Steps {
+    yield* dropChildren(root);
     root.destroy();
     meshMaterial.destroy();
     meshTexture.destroy();
-  };
+  }
+  const destroy = () => finishSteps(dropSteps());
 
   const addMesh = (
     name: string,
@@ -879,7 +912,9 @@ export function addCourseClearing(
     return entity;
   };
 
+  let whole = false;
   try {
+    yield "clearing meshes";
     const batched = [
       addMesh("course-clearing-ground", ground, lawn),
       // Posts cast shadows, as the course's other steel does, so they
@@ -910,6 +945,10 @@ export function addCourseClearing(
       return { entity, id };
     });
     addMesh("course-clearing-fence-mesh", fence.panels, meshMaterial);
+    // In the scene before its solids are, so each takes its place in the
+    // physics world as it is made.
+    yield "clearing standing";
+    app.root.addChild(root);
 
     const zero = { x: 0, y: 0, z: 0 };
     // Every slab resolves to the clearing's lawn, or inside a village's
@@ -955,16 +994,20 @@ export function addCourseClearing(
     // park's stand at once.
     const village = document.enclosure.clearing?.setting === "village";
     let grown = village ? 0 : ground.pieces.length;
-    for (let index = 0; index < grown; index++) addGround(index);
-    fence.colliders.forEach((collider, index) =>
+    for (let index = 0; index < grown; index++) {
+      yield "clearing slab";
+      addGround(index);
+    }
+    for (const [index, collider] of fence.colliders.entries()) {
+      yield "clearing fence solid";
       addSlab(`course-clearing-fence-${index + 1}`, collider, {
         friction: 0.6,
         group: PHYSICS_GROUP.solidObstacle,
         mask: PHYSICS_MASK.solidObstacle,
         restitution: 0,
         tag: "obstacle",
-      }),
-    );
+      });
+    }
     // A hung gate's timber posts: their names sound as wood (race-audio-mapping.ts).
     fence.gatePosts.forEach((post, index) =>
       addSlab(`course-clearing-gate-post-${index + 1}`, post, {
@@ -975,10 +1018,17 @@ export function addCourseClearing(
         tag: "obstacle",
       }),
     );
-    app.root.addChild(root);
+    const slab = () => {
+      addGround(grown);
+      grown += 1;
+    };
+    whole = true;
     return {
       batched,
       destroy,
+      dropSteps,
+      /** What draws its fence, for the back road's own by the valley's way. */
+      fence: { mesh: meshMaterial, steel },
       /** A gate hung as doors: each leaf, drawn shut, for its door to carry. */
       gateLeaves,
       /**
@@ -989,16 +1039,41 @@ export function addCourseClearing(
         const start = performance.now();
         while (grown < ground.pieces.length) {
           const end = Math.min(grown + CLEARING_SLAB_CHUNK, ground.pieces.length);
-          for (; grown < end; grown++) addGround(grown);
+          while (grown < end) slab();
           if (performance.now() - start >= budgetMs) break;
         }
         return grown >= ground.pieces.length;
       },
+      /** The same, to the last, a slab a step. */
+      *growSteps(): Steps {
+        while (grown < ground.pieces.length) {
+          yield "floor slab";
+          slab();
+        }
+      },
     };
-  } catch (error) {
-    destroy();
-    throw error;
+  } finally {
+    if (!whole) destroy();
   }
+}
+
+/** A clearing fence's weld mesh: galvanised wire in the posts' finish (`steel`), seen from either side, cut out by `coverage`. */
+export function createClearingFenceMesh(steel: pc.StandardMaterial, coverage: pc.Texture) {
+  const wire = new pc.StandardMaterial();
+  wire.diffuse = steel.diffuse.clone();
+  wire.useMetalness = true;
+  wire.metalness = 0;
+  wire.gloss = steel.gloss;
+  wire.opacityMap = coverage;
+  wire.opacityMapChannel = "r";
+  // Wire covers about a ninth of a panel; a low threshold lets alpha to
+  // coverage thin it to a haze at distance rather than cut it off.
+  wire.alphaTest = 0.05;
+  wire.alphaToCoverage = true;
+  wire.cull = pc.CULLFACE_NONE;
+  wire.twoSidedLighting = true;
+  wire.update();
+  return wire;
 }
 
 /** How many of a village's floor slabs grow at a time. */

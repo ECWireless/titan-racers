@@ -1,7 +1,8 @@
 import {
-  createDirectionalEnvironmentAtlasPixels,
+  growDirectionalEnvironmentAtlasPixels,
   type LinearColor,
 } from "../render/habitat-environment-atlas";
+import { growLast, keepLast } from "../runtime/keep-last";
 import { BELT, CLEARING_RADIUS, HUB_RADIUS, ORCHARD } from "./habitat-land";
 import {
   add,
@@ -56,6 +57,19 @@ const LAMPS_ON_DAYLIGHT = 0.03;
 // the missing sun shadows, and the lit course against its dimmer valley.
 const ADAPTED_KEY = 0.25;
 const MAXIMUM_ADAPTATION = 64;
+/**
+ * A village has no floodlights, and its dusk is past what eyes adjust to
+ * above (MAXIMUM_ADAPTATION), so its roads stay dimmer than a park's: there
+ * eyes open this many times more, as they do out on the river road
+ * (RIVER_ROAD_EYES).
+ */
+export const VILLAGE_EYE_GAIN = 1.6;
+
+/** That gain where the race is already brightened by `adaptation`: none by day, all of it at dusk's most. */
+export function villageEyeGain(adaptation: number, gain: number = VILLAGE_EYE_GAIN) {
+  return 1 + (gain - 1) * Math.min(1, Math.max(0, Math.log(adaptation) / Math.log(MAXIMUM_ADAPTATION)));
+}
+
 // The lit course fills under half the view, so eyes adjust to part of its
 // lamps' light, and the lit track reads brighter than the dusk around it.
 const COURSE_LAMP_VIEW_SHARE = 0.4;
@@ -136,15 +150,18 @@ export type HabitatLight = {
    * brightened by the adaptation, so a dim habitat keeps its precision.
    */
   atlasPixels(): Uint8Array;
+  /** Builds them for up to `budgetMs`; whether they are all built. */
+  growAtlasPixels(budgetMs: number): boolean;
 };
 
 type EnclosureLight = Omit<
   HabitatLight,
-  "adaptation" | "atlasPixels" | "lightLevel"
+  "adaptation" | "atlasPixels" | "growAtlasPixels" | "lightLevel"
 > & { key: number };
 
-let cachedEnclosure: { key: string; light: EnclosureLight } | null = null;
-let cached: { key: string; light: HabitatLight } | null = null;
+// Two of each, one for each of the courses a back road joins.
+const keepEnclosureLight = keepLast<EnclosureLight>(2);
+const keepLight = keepLast<HabitatLight>(2);
 
 /**
  * An enclosure as a course document holds it: a course in its clearing
@@ -167,17 +184,12 @@ export function getHabitatLight(
   enclosure: LitEnclosure,
   courseLampLux = 0,
 ): HabitatLight {
-  const key = `${JSON.stringify(enclosure)}:${courseLampLux}`;
-  if (cached?.key !== key) {
-    cached = {
-      key,
-      light: adaptToCourse(
-        getEnclosureLight(enclosure),
-        courseLampLux * sceneLux(getEnclosureFrame(enclosure).definition),
-      ),
-    };
-  }
-  return cached.light;
+  return keepLight(`${JSON.stringify(enclosure)}:${courseLampLux}`, () =>
+    adaptToCourse(
+      getEnclosureLight(enclosure),
+      courseLampLux * sceneLux(getEnclosureFrame(enclosure).definition),
+    ),
+  );
 }
 
 /**
@@ -185,11 +197,7 @@ export function getHabitatLight(
  * view of the habitat from outside, without disturbing the race's light.
  */
 export function getEnclosureLight(enclosure: LitEnclosure): EnclosureLight {
-  const key = JSON.stringify(enclosure);
-  if (cachedEnclosure?.key !== key) {
-    cachedEnclosure = { key, light: createEnclosureLight(enclosure) };
-  }
-  return cachedEnclosure.light;
+  return keepEnclosureLight(JSON.stringify(enclosure), () => createEnclosureLight(enclosure));
 }
 
 /**
@@ -206,14 +214,18 @@ function adaptToCourse(
       ADAPTED_KEY,
   );
   const adaptation = Math.min(MAXIMUM_ADAPTATION, 1 / lightLevel);
-  let pixels: Uint8Array | null = null;
+  const growPixels = growLast<[], Uint8Array>(1, {
+    grow: () =>
+      growDirectionalEnvironmentAtlasPixels((direction) =>
+        scale(light.radiance(direction), adaptation),
+      ),
+    key: () => "",
+  });
   return {
     ...light,
     adaptation,
-    atlasPixels: () =>
-      (pixels ??= createDirectionalEnvironmentAtlasPixels((direction) =>
-        scale(light.radiance(direction), adaptation),
-      )),
+    atlasPixels: () => growPixels([])!,
+    growAtlasPixels: (budgetMs) => growPixels([], budgetMs) !== undefined,
     lightLevel,
   };
 }

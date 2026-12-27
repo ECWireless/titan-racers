@@ -6,14 +6,15 @@ import {
   buildParkBin,
   buildParkFlowerBed,
   buildParkOrnamentalTree,
-  buildParkRoseClimber,
-  buildParkShadeTree,
   buildParkShrub,
   createEmptyParkMeshes,
+  growParkRoseClimber,
+  growParkShadeTree,
   PARK_FINISHES,
   type ParkGeometry,
 } from "./course-park-geometry";
 import { hashString } from "./course-math";
+import { growLast, type Parts } from "../runtime/keep-last";
 
 type V = [number, number, number];
 
@@ -36,24 +37,13 @@ type CourseParkGeometry = {
 
 /**
  * The model whose frame the park's climbing roses grow over: they are drawn
- * with the park (buildParkRoseClimber), and its own blooms and leaves with
+ * with the park (growParkRoseClimber), and its own blooms and leaves with
  * the model.
  */
 const ROSE_PERGOLA = "rose-pergola";
 
 let bench: ParkGeometry | undefined;
 let bin: ParkGeometry | undefined;
-let cached:
-  | {
-      document: CourseDocument;
-      key: string;
-      objects: CourseDocument["objects"];
-      /** How many of `objects` stand in `geometry`. */
-      built: number;
-      geometry: CourseParkGeometry;
-    }
-  | undefined;
-
 /**
  * A course's park pieces in place, merged by finish, with their collision
  * boxes: course-trees.ts draws one mesh per finish and adds the boxes.
@@ -65,47 +55,39 @@ export function getCourseParkGeometry(document: CourseDocument) {
 }
 
 /**
- * Builds more of a course's park, a piece at a time for up to `budgetMs`,
- * and returns it once every piece stands: null until then. A race grows
- * its park this way, over the frames behind its loading screen, and home's
- * warm-up before it. Only the last document asked for keeps its progress,
- * so two courses grown in turns would each start over.
+ * Builds more of a course's park for up to `budgetMs`, and returns it once
+ * every piece stands: null until then. A race grows its park this way, over
+ * the frames behind its loading screen, and home's warm-up before it. The
+ * last two documents asked for keep theirs, one for each of the courses a
+ * back road joins.
  */
-export function growCourseParkGeometry(
-  document: CourseDocument,
-  budgetMs: number,
-) {
-  if (cached?.document !== document) {
-    const objects = document.objects.filter((object) => object.park || object.model === ROSE_PERGOLA);
-    // The rose leans to the enclosure's sun.
-    const key = JSON.stringify([document.enclosure, objects]);
-    if (cached?.key === key) {
-      cached.document = document;
-    } else {
-      cached = {
-        document,
-        key,
-        objects,
-        built: 0,
-        geometry: { meshes: createEmptyParkMeshes(), crowns: [], colliders: [] },
-      };
-    }
-  }
-  const { objects, geometry } = cached;
-  const until = performance.now() + budgetMs;
-  while (cached.built < objects.length) {
-    addParkPiece(geometry, objects[cached.built]!, cached.document);
-    cached.built++;
-    if (performance.now() >= until) break;
-  }
-  return cached.built === objects.length ? geometry : null;
+export function growCourseParkGeometry(document: CourseDocument, budgetMs: number) {
+  return growPark([document], budgetMs) ?? null;
 }
 
-function addParkPiece(
+const parkObjects = (document: CourseDocument) => document.objects.filter((object) => object.park || object.model === ROSE_PERGOLA);
+const growPark = growLast(2, {
+  *grow(document: CourseDocument) {
+    const geometry: CourseParkGeometry = { meshes: createEmptyParkMeshes(), crowns: [], colliders: [] };
+    for (const object of parkObjects(document)) {
+      yield* addParkPiece(geometry, object, document);
+      yield;
+    }
+    return geometry;
+  },
+  // The rose leans to the enclosure's sun.
+  key: (document) => JSON.stringify([document.enclosure, parkObjects(document)]),
+});
+
+/** How many of a piece's vertices are put in place in one part. */
+const PLACED_A_PART = 4000;
+
+/** Puts one piece in place, in parts. */
+function* addParkPiece(
   { meshes, crowns, colliders }: CourseParkGeometry,
   object: CourseDocument["objects"][number],
   document: CourseDocument,
-) {
+): Parts<void> {
   const roses = object.model === ROSE_PERGOLA;
   if ((!object.park && !roses) || object.visual.shape !== "box") return;
   const kind = object.park;
@@ -122,13 +104,13 @@ function addParkPiece(
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
   const geometry = roses
-    ? buildParkRoseClimber(value, toPiece(getEnclosureFrame(document.enclosure).sunDirection(), cos, sin))
+    ? yield* growParkRoseClimber(value, toPiece(getEnclosureFrame(document.enclosure).sunDirection(), cos, sin))
     : kind === "bench"
       ? (bench ??= buildParkBench())
       : kind === "bin"
         ? (bin ??= buildParkBin())
         : kind === "shade-tree"
-          ? buildParkShadeTree(value)
+          ? yield* growParkShadeTree(value)
           : kind === "ornamental-tree"
             ? buildParkOrnamentalTree(value)
             : kind === "apple-tree"
@@ -136,6 +118,7 @@ function addParkPiece(
               : kind === "shrub"
                 ? buildParkShrub(value)
                 : buildParkFlowerBed(value);
+  yield;
   // A piece stands on its box's base.
   const { x, z } = object.transform.position;
   const base = object.transform.position.y - size.y / 2;
@@ -146,6 +129,7 @@ function addParkPiece(
     const first = target.positions.length / 3;
     const { positions, normals } = source;
     for (let i = 0; i < positions.length; i += 3) {
+      if (i > 0 && i % (3 * PLACED_A_PART) === 0) yield;
       target.positions.push(
         positions[i]! * cos + positions[i + 2]! * sin + x,
         positions[i + 1]! + base,

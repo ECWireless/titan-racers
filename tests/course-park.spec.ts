@@ -374,15 +374,19 @@ test("a park grown a piece at a time is the park built at once", () => {
   );
   const some = { ...FALLS_VIEW_PARK_DOCUMENT, objects: pieces.slice(0, 9) };
   const whole = structuredClone(getCourseParkGeometry(some));
-  // Another course's park takes the cache, so this one starts again.
-  getCourseParkGeometry({ ...some, objects: pieces.slice(9, 11) });
+  // Two others' parks take the cache, so this one starts again.
+  for (const from of [9, 10]) getCourseParkGeometry({ ...some, objects: pieces.slice(from, from + 1) });
 
-  // With no time to spare each call adds one piece, and nothing is handed
-  // over until the last; the same pieces in a new document carry on.
-  for (let call = 1; call < 9; call++) {
-    expect(growCourseParkGeometry(call < 5 ? some : { ...some }, 0)).toBeNull();
-  }
-  expect(growCourseParkGeometry({ ...some }, 0)).toEqual(whole);
+  // With no time to spare each call adds a part of a piece at most, and
+  // nothing is handed over until the last; the same pieces in a new document
+  // carry on, and so does it after another course's has had a turn.
+  let calls = 0;
+  for (; calls < 5; calls++) expect(growCourseParkGeometry(some, 0)).toBeNull();
+  growCourseParkGeometry({ ...some, objects: pieces.slice(11, 12) }, 0);
+  let grown = growCourseParkGeometry({ ...some }, 0);
+  for (; !grown; calls++) grown = growCourseParkGeometry({ ...some }, 0);
+  expect(calls).toBeGreaterThan(9);
+  expect(grown).toEqual(whole);
 });
 
 test("a rose pergola's climbing roses grow over its frame, drawn with the park: uneven along the rails with bare rail between, separate swags over their outer sides, four posts climbed, thin low and full high, pink and cream blooms across its top and where a kart looks close, nothing low over the path, no new solid", () => {

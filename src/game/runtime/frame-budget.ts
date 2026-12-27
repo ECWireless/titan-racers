@@ -23,7 +23,8 @@ export type FrameBudgetSummary = {
   workMs: { median: number; p95: number };
 };
 
-const FRAME_BUDGET_HITCH_MS = 50;
+/** A frame longer than this is a hitch, in milliseconds. */
+export const FRAME_BUDGET_HITCH_MS = 50;
 
 type FrameCounters = {
   device: { _drawCallsPerFrame: number };
