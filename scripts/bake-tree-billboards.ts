@@ -30,6 +30,9 @@ const CELL = 256;
 const FOOT = 0.04;
 // Rendered larger, then scaled down, so leaves blend into soft coverage.
 const RENDER = 768;
+// Coverage below which a texel's colour read back is noise (`compose`); the
+// race draws only from 0.35.
+const TRUSTED_COVERAGE = 0.25;
 
 const PAGE = /* html */ `<!doctype html><html><body><script type="module">
 import * as pc from "/pc/playcanvas.mjs";
@@ -168,6 +171,10 @@ window.bake = async ({ id, node }, views, cell) => {
 // The species' rows stacked into two opaque atlases: colour, and the
 // normal's x and y with the leaves' coverage. Canvases store colour
 // premultiplied, so coverage kept in alpha would black out the dilation.
+// Read back, a faint texel's colour and normal are divided by its coverage
+// in 8 bits: wild reds, yellows, whites, and blacks. Those under
+// ${TRUSTED_COVERAGE} are filled from their neighbours as uncovered ones
+// are; coverage itself is kept as it is.
 window.compose = async (rows, views, cell) => {
   const size = { x: views * cell, y: rows.length * cell };
   const canvases = [0, 1].map(() => {
@@ -192,7 +199,7 @@ window.compose = async (rows, views, cell) => {
   let sum = [0, 0, 0], weight = 0;
   for (let t = 0; t < covered.length; t++) {
     const a = c[t * 4 + 3] / 255;
-    covered[t] = a > 0 ? 1 : 0;
+    covered[t] = a > ${TRUSTED_COVERAGE} ? 1 : 0;
     for (let k = 0; k < 3; k++) sum[k] += a * Math.pow(c[t * 4 + k] / 255, 2.2);
     weight += a;
   }

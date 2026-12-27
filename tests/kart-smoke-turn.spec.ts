@@ -48,6 +48,13 @@ async function smoke(turns: boolean) {
     });
     const made = new KartDriftSmoke(wheels);
     const drifting = wheels.map(({ name }) => ({ appliedLateralTireForce: 1000, driven: true, lateralSpeed: 1000, name, supported: true }));
+    // Before any smoke is drawn, the race asks for the shader of every
+    // emitter where the kart is (`askAhead`).
+    const askedAhead: pc.MeshInstance[] = [];
+    made.askAhead((instance) => askedAhead.push(instance));
+    const drawn = (made as unknown as Sets).emitters.map(({ component }) => (component.emitter as unknown as Emitter).meshInstance);
+    expect(askedAhead).toHaveLength(wheels.length * 2);
+    askedAhead.forEach((instance, k) => expect(instance).toBe(drawn[k]));
     const asked: pc.MeshInstance[] = [];
     finishSteps(made.turnSteps((instance) => asked.push(instance)));
     expect(asked).toHaveLength(1);
