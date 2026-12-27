@@ -339,6 +339,16 @@ export class KartDriftSmoke {
   }
 
   /**
+   * Asks, by `ask`, for the shader the smoke is drawn with where the kart
+   * is, before any is drawn: by drifting, or at the countdown. Both levels
+   * of every wheel draw with the one shader; each is asked, so none has to
+   * look it up as it first draws.
+   */
+  askAhead(ask: (instance: pc.MeshInstance) => void) {
+    this.emitters.forEach((emitter) => ask(getDrawnEmitter(emitter).meshInstance));
+  }
+
+  /**
    * Makes ready for the kart to be turned (`turn`), an emitter a step: a
    * second set of them, and, asked for by `ask`, the shader that draws smoke
    * left behind.

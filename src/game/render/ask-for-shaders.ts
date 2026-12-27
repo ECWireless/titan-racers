@@ -17,10 +17,13 @@ type RendererParts = ViewFormats & { shadowRenderer: ViewFormats & { getShadowPa
  * mesh is drawn with, and the one it casts with, just as the engine's
  * renderer does before it draws one (forward-renderer.js, shadow-renderer.js)
  * and with nothing drawn. Each is made at once, and linked when its turn
- * comes (ShaderLinks' `ahead`). Gives them.
+ * comes (ShaderLinks' `ahead`), or, with no `links`, as the engine links
+ * any: begun at once and waited for only if it is drawn before it is done.
+ * Gives them.
  */
-export function askForShaders(app: pc.AppBase, links: Pick<ShaderLinks, "ahead">, camera: pc.Entity, instance: pc.MeshInstance, casts: Casts = false) {
+export function askForShaders(app: pc.AppBase, links: Pick<ShaderLinks, "ahead"> | null, camera: pc.Entity, instance: pc.MeshInstance, casts: Casts = false) {
   const asked: pc.Shader[] = [];
+  const make = (shader: () => pc.Shader) => (links ? links.ahead(shader) : shader());
   // One in no scene has none, and the engine's debug build (`pnpm dev`) reads its name.
   instance.node ??= new pc.GraphNode();
   const { scene } = app;
@@ -29,12 +32,12 @@ export function askForShaders(app: pc.AppBase, links: Pick<ShaderLinks, "ahead">
   const seenBy = (camera.camera as unknown as { camera: EngineCamera }).camera;
   if (casts !== "only") {
     const lights = layer.getLightHash(scene.clusteredLightingEnabled);
-    asked.push(links.ahead(() => instance.getShaderInstance(pc.SHADER_FORWARD, lights, scene, seenBy.shaderParams, renderer.viewUniformFormat, renderer.viewBindGroupFormat, layer.splitLights).shader!));
+    asked.push(make(() => instance.getShaderInstance(pc.SHADER_FORWARD, lights, scene, seenBy.shaderParams, renderer.viewUniformFormat, renderer.viewBindGroupFormat, layer.splitLights).shader!));
   }
   const sun = casts && layer.splitLights[pc.LIGHTTYPE_DIRECTIONAL]?.find((light) => light.castShadows);
   if (!sun) return asked;
   const { shadowRenderer } = renderer;
   const { shaderParams } = sun.getRenderData(seenBy, 0).shadowCamera;
-  asked.push(links.ahead(() => instance.getShaderInstance(shadowRenderer.getShadowPass(sun), 0, scene, shaderParams, shadowRenderer.viewUniformFormat, shadowRenderer.viewBindGroupFormat).shader!));
+  asked.push(make(() => instance.getShaderInstance(shadowRenderer.getShadowPass(sun), 0, scene, shaderParams, shadowRenderer.viewUniformFormat, shadowRenderer.viewBindGroupFormat).shader!));
   return asked;
 }

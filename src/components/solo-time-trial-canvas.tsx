@@ -2748,6 +2748,9 @@ export function SoloTimeTrialCanvas({
         }
       }
       driftSmoke = new KartDriftSmoke(dynamicWheels, world.lightLevel);
+      // Its shader is made as the race is, and not as the first drift
+      // stops the picture for it.
+      driftSmoke.askAhead((instance) => askForShaders(app, null, camera, instance));
       const activeDriftSmoke = driftSmoke;
       runtime.addCleanup(() => activeDriftSmoke.destroy());
       surfaceEffects = new KartSurfaceEffects(
