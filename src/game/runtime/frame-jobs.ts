@@ -33,8 +33,9 @@ export function* named<Made>(name: string, parts: Generator<unknown, Made>): Ste
  * `advance` does its next steps for about `budgetMs`, one at least, and
  * leaves one that, going by the last of its name, would not fit. True once
  * all are done. `steps` are those still to do, for one who would do the rest.
+ * `onStep` hears how long each took, in milliseconds.
  */
-export function sliceSteps(steps: Steps, now: () => number = () => performance.now()) {
+export function sliceSteps(steps: Steps, now: () => number = () => performance.now(), onStep?: (ms: number) => void) {
   const costs = new Map<string, number>();
   let next: string | null = null;
   return {
@@ -46,7 +47,9 @@ export function sliceSteps(steps: Steps, now: () => number = () => performance.n
         const step = steps.next();
         // The call before the first step only finds its name.
         if (next !== null) {
-          costs.set(next, now() - began);
+          const took = now() - began;
+          costs.set(next, took);
+          onStep?.(took);
           first = false;
         }
         if (step.done) return true;

@@ -82,7 +82,7 @@ export type CrossingRace = {
    * away whatever the last try left.
    */
   build: (course: CrossingCourse) => Steps;
-  /** Whether all that `prepare` asked of the graphics card is done. */
+  /** Whether all that `prepare` asked of the graphics card is done, and the pipe can be seen: until then, and for good if it never can, the screen stays shut. */
   isSettled: () => boolean;
   /** Works out what it can of a course to be built, while the one the kart is on still stands. */
   prepare: (course: CrossingCourse) => Steps;
@@ -102,6 +102,7 @@ export function createCourseCrossing({
   jobs,
   letGo,
   load,
+  onStep,
   race,
 }: {
   /** The course the race was started on. */
@@ -111,6 +112,8 @@ export function createCourseCrossing({
   load: () => Promise<CrossingCourse>;
   /** Stops waiting for whatever pictures a load still waits for: the next asks for them afresh. */
   letGo: () => void;
+  /** Hears how long each step of preparing out on the road took, in milliseconds. */
+  onStep?: (ms: number) => void;
   race: CrossingRace;
 }) {
   // The course the kart is on, and the other, once it has been fetched: kept
@@ -155,7 +158,7 @@ export function createCourseCrossing({
   const prepareFor = (course: CrossingCourse, budgetMs: number) => {
     if (!prepared) {
       try {
-        preparing ??= sliceSteps(race.prepare(course));
+        preparing ??= sliceSteps(race.prepare(course), undefined, onStep);
         if (!preparing.advance(budgetMs)) return;
       } catch (error) {
         console.error("Unable to prepare the course across; trying again", error);

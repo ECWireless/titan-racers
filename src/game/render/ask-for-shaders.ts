@@ -21,6 +21,8 @@ type RendererParts = ViewFormats & { shadowRenderer: ViewFormats & { getShadowPa
  */
 export function askForShaders(app: pc.AppBase, links: Pick<ShaderLinks, "ahead">, camera: pc.Entity, instance: pc.MeshInstance, casts: Casts = false) {
   const asked: pc.Shader[] = [];
+  // One in no scene has none, and the engine's debug build (`pnpm dev`) reads its name.
+  instance.node ??= new pc.GraphNode();
   const { scene } = app;
   const layer = scene.layers.getLayerById(pc.LAYERID_WORLD) as unknown as LayerParts;
   const renderer = (app as unknown as { renderer: RendererParts }).renderer;

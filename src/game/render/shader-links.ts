@@ -108,6 +108,23 @@ export function createShaderLinks(graphicsDevice: pc.GraphicsDevice) {
     everything(except: Iterable<pc.Material> | null) {
       allBut = except && [...except];
     },
+    /**
+     * Whether all these finishes' shaders have linked, so that what they draw
+     * is there to be seen. Not if one failed: the engine leaves out what it
+     * would draw. One the engine has not drawn with since it linked is taken
+     * in here, so that it need not be drawn again to be told of.
+     */
+    haveLinked(materials: Iterable<pc.Material>) {
+      for (const { variants } of materials) {
+        if (variants.size === 0) return false;
+        for (const shader of variants.values()) {
+          const { impl } = shader as unknown as { impl: Linked };
+          if (!shader.ready && !shader.failed && impl.isLinked(device)) shader.failed = !impl.finalize(device, shader);
+          if (shader.failed || !shader.ready) return false;
+        }
+      }
+      return true;
+    },
     /** How many made ahead have still to link. */
     get left() {
       return waiting.length + (linking ? 1 : 0);

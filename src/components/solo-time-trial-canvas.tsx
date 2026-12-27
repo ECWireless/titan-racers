@@ -93,6 +93,7 @@ import {
 import { readFirstPersonView } from "@/game/camera/first-person-setting";
 import { ENCLOSURE_SUN_ID } from "@/game/course/build-course-lighting";
 import { type CourseParts, loadCourseParts } from "@/game/course/course-parts";
+import { standBackRoadSteps } from "@/game/course/course-back-road-scene";
 import { type CrossingCourse, createCourseCrossing, getCourseAcross, loadCourseAcross } from "@/game/course/course-crossing";
 import { drawFirstSteps } from "@/game/course/course-first-drawing";
 import { prepareCourseSteps } from "@/game/course/course-prepare";
@@ -233,7 +234,8 @@ import { EXPOSURE, steadyShadowFit } from "@/game/render/scene-look";
 import { askForShaders } from "@/game/render/ask-for-shaders";
 import { letGoOfImages } from "@/game/render/decode-image";
 import { createShaderLinks, type ShaderLinks } from "@/game/render/shader-links";
-import { FrameBudgetRecorder } from "@/game/runtime/frame-budget";
+import { FrameBudgetRecorder, type FrameBudgetSample } from "@/game/runtime/frame-budget";
+import { createRoadReadout } from "@/game/runtime/road-readout";
 import { createRaceSessionConfig } from "@/game/race/race-course";
 import { holdRun } from "@/game/race/held-run";
 import { CURRENT_PHYSICS_VERSION } from "@/game/physics/physics-version";
@@ -1071,6 +1073,7 @@ export function SoloTimeTrialCanvas({
     const activeCanvas = canvas;
     const mountedAt = performance.now();
     const sceneTestControl = getSceneInitializationTestControl();
+    const isRebuild = sceneRebuilds > 0;
     let cancelled = false;
     let activeRuntime: ReturnType<typeof createPlayCanvasRuntime> | null = null;
     let contextRestoreTimeoutId: number | null = null;
@@ -1219,7 +1222,9 @@ export function SoloTimeTrialCanvas({
 
       // Behind a loading screen the park grows after the first frame
       // (below).
-      const parkLater = countdownHeldRef.current;
+      const parkLater = countdownHeldRef.current || isRebuild;
+      /** Whether a loading screen is over the race: home's or a room's, or, while the scene is made again, this canvas's own. */
+      const isCovered = () => countdownHeldRef.current || (isRebuild && !sceneReady);
       // The course at the other end of the pipe between the two back roads,
       // for this kart to drive in to; null where there is none.
       const courseAcross = getCourseAcross(RACE_COURSE);
@@ -1240,7 +1245,7 @@ export function SoloTimeTrialCanvas({
       ): CourseWorld => {
         let ownHabitat: HabitatField | null = null;
         const made: CourseWorld = createCourseWorld(app, document, parts, {
-          covered: () => countdownHeldRef.current,
+          covered: isCovered,
           // Its own, while the kart is not on it yet.
           habitat: () =>
             made === world
@@ -2158,6 +2163,9 @@ export function SoloTimeTrialCanvas({
       // The last of the pipe's own markers it passed, while it is in the pipe.
       const kartInPipe = createKartInPipe({ crossing: () => crossing, pipe: () => pipe });
       let pipeRailed = false;
+      // `?perf=1`'s record of the road, the pipe, and the arrival; null without it.
+      const wantsFrameBudget = new URLSearchParams(window.location.search).get("perf") === "1";
+      let roadReadout: ReturnType<typeof createRoadReadout> | null = null;
 
       /**
        * A kart set down on the back road at (s, t), facing `way` along it
@@ -2306,14 +2314,7 @@ export function SoloTimeTrialCanvas({
         yield* next.groundSteps();
         yield* next.surroundSteps(litKart);
         yield* next.growSteps();
-        const road = next.backRoad!;
-        road.openScreen(true);
-        road.start();
-        while (!road.built) {
-          yield "back road";
-          // One part of it.
-          road.grow(0);
-        }
+        yield* standBackRoadSteps(next.backRoad!);
       }
 
       /**
@@ -2377,10 +2378,11 @@ export function SoloTimeTrialCanvas({
           jobs,
           load: () => loadCourseAcross(across, RACE_COURSE, () => !cancelled),
           letGo: letGoOfImages,
+          onStep: wantsFrameBudget ? (ms) => roadReadout?.step(ms) : undefined,
           race: {
             arrive: arriveAcross,
             build: buildAcross,
-            isSettled: () => getShaderLinks().left === 0,
+            isSettled: () => getShaderLinks().left === 0 && pipe !== null && getShaderLinks().haveLinked(pipe.materials),
             prepare: prepareAcross,
             fail: (error) => {
               // Too late to matter: the scene it was for has gone.
@@ -3582,7 +3584,9 @@ export function SoloTimeTrialCanvas({
             setRunStanding(null);
             setCopyNote(null);
             setSceneStatus("initializing");
-            setSceneRebuilds((count) => count + 1);
+            // Once that is on the screen: taking this scene down and making
+            // the next holds the page.
+            requestAnimationFrame(() => window.setTimeout(() => setSceneRebuilds((count) => count + 1)));
             return true;
           }
           // A restart from the pause menu leaves its run unfinished.
@@ -4702,7 +4706,10 @@ export function SoloTimeTrialCanvas({
         // The same past the river road's line, 45 m beyond its gateway.
         const road = world.backRoad?.road;
         const held = kartInPipe.step(previousRacePosition, currentRacePosition, kart.rigidbody?.linearVelocity ?? null);
-        if (held) kart.rigidbody!.linearVelocity = new pc.Vec3(held.x, held.y, held.z);
+        if (held) {
+          kart.rigidbody!.linearVelocity = new pc.Vec3(held.x, held.y, held.z);
+          roadReadout?.held(Math.hypot(held.x, held.y, held.z));
+        }
         followRoadLine();
         if (road && !kartInPipe.inside && raceSession.acceptsDriving) {
           const from = road.toRoad(previousRacePosition);
@@ -5048,8 +5055,8 @@ export function SoloTimeTrialCanvas({
         // Under the loading screen, this kart is drawn once see-through and
         // once solid, so neither builds a shader mid-race.
         const warmingSeeThrough =
-          seeThroughWarmFrames > 0 && countdownHeldRef.current;
-        if (!countdownHeldRef.current) seeThroughWarmFrames = 0;
+          seeThroughWarmFrames > 0 && isCovered();
+        if (!isCovered()) seeThroughWarmFrames = 0;
         setKartSeeThrough(
           warmingSeeThrough
             ? seeThroughWarmFrames === 2
@@ -5334,19 +5341,20 @@ export function SoloTimeTrialCanvas({
         );
       });
 
-      if (new URLSearchParams(window.location.search).get("perf") === "1") {
-        observeFrameBudget();
-      }
+      if (wantsFrameBudget) observeFrameBudget();
 
       // Samples only the racing state, so countdowns, pauses, and results
       // never count against the budget. A new countdown starts a new run.
       // The report publishes only on state changes so the overlay's own
-      // React work never lands inside a measured frame.
+      // React work never lands inside a measured frame. Once a solo race's
+      // kart takes the road its race is over, and the road's own record
+      // (road-readout.ts) goes on from there.
       function observeFrameBudget() {
         const recorder = new FrameBudgetRecorder();
         let firstFrameMs: number | null = null;
         let previousState = raceSession.snapshot.state;
         let previousRecorded = false;
+        const observeRoad = ROOM ? null : createRoadObserver();
         const report = (recording: boolean): FrameBudgetReport => ({
           backBuffer: {
             height: app.graphicsDevice.height,
@@ -5355,14 +5363,17 @@ export function SoloTimeTrialCanvas({
           firstFrameMs,
           recording,
           startup: { buildMs: startedAt - loadedAt, waitMs: loadedAt - mountedAt },
+          road: roadReadout?.figures ?? null,
           summary: recording ? null : recorder.summarize(),
           opponents: ROOM?.opponentStats(),
           contacts: pageContacts
             ? { ...pageContacts.stats, maxStepMs: contactStepMaxMs }
             : undefined,
         });
-        const publish = (recording: boolean) =>
+        const publish = (recording: boolean) => {
           setFrameBudgetReport(report(recording));
+          roadReadout?.shown();
+        };
         // A room can end the race before this kart finishes; what it
         // recorded goes to the page as the race unmounts, once it drew.
         runtime.addCleanup(() => {
@@ -5375,18 +5386,74 @@ export function SoloTimeTrialCanvas({
           const { state } = raceSession.snapshot;
           if (state === "countdown" && previousState !== "countdown") {
             recorder.reset();
+            observeRoad?.reset();
           }
-          const recording = state === "racing";
+          const recording = state === "racing" && !raceSession.isFreeDrive;
           if (recording) {
             recorder.record({
               ...sample,
               frameIntervalMs: previousRecorded ? sample.frameIntervalMs : null,
             });
           }
-          if (state !== previousState) publish(recording);
+          const isRoadNews = observeRoad?.frame(sample) ?? false;
+          if (state !== previousState || isRoadNews) publish(recording);
           previousState = state;
           previousRecorded = recording;
         });
+      }
+
+      /** Tells the road's record where the race's kart is as each frame is drawn, and each step the road is built by. */
+      function createRoadObserver() {
+        // Looked up each time: the browser gives a reading, not a gauge.
+        const heap = () => (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? null;
+        const at = { above: 0, s: 0, t: 0 };
+        const place = { along: 0, isOnRoad: false, line: 0, toMouth: 0 };
+        let watched: CourseWorld["backRoad"] = null;
+        // How many of the watched road's steps have been told of.
+        let told = 0;
+        let toldMeshes = 0;
+        const reset = () => {
+          roadReadout = createRoadReadout({ heap });
+        };
+        reset();
+        return {
+          frame(sample: FrameBudgetSample) {
+            const { backRoad } = world;
+            if (backRoad !== watched) {
+              watched = backRoad;
+              told = backRoad?.timings.length ?? 0;
+              toldMeshes = backRoad?.meshTimings.length ?? 0;
+            }
+            if (backRoad) {
+              for (; told < backRoad.timings.length; told++) roadReadout!.step(backRoad.timings[told]!);
+              for (; toldMeshes < backRoad.meshTimings.length; toldMeshes++) roadReadout!.step(backRoad.meshTimings[toldMeshes]!);
+            }
+            const road = backRoad?.road;
+            if (road) {
+              const { x, y, z } = kart.getPosition();
+              const { gate, half, line } = road.freeDrive;
+              const { origin } = road.pipe.inside;
+              road.toRoadInto(x, y, z, at);
+              place.along = at.s - gate.s;
+              place.isOnRoad = Math.abs(at.t) <= half;
+              place.line = line - gate.s;
+              place.toMouth = Math.hypot(x - origin.x, y - origin.y, z - origin.z);
+            }
+            const { state } = raceSession.snapshot;
+            return roadReadout!.frame({
+              course: world.document.courseId,
+              isFreeDrive: raceSession.isFreeDrive,
+              isInPipe: kartInPipe.inside,
+              isReady: crossing?.ready === true && lightKartByPipe === null,
+              isRoadStarted: backRoad?.started ?? false,
+              isRunning: state === "racing" || state === "recovering",
+              place: road ? place : null,
+              sample,
+              sections: pipe?.sections ?? 0,
+            });
+          },
+          reset,
+        };
       }
 
       raceSession.markReady();

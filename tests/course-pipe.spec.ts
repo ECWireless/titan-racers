@@ -250,8 +250,8 @@ test("turns a place in one course's pipe to the same place in the other's, from 
   }
 });
 
-/** The road's scene, built whole, its models' files never coming; with the pipe's inside if `open`. */
-async function withScene(world: World, open: boolean, run: (parts: { app: Pc.AppBase; engine: typeof Pc; pipe: PipeInside | null; scene: NonNullable<ReturnType<typeof addCourseBackRoad>> }) => void) {
+/** The road's scene, built whole but for its models' files, which fail, or are as `models` has them; with the pipe's inside if `open`. */
+async function withScene(world: World, open: boolean, run: (parts: { app: Pc.AppBase; engine: typeof Pc; pipe: PipeInside | null; scene: NonNullable<ReturnType<typeof addCourseBackRoad>> }) => void | Promise<void>, models = () => Promise.reject<void>(new Error("None here."))) {
   const global = globalThis as { Ammo?: unknown };
   const before = global.Ammo;
   const engine = await loadPlayCanvasForNode();
@@ -273,21 +273,24 @@ async function withScene(world: World, open: boolean, run: (parts: { app: Pc.App
     const pipe = open ? createPipeInside(app, camera, { daylight: () => 1, dusk: () => 0, kartShare: new Float32Array([1]) }) : null;
     const scene = addCourseBackRoad(app, world.document, {
       asphalt: material(),
-      backRoadModels: () => Promise.reject(new Error("None here.")),
+      backRoadModels: models,
       fence: { mesh: material(), steel: material() },
       kit: () => ({ coat: material(), mineral: material() }),
       orchardGrass: material(),
       pipe: () => pipe,
-      riverModels: () => Promise.reject(new Error("None here.")),
+      riverModels: models,
       surfaceResolver: { addStandaloneSurface: () => undefined } as never,
     })!;
     scene.start();
     // All of it, or a test's own growing would finish it and seem to build more.
-    for (let k = 0; k < 20_000 && !scene.built; k++) {
+    for (let k = 0, still = 0, steps = 0; k < 20_000 && !scene.built && still < 200; k++) {
       scene.grow(20);
+      // One whose models are still to come has no more to do.
+      still = scene.timings.length === steps ? still + 1 : 0;
+      steps = scene.timings.length;
       if (k % 50 === 0) await new Promise((resolve) => setTimeout(resolve));
     }
-    run({ app, engine, pipe, scene });
+    await run({ app, engine, pipe, scene });
     pipe?.destroy();
     scene.destroy();
     expect(app.root.find((node) => Boolean((node as Pc.Entity).rigidbody))).toHaveLength(0);
@@ -299,7 +302,36 @@ async function withScene(world: World, open: boolean, run: (parts: { app: Pc.App
 }
 
 for (const world of WORLDS) {
-  test(`stands shut on ${world.name} in a room: its bars solid, and nothing of its inside there`, async () => {
+  test(`${world.name}'s road stands, plain, though its models' files never come, by when a kart coming back needs it`, async () => {
+    test.setTimeout(120_000);
+    let come = () => {};
+    const models = () => new Promise<void>((resolve) => (come = resolve));
+    // On the way out: the pipe is laid and drawn, plain, and the rest waits for them.
+    await withScene(world, true, async ({ app, pipe, scene }) => {
+      expect(scene.mouth!.frame).toBe(pipe!.frame);
+      expect(app.root.findByName("course-pipe-sections")).not.toBeNull();
+      expect([scene.built, pipe!.modelled]).toEqual([false, false]);
+      const { finishSteps } = await import("../src/game/runtime/frame-jobs");
+      const { standBackRoadSteps } = await import("../src/game/course/course-back-road-scene");
+      // On the way back: waited for so long, and no longer.
+      const steps = standBackRoadSteps(scene, 30);
+      const begun = performance.now();
+      expect([steps.next().done, steps.next().done, scene.built]).toEqual([false, false, false]);
+      finishSteps(steps);
+      expect(performance.now() - begun).toBeGreaterThan(30);
+      expect(scene.built).toBe(true);
+      expect(pipe!.modelled).toBe(false);
+      // Those that come after all change nothing under the kart.
+      const bodies = () => app.root.find((node) => Boolean((node as Pc.Entity).rigidbody)).length;
+      const before = bodies();
+      come();
+      await new Promise((resolve) => setTimeout(resolve));
+      for (let k = 0; k < 50; k++) scene.grow(20);
+      expect([bodies(), scene.built, pipe!.modelled]).toEqual([before, true, false]);
+    }, models);
+  });
+
+  test(`stands shut on ${world.name} with no course across: its bars solid, and nothing of its inside there`, async () => {
     test.setTimeout(120_000);
     await withScene(world, false, ({ app }) => {
       const { inside } = roadOf(world).pipe;

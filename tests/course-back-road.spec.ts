@@ -21,7 +21,7 @@ import {
   meadowHeadDensity,
   meadowStandAt,
 } from "../src/game/course/course-back-road-meadow";
-import { addCourseBackRoad, BACK_ROAD_NEAR } from "../src/game/course/course-back-road-scene";
+import { addCourseBackRoad, BACK_ROAD_AHEAD, BACK_ROAD_NEAR } from "../src/game/course/course-back-road-scene";
 import { getClearingFloor, getCourseClearingGateLeaves } from "../src/game/course/course-clearing";
 import { getCourseModelMesh, loadBackRoadModelMeshes, loadCourseModelMeshes } from "../src/game/course/course-model-meshes";
 import { COURSE_MODELS } from "../src/game/course/course-models";
@@ -32,6 +32,7 @@ import { getRoadTreeCells, getRoadTreeStrips, plantCourseTrees, type RoadTreePla
 import { parkTree, smoothstep, woodIndex } from "../src/game/enclosure/habitat-land";
 import { SHADELESS_MAX, SHADELESS_PARKLAND_GLSL, setShadeless } from "../src/game/enclosure/habitat-glsl";
 import { getEnclosureFrame, type Vector3 } from "../src/game/enclosure/island-three";
+import { withRace } from "./helpers/course-race";
 import { loadPlayCanvasForNode } from "./helpers/node-playcanvas";
 
 const road = getBackRoad(LONGERON_CROSSING_DOCUMENT)!;
@@ -286,6 +287,36 @@ test("bars its pipe solid at once, drawn plain, while its models' files load", a
     app.destroy();
     if (ammo !== undefined) global.Ammo = ammo;
   }
+});
+
+test("works its road out a few milliseconds a frame, but at once for a kart that nears the gate", async () => {
+  await withRace(({ makeWorld }) => {
+    const begin = () => {
+      const world = makeWorld(LONGERON_CROSSING_DOCUMENT);
+      world.layGround();
+      const scene = world.backRoad!;
+      scene.start();
+      expect([scene.started, scene.road, scene.mouth, scene.built, scene.trees]).toEqual([true, null, null, false, null]);
+      return { scene, world };
+    };
+    const { scene, world } = begin();
+    const away = road.point(-BACK_ROAD_NEAR + 1, 0);
+    let frames = 0;
+    for (; !scene.road; frames++) scene.grow(0, away);
+    expect(frames).toBeGreaterThan(8);
+    // The very road worked out in one go.
+    const made = scene.road as typeof road;
+    expect(made.boxes).toEqual(road.boxes);
+    expect(made.slices).toEqual(road.slices);
+    expect(made.asphalt()).toEqual(road.asphalt());
+    for (let index = 0; index < road.sliceCount; index++) expect(made.slice(index)).toEqual(road.slice(index));
+    world.destroy();
+
+    const near = begin();
+    near.scene.grow(0, road.point(-BACK_ROAD_AHEAD + 1, 0));
+    expect(near.scene.road).not.toBeNull();
+    near.world.destroy();
+  });
 });
 
 test("draws each of its models over its solids: nothing proud of them by over 2 cm where a kart reaches, below 0.4 m", async () => {

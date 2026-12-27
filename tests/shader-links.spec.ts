@@ -179,6 +179,26 @@ test("a shader that fails to link says so, holds up none after it, and is left t
   expect(linked).toHaveLength(2);
 });
 
+test("finishes have linked only once every one of their shaders has, and never if one fails", () => {
+  const { broken, device, done, make, programOf } = createCard();
+  const links = createShaderLinks(device);
+  const [near, far, bad] = [make(), make(), make()];
+  const [pipe, end, failing] = [makeFinish(near), makeFinish(far), makeFinish(bad)];
+  // Not yet drawn at all, it has no shader to have linked.
+  expect(links.haveLinked([makeFinish()])).toBe(false);
+  expect(links.haveLinked([pipe, end])).toBe(false);
+  done.add(programOf(near));
+  expect(links.haveLinked([pipe, end])).toBe(false);
+  done.add(programOf(far));
+  // Told though neither is drawn again.
+  expect(links.haveLinked([pipe, end])).toBe(true);
+  expect([near.ready, far.ready]).toEqual([true, true]);
+  broken.add(programOf(bad));
+  done.add(programOf(bad));
+  for (let again = 0; again < 2; again++) expect(links.haveLinked([pipe, failing, end])).toBe(false);
+  expect(bad.failed).toBe(true);
+});
+
 test("a shader drawn before its turn is linked at once, and one lost with the card is left to the engine", () => {
   const { device, draw, linked, lose, make, programOf } = createCard();
   const links = createShaderLinks(device);

@@ -31,7 +31,7 @@ import {
   type BackRoadModel,
   type BackRoadSlab,
   type BackRoadSurface,
-  getBackRoad,
+  backRoadSteps,
   stretchModelAcross,
 } from "./course-back-road";
 import { BACK_ROAD_MEADOW, getMeadowPatchGeometry, type Meadow, MEADOW_SURFACE_GLSL, RIVER_ROAD_MEADOW } from "./course-back-road-meadow";
@@ -492,8 +492,8 @@ export function addCourseBackRoad(
     /**
      * The race's pipe between the two roads (course-pipe-scene.ts), asked for
      * only once it starts: laid with this road if it is the race's first.
-     * Null, as in a room, where the pipe is shut for good: then it is short,
-     * and closed at its far end.
+     * Null where no course lies across, so the pipe is shut for good: then
+     * it is short, and closed at its far end.
      */
     pipe?: () => PipeInside | null;
     /** Loads the river road's models' files (loadRiverRoadModelMeshes); a test's may fail, as offline. */
@@ -511,9 +511,9 @@ export function addCourseBackRoad(
   if (!river && document.enclosure.clearing?.setting !== "village") return null;
   let road: BackRoad | RiverRoad | null | undefined;
   // The village's road, with all that it alone has (a lane's meadow, its
-  // hill, and its models); and the river road's working out, while it lasts.
+  // hill, and its models); and the working out of either, while it lasts.
   let lane: BackRoad | null = null;
-  let making: Parts<RiverRoad> | null = null;
+  let making: Parts<BackRoad | RiverRoad | null> | null = null;
   // The single trees' cells no shade is painted in, once found.
   const shadeless: {
     cells: Array<[number, number]>;
@@ -1341,17 +1341,22 @@ export function addCourseBackRoad(
     const own = root;
     void load.then(
       () => {
-        if (!own || root !== own) return;
+        // Too late for a road that stands without them.
+        if (!own || root !== own || roadModels !== "loading") return;
         roadModels = "loaded";
         pending.push(...held.splice(0));
         pending.sort((a, b) => a.at - b.at);
       },
       () => {
-        if (!own || root !== own) return;
-        roadModels = "failed";
-        held.length = 0;
+        if (own && root === own) goWithoutModels();
       },
     );
+  };
+  /** The road stands with what it has, for good: its models' files failed, or are waited for no longer. */
+  const goWithoutModels = () => {
+    if (roadModels !== "loading") return;
+    roadModels = "failed";
+    held.length = 0;
   };
   const BODY_BATCH = 20;
   const BODY_BUDGET = 2.5;
@@ -1825,40 +1830,73 @@ export function addCourseBackRoad(
     });
     setOutPipe();
   };
+  /** Sets the village's road out to be built, and lays its asphalt. */
+  const setOutLane = (found: BackRoad | null) => {
+    road = lane = found;
+    ({ coat, mineral } = kit());
+    if (!found) return;
+    grass.push(createBackRoadGrassMaterial(document, false, app.graphicsDevice), createBackRoadGrassMaterial(document, true, app.graphicsDevice));
+    linkUnseen([...grass, asphalt, coat, mineral, orchardGrass, fence.mesh, fence.steel]);
+    ({ seed: shadeless.seed, strips: treeStrips } = getRoadTreeStrips(document, found.treeRun, ROAD_TREE_STRIPS));
+    plantedStrips = [...treeStrips];
+    setOut(found);
+    addMesh("course-back-road-asphalt", [found.asphalt()], asphalt);
+    modelsDue.push(["crest", "mineral"], ["crest", "coat"], ["halt", "mineral"], ["halt", "coat"]);
+    // The models' mesh files: the village's kit has loaded them; if not, they load now and are drawn once they have.
+    if (!areCourseModelMeshesLoaded()) void loadCourseModelMeshes().catch(() => undefined);
+    loadRoadModels(backRoadModels());
+    gridPlace = new Float32Array(gridS * gridT * 3);
+    gridHeight = new Float32Array(gridS * gridT);
+    gridStand = new Float32Array(gridS * gridT);
+    gridRows = new Uint8Array(gridS);
+    meadowDue = true;
+    if (trees) queueBeeches();
+  };
+  /** Sets the river road out to be built, with its record of the single trees' cells about it. */
+  const setOutRiverRoad = (found: RiverRoad) => {
+    road = found;
+    setOut(found);
+    setOutGrid(found.meadowFrom, found.meadowTo);
+    meadowDue = true;
+    lampsDue = true;
+    const { cells, seed, strips } = found.treeCells;
+    // A tree its path leaves no room for goes, and its shade with it.
+    const bare = cells.filter(({ at }) => found.cleared.some((tree) => tree[0] === at[0] && tree[1] === at[1])).map(({ cell }) => cell);
+    beechesShown.push(...found.cleared);
+    const kept = createTreeCells(getRoadTreeCells(strips, seed, cells, bare));
+    Object.assign(shadeless, { cells: bare, seed, treeCells: kept });
+    for (const material of grass) setShadeless(material, seed, bare, kept);
+    // The track widens to the path over its last meters.
+    grass[1]!.setParameter("uGateway", [found.stations.gateway - 8, found.stations.gateway]);
+    grass[0]!.setParameter("uApron", [found.apron.from, found.apron.to, found.apron.right, found.apron.left]);
+    roadTrees = { added: found.addedTrees, seed, shadeless: bare, treeCells: kept };
+    if (trees) queueBeeches();
+  };
   /**
-   * Works out the river road, a step or a few a frame within its budget, or
-   * at once for a kart set down beyond RIVER_ROAD_MADE; then sets it out to
-   * be built, with its record of the single trees' cells about it.
+   * Works out the road, a step or a few a frame within its budget, or at once
+   * for a kart set down beyond RIVER_ROAD_MADE, or already within
+   * BACK_ROAD_AHEAD of the lane's gate; then sets it out to be built.
    */
-  const makeRiverRoad = (begun: number, budgetMs: number, kartAt?: { x: number; z: number }) => {
-    const now = kartAt !== undefined && Math.hypot(kartAt.x, kartAt.z) > RIVER_ROAD_MADE;
+  const makeRoad = (begun: number, budgetMs: number, kartAt?: { x: number; z: number }) => {
+    const now =
+      kartAt !== undefined &&
+      (river ? Math.hypot(kartAt.x, kartAt.z) > RIVER_ROAD_MADE : gate !== null && Math.hypot(kartAt.x - gate.x, kartAt.z - gate.z) < BACK_ROAD_AHEAD);
     let last = 0;
     do {
       const stepBegun = performance.now();
       const step = making!.next();
       last = performance.now() - stepBegun;
-      timings.push(last);
-      timingKinds.push("working out");
-      if (!step.done) continue;
+      if (!step.done) {
+        timings.push(last);
+        timingKinds.push("working out");
+        continue;
+      }
       making = null;
-      const found = step.value;
-      road = found;
-      setOut(found);
-      setOutGrid(found.meadowFrom, found.meadowTo);
-      meadowDue = true;
-      lampsDue = true;
-      const { cells, seed, strips } = found.treeCells;
-      // A tree its path leaves no room for goes, and its shade with it.
-      const bare = cells.filter(({ at }) => found.cleared.some((tree) => tree[0] === at[0] && tree[1] === at[1])).map(({ cell }) => cell);
-      beechesShown.push(...found.cleared);
-      const kept = createTreeCells(getRoadTreeCells(strips, seed, cells, bare));
-      Object.assign(shadeless, { cells: bare, seed, treeCells: kept });
-      for (const material of grass) setShadeless(material, seed, bare, kept);
-      // The track widens to the path over its last meters.
-      grass[1]!.setParameter("uGateway", [found.stations.gateway - 8, found.stations.gateway]);
-      grass[0]!.setParameter("uApron", [found.apron.from, found.apron.to, found.apron.right, found.apron.left]);
-      roadTrees = { added: found.addedTrees, seed, shadeless: bare, treeCells: kept };
-      if (trees) queueBeeches();
+      if (step.value?.kind === "river") setOutRiverRoad(step.value);
+      else setOutLane(step.value);
+      // Its last step, and the setting out that follows it at once.
+      timings.push(performance.now() - stepBegun);
+      timingKinds.push("working out");
     } while (making && (now || performance.now() - begun + last < budgetMs));
   };
   // Draws what of the river road the kart is near enough to see, looked at
@@ -1941,6 +1979,7 @@ export function addCourseBackRoad(
     opponentNears(opponentAt: { x: number; z: number }) {
       return river && isOutsideParkWalls(document.enclosure, opponentAt);
     },
+    goWithoutModels,
     /** Whether all of it stands: its ground, its models (once their files load), and its meadow's ground. */
     get built() {
       return (
@@ -1994,8 +2033,7 @@ export function addCourseBackRoad(
     /** Each finished chunk's mesh build time, ms. */
     meshTimings,
     /**
-     * Begins it: works out its shape (a few milliseconds) and lays its
-     * asphalt, the rest to follow in `grow`.
+     * Begins it: its shape is worked out, and all of it built, in `grow`.
      */
     start() {
       if (root) return;
@@ -2030,25 +2068,8 @@ export function addCourseBackRoad(
         loadRoadModels(riverModels());
         return;
       }
-      road = lane = (takeRoadAhead(document) as BackRoad | null) ?? getBackRoad(document);
-      ({ coat, mineral } = kit());
-      if (!road) return;
-      grass.push(createBackRoadGrassMaterial(document, false, app.graphicsDevice), createBackRoadGrassMaterial(document, true, app.graphicsDevice));
-      linkUnseen([...grass, asphalt, coat, mineral, orchardGrass, fence.mesh, fence.steel]);
-      ({ seed: shadeless.seed, strips: treeStrips } = getRoadTreeStrips(document, lane!.treeRun, ROAD_TREE_STRIPS));
-      plantedStrips = [...treeStrips];
-      setOut(road);
-      addMesh("course-back-road-asphalt", [lane!.asphalt()], asphalt);
-      modelsDue.push(["crest", "mineral"], ["crest", "coat"], ["halt", "mineral"], ["halt", "coat"]);
-      // The models' mesh files: the village's kit has loaded them; if not, they load now and are drawn once they have.
-      if (!areCourseModelMeshesLoaded()) void loadCourseModelMeshes().catch(() => undefined);
-      loadRoadModels(backRoadModels());
-      gridPlace = new Float32Array(gridS * gridT * 3);
-      gridHeight = new Float32Array(gridS * gridT);
-      gridStand = new Float32Array(gridS * gridT);
-      gridRows = new Uint8Array(gridS);
-      meadowDue = true;
-      if (trees) queueBeeches();
+      const ahead = takeRoadAhead(document) as BackRoad | null;
+      making = ahead ? handOver(ahead) : thenRest(backRoadSteps(document));
     },
     /**
      * Builds its next slices while `budgetMs` lasts (at least one a call),
@@ -2057,7 +2078,7 @@ export function addCourseBackRoad(
      */
     grow(budgetMs: number, kartAt?: { x: number; y: number; z: number }) {
       const begun = performance.now();
-      if (making) makeRiverRoad(begun, budgetMs, kartAt);
+      if (making) makeRoad(begun, budgetMs, kartAt);
       if (!road) return;
       const place = kartAt ? road.toRoadInto(kartAt.x, kartAt.y, kartAt.z, here) : null;
       const ring = road.ring.slices;
@@ -2241,12 +2262,40 @@ function sortNearest(items: number[], of: (item: number) => number) {
   if (first > 0) items.unshift(...items.splice(first, 1));
 }
 
-/** A mesh's parts with nothing in them yet. */
+/** How long a road a kart is about to come out on waits for its models' files, in milliseconds, before it stands without them. */
+const MODELS_WAIT_MS = 10_000;
+
+/**
+ * Builds a whole back road, a step at a time, its screen open already: for a
+ * kart in the pipe, with nowhere else to go. So it is never waited for
+ * without end: its models' files, asked for when the kart first drove out by
+ * it if this is its way back, may never come.
+ */
+export function* standBackRoadSteps(road: NonNullable<ReturnType<typeof addCourseBackRoad>>, waitMs = MODELS_WAIT_MS): Steps {
+  const begun = performance.now();
+  road.openScreen(true);
+  road.start();
+  while (!road.built) {
+    yield "back road";
+    if (performance.now() - begun > waitMs) road.goWithoutModels();
+    // One part of it.
+    road.grow(0);
+  }
+}
+
 /** A road worked out already, as one whose working out is done at its first step. */
-function* handOver(road: RiverRoad): Parts<RiverRoad> {
+function* handOver<Road>(road: Road): Parts<Road> {
   return road;
 }
 
+/** A road's working out, with what is done with it left for another step. */
+function* thenRest<Road>(steps: Parts<Road>): Parts<Road> {
+  const road = yield* steps;
+  yield;
+  return road;
+}
+
+/** A mesh's parts with nothing in them yet. */
 function emptyGeometry(): BackRoadGeometry {
   return { colors: [], indices: [], normals: [], positions: [], uvs: [], uvs1: [] };
 }
