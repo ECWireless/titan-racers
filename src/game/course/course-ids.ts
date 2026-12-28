@@ -51,4 +51,5 @@ export function isRaceCourseId(id: unknown): id is RaceCourseId {
 /** A course's picture wherever it is chosen, captured from the game. */
 export const COURSE_THUMBNAILS: Partial<Record<string, string>> = {
   [FALLS_VIEW_PARK_COURSE_ID]: "/images/courses/falls-view-park.webp",
+  [LONGERON_CROSSING_COURSE_ID]: "/images/courses/longeron-crossing.webp",
 };
