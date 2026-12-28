@@ -19,6 +19,7 @@ import {
   addWindow,
   agePaint,
   ALUMINIUM,
+  chooseLitWindows,
   at,
   box,
   coat,
@@ -60,6 +61,7 @@ import {
   type Rect,
   type RowContext,
 } from "./course-building-kit-geometry";
+import { isKitLampLit, keepsKitWindowPool, type KitLight } from "./course-village-lamps";
 import { getCourseModelMesh } from "./course-model-meshes";
 import {
   COURSE_MODELS,
@@ -348,8 +350,8 @@ function planLeaf(next: () => number): Leaf {
 const BAY = 2.4;
 const CAPPING = 0.15;
 const CAPPING_PROUD = 0.03;
-/** Every finished piece: its meshes and its shadow stand-in. */
-export type KitPiece = { meshes: KitMeshes; standIn: KitShadowData };
+/** Every finished piece: its meshes, its shadow stand-in, and the lights it stands, if any (course-village-lamps.ts). */
+export type KitPiece = { meshes: KitMeshes; standIn: KitShadowData; lights?: KitLight[] };
 
 export type WorkshopPlan = {
   id: string;
@@ -516,7 +518,8 @@ export function buildWorkshop(plan: WorkshopPlan, runOn = NO_RUN_ON): KitPiece {
   const hx = size.x / 2;
   const hz = size.z / 2;
   const top = size.y - CAPPING;
-  const ctx: RowContext = { meshes, soffit: top };
+  const lights: KitLight[] = [];
+  const ctx: RowContext = { meshes, soffit: top, lights };
   const shade = cappedShade(top);
   const frames = walls(hx, hz);
   const stucco = mineral(KIT_MINERAL_CODE.stucco, color, seed);
@@ -528,6 +531,7 @@ export function buildWorkshop(plan: WorkshopPlan, runOn = NO_RUN_ON): KitPiece {
     v1: WINDOW.sill + windowHeight,
   });
   const rooms = stream(plan.id, "rooms");
+  const lit = chooseLitWindows(plan.id);
   // Front: per bay, a pair of doors, a window, or blank wall.
   {
     const f = frames.front;
@@ -541,7 +545,7 @@ export function buildWorkshop(plan: WorkshopPlan, runOn = NO_RUN_ON): KitPiece {
     bays.forEach((bay, k) => {
       const center = end + (k + 0.5) * BAY;
       if (bay === "doors") addPlankLeaves(ctx, f, center - 0.9, center + 0.9, DOOR.height, plan.leaves[k]!, seed);
-      if (bay === "window") addWindow(ctx, f, windowAt(center), color, seed, rooms());
+      if (bay === "window") addWindow(ctx, f, windowAt(center), color, seed, rooms(), { lit: lit(), pool: keepsKitWindowPool(plan.id, "front") });
       if (plan.vents.front[k]) addVent(ctx, f, center + (bay === "window" ? 0.75 : 0));
     });
     // Beside its doors, at least 0.4 m from either end of the wall.
@@ -549,17 +553,17 @@ export function buildWorkshop(plan: WorkshopPlan, runOn = NO_RUN_ON): KitPiece {
     const beside = doors + plan.lamp.side * 1.15;
     const lampCenter = beside < 0.4 || beside > size.x - 0.4 ? doors - plan.lamp.side * 1.15 : beside;
     // Its shade's rim no lower than 2 m, its plate tucked under the capping.
-    addLamp(ctx, f, lampCenter, Math.max(-0.76, Math.min(0, top - 0.05 - 3.06)));
+    addLamp(ctx, f, lampCenter, Math.max(-0.76, Math.min(0, top - 0.05 - 3.06)), isKitLampLit(plan.id, "front"));
   }
-  // Back: a window in every other bay, and two unlit lamps over the blank
-  // bays between, as on its front.
+  // Back: a window in every other bay, and two lamps over the blank bays
+  // between, as on its front, lit at dusk where the village lights them.
   {
     const f = frames.back;
     const holes = plan.backWindows.flatMap((window, k) => (window ? [windowAt(end + (k + 0.5) * BAY)] : []));
     grid(meshes.mineral, f, size.x, top, holes, [0.4, top - 0.35], stucco, shade);
-    holes.forEach((rect) => addWindow(ctx, f, rect, color, seed, rooms()));
+    holes.forEach((rect) => addWindow(ctx, f, rect, color, seed, rooms(), { lit: lit(), pool: keepsKitWindowPool(plan.id, "back") }));
     plan.vents.back.forEach((vent, k) => vent && addVent(ctx, f, end + (k + 0.5) * BAY));
-    for (const k of plan.backLamps) addLamp(ctx, f, end + (k + 0.5) * BAY, Math.max(-0.76, Math.min(0, top - 0.05 - 3.06)));
+    for (const k of plan.backLamps) addLamp(ctx, f, end + (k + 0.5) * BAY, Math.max(-0.76, Math.min(0, top - 0.05 - 3.06)), isKitLampLit(plan.id, `back ${k}`));
     addHopperPipe(ctx, f, plan.pipe > 0 ? size.x - 0.3 : 0.3, top);
   }
   // Each end: one window three quarters of the way from the back to the
@@ -571,11 +575,11 @@ export function buildWorkshop(plan: WorkshopPlan, runOn = NO_RUN_ON): KitPiece {
     const f = frames[side];
     const holes = against[side] ? [] : [windowAt(side === "left" ? 0.75 * size.z : 0.25 * size.z)];
     grid(meshes.mineral, f, size.z, top, holes, [0.4, top - 0.35], stucco, shade);
-    holes.forEach((rect) => addWindow(ctx, f, rect, color, seed, rooms()));
+    holes.forEach((rect) => addWindow(ctx, f, rect, color, seed, rooms(), { lit: lit(), pool: false }));
   }
   addFeltRoof(meshes.mineral, hx, hz, size.y, seed, runOn);
   shadowBox(standIn, hx, hz, 0, size.y);
-  return { meshes, standIn };
+  return { meshes, standIn, lights };
 }
 
 // ------------------------------------------------------------------ hall

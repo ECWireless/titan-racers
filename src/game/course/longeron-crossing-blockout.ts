@@ -4368,6 +4368,73 @@ export function buildLongeronCrossingBlockout() {
     });
   }
 
+  // ------------------------------------------------------------- the lanterns
+  // The village's lanterns, lit at dusk (PR 8.10; course-village-lamps.ts):
+  // the smith's one sage lantern, on an oak post, a wall bracket, an iron
+  // standard on a wall top, or a hook and chain, each put up by the people
+  // who needed it, and none lighting a branch the race does not take. Each
+  // is placed by its fixing (a post's foot, a bracket's plate's foot on its
+  // wall's face, a standard's base on the wall top, a hook's top under its
+  // beam), its arm or crook toward `yaw`; the mesh's middle lies `offset`
+  // from it, turned with it. Its solids, if any, are given from the fixing.
+  const LANTERN_OFFSET: Record<"lantern-hung" | "lantern-post" | "lantern-standard" | "lantern-wall", Vector> = {
+    "lantern-hung": { x: 0, y: -0.4, z: 0 },
+    "lantern-post": { x: 0, y: 1.67, z: 0.2 },
+    "lantern-standard": { x: 0, y: 0.425, z: 0.12 },
+    "lantern-wall": { x: 0, y: 0.31, z: 0.3 },
+  };
+  type LanternSolid = { finish: Finish; name: string; size: Vector; at: Vector };
+  const POST_SOLIDS: LanternSolid[] = [
+    { at: { x: 0, y: 0.15, z: 0 }, finish: "kerb", name: "foot", size: { x: 0.3, y: 0.3, z: 0.3 } },
+    { at: { x: 0, y: 1.8, z: 0 }, finish: "timber", name: "post", size: { x: 0.14, y: 3, z: 0.14 } },
+  ];
+  function lantern(id: string, model: keyof typeof LANTERN_OFFSET, fixing: Vector, yaw: number, label: string, solids: readonly LanternSolid[] = []) {
+    const [cos, sin] = [Math.cos(radians(yaw)), Math.sin(radians(yaw))];
+    const turned = ({ x, y, z }: Vector) => vector(fixing.x + x * cos + z * sin, fixing.y + y, fixing.z - x * sin + z * cos);
+    placed(id, "kerb", turned(LANTERN_OFFSET[model]), COURSE_MODELS[model].size, vector(0, yaw, 0), { label, model, role: null });
+    for (const solid of solids) {
+      placed(`${id}-${solid.name}`, solid.finish, turned(solid.at), solid.size, vector(0, yaw, 0), { label, part: true });
+    }
+  }
+  // 1. The parish's, at Market Lane's west end, west of the market cross,
+  // its arm out over the lane.
+  lantern("lantern-market-cross", "lantern-post", vector(65.9, 0, -5.2), 0, "Lantern on an oak post", POST_SOLIDS);
+  // 2. The end house's, on the pier beside its archway's mouth on the weave,
+  // 0.45 m from the arch's edge, its lantern's top level with the arch's.
+  {
+    const house = objects.find((object) => object.id === "end-house")!;
+    const yaw = house.transform.rotation.y;
+    const [cos, sin] = [Math.cos(radians(yaw)), Math.sin(radians(yaw))];
+    const [u, v] = [-1.95, house.visual.scale.z / 2];
+    const { x, z } = house.transform.position;
+    lantern("lantern-arch", "lantern-wall", vector(x + u * cos + v * sin, 2.7 - 0.53, z - u * sin + v * cos), yaw, "Lantern on a wall bracket");
+  }
+  // 3. The back lane's households', on an iron standard on the east yard
+  // wall's top beside their two gates, over the lane's edge.
+  {
+    const wall = objects.find((object) => object.id === "back-lane-wall-2-left")!;
+    lantern("lantern-back-lane", "lantern-standard", vector(wall.transform.position.x, wall.visual.scale.y, 24.4), -90, "Lantern on an iron standard");
+  }
+  // 6. The crate shop's, hung on a hook and chain from its store's south
+  // eave, near the workshop's end wall where the eave is high enough to
+  // walk under: its front eave is 1 m up.
+  lantern("lantern-crate-store", "lantern-hung", vector(73, storeUnder(73), 48.1), 0, "Lantern on a hook and chain", [
+    { at: { x: 0, y: -0.59, z: 0 }, finish: "steel", name: "lantern", size: { x: 0.25, y: 0.42, z: 0.25 } },
+  ]);
+  // 7. The cottagers', on the green at the end of the long table they sit
+  // out at, its arm toward the table.
+  lantern("lantern-green", "lantern-post", vector(101.8, 0, 53.7), 180, "Lantern on an oak post", POST_SOLIDS);
+  // 8. The village's, on the back street's west verge where the orchard
+  // lane comes in, its arm out over the street.
+  lantern("lantern-street-mouth", "lantern-post", vector(152.6, 0, 56.5), 90, "Lantern on an oak post", POST_SOLIDS);
+  // 11. The corner house's, on Market Lane's north terrace's east gable,
+  // 0.8 m from its front corner, over the lane east.
+  {
+    const terrace = objects.find((object) => object.id === "lane-houses-north")!;
+    const gable = terrace.transform.position.x + terrace.visual.scale.x / 2;
+    lantern("lantern-lane-corner", "lantern-wall", vector(gable, 3.4 - 0.53, -5), 90, "Lantern on a wall bracket");
+  }
+
   return {
     checkpoints,
     courseId: "longeron-crossing",

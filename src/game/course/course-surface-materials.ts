@@ -1507,6 +1507,8 @@ export function createCourseSurfaceMaterials(
   device: pc.GraphicsDevice,
   interior?: { adaptation: number; atlas: pc.Texture },
   keep?: KeepTexture,
+  /** The course's lamps are on at its hour: its kit can glow (createCourseKitMaterials). */
+  kitLamps = false,
 ) {
   // Its own textures, but for those kept for it.
   const ownTextures: pc.Texture[] = [];
@@ -1968,7 +1970,7 @@ export function createCourseSurfaceMaterials(
     /** The kit's materials, made on first use. */
     kitMaterials() {
       if (!kit) {
-        kit = createCourseKitMaterials(device);
+        kit = createCourseKitMaterials(device, kitLamps);
         kit.useScans(kitScans);
       }
       return kit;

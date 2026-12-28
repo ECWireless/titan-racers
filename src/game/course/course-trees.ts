@@ -10,6 +10,7 @@ import { growCourseKitGeometry, KIT_INDOORS } from "./course-building-kit";
 import { KIT_FINISHES, type KitMeshData } from "./course-building-kit-geometry";
 import type { CourseKitIndoorMaterials, CourseKitMaterials } from "./course-building-kit-materials";
 import { dropChildren } from "./course-drop";
+import { createPoolMesh, growPoolGeometry, type PoolGeometry } from "./course-light-pools";
 import { growCourseParkGeometry } from "./course-park";
 import { BOUGHS_CUT, type CrownCoverageLevels } from "./course-crown-coverage";
 import { PARK_FINISHES } from "./course-park-geometry";
@@ -416,6 +417,11 @@ type CourseTreesOptions = {
   indoorKit?: CourseKitIndoorMaterials | null;
   /** The kit's materials, which its buildings draw in. */
   kit?: CourseKitMaterials;
+  /**
+   * The finish of the light pools its lit lamps lay at dusk
+   * (course-light-pools.ts), drawn with the kit; none by day.
+   */
+  kitPools?: pc.Material | null;
   materials: CourseTreeMaterials;
   /**
    * Leaves the hedges' boughs and the park out until `growPark` has
@@ -447,7 +453,7 @@ type TreesMade = { drop: (() => Steps) | null };
 function* plantSteps(
   app: pc.AppBase,
   document: CourseDocument,
-  { colliders, indoorKit, kit, materials, parkLater = false, surfaces }: CourseTreesOptions,
+  { colliders, indoorKit, kit, kitPools, materials, parkLater = false, surfaces }: CourseTreesOptions,
   made: TreesMade,
 ) {
   const device = app.graphicsDevice;
@@ -687,6 +693,18 @@ function* plantSteps(
         warmOnce([meshInstance]);
       }
     }
+    // Its lit lamps' pools at dusk: one draw, built with it.
+    if (kitPools && geometry.lights.length > 0) {
+      const pools = yield* poolSteps(geometry.lights);
+      if (pools.indices.length > 0) {
+        yield "kit pools";
+        const meshInstance = new pc.MeshInstance(createPoolMesh(device, pools), kitPools);
+        const entity = new pc.Entity("course-kit-pools");
+        entity.addComponent("render", { castShadows: false, meshInstances: [meshInstance] });
+        root.addChild(entity);
+        warmOnce([meshInstance]);
+      }
+    }
     yield "kit shadow";
     const layer = app.scene.layers.getLayerById(pc.LAYERID_WORLD);
     if (layer && geometry.standIn.indices.length > 0) {
@@ -701,6 +719,13 @@ function* plantSteps(
       meshInstance.castShadow = true;
       layer.addShadowCasters([meshInstance]);
       standIn = { layer, meshInstance };
+    }
+  }
+  function* poolSteps(lights: Parameters<typeof growPoolGeometry>[1]): Steps<PoolGeometry> {
+    const steps = growPoolGeometry(document, lights);
+    for (let step = steps.next(); ; step = steps.next()) {
+      if (step.done) return step.value;
+      yield "kit pool";
     }
   }
   function* hedgeSteps(boughs: TreeMeshData): Steps {

@@ -8,10 +8,14 @@ import {
   buildHouseRowShell,
   createEmptyKitMeshes,
   createEmptyKitShadow,
+  glowingCoat,
+  KIT_LINING_GLOW,
   mergeKitMeshesInParts,
   mergeKitShadow,
+  placeKitLights,
   planArchHouse,
   planHouseRow,
+  polygon,
   stream,
   type KitFinish,
   type KitMeshes,
@@ -36,7 +40,16 @@ import {
   type KitAwning,
 } from "./course-building-kit-pieces";
 import { buildCottage, planCottage, type CottageKind } from "./course-building-kit-cottage";
+import { type CourseModel } from "./course-models";
 import { getCourseModelMesh } from "./course-model-meshes";
+import {
+  isKitLampLit,
+  isVillageLantern,
+  type KitLight,
+  VILLAGE_LANTERN_GLASS,
+  VILLAGE_LANTERNS,
+  type VillageLanternModel,
+} from "./course-village-lamps";
 import { growLast, type Parts } from "../runtime/keep-last";
 
 type V = [number, number, number];
@@ -61,9 +74,11 @@ export type CourseKitGeometry = {
   blocks: CourseKitBlock[];
   /** Every building's shadow stand-in, as one mesh. */
   standIn: KitShadowData;
+  /** The lights its lit lamps and windows stand, placed (course-light-pools.ts lays their pools). */
+  lights: KitLight[];
 };
 
-type Built = { meshes: KitMeshes; standIn: KitShadowData };
+type Built = { meshes: KitMeshes; standIn: KitShadowData; lights?: KitLight[] };
 /**
  * A piece of building work: a house of a row, a row's shell, or a whole
  * smaller piece; or a modelled object, placed about its box's centre by
@@ -374,7 +389,7 @@ const growKit = growLast(2, {
         units.push({
           object,
           turned: true,
-          build: () => getCourseModelMesh(model),
+          build: () => dressCourseModelLamp(model, object.id),
           // Each placed object adds its own seed to its mineral finish's code.
           seed: Math.min(stream(object.id, "seed")(), 0.998),
         });
@@ -389,8 +404,8 @@ const growKit = growLast(2, {
             units.push({
               object,
               build: () => {
-                const built = { meshes: createEmptyKitMeshes(), standIn: createEmptyKitShadow() };
-                buildHouseRowHouse(plan, house, built.meshes);
+                const built = { meshes: createEmptyKitMeshes(), standIn: createEmptyKitShadow(), lights: [] };
+                buildHouseRowHouse(plan, house, built.meshes, built.lights);
                 return built;
               },
             }),
@@ -449,7 +464,7 @@ const growKit = growLast(2, {
     }
     yield;
     gatherModelsBesideBuildings(units);
-    const geometry: CourseKitGeometry = { blocks: [], standIn: createEmptyKitShadow() };
+    const geometry: CourseKitGeometry = { blocks: [], standIn: createEmptyKitShadow(), lights: [] };
     for (const unit of units) {
       yield;
       yield* addUnit(geometry, unit);
@@ -548,7 +563,7 @@ function gatherModelsBesideBuildings(units: Unit[]) {
 }
 
 function* addUnit(geometry: CourseKitGeometry, { object, build, turned, seed, blockAt }: Unit): Parts<void> {
-  const { meshes, standIn } = build();
+  const { meshes, standIn, lights } = build();
   yield;
   // The editor can express an upright yaw as (180, 180 - y, 180).
   const right = rotateByEulerAngles(object.transform.rotation, { x: 1, y: 0, z: 0 });
@@ -591,4 +606,63 @@ function* addUnit(geometry: CourseKitGeometry, { object, build, turned, seed, bl
   yield* mergeKitMeshesInParts(found.meshes, meshes, place, turn, { seed });
   // Nothing indoors is lit by the sun, so an indoor model casts no sun shadow.
   if (!object.indoors) mergeKitShadow(geometry.standIn, standIn, place, turn);
+  if (lights?.length) placeKitLights(geometry.lights, lights, place, turn);
+}
+
+/**
+ * A model's mesh, with what makes a lamp of it: a lantern's four panes of
+ * glass, which the models leave open, pale by day and glowing at dusk; a lit
+ * hall pendant's opal bowl glowing and its shade's lining lit by it; and the
+ * light each stands. Any other model's mesh as it is, shared.
+ */
+function dressCourseModelLamp(model: CourseModel, id: string): Built {
+  const source = getCourseModelMesh(model);
+  const lantern = isVillageLantern(model);
+  const pendant = model === "pendant-lamp" && isKitLampLit(id, "pendant");
+  if (!lantern && !pendant) return source;
+  const from = source.meshes.coat;
+  const coat = {
+    positions: from.positions.slice(),
+    normals: from.normals.slice(),
+    colors: from.colors.slice(),
+    uvs: from.uvs.slice(),
+    uvs1: from.uvs1.slice(),
+    indices: from.indices.slice(),
+  };
+  const meshes = { ...source.meshes, coat };
+  if (lantern) return { meshes, standIn: source.standIn, lights: [addLanternGlass(coat, model)] };
+  // The pendant's opal glass is its one finish of this gloss; its shade's
+  // white lining the one pale finish of the enamel's.
+  const glass: number[] = [];
+  for (let k = 0; k < coat.colors.length / 4; k++) {
+    const gloss = coat.colors[4 * k + 3]!;
+    if (Math.abs(gloss - PENDANT.opalGloss) < 0.005) {
+      coat.uvs1[2 * k + 1] = 1;
+      glass.push(k);
+    } else if (Math.abs(gloss - PENDANT.liningGloss) < 0.005 && coat.colors[4 * k]! > 0.5) {
+      coat.uvs1[2 * k + 1] = KIT_LINING_GLOW;
+    }
+  }
+  const at = [0, 1, 2].map((axis) => glass.reduce((sum, k) => sum + coat.positions[3 * k + axis]!, 0) / Math.max(1, glass.length)) as V;
+  return { meshes, standIn: source.standIn, lights: [{ kind: "pendant", at, pool: true }] };
+}
+
+/** The hall pendant's finishes, by gloss (blender/objects/pendant_lamp.py). */
+const PENDANT = { opalGloss: 0.77, liningGloss: 0.58 };
+
+/** A lantern's four panes, on its coat, and the light it stands, in its mesh's space. */
+function addLanternGlass(coat: KitMeshes["coat"], model: VillageLanternModel): KitLight {
+  const { offset, x, y, z } = VILLAGE_LANTERNS[model];
+  const glass = glowingCoat(VILLAGE_LANTERN_GLASS.color, VILLAGE_LANTERN_GLASS.gloss, 1);
+  const [y0, y1] = y;
+  const [z0, z1] = z;
+  const quad = [[0, 0], [1, 0], [1, 1], [0, 1]] as Array<[number, number]>;
+  polygon(coat, [[-x, y0, z1], [x, y0, z1], [x, y1, z1], [-x, y1, z1]], [0, 0, 1], quad, glass);
+  polygon(coat, [[x, y0, z0], [-x, y0, z0], [-x, y1, z0], [x, y1, z0]], [0, 0, -1], quad, glass);
+  polygon(coat, [[x, y0, z1], [x, y0, z0], [x, y1, z0], [x, y1, z1]], [1, 0, 0], quad, glass);
+  polygon(coat, [[-x, y0, z0], [-x, y0, z1], [-x, y1, z1], [-x, y1, z0]], [-1, 0, 0], quad, glass);
+  const at: V = [0, (y0 + y1) / 2, (z0 + z1) / 2];
+  // A wall lantern lights the wall it is fixed to, at its plate's foot.
+  if (model === "lantern-wall") return { kind: "lantern", at, out: [0, 0, 1], wall: [-offset[0], -offset[1], -offset[2]], pool: true };
+  return { kind: "lantern", at, pool: true };
 }

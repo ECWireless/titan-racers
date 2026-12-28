@@ -1041,6 +1041,7 @@ function RoomRace({
             room={activeRace.room}
             submitsRuns={false}
             onExit={onLeaveRoom}
+            onBackToRoom={onLeaveRace}
             onFrameBudgetReport={setPerfReport}
             onLoaded={(ready) => {
               setScene((was) =>

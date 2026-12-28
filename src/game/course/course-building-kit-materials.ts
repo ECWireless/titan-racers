@@ -523,6 +523,16 @@ void getGlossiness() {
 }
 `;
 
+// A coated part marked to glow (UV1 y, its share of a lit lamp's glow:
+// a lantern's panes, a bulb, a shade's lining) glows warm at dusk, as bright
+// as kitLampGlow says (course-village-lamps.ts); by day that is nothing.
+const COAT_EMISSION = `
+uniform vec3 kitLampGlow;
+void getEmission() {
+    dEmission = kitLampGlow * vUv1.y;
+}
+`;
+
 // Coated parts: each vertex's alpha is its finish's gloss.
 const COAT_GLOSS = `
 void getGlossiness() {
@@ -542,10 +552,14 @@ void getGlossiness() {
 // fabric hangs 12 cm behind the glass, found along the view ray so the bars
 // slide against it, and is lit as a pale cloth just behind the glass (about
 // 0.6 of the wall's light). The vertex colour carries the pane's width
-// and height in metres and a tone of its own; UV1's x is its house's seed.
+// and height in metres and a tone of its own; UV1's x is its house's seed,
+// its y 1 where the room is lit at dusk (course-building-kit-geometry.ts):
+// then the room glows warm through what hangs there (kitRoomLight, drawn by
+// WINDOW_EMISSION), each pane a little brighter or dimmer.
 const WINDOW_ALBEDO = `
 uniform vec3 kitBars;
 float kitBar;
+vec3 kitRoomLight;
 float kitPaneSeed;
 float kitPaneKey;
 float kitWindowHash(vec2 p) {
@@ -629,6 +643,8 @@ void getAlbedo() {
     float shade = kitWindowHash(vec2(kitPaneKey * 61.0, 15.0));
     vec3 fabric = vec3(0.0);
     float cover = 0.0;
+    // How much of a lit room's light comes through the cloth.
+    float through = 0.0;
     if (choice < 0.2) {
         // Nothing: the room shows.
     } else if (choice < 0.47) {
@@ -636,6 +652,7 @@ void getAlbedo() {
         float folds = kitFolds(q.x, 0.075, qPixel.x, kitPaneKey);
         fabric = mix(vec3(0.78, 0.77, 0.72), vec3(0.82, 0.8, 0.76), shade) * (0.84 + 0.16 * folds);
         cover = 0.62 + 0.18 * folds;
+        through = 0.9;
         // Its weighted hem, a little denser.
         cover = mix(cover, 0.9, 1.0 - smoothstep(0.03 - qPixel.y, 0.03 + qPixel.y, q.y - 0.04));
     } else if (choice < 0.74) {
@@ -644,6 +661,7 @@ void getAlbedo() {
         float drawn = mix(0.2, 0.7, kitWindowHash(vec2(kitPaneKey * 17.0, 13.0)));
         float foot = size.y * (1.0 - drawn);
         cover = smoothstep(foot - qPixel.y, foot + qPixel.y, q.y);
+        through = 0.55;
         fabric = shade < 0.5 ? vec3(0.66, 0.6, 0.48) : vec3(0.76, 0.74, 0.68);
         fabric *= 0.96 + 0.04 * kitFolds(q.y, 0.05, qPixel.y, kitPaneKey);
         float bar = kitWindowLine(abs(q.y - foot - 0.012), 0.012, qPixel.y, 0.0);
@@ -661,11 +679,21 @@ void getAlbedo() {
             : vec3(0.64, 0.68, 0.72);
         fabric = cloth * (0.7 + 0.3 * folds);
         cover *= 0.97;
+        through = 0.3;
     }
+    kitRoomLight = mix(room, fabric * through, cover) * (1.0 - kitBar)
+        * mix(0.65, 1.0, kitWindowHash(vec2(kitPaneKey * 53.0, 21.0)));
     // Cloth just behind the glass takes about 0.6 of the wall's light.
     float shading = mix(recess, clothRecess, cover);
     behind = mix(behind, fabric * 0.6, cover);
     dAlbedo = mix(behind * shading, kitBars * recess, kitBar);
+}
+`;
+
+const WINDOW_EMISSION = `
+uniform vec3 kitRoomGlow;
+void getEmission() {
+    dEmission = kitRoomGlow * step(0.5, vUv1.y) * kitRoomLight;
 }
 `;
 
@@ -767,8 +795,11 @@ function createMineralMaterial(flats: ReturnType<typeof createFlatScans>, name: 
   return { bindScans, mineral };
 }
 
-/** The kit's coated parts: each vertex's colour, its alpha the finish's gloss. */
-function createCoatMaterial(name: string) {
+/**
+ * The kit's coated parts: each vertex's colour, its alpha the finish's gloss;
+ * with `lamps` (a course lit at dusk), the glow of its parts marked lit.
+ */
+function createCoatMaterial(name: string, lamps = false) {
   const coat = new pc.StandardMaterial();
   coat.name = name;
   coat.diffuseVertexColor = true;
@@ -779,6 +810,10 @@ function createCoatMaterial(name: string) {
   (coat as pc.StandardMaterial & { forceUv1: boolean }).forceUv1 = true;
   coat.shaderChunks.glsl.set("glossPS", COAT_GLOSS);
   coat.shaderChunks.glsl.set("metalnessPS", COAT_METALNESS);
+  if (lamps) {
+    coat.shaderChunks.glsl.set("emissivePS", COAT_EMISSION);
+    coat.setParameter("kitLampGlow", [0, 0, 0]);
+  }
   coat.update();
   return coat;
 }
@@ -786,14 +821,18 @@ function createCoatMaterial(name: string) {
 /**
  * The kit's three materials, and the plain one its shadow stand-in casts
  * with. They sample the scans once `useScans` gives them; until then (or
- * for any scan that fails) a flat grey stands in. The caller destroys them.
+ * for any scan that fails) a flat grey stands in. With `lamps` (a course
+ * whose lamps are on at its hour), its coat and windows can glow
+ * (`lightLamps`); without, their shaders are the day's alone. The caller
+ * destroys them.
  */
 export function createCourseKitMaterials(
   device: pc.GraphicsDevice,
+  lamps = false,
 ) {
   const flats = createFlatScans(device);
   const { bindScans, mineral } = createMineralMaterial(flats, "course-kit-mineral");
-  const coat = createCoatMaterial("course-kit-coat");
+  const coat = createCoatMaterial("course-kit-coat", lamps);
 
   const window = new pc.StandardMaterial();
   window.name = "course-kit-window";
@@ -809,6 +848,10 @@ export function createCourseKitMaterials(
   window.shaderChunks.glsl.set("glossPS", WINDOW_GLOSS);
   window.shaderChunks.glsl.set("fresnelSchlickPS", GLASS_FRESNEL);
   window.setParameter("kitBars", KIT_STEEL);
+  if (lamps) {
+    window.shaderChunks.glsl.set("emissivePS", WINDOW_EMISSION);
+    window.setParameter("kitRoomGlow", [0, 0, 0]);
+  }
   window.update();
 
   // The stand-in only casts: it is never drawn in the main view.
@@ -825,6 +868,14 @@ export function createCourseKitMaterials(
     useScans(scans: Partial<CourseKitScans>) {
       bindScans(scans);
       mineral.update();
+    },
+    /**
+     * Lights the lamps at the habitat's hour (getVillageLampLevels): the
+     * glow of coat marked fully lit, and of a lit room; nothing by day.
+     */
+    lightLamps({ glass, room }: { glass: readonly number[]; room: readonly number[] }) {
+      coat.setParameter("kitLampGlow", [...glass]);
+      window.setParameter("kitRoomGlow", [...room]);
     },
     destroy() {
       [coat, mineral, shadow, window].forEach((material) => material.destroy());

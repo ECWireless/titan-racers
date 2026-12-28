@@ -2126,11 +2126,15 @@ test("validates the kit's smaller pieces in v15: their sizes, collision, and the
     object.transform.position = { x: -10, y: size.y / 2, z: -10 };
     return object;
   };
+  // Since its lanterns (PR 8.10), Longeron Crossing leaves less room in its
+  // triangle limit than the smallest turret's: each piece is checked beside
+  // the course without them.
+  const base = LONGERON_CROSSING_DOCUMENT.objects.filter((object) => !object.model?.startsWith("lantern-"));
   const issuePaths = (...objects: CourseObject[]) =>
     courseDocumentSchema
-      .safeParse({ ...LONGERON_CROSSING_DOCUMENT, objects: [...LONGERON_CROSSING_DOCUMENT.objects, ...objects] })
+      .safeParse({ ...LONGERON_CROSSING_DOCUMENT, objects: [...base, ...objects] })
       .error?.issues.map(({ path }) => path);
-  const at = LONGERON_CROSSING_DOCUMENT.objects.length;
+  const at = base.length;
   for (const [kit, [x, y, z]] of pieces) {
     expect(issuePaths(piece(kit, { x: x.min, y: y.min, z: z.min })), kit).toBeUndefined();
     expect(issuePaths(piece(kit, { x: x.max, y: y.max, z: z.max })), kit).toBeUndefined();
@@ -2175,7 +2179,8 @@ test("validates the kit's smaller pieces in v15: their sizes, collision, and the
   // Enough workshops pass the course's triangle limit.
   const workshop = { x: 36, y: 3, z: 13 };
   // Its modelled objects count too.
-  const room = COURSE_BUILDING_KIT_TRIANGLE_LIMIT - estimateLongeronTriangles();
+  const lanterns = LONGERON_CROSSING_DOCUMENT.objects.reduce((sum, object) => sum + (base.includes(object) ? 0 : estimateCourseObjectTriangles(object)), 0);
+  const room = COURSE_BUILDING_KIT_TRIANGLE_LIMIT - estimateLongeronTriangles() + lanterns;
   const fits = Math.floor(room / estimateCourseBuildingKitTriangles("workshop", workshop, "workshop"));
   const many = (count: number) => Array.from({ length: count }, (_, k) => piece("workshop", workshop, `workshop-${k}`));
   expect(issuePaths(...many(fits))).toBeUndefined();

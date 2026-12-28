@@ -29,6 +29,7 @@ import {
   random,
   sub,
 } from "./course-math";
+import { isKitLampLit, KIT_GROUND_FLOOR_SILL, keepsKitWindowPool, type KitLight, kitLitShare } from "./course-village-lamps";
 
 type V = [number, number, number];
 type UV = [number, number];
@@ -150,6 +151,18 @@ export function* mergeKitMeshesInParts(target: KitMeshes, source: KitMeshes, pla
     for (const value of from.colors) to.colors.push(value);
     for (const value of from.uvs) to.uvs.push(value);
     from.uvs1.forEach((value, i) => to.uvs1.push(finish === "mineral" && i % 2 === 0 ? value + seed : value));
+  }
+}
+
+/** Adds `source`'s lights to `target`, each moved as mergeKitShadow moves a point (`place`) and a normal (`turn`). */
+export function placeKitLights(target: KitLight[], source: readonly KitLight[], place: Move, turn: Move) {
+  for (const light of source) {
+    target.push({
+      ...light,
+      at: place(...light.at),
+      out: light.out && turn(...light.out),
+      wall: light.wall && place(...light.wall),
+    });
   }
 }
 
@@ -700,6 +713,8 @@ export function tube(
 export type RowContext = {
   meshes: KitMeshes;
   soffit: number;
+  /** The lights it stands, if they are wanted (course-village-lamps.ts). */
+  lights?: KitLight[];
 };
 
 export const mineral = (code: number, color: V, seed: number, repair = 0, alpha = 1): Attr => ({
@@ -708,6 +723,25 @@ export const mineral = (code: number, color: V, seed: number, repair = 0, alpha 
   uv1: [code + Math.min(seed, 0.998), repair],
 });
 export const coat = (color: V, gloss: number): Attr => ({ color, alpha: gloss, uv1: [0, 0] });
+/**
+ * A coated part that glows at dusk: UV1 y its share of a lit lamp's glow
+ * (course-building-kit-materials.ts), 0 for none.
+ */
+export const glowingCoat = (color: V, gloss: number, glow: number): Attr => ({ color, alpha: gloss, uv1: [0, glow] });
+
+/**
+ * Chooses which of a building's windows are lit at dusk, `seed` its own:
+ * its share of them (kitLitShare), then each pane in turn. Its own streams,
+ * so nothing else it draws changes.
+ */
+export function chooseLitWindows(seed: string) {
+  const share = kitLitShare(stream(seed, "lit-share")());
+  const draw = stream(seed, "lit");
+  return () => draw() < share;
+}
+
+/** Whether a window glows at dusk, and whether, on the ground floor, it may light a pool before it. */
+export type WindowGlow = { lit: boolean; pool: boolean };
 
 /**
  * A stucco repair for the shader, in one float that stays exact on its
@@ -736,6 +770,7 @@ export function addWindow(
   color: V,
   seed: number,
   roomTone: number,
+  glow: WindowGlow = { lit: false, pool: false },
 ) {
   const { mineral: m, window } = ctx.meshes;
   const reveal = mineral(KIT_MINERAL_CODE.stucco, color, seed);
@@ -757,7 +792,17 @@ export function addWindow(
   const width = rect.u1 - rect.u0;
   const height = rect.v1 - rect.v0;
   polygon(window, [at(f, rect.u0, rect.v0, -REVEAL), at(f, rect.u1, rect.v0, -REVEAL), at(f, rect.u1, rect.v1, -REVEAL), at(f, rect.u0, rect.v1, -REVEAL)], f.n,
-    [[0, 0], [1, 0], [1, 1], [0, 1]], { color: [width, height, roomTone], alpha: 1, uv1: [seed, 0] });
+    [[0, 0], [1, 0], [1, 1], [0, 1]], { color: [width, height, roomTone], alpha: 1, uv1: [seed, glow.lit ? 1 : 0] });
+  // A lit ground-floor window lights the ground before it.
+  if (glow.lit && glow.pool && rect.v0 < KIT_GROUND_FLOOR_SILL) {
+    ctx.lights?.push({
+      kind: "window",
+      at: at(f, (rect.u0 + rect.u1) / 2, (rect.v0 + rect.v1) / 2, -REVEAL),
+      out: f.n,
+      size: [width, height],
+      pool: true,
+    });
+  }
 }
 
 /** A paint shifted a few percent in tone and, as it ages, faded toward grey. */
@@ -894,8 +939,12 @@ export function addDoor(
   }
 }
 
-/** A plain enamel lamp on a bracket above the door, `lift` up from its 3 m; unlit for now. */
-export function addLamp(ctx: RowContext, f: Frame, u: number, lift = 0) {
+/**
+ * A plain enamel lamp on a bracket above the door, `lift` up from its 3 m;
+ * `lit` at dusk, its bulb glowing and its shade's lining lit by it, over a
+ * pool on the ground and a scallop on its wall.
+ */
+export function addLamp(ctx: RowContext, f: Frame, u: number, lift = 0, lit = false) {
   const c = ctx.meshes.coat;
   const enamel = coat(PAINT.steel, 0.55);
   box(c, f, [u - 0.05, u + 0.05], [2.86 + lift, 3.06 + lift], [0, 0.02], enamel, "udlrf");
@@ -905,7 +954,7 @@ export function addLamp(ctx: RowContext, f: Frame, u: number, lift = 0) {
   const top = add(hang, [0, -0.045, 0]);
   const rim = add(hang, [0, -0.17, 0]);
   tube(c, top, rim, 0.045, 0.14, 10, enamel);
-  tube(c, top, rim, 0.04, 0.135, 10, coat(SHADE_INSIDE, 0.4), true);
+  tube(c, top, rim, 0.04, 0.135, 10, glowingCoat(SHADE_INSIDE, 0.4, lit ? KIT_LINING_GLOW : 0), true);
   // The shade's crown, and a pale bulb under it.
   for (let k = 0; k < 10; k++) {
     const a0 = (k / 10) * Math.PI * 2;
@@ -913,8 +962,12 @@ export function addLamp(ctx: RowContext, f: Frame, u: number, lift = 0) {
     polygon(c, [top, add(top, [Math.cos(a0) * 0.045, 0, Math.sin(a0) * 0.045]), add(top, [Math.cos(a1) * 0.045, 0, Math.sin(a1) * 0.045])], UP,
       [[0, 0], [1, 0], [1, 1]], enamel);
   }
-  tube(c, add(hang, [0, -0.08, 0]), add(hang, [0, -0.14, 0]), 0.028, 0.03, 6, coat(SHADE_INSIDE, 0.6));
+  tube(c, add(hang, [0, -0.08, 0]), add(hang, [0, -0.14, 0]), 0.028, 0.03, 6, glowingCoat(SHADE_INSIDE, 0.6, lit ? 1 : 0));
+  if (lit) ctx.lights?.push({ kind: "shade", at: add(hang, [0, -0.11, 0]), out: f.n, wall: at(f, u, 2.9 + lift, 0), pool: true });
 }
+
+/** A lit shade's lining glows this share of its bulb. */
+export const KIT_LINING_GLOW = 0.35;
 
 /** A plain downpipe from the gutter down a shared wall, to its foot. */
 export function addDownpipe(ctx: RowContext, f: Frame, u: number, color: V, foot = 0) {
@@ -954,7 +1007,7 @@ export function addVent(ctx: RowContext, f: Frame, u: number) {
  * on each face; and inside, washed walls on the solid parts' faces with
  * the tar band carried through, under a plain washed soffit.
  */
-function addPassage(ctx: RowContext, plan: HouseRowPlan, house: HousePlan, tone: () => number) {
+function addPassage(ctx: RowContext, plan: HouseRowPlan, house: HousePlan, tone: () => number, lit: () => boolean) {
   const m = ctx.meshes.mineral;
   const { depth } = plan;
   const [x0, x1] = house.wall;
@@ -973,7 +1026,7 @@ function addPassage(ctx: RowContext, plan: HouseRowPlan, house: HousePlan, tone:
       v1: WINDOW.upstairs + WINDOW.height,
     }));
     grid(m, f, width, ctx.soffit, [{ u0: 0, u1: width, v0: 0, v1: height }, ...windows], [ctx.soffit - 0.6], stucco, wallShade(ctx.soffit));
-    windows.forEach((rect) => addWindow(ctx, f, rect, house.color, house.seed, tone()));
+    windows.forEach((rect) => addWindow(ctx, f, rect, house.color, house.seed, tone(), { lit: lit(), pool: false }));
     // The lintel bears 0.15 m into the wall either side, 2 cm proud of it.
     box(m, f, [-0.15, width + 0.15], [height, height + 0.2], [0, 0.02], concrete, "udlrf", (face) => (face === "d" ? 0.7 : 1));
   }
@@ -995,17 +1048,18 @@ function addPassage(ctx: RowContext, plan: HouseRowPlan, house: HousePlan, tone:
  * One house: its front and back walls, their doors and windows, its lamp,
  * vent, and the downpipe on its right-hand shared wall, front and back.
  */
-export function buildHouseRowHouse(plan: HouseRowPlan, index: number, meshes: KitMeshes) {
+export function buildHouseRowHouse(plan: HouseRowPlan, index: number, meshes: KitMeshes, lights?: KitLight[]) {
   const house = plan.houses[index]!;
-  const ctx: RowContext = { meshes, soffit: plan.eaves - SOFFIT_DROP };
+  const ctx: RowContext = { meshes, soffit: plan.eaves - SOFFIT_DROP, lights };
   const { depth } = plan;
   const soffit = ctx.soffit;
   const shade = wallShade(soffit);
   const [x0, x1] = house.wall;
   const repair = house.repair ? encodeRepair({ ...house.repair, u: house.repair.u + (house.start - x0) }) : 0;
   const tone = stream(plan.id, index, "rooms");
+  const lit = chooseLitWindows(`${plan.id}:${index}`);
   if (house.passage) {
-    addPassage(ctx, plan, house, tone);
+    addPassage(ctx, plan, house, tone, lit);
     return;
   }
   for (const side of ["front", "back"] as const) {
@@ -1026,7 +1080,8 @@ export function buildHouseRowHouse(plan: HouseRowPlan, index: number, meshes: Ki
     ].map(({ u, v }) => ({ u0: u - WINDOW.width / 2, u1: u + WINDOW.width / 2, v0: v, v1: v + WINDOW.height }));
     grid(meshes.mineral, f, x1 - x0, soffit, [door, ...windows], [0.4, soffit - 0.6],
       mineral(KIT_MINERAL_CODE.stucco, house.color, house.seed, front ? repair : 0), shade);
-    windows.forEach((rect) => addWindow(ctx, f, rect, house.color, house.seed, tone()));
+    const pool = keepsKitWindowPool(plan.id, side, index);
+    windows.forEach((rect) => addWindow(ctx, f, rect, house.color, house.seed, tone(), { lit: lit(), pool }));
     // Each door's paint carries its age: a tone of its own, and older
     // doors fade a little toward grey.
     const age = stream(plan.id, index, side, "paint-age");
@@ -1039,7 +1094,7 @@ export function buildHouseRowHouse(plan: HouseRowPlan, index: number, meshes: Ki
     const latch = plan_.door.u < house.width / 2 ? 1 : -1;
     addDoor(ctx, f, offset + plan_.door.u, doorBase, paint, newPaint, front, house.color, house.seed, latch);
     if (front) {
-      if (house.lamp) addLamp(ctx, f, offset + plan_.door.u);
+      if (house.lamp) addLamp(ctx, f, offset + plan_.door.u, 0, isKitLampLit(plan.id, `house ${index}`));
       addVent(ctx, f, offset + house.vent);
     }
     // The downpipe on its right-hand shared wall (front) or left-hand
@@ -1247,7 +1302,7 @@ export function buildHouseRowShell(
         }
       }
     }
-    if (window) addWindow(ctx, f, window, house.color, house.seed, stream(plan.id, "gable-room", end)());
+    if (window) addWindow(ctx, f, window, house.color, house.seed, stream(plan.id, "gable-room", end)(), { lit: chooseLitWindows(`${plan.id}:gable:${end}`)(), pool: false });
   });
   // Vent stacks on each shared wall, through the ridge, with louvred caps.
   houses.slice(0, -1).forEach((house, j) => {

@@ -140,6 +140,7 @@ import {
   remoteVoiceMix,
 } from "@/game/audio/remote-motor-voice";
 import { playUiSound } from "@/game/audio/ui-sounds";
+import { getRaceFailureCopy, type RaceFailureCode } from "@/components/race-failure-copy";
 import {
   normalizeTouchJoystick,
   type TouchButtonAction,
@@ -460,6 +461,11 @@ type SoloTimeTrialCanvasProps = {
   covered?: boolean;
   onExit: () => void;
   /**
+   * In a room, goes back to the room's lobby, leaving the race: the way off a
+   * race that cannot go on (a crossing that could not be made).
+   */
+  onBackToRoom?: () => void;
+  /**
    * Called once the scene is ready to start, or has failed to load; and
    * once more, with false, if a ready scene later fails for good (its
    * graphics lost and not restored).
@@ -641,6 +647,7 @@ export function SoloTimeTrialCanvas({
   loadTimings,
   covered = false,
   onExit,
+  onBackToRoom,
   onLoaded,
   onFrameBudgetReport,
   recordTelemetry = true,
@@ -943,7 +950,8 @@ export function SoloTimeTrialCanvas({
   // built.
   const [sceneRebuilds, setSceneRebuilds] = useState(0);
   const [sceneFailureCode, setSceneFailureCode] =
-    useState<GameplayRunFailureCode | null>(null);
+    useState<RaceFailureCode | null>(null);
+  const failureCopy = getRaceFailureCopy(sceneFailureCode, { room: ROOM !== null });
   const [frameBudgetReport, setFrameBudgetReport] =
     useState<FrameBudgetReport | null>(null);
 
@@ -2388,7 +2396,7 @@ export function SoloTimeTrialCanvas({
               // Too late to matter: the scene it was for has gone.
               if (cancelled || !activeRuntime) return;
               console.error("Unable to change the course", error);
-              failGraphicsRuntime("scene_initialization_failed");
+              failGraphicsRuntime("scene_initialization_failed", "course_change_failed");
               letGoOfBodies();
             },
             uncover: uncoverAcross,
@@ -3454,7 +3462,8 @@ export function SoloTimeTrialCanvas({
       // Another page has opened the back road's gate, or an opponent is out on
       // the river road: the road is to start.
       let backRoadDue = false;
-      const failGraphicsRuntime = (failureCode: GameplayRunFailureCode) => {
+      // `shown`: why, as the failure screen tells it, if not as telemetry files it.
+      const failGraphicsRuntime = (failureCode: GameplayRunFailureCode, shown: RaceFailureCode = failureCode) => {
         if (contextRestoreTimeoutId !== null) {
           window.clearTimeout(contextRestoreTimeoutId);
           contextRestoreTimeoutId = null;
@@ -3466,7 +3475,7 @@ export function SoloTimeTrialCanvas({
         runtime.destroy();
         activeRuntime = null;
         sceneApiRef.current = null;
-        setSceneFailureCode(failureCode);
+        setSceneFailureCode(shown);
         setSceneStatus("failed");
         setGamePaused(false);
         setDriveCursorHidden(false);
@@ -6045,6 +6054,29 @@ export function SoloTimeTrialCanvas({
     requestAnimationFrame(() => canvasRef.current?.focus());
   }
 
+  /**
+   * After a crossing that could not be made, the race made again from the
+   * start on the course it set out from, behind its loading screen, as a
+   * Restart away from that course does: a new run.
+   */
+  function restartAfterFailure() {
+    unlockRaceAudio(soundOn);
+    const { ghost, kind } = raceGhostRef.current;
+    gameplayTelemetry.start(raceIdentityRef.current, {
+      ghost: ghost && ghostOnRef.current ? kind : "none",
+      raceAgain: false,
+    });
+    if (submitsRuns) {
+      runTicketRef.current = requestRunTicket(raceIdentityRef.current);
+    }
+    runNumberRef.current += 1;
+    setRunStanding(null);
+    setCopyNote(null);
+    setSceneFailureCode(null);
+    setSceneStatus("initializing");
+    requestAnimationFrame(() => window.setTimeout(() => setSceneRebuilds((count) => count + 1)));
+  }
+
   function handleDialogKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
     if (event.key !== "Tab") {
       return;
@@ -6611,15 +6643,9 @@ export function SoloTimeTrialCanvas({
               ) : (
                 <div className="grid gap-3" role="alert" aria-live="assertive">
                   <p className="text-2xl font-bold uppercase leading-none text-titan-hazard">
-                    {sceneFailureCode?.startsWith("webgl_")
-                      ? "Unable to continue the race"
-                      : "Unable to start the race"}
+                    {failureCopy.heading}
                   </p>
-                  <p className="text-sm text-titan-ice/78">
-                    {sceneFailureCode?.startsWith("webgl_")
-                      ? "Graphics could not be restored. Reload the app, or return to mode selection."
-                      : "The kart physics engine could not load. Reload the app, or return to mode selection."}
-                  </p>
+                  {failureCopy.body ? <p className="text-sm text-titan-ice/78">{failureCopy.body}</p> : null}
                 </div>
               )}
               <div className="flex flex-wrap justify-center gap-3">
@@ -6628,9 +6654,15 @@ export function SoloTimeTrialCanvas({
                     type="button"
                     className="titan-button titan-button-primary"
                     data-controller-default="true"
-                    onClick={() => window.location.reload()}
+                    onClick={
+                      failureCopy.action === "restart"
+                        ? restartAfterFailure
+                        : failureCopy.action === "room"
+                          ? (onBackToRoom ?? exitRace)
+                          : () => window.location.reload()
+                    }
                   >
-                    Reload
+                    {failureCopy.button}
                   </button>
                 ) : null}
                 <button

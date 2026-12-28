@@ -196,6 +196,15 @@ export const COURSE_MODELS = {
   "reeds-a": { size: { x: 1, y: 1.6, z: 1 }, standing: false, solid: false, triangles: 294 },
   "reeds-b": { size: { x: 0.8, y: 1.3, z: 0.8 }, standing: false, solid: false, triangles: 240 },
   "reeds-c": { size: { x: 0.7, y: 0.8, z: 0.7 }, standing: false, solid: false, triangles: 157 },
+  // Longeron Crossing's lanterns (PR 8.10): the smith's one lantern on its
+  // four mountings, each over solids of its own, if any
+  // (longeron-crossing-blockout.ts); the game draws their glass
+  // (course-village-lamps.ts): four panes, 8 triangles more than the mesh's
+  // own count here.
+  "lantern-wall": { size: { x: 0.24, y: 0.62, z: 0.6 }, standing: false, solid: false, triangles: 328 },
+  "lantern-post": { size: { x: 0.3, y: 3.34, z: 0.7 }, standing: true, solid: false, triangles: 392 },
+  "lantern-standard": { size: { x: 0.24, y: 0.85, z: 0.4 }, standing: true, solid: false, triangles: 298 },
+  "lantern-hung": { size: { x: 0.2, y: 0.8, z: 0.2 }, standing: false, solid: false, triangles: 329 },
 } as const;
 
 export type CourseModel = keyof typeof COURSE_MODELS;
