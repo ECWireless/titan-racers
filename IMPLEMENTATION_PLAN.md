@@ -18,10 +18,10 @@ accepted; the app, README, and durable docs take over from there.
 - **Done:** Phases 0–7 (PRs #1–#24, the Phase 3 closeout and its
   follow-ups, #30–#57 with the PR 4.5.2 closeout, #59–#63, #64–#70 with
   the Phase 6 closeout, the Phase 6 addendum #71–#76, and #77–#80 with
-  Phase 7's integration review).
-- **Now:** Phase 8's second official course, Longeron Crossing; PR 8.9,
-  the back road, is built (PRs 8.9.1 to 8.9.3); next PR 8.10, publish and
-  close.
+  Phase 7's integration review), and Phase 8's second official course,
+  Longeron Crossing, published with the back road open (#82–#103, with
+  Phase 8's integration review).
+- **Now:** PR 8.11, automated course QA, the last of Phase 8.
 - **Next:** Phase 9, starting with PR 9.1, Steam Deck.
 
 ## Guiding Decisions
@@ -1255,29 +1255,24 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
       in the dark, a scrolling stand-in pipe ("a warp tunnel"), and a full
       white on the way out ("reads as a trick").
     - **New model:** one precast pipe section.
-- [ ] PR 8.10: Publish and close. Thumbnail, publication, leaderboard, and
-      the phase's integration review. Before publication, one warm
-      two-player iPhone room race on Longeron Crossing with `?perf=1`
-      holds the phone budget: the reading owed since PR 8.6.1. In it, each
-      player also listens for the loose things (PR 8.8.3): their own
-      wherever they land, the other's only when their own kart touches one,
-      and looks at how an opponent inside the house is lit (PR 8.8.4).
-      PR 8.10 also opens the river road, and with it the pipe, on the live
-      site (`NEXT_PUBLIC_RIVER_ROAD`).
-  - **Left from PR 8.8.4:** the home straight's north run-off is grass,
-    revisited only if it proves annoying to drive. The models' chunk, which
-    a page fetches once when a course with models is chosen, grew from
-    610 KB to about 2.0 MB compressed (150 meshes). Decide before
-    publishing whether to pack the meshes smaller.
-  - **Left from PR 8.9.1:** the first drift of a race, on either course
-    and on `main` too, stops the picture for 20 to 38 ms on a desktop
-    while the drift smoke's shader is prepared. Prepare it before the
-    race starts.
-  - **Left from PR 8.9.2:** red and orange smears on the tree billboards'
-    trunks up close, on `main` too, from their bake
-    (`scripts/bake-tree-billboards.ts`).
-  - **Left from PR 8.9.3:** the village's lamps and windows at dusk, which
-    a kart that comes through the pipe from Falls View Park sees unlit.
+- [x] PR 8.10: Publish and close (#102 and #103). Longeron Crossing is
+      published (publication 31) with its own leaderboard and course
+      picture, a start-box view down Market Lane, and the river road and
+      pipe are open on the live site (`NEXT_PUBLIC_RIVER_ROAD=1`). The
+      first drift's smoke shader is asked for before the race, and the tree
+      billboards are baked without their red and orange smears. At dusk the
+      village's lanterns (four new modelled mountings), the fixtures on the
+      way, and a third to a half of the windows, by chance house by house,
+      glow, with painted pools of light under them and none over a branch
+      the race does not take. A crossing that fails twice says the way through is blocked:
+      solo, "Start again" restarts on the course the kart set out from; in a
+      room, the player sits out the rest. The two-player iPhone room race
+      on Longeron Crossing holds the phone budget, the loose things sound
+      for whoever touched them, and an opponent in the house is lit as its
+      rooms are ([readings](docs/visual-identity.md)).
+  - **Left as it is:** the home straight's north run-off is grass, revisited
+    only if it proves annoying to drive. The models' chunk is left at about
+    2.0 MB compressed for PR 8.11.
 - [ ] PR 8.11: Automated course QA. On request ("run QA on a course for
       an hour"), drive a course without a person, give a short report, and
       fix what the feature lead picks from it. It covers three things:
@@ -1298,6 +1293,39 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
     Gemini Hydrogen, through Antigravity, reviewing one recorded lap,
     read-only. DeepMind's robotics plugin for Antigravity is not used: it
     is for robot arms.
+  - **Left from PR 8.10:** the models' chunk on a first visit. On the
+    iPhone it took 2,365 ms to fetch and read cold (42 ms from the cache),
+    served over Tailscale from the development machine. A first race on
+    Longeron Crossing waits on it, and on a first crossing reading it is
+    the likely cause of the 111–131 ms frames as the kart takes the road.
+    Pack the meshes as binary numbers rather than text, then read it again
+    on the phone.
+  - **Left from Phase 8's integration review:**
+    - Every page bundles both official courses' seeds and checks them at
+      startup, Longeron Crossing's 1.4 MB source too, even for a race in
+      the park. Load a seed only when its course is raced or crossed to,
+      with the packed meshes.
+    - Through the pipe, a course that has never been published is entered
+      from its bundled seed, as a solo race on it would be. Both courses
+      are published, so it cannot happen now; close it if a third course
+      ever joins the road.
+    - A ghost chosen in the pause menu during a free drive is put on at
+      the next restart, not by "Start again" after a crossing that could
+      not be made.
+    - A race whose models' file fails to load tells the player "The kart
+      physics engine could not load": technical, and the wrong cause.
+  - **From player feedback (2026-12-30), to debrief:**
+    - The controls are still too touchy.
+    - Music for the races. The reference is the feel of Psirens by Arrive
+      the Radio Beacon; the music itself must be licensed or made for the
+      game.
+    - On Longeron Crossing, the way left of the ramp looks like a real
+      route but never crosses a checkpoint. Either make it plain that it
+      is not the way, or bring it back onto the course in a valid but
+      slower line.
+    - A controller's right stick moves the camera. More broadly, bring the
+      controls closer to Rocket League's, which the feature lead agrees
+      with. Debrief which of its conventions fit an RC kart.
 
 **Done when:** the second course is published, races two laps solo and in a
 room, has its own leaderboard, and holds the phone budget.
@@ -1330,6 +1358,9 @@ First, the Steam Deck, before the kart work:
 - [ ] Players assemble with Phase 7's CAD-style tools. Cables route only
       over a box chassis plate's top face, so first route them under the
       plate and around a round root (or keep players from those layouts).
+- [ ] Unlockable assembly components: some parts are earned rather than
+      open from the start. Debrief what unlocks them and which parts are
+      locked (requested 2026-12-28).
 - [ ] Players remix any published kart: the draft starts from that
       revision, and the published remix credits the original assembler and
       links its source revision. Decide whether a remix passes part of its

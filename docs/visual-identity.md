@@ -114,8 +114,12 @@ Orange and hazard are signals. Use them sparingly so they stay readable.
   A course's interiors are rooms or tunnels, never both.
 - **A village at dusk is seen by eyes a little more open.** It has no
   floodlights, so its picture is 1.6 times brighter than its exposure alone
-  would make it, as out on the river road. Its own lamps and windows are not
-  lit yet.
+  would make it, as out on the river road. Its lamps and a third to a half
+  of its windows, by chance house by house, are lit, warm (about 2,700 K) and about ten times
+  a real lamp's brightness, so they read at a phone's size. Their light is
+  painted, not cast: a pool on the ground under each lamp and before each
+  lit ground-floor window, a glow up the wall behind each wall lamp, and no
+  lamp lights a way the race does not take.
 - **The pipe between the two courses is lit by its mouths alone:** black
   from outside, then white openings at either end as the eye adjusts, which
   give way to the real view. Nothing is ever drawn over the whole picture.
@@ -368,8 +372,9 @@ timber frames only what is added on, such as a lean-to.
   (its posts are modelled), the turret, the lean-to, the market stall, the
   yard wall, the arch house, a short row with the lane through its
   middle, and the long cottage, whole or open on its ground floor. A
-  workshop's back has a window in every other bay and unlit lamps, a lamp
-  only where the ground under it leaves headroom. A tiled roof's slope is
+  workshop's back has a window in every other bay and lamps, a lamp only
+  where the ground under it leaves headroom; at dusk only those over the
+  race's way are lit. A tiled roof's slope is
   one face whose finish draws the tile rows and fades them to an even tone
   with distance, so a big roof does not ripple from far off.
 - **What people put there is modelled.** What is too round or too fine to
@@ -908,3 +913,43 @@ The page did not reload on the round trip; Safari gives no memory figure.
 The 24 ms step was the village road's working out, since put into steps of
 at most about 7 ms on a desktop (44 ms whole); the iPhone has not been read
 again after that.
+
+PR 8.10 was measured on the iPhone on 2026-12-30 with a two-player room race
+on Longeron Crossing against a desktop, warm, and one solo drive from Falls
+View Park through the pipe at dusk, cold in a private tab and then warm.
+
+| Room race | iPhone |
+| --- | --- |
+| Buffer | 402×690 |
+| First frame (wait / build / render) | 690 ms (263 / 316 / 111) |
+| Frames | 6,233 |
+| Frame p50 / p95 | 17.0 / 18.0 ms |
+| CPU p50 / p95 | 4.0 / 5.0 ms |
+| Hitches | 0 |
+| Draw calls p50 / max | 79 / 118 |
+| Forward / shadow max | 95 / 32 |
+| Rival starved; delay | 89 of 8,246 frames; 246 ms |
+| Touch max | 1.00 ms |
+
+The room race holds the budget. Each player heard their own loose things
+and the other's only where their own kart touched them, and the desktop's
+kart was lit as the house's rooms are.
+
+| Park to village | Cold | Warm |
+| --- | --- | --- |
+| Road frame p50 / p95 | 17.0 / 18.0 ms | 17.0 / 19.0 ms |
+| Road worst; frames over 50 ms | 131 ms; 12 | 51 ms; 1 |
+| Longest frames, by place along the road | 131 ms at −144 m, 111 at −161 m, 81 at −163 m | 51 ms at 165 m, 48 at 62 m, 44 at −118 m |
+| Longest build step | 10.0 ms | 12.0 ms |
+| Other course ready | 20.9 s, 308 m along | 19.6 s, 305 m along |
+| Pipe | 8.1 s, 40 sections, worst 173 ms (13 over 50), not held | 9.6 s, 35 sections, worst 30 ms, not held |
+| Arrived frame p50 / p95; worst | 17.0 / 18.0; 71 ms | 17.0 / 18.0; 28 ms |
+| Arrived CPU p50 / p95 | 4.0 / 6.0 ms | 6.0 / 8.0 ms |
+| Arrived draw calls p50 / max | 104 / 122 | 103 / 123 |
+
+Warm, the drive is smoother than PR 8.9.3's. Cold, the village's files
+arrive during the drive: the models' file alone took 2,365 ms to fetch and
+read on a first visit (42 ms from the cache), served over Tailscale from the
+development machine, and is the likely cause of the long frames as the kart
+takes the road. PR 8.11 packs it.
+

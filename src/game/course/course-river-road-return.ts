@@ -3,7 +3,7 @@ import { COURSE_CLEARING_FENCE } from "./course-clearing";
 import type { RiverRoad } from "./course-river-road";
 
 /**
- * Out of the river (PR 8.9.2). A kart whose middle has gone under the river
+ * Out of the river. A kart whose middle has gone under the river
  * road's water, or below the road's ground off its edge, is held: from that
  * step its page records no ghost sample and sends no room state. Out again
  * within `under` seconds (by driving or drifting out), it goes on as it was.

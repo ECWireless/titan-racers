@@ -32,6 +32,7 @@ import {
   getBatchMeshInstances,
 } from "./course-interior";
 import { addCourseLamps, courseLampLux } from "./course-lamps";
+import { createPoolMaterial } from "./course-light-pools";
 import { addCourseLooseObjects } from "./course-loose-objects";
 import { drawsCourseIndoorModels } from "./course-model-meshes";
 import { getCourseMovingModels } from "./course-moving-models";
@@ -46,6 +47,7 @@ import { createCourseSurfaceMaterials } from "./course-surface-materials";
 import { CourseSurfaceResolver } from "./course-surface-resolver";
 import type { KeepTexture } from "./course-textures";
 import { type CourseTrees, courseTreesSteps, createCourseTreeMaterials } from "./course-trees";
+import { getVillageLampLevels } from "./course-village-lamps";
 import { getCourseBrickWear } from "./course-visual-policy";
 import {
   getCourseWaterDistance,
@@ -284,6 +286,8 @@ export function createCourseWorld(
       app.graphicsDevice,
       atlas ? { adaptation: habitatLight.adaptation, atlas } : undefined,
       keepTexture,
+      // As its lamps are lit below, and as the shaders asked ahead are.
+      drawsKit && Boolean(enclosureDefinition) && habitatLight.lampsOn > 0,
     );
     world.surfaces = courseSurfaces;
     releases.push(() => courseSurfaces.dropSteps());
@@ -367,10 +371,27 @@ export function createCourseWorld(
     if (treeMaterials.boughs) {
       courseSurfaces.useHedgeLeaves(treeMaterials.boughs.diffuseMap!, treeMaterials.boughs.opacityMap!);
     }
+    // A village's lamps at dusk (course-village-lamps.ts): its lanterns'
+    // glass, its lit lamps' bulbs and its lit rooms glowing, and the pools
+    // of light they lay, built with its buildings. By day, none of it.
+    const lampLevels =
+      drawsKit && enclosureDefinition && habitatLight.lampsOn > 0
+        ? getVillageLampLevels({
+            exposure: EXPOSURE * habitatLight.adaptation,
+            eyeGain: isVillage ? villageEyeGain(habitatLight.adaptation) : 1,
+            fill: habitatLight.fill,
+            lampsOn: habitatLight.lampsOn,
+            lux: sceneLux(enclosureDefinition),
+          })
+        : null;
+    if (lampLevels) courseSurfaces.kitMaterials().lightLamps(lampLevels);
+    const kitPools = lampLevels ? createPoolMaterial(lampLevels.pool) : null;
+    if (kitPools) releases.push(() => kitPools.destroy());
     const trees = yield* courseTreesSteps(app, document, {
       colliders: true,
       indoorKit,
       kit: drawsKit ? courseSurfaces.kitMaterials() : undefined,
+      kitPools,
       materials: treeMaterials,
       parkLater,
       surfaces: courseSurfaces.materials,

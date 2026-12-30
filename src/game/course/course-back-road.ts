@@ -27,7 +27,7 @@ import { getParkShadeTreeTrunk } from "./course-park-geometry";
 import { isInBore, layPipe, pipeEnd, type PipeFrame, toPipe } from "./course-pipe";
 import { layWayFence, PAST_WAY_FENCE } from "./course-way-fence";
 
-// The back road (PR 8.9): a village's lane on past its orchard's gate, over
+// The back road: a village's lane on past its orchard's gate, over
 // the land's hills to a halt on the valley's way, and under the way's bank
 // in a drain pipe. Nothing of it is in a course document: it is worked out
 // from the habitat, as the clearing is, so a published course gains it with
@@ -37,7 +37,7 @@ import { layWayFence, PAST_WAY_FENCE } from "./course-way-fence";
 // heights `h` metres above the bare floor, along the floor's own up there.
 
 /**
- * The road's ground, to the approved layout (PR 8.9.1):
+ * The road's ground, to the approved layout:
  * - its own grade (`grade`): the natural hill along the lane to where it
  *   must leave it (no later than `hillTo`),
  *   then a run down no steeper than `maxGrade` to the halt's level, the
@@ -147,7 +147,7 @@ export const BACK_ROAD_HALT = {
 } as const;
 
 /**
- * The free drive (PR 8.9.1). A solo race whose kart crosses `line` outward,
+ * The free drive. A solo race whose kart crosses `line` outward,
  * across the lane at the orchard's edge where the asphalt ends and the
  * tracks begin, and within `half` of its centre (the road's real ground),
  * ends quietly into a free drive; rooms have no line. In the free drive a
@@ -191,7 +191,7 @@ export type BackRoadFreeDriveRule = {
  * the halt's marker, mid-way across its apron from the lane's level to the
  * bank's foot (`footR`).
  */
-export function getBackRoadFreeDrive(road: { footR: number }): BackRoadFreeDriveRule {
+function getBackRoadFreeDrive(road: { footR: number }): BackRoadFreeDriveRule {
   const { half, inside, line } = BACK_ROAD_FREE_DRIVE;
   return { gate: { half, inside: -inside, s: 0 }, half, line, markers: getBackRoadMarkers(road) };
 }

@@ -62,6 +62,7 @@ import {
   type PlayableOfficialKart,
   playableOfficialKarts,
 } from "./official-karts";
+import { getRoomRaceOverCopy, type RaceFailureCode } from "./race-failure-copy";
 import { SoloTimeTrialCanvas } from "./solo-time-trial-canvas";
 
 /**
@@ -914,6 +915,8 @@ function RoomRace({
   const [scene, setScene] = useState<"loading" | "ready" | "failed" | "lost">(
     "loading",
   );
+  // Why this page's race failed, if it said.
+  const [failure, setFailure] = useState<RaceFailureCode | null>(null);
   const [cover, setCover] = useState<Cover>("on");
   // `?perf=1`'s report, kept for the results: the race is gone by then.
   const [perfReport, setPerfReport] = useState<FrameBudgetReport | null>(
@@ -1042,10 +1045,11 @@ function RoomRace({
             submitsRuns={false}
             onExit={onLeaveRoom}
             onFrameBudgetReport={setPerfReport}
-            onLoaded={(ready) => {
+            onLoaded={(ready, why) => {
               setScene((was) =>
                 ready ? "ready" : was === "ready" ? "lost" : "failed",
               );
+              if (!ready) setFailure(why ?? null);
               // A page that can't race says so, so no one waits for it.
               connection.send({
                 type: ready ? "loaded" : "sit_out",
@@ -1124,15 +1128,12 @@ function RoomRace({
               />
             ) : (
               <p className="text-sm leading-6 text-titan-ice/76">
-                {!race
-                  ? "The race was called off: not enough racers were ready in time."
-                  : scene === "lost"
-                    ? "The race goes on without you: this device's graphics stopped."
-                    : yourEntry?.left || reseated
-                      ? "You were disconnected too long to finish this race."
-                      : scene === "failed"
-                        ? "The race goes on without you: the course couldn't be loaded on this device."
-                        : "The race started without you: the course took too long to load on this device."}
+                {getRoomRaceOverCopy({
+                  disconnected: Boolean(yourEntry?.left || reseated),
+                  failure,
+                  raceOn: race !== null,
+                  scene,
+                })}
               </p>
             )}
             <div className="grid gap-3">

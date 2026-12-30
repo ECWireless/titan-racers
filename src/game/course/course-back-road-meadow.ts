@@ -1,4 +1,4 @@
-// The back road's meadow (PR 8.9.1): tall seeding grass beside its lane,
+// The back road's meadow: tall seeding grass beside its lane,
 // drawn as real blades only near the kart, in one draw that follows it
 // (course-back-road-scene.ts draws it). Every blade belongs to a square
 // metre of the road's ground, a cell (`s`, `t` rounded down), and is the
@@ -44,7 +44,7 @@ export type Meadow = {
 };
 
 /**
- * The river road's tall grass (PR 8.9.2), the village's blades in a far
+ * The river road's tall grass, the village's blades in a far
  * smaller patch: as dense at the kart's feet, gone by a few metres, so the
  * meadow beside the path reads tall where the kart is and the ground's own
  * paint carries it beyond.
@@ -60,8 +60,8 @@ export const RIVER_ROAD_MEADOW: Meadow = {
 };
 
 /** Triangles in a leaf (one tapered blade) and a seeding stem (its stalk and its head's two). */
-export const MEADOW_LEAF_TRIANGLES = 1;
-export const MEADOW_HEAD_TRIANGLES = 3;
+const MEADOW_LEAF_TRIANGLES = 1;
+const MEADOW_HEAD_TRIANGLES = 3;
 
 const smoothstep = (from: number, to: number, x: number) => {
   const t = Math.min(Math.max((x - from) / (to - from), 0), 1);

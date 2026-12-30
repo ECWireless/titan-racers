@@ -2,8 +2,8 @@ import { add, cross, scaled, type Vector3 } from "../enclosure/island-three";
 import { createRigidTurn } from "../physics/rigid-turn";
 import type { BackRoadBox } from "./course-back-road";
 
-// The inside of the drain pipe that joins the two courses' back roads
-// (PR 8.9.3), the same in both worlds: its measure, its solids, and the way
+// The inside of the drain pipe that joins the two courses' back roads,
+// the same in both worlds: its measure, its solids, and the way
 // in from the ground before it, worked out in the pipe's own frame. It is
 // drawn and lit by course-pipe-scene.ts.
 //

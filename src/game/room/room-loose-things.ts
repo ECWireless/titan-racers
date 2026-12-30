@@ -12,7 +12,7 @@ import type { PageThingMotion, PageThings } from "./page-things";
  *
  * A thing's number is its place among the loose objects of the room's own
  * course, in the document's order, whichever course is built now. While
- * this page's kart is in the other course (PR 8.9.3), the book goes on being
+ * this page's kart is in the other course, the book goes on being
  * kept, and all of it is applied afresh once the room's course stands again.
  */
 

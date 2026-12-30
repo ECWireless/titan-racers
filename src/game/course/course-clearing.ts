@@ -236,8 +236,8 @@ export const COURSE_CLEARING_GATE = {
 } as const;
 
 /**
- * The field gate hung as doors, as a course's document may place them (from
- * Longeron Crossing's PR 8.9 revision): a pair of cedar lath half gates
+ * The field gate hung as doors, as a course's document may place them (as
+ * Longeron Crossing's does): a pair of cedar lath half gates
  * (door.field-gate), each leaf the door of its `id`, hung on its own post
  * (`side`: -1 the post toward -x, west; 1 toward +x, east, the falls), the
  * two meeting `gap` apart on the lane's centre line. Each swings both ways

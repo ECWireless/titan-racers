@@ -19,6 +19,10 @@ import cratePearsJson from "./model-meshes/crate-pears.json";
 import crateRedApplesJson from "./model-meshes/crate-red-apples.json";
 import gamesShedJson from "./model-meshes/games-shed.json";
 import ladderJson from "./model-meshes/ladder.json";
+import lanternHungJson from "./model-meshes/lantern-hung.json";
+import lanternPostJson from "./model-meshes/lantern-post.json";
+import lanternStandardJson from "./model-meshes/lantern-standard.json";
+import lanternWallJson from "./model-meshes/lantern-wall.json";
 import marketCrossJson from "./model-meshes/market-cross.json";
 import phoneJson from "./model-meshes/phone.json";
 import sackJson from "./model-meshes/sack.json";
@@ -319,4 +323,8 @@ export const COURSE_MODEL_MESH_FILES: Record<Exclude<CourseModel, BackRoadCourse
   "pot-sweet-peas": potSweetPeasJson,
   "birdbath-stone": birdbathStoneJson,
   "field-gate-leaf": fieldGateLeafJson,
+  "lantern-wall": lanternWallJson,
+  "lantern-post": lanternPostJson,
+  "lantern-standard": lanternStandardJson,
+  "lantern-hung": lanternHungJson,
 };

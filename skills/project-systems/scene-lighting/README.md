@@ -177,6 +177,20 @@ phone budget. Art direction and the budget itself live in
   24 m reach), on the habitat's lamp schedule, with no shadows and no
   contribution to exposure. The race batches the lamp parts with the
   static course; the editor shows them switched off.
+- A village's kit lights itself at dusk without real lights
+  (`src/game/course/course-village-lamps.ts`): the lanterns
+  (`VILLAGE_LANTERNS`, four modelled mountings), the fixtures named in
+  `LIT`, and a share of each house's windows (`kitLitShare`) glow, and
+  `getVillageLampLevels` sets their emission from the habitat's lamp
+  schedule and the race's exposure. Their light is painted, in one mesh
+  (`src/game/course/course-light-pools.ts`): a pool on the floor under each
+  lit lamp and before each lit ground-floor window, except those over a
+  branch the race does not take (`keepsKitWindowPool`), and a scallop up the
+  wall behind each lantern or shade fixed to one. The kit's coat and window
+  materials carry the glow chunks only on a course whose kit draws while
+  its lamps are on (by day the window shader still works out the lit room's
+  colour, unused); `course-shaders-ahead.ts`
+  asks for the lit variants and the pool material ahead.
 - `addCourseClearing` (`src/game/course/build-rough-course.ts`) draws a
   clearing's ground as one lawn mesh and its fence posts as one steel mesh,
   both in the race's static batch; the posts cast shadows, the ground does

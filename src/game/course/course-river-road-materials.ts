@@ -54,7 +54,7 @@ float riverEdge(float s, float side, float pixel) {
  * green is bluer: two thirds at dusk, which hides the step to the meadow, and
  * little by day, which does not.
  */
-export const VERGE_LAWN = { day: 0.12, dusk: 0.65 } as const;
+const VERGE_LAWN = { day: 0.12, dusk: 0.65 } as const;
 export const vergeLawnShare = (lampsOn: number) => VERGE_LAWN.day * (1 - lampsOn) + VERGE_LAWN.dusk * lampsOn;
 
 const groundAlbedo = (lampsOn: number) => /* glsl */ `

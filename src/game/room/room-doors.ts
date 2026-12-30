@@ -56,8 +56,8 @@ export function dueRoomDoorOpenings(
 const OPENER_HEARD_US = 1_000_000;
 
 /**
- * How a room's doors stand while this page's kart is in the other course
- * (PR 8.9.3), where the room's course is not built: which way each leaf that
+ * How a room's doors stand while this page's kart is in the other course,
+ * where the room's course is not built: which way each leaf that
  * swings both ways went, so on its return each stands as on every other page
  * and never across the way another player sees clear.
  */

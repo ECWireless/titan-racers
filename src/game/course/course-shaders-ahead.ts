@@ -15,6 +15,7 @@ import { getCourseClearingLane, hasCourseClearingGateDoor } from "./course-clear
 import type { CourseDocument } from "./course-document";
 import { growCourseHedgeCutGeometry, isCourseHedge } from "./course-hedge-geometry";
 import { courseLampLux, createLensMaterial } from "./course-lamps";
+import { createPoolMaterial } from "./course-light-pools";
 import { drawsCourseIndoorModels } from "./course-model-meshes";
 import { createOrchardCardFinish, shadeOrchardGrass } from "./course-orchard-scene";
 import { growCourseParkGeometry } from "./course-park";
@@ -138,7 +139,9 @@ export function* courseShaderSteps(
     const interior = hasIndoors
       ? { adaptation, atlas: pixel({ projection: pc.TEXTUREPROJECTION_EQUIRECT, type: pc.TEXTURETYPE_RGBP }) }
       : undefined;
-    const surfaces = own(createCourseSurfaceMaterials(device, interior, keepTexture));
+    // Its kit glows at dusk as the race's does (course-world.ts).
+    const kitLamps = drawsKit && Boolean(getApprovedEnclosure(document.enclosure)) && lampsOn > 0;
+    const surfaces = own(createCourseSurfaceMaterials(device, interior, keepTexture, kitLamps));
     const { indoorMaterials, materials, signs } = surfaces;
     yield "scanned finishes ahead";
     if (surfaceImages) surfaces.useScans(surfaceImages);
@@ -240,7 +243,13 @@ export function* courseShaderSteps(
 
     // Its buildings and modelled things.
     if (drawsKit) {
-      for (const { key, meshes: made } of growCourseKitGeometry(document, Infinity)!.blocks) {
+      const kitGeometry = growCourseKitGeometry(document, Infinity)!;
+      // Its lit lamps' pools, at dusk (course-light-pools.ts).
+      if (lampsOn > 0 && getApprovedEnclosure(document.enclosure) && kitGeometry.lights.length > 0) {
+        yield "shader ahead";
+        ask(own(createPoolMaterial([0, 0, 0])), "plain");
+      }
+      for (const { key, meshes: made } of kitGeometry.blocks) {
         const indoors = key.endsWith(KIT_INDOORS) && indoorKit !== null;
         for (const finish of KIT_FINISHES) {
           if (made[finish].indices.length === 0) continue;

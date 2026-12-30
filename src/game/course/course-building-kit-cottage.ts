@@ -21,6 +21,7 @@ import {
   box,
   CAP,
   CAP_INSIDE,
+  chooseLitWindows,
   coat,
   createEmptyKitMeshes,
   createEmptyKitShadow,
@@ -59,12 +60,13 @@ import {
   type Rect,
   type RowContext,
 } from "./course-building-kit-geometry";
+import { isKitLampLit, keepsKitWindowPool, type KitLight } from "./course-village-lamps";
 
 type V = [number, number, number];
 type UV = [number, number];
 type Size = { x: number; y: number; z: number };
 type Span = [number, number];
-type KitPiece = { meshes: KitMeshes; standIn: KitShadowData };
+type KitPiece = { meshes: KitMeshes; standIn: KitShadowData; lights?: KitLight[] };
 
 // ---------------------------------------------------------------- sizes
 export const KIT_COTTAGE = {
@@ -159,7 +161,7 @@ export type CottagePlan = {
 
 const groupWidth = (count: number) => count * WINDOW.width + (count - 1) * KIT_COTTAGE.pier;
 /** Each window's centre in a group. */
-export const cottageWindows = ({ u, count }: CottageGroup) =>
+const cottageWindows = ({ u, count }: CottageGroup) =>
   Array.from({ length: count }, (_, k) => u - groupWidth(count) / 2 + WINDOW.width / 2 + k * (WINDOW.width + KIT_COTTAGE.pier));
 
 /**
@@ -427,17 +429,20 @@ export function buildCottage(plan: CottagePlan): KitPiece {
   const standIn = createEmptyKitShadow();
   const { width, eaves, color, seed, open } = plan;
   const soffit = eaves - SOFFIT_DROP;
-  const ctx: RowContext = { meshes, soffit };
+  const lights: KitLight[] = [];
+  const ctx: RowContext = { meshes, soffit, lights };
   const shade = wallShade(soffit);
   const f = frames(plan);
   const holes = wallHoles(plan);
   const m = meshes.mineral;
   const rooms = stream(plan.id, "rooms");
+  const lit = chooseLitWindows(plan.id);
   const repair = plan.repair ? encodeRepair(plan.repair) : 0;
   const breaks = [0.4, soffit - 0.6];
   // The front.
   grid(m, f.front, width, soffit, holes.front.holes, breaks, mineral(KIT_MINERAL_CODE.stucco, color, seed, repair), shade);
-  holes.front.windows.forEach((rect) => addWindow(ctx, f.front, rect, color, seed, rooms()));
+  const frontPool = keepsKitWindowPool(plan.id, "front");
+  holes.front.windows.forEach((rect) => addWindow(ctx, f.front, rect, color, seed, rooms(), { lit: lit(), pool: frontPool }));
   const door = (side: "front" | "back", plan_: Door) => {
     const age = stream(plan.id, side, "paint-age");
     const paint = agePaint(PAINT[plan_.paint], age(), age());
@@ -450,7 +455,7 @@ export function buildCottage(plan: CottagePlan): KitPiece {
     addDoor(ctx, f[side], plan_.u, front ? STEP.height : KIT_COTTAGE.threshold, paint, newPaint, front, color, seed, latch, front);
   };
   door("front", plan.front.door!);
-  addLamp(ctx, f.front, plan.lamp);
+  addLamp(ctx, f.front, plan.lamp, 0, isKitLampLit(plan.id, "front"));
   addDownpipe(ctx, f.front, plan.pipes.front, plan.repair?.cause === "pipe" ? PIPE_NEW : PIPE);
   if (open) addOpening(ctx, f.front, plan);
   // The back: whole, or above the lean-to's roof.
@@ -463,15 +468,16 @@ export function buildCottage(plan: CottagePlan): KitPiece {
   } else {
     grid(m, f.back, width, soffit, holes.back.holes, breaks, backAttr, shade);
   }
-  holes.back.windows.forEach((rect) => addWindow(ctx, f.back, rect, color, seed, rooms()));
+  const backPool = keepsKitWindowPool(plan.id, "back");
+  holes.back.windows.forEach((rect) => addWindow(ctx, f.back, rect, color, seed, rooms(), { lit: lit(), pool: backPool }));
   if (plan.back.door) door("back", plan.back.door);
   addDownpipe(ctx, f.back, plan.pipes.back, PIPE, open ? KIT_OPEN_COTTAGE.back : 0);
   // The gables, in full up to the ridge.
-  ([0, 1] as const).forEach((end) => addGable(ctx, plan, end === 0 ? f.left : f.right, holes.gables[end]!, end, rooms));
+  ([0, 1] as const).forEach((end) => addGable(ctx, plan, end === 0 ? f.left : f.right, holes.gables[end]!, end, rooms, lit));
   addRoof(meshes, plan);
   addStack(meshes, plan);
   addStandIn(standIn, plan);
-  return { meshes, standIn };
+  return { meshes, standIn, lights };
 }
 
 /**
@@ -526,7 +532,7 @@ function addOpening(ctx: RowContext, f: Frame, plan: CottagePlan) {
  * its windows on each floor and one in its peak, unless another cottage
  * stands against it.
  */
-function addGable(ctx: RowContext, plan: CottagePlan, f: Frame, windows: Rect[], end: 0 | 1, rooms: () => number) {
+function addGable(ctx: RowContext, plan: CottagePlan, f: Frame, windows: Rect[], end: 0 | 1, rooms: () => number, lit: () => boolean) {
   const m = ctx.meshes.mineral;
   const { depth, eaves, color, seed } = plan;
   const soffit = ctx.soffit;
@@ -536,7 +542,7 @@ function addGable(ctx: RowContext, plan: CottagePlan, f: Frame, windows: Rect[],
   const ridge = eaves + half * tan;
   const attr = mineral(KIT_MINERAL_CODE.stucco, color, seed);
   grid(m, f, depth, eaves, windows, [0.4, soffit - 0.6, soffit], attr, shade);
-  windows.forEach((rect) => addWindow(ctx, f, rect, color, seed, rooms()));
+  windows.forEach((rect) => addWindow(ctx, f, rect, color, seed, rooms(), { lit: lit(), pool: false }));
   const peak = plan.adjoined[end]
     ? null
     : {
@@ -571,11 +577,11 @@ function addGable(ctx: RowContext, plan: CottagePlan, f: Frame, windows: Rect[],
       }
     }
   }
-  if (peak) addWindow(ctx, f, peak, color, seed, rooms());
+  if (peak) addWindow(ctx, f, peak, color, seed, rooms(), { lit: lit(), pool: false });
 }
 
 /** The roof's slope from the eaves' edge to the ridge, by its depth and pitch. */
-export function cottageRoof(depth: number, pitch: number) {
+function cottageRoof(depth: number, pitch: number) {
   return { slope: (depth / 2 + EAVES_OVERHANG) / Math.cos((pitch * Math.PI) / 180) };
 }
 
@@ -779,7 +785,7 @@ function addStandIn(standIn: KitShadowData, plan: CottagePlan) {
  * a front door with its step, and a back door with its threshold; the lamp;
  * a downpipe; the stack; one open leaf; the open window's reveals.
  */
-export const COTTAGE_TRIANGLES = {
+const COTTAGE_TRIANGLES = {
   window: 18,
   frontDoor: 172,
   backDoor: 166,

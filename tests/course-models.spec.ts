@@ -32,6 +32,7 @@ import {
   offsetCourseModelMesh,
 } from "../src/game/course/course-moving-models";
 import { getCourseLooseSound, getCourseLooseType } from "../src/game/course/course-loose-types";
+import { isVillageLantern } from "../src/game/course/course-village-lamps";
 
 const NAMES = Object.keys(COURSE_MODELS) as CourseModel[];
 // The four kinds of footwear, each a left (its model) and a right foot.
@@ -123,7 +124,9 @@ test("a placed object's mesh is its model's, turned and moved as its box is", ()
       [source.meshes.coat, drawn.coat],
       [source.standIn, kit.standIn],
     ] as const) {
-      expect(world.positions.length, name).toBe(local.positions.length);
+      // A lantern's coat ends with the four panes of glass the game draws in it (course-village-lamps.ts).
+      const glass = isVillageLantern(name) && local === source.meshes.coat ? 4 * 4 * 3 : 0;
+      expect(world.positions.length, name).toBe(local.positions.length + glass);
       for (let i = 0; i < local.positions.length; i += 3) {
         const at = (values: ArrayLike<number>) => ({ x: values[i]!, y: values[i + 1]!, z: values[i + 2]! });
         const [p, n] = [rotateByEulerAngles(ROTATION, at(local.positions)), rotateByEulerAngles(ROTATION, at(local.normals))];

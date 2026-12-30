@@ -16,6 +16,7 @@ import { getCourseLooseType } from "./course-loose-types";
 import { BACK_ROAD_MODELS, COURSE_MODELS, planMarketStallGoods, RIVER_ROAD_OWN_MODELS, type CourseModel } from "./course-models";
 import { getCourseAttachedParts, getCourseMovingModel } from "./course-moving-models";
 import { getCoursePoster } from "./course-posters";
+import { isVillageLantern, VILLAGE_LANTERN_GLASS_TRIANGLES } from "./course-village-lamps";
 import fallsViewParkDocumentJson from "./falls-view-park.v16.json";
 import type { OfficialCourseId } from "./course-ids";
 import longeronCrossingDocumentJson from "./longeron-crossing.v16.json";
@@ -1884,7 +1885,8 @@ function validateCourseObjectsV15(
  */
 function estimateCourseModelTriangles(object: CourseObject, attached: readonly CourseObject[] = []) {
   const model = object.model ?? getCourseMovingModel(object, attached);
-  return model ? COURSE_MODELS[model].triangles : 0;
+  if (!model) return 0;
+  return COURSE_MODELS[model].triangles + (isVillageLantern(model) ? VILLAGE_LANTERN_GLASS_TRIANGLES : 0);
 }
 
 /**

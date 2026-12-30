@@ -166,7 +166,7 @@ export const COURSE_MODELS = {
   "pot-pansies": { size: { x: 0.52, y: 0.62, z: 0.52 }, standing: true, solid: false, triangles: 349 },
   "pot-sweet-peas": { size: { x: 0.62, y: 1.45, z: 0.62 }, standing: true, solid: false, triangles: 420 },
   "birdbath-stone": { size: { x: 0.78, y: 0.86, z: 0.78 }, standing: true, solid: false, triangles: 299 },
-  // The back road (PR 8.9): the orchard gate's leaf, which its door
+  // The back road: the orchard gate's leaf, which its door
   // carries, and what the road draws over solids of its own
   // (course-back-road.ts): the crest's fingerpost, the halt's shelter and
   // fruit carrier, and the pipe's headwall and its bar screen.
@@ -178,7 +178,7 @@ export const COURSE_MODELS = {
   "pipe-screen": { size: { x: 1.24, y: 1.24, z: 0.06 }, standing: false, solid: false, triangles: 260 },
   // One precast section of the pipe's inside, both roads' (course-pipe-scene.ts).
   "pipe-section": { size: { x: 1.24, y: 1.22, z: 2.4 }, standing: false, solid: false, triangles: 420 },
-  // Falls View Park's river road (PR 8.9.2), all drawn over solids of its
+  // Falls View Park's river road, all drawn over solids of its
   // own (course-river-road-built.ts): a bay of the footbridge's railing, of
   // the boardwalk (stretched across for the jetty), and of the outlet's
   // arches; the rowing boats in two paints; the path lamps, tall and low;
@@ -196,6 +196,15 @@ export const COURSE_MODELS = {
   "reeds-a": { size: { x: 1, y: 1.6, z: 1 }, standing: false, solid: false, triangles: 294 },
   "reeds-b": { size: { x: 0.8, y: 1.3, z: 0.8 }, standing: false, solid: false, triangles: 240 },
   "reeds-c": { size: { x: 0.7, y: 0.8, z: 0.7 }, standing: false, solid: false, triangles: 157 },
+  // Longeron Crossing's lanterns: the smith's one lantern on its
+  // four mountings, each over solids of its own, if any
+  // (longeron-crossing-blockout.ts); the game draws their glass
+  // (course-village-lamps.ts): four panes, VILLAGE_LANTERN_GLASS_TRIANGLES
+  // more than the mesh's own count here, which the kit's estimate adds.
+  "lantern-wall": { size: { x: 0.24, y: 0.62, z: 0.6 }, standing: false, solid: false, triangles: 328 },
+  "lantern-post": { size: { x: 0.3, y: 3.34, z: 0.7 }, standing: true, solid: false, triangles: 392 },
+  "lantern-standard": { size: { x: 0.24, y: 0.85, z: 0.4 }, standing: true, solid: false, triangles: 298 },
+  "lantern-hung": { size: { x: 0.2, y: 0.8, z: 0.2 }, standing: false, solid: false, triangles: 329 },
 } as const;
 
 export type CourseModel = keyof typeof COURSE_MODELS;
