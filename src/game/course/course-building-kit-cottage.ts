@@ -161,7 +161,7 @@ export type CottagePlan = {
 
 const groupWidth = (count: number) => count * WINDOW.width + (count - 1) * KIT_COTTAGE.pier;
 /** Each window's centre in a group. */
-export const cottageWindows = ({ u, count }: CottageGroup) =>
+const cottageWindows = ({ u, count }: CottageGroup) =>
   Array.from({ length: count }, (_, k) => u - groupWidth(count) / 2 + WINDOW.width / 2 + k * (WINDOW.width + KIT_COTTAGE.pier));
 
 /**
@@ -581,7 +581,7 @@ function addGable(ctx: RowContext, plan: CottagePlan, f: Frame, windows: Rect[],
 }
 
 /** The roof's slope from the eaves' edge to the ridge, by its depth and pitch. */
-export function cottageRoof(depth: number, pitch: number) {
+function cottageRoof(depth: number, pitch: number) {
   return { slope: (depth / 2 + EAVES_OVERHANG) / Math.cos((pitch * Math.PI) / 180) };
 }
 
@@ -785,7 +785,7 @@ function addStandIn(standIn: KitShadowData, plan: CottagePlan) {
  * a front door with its step, and a back door with its threshold; the lamp;
  * a downpipe; the stack; one open leaf; the open window's reveals.
  */
-export const COTTAGE_TRIANGLES = {
+const COTTAGE_TRIANGLES = {
   window: 18,
   frontDoor: 172,
   backDoor: 166,

@@ -461,16 +461,12 @@ type SoloTimeTrialCanvasProps = {
   covered?: boolean;
   onExit: () => void;
   /**
-   * In a room, goes back to the room's lobby, leaving the race: the way off a
-   * race that cannot go on (a crossing that could not be made).
-   */
-  onBackToRoom?: () => void;
-  /**
    * Called once the scene is ready to start, or has failed to load; and
    * once more, with false, if a ready scene later fails for good (its
-   * graphics lost and not restored).
+   * graphics lost and not restored, or a crossing that could not be made).
+   * A failure comes with why.
    */
-  onLoaded?: (ready: boolean) => void;
+  onLoaded?: (ready: boolean, failure?: RaceFailureCode) => void;
   /**
    * Receives the `?perf=1` report as the race unmounts, for a page that
    * shows it after the race is gone (a room's results replace the race).
@@ -647,7 +643,6 @@ export function SoloTimeTrialCanvas({
   loadTimings,
   covered = false,
   onExit,
-  onBackToRoom,
   onLoaded,
   onFrameBudgetReport,
   recordTelemetry = true,
@@ -951,7 +946,9 @@ export function SoloTimeTrialCanvas({
   const [sceneRebuilds, setSceneRebuilds] = useState(0);
   const [sceneFailureCode, setSceneFailureCode] =
     useState<RaceFailureCode | null>(null);
-  const failureCopy = getRaceFailureCopy(sceneFailureCode, { room: ROOM !== null });
+  const failureCopy = getRaceFailureCopy(sceneFailureCode);
+  // A room's race cannot start again alone: the room's own dialog follows.
+  const roomCannotRestart = ROOM !== null && failureCopy.action === "restart";
   const [frameBudgetReport, setFrameBudgetReport] =
     useState<FrameBudgetReport | null>(null);
 
@@ -987,14 +984,15 @@ export function SoloTimeTrialCanvas({
 
   useEffect(() => {
     if (sceneStatus === "initializing") return;
+    const failure = sceneFailureCode ?? undefined;
     if (loadedReportedRef.current === null) {
       loadedReportedRef.current = sceneStatus === "ready";
-      onLoadedRef.current?.(loadedReportedRef.current);
+      onLoadedRef.current?.(loadedReportedRef.current, loadedReportedRef.current ? undefined : failure);
     } else if (loadedReportedRef.current && sceneStatus === "failed") {
       loadedReportedRef.current = false;
-      onLoadedRef.current?.(false);
+      onLoadedRef.current?.(false, failure);
     }
-  }, [sceneStatus]);
+  }, [sceneFailureCode, sceneStatus]);
 
   useEffect(() => {
     countdownHeldRef.current = covered;
@@ -6645,11 +6643,11 @@ export function SoloTimeTrialCanvas({
                   <p className="text-2xl font-bold uppercase leading-none text-titan-hazard">
                     {failureCopy.heading}
                   </p>
-                  {failureCopy.body ? <p className="text-sm text-titan-ice/78">{failureCopy.body}</p> : null}
+                  {failureCopy.body && !roomCannotRestart ? <p className="text-sm text-titan-ice/78">{failureCopy.body}</p> : null}
                 </div>
               )}
               <div className="flex flex-wrap justify-center gap-3">
-                {sceneStatus === "failed" ? (
+                {sceneStatus === "failed" && !roomCannotRestart ? (
                   <button
                     type="button"
                     className="titan-button titan-button-primary"
@@ -6657,9 +6655,7 @@ export function SoloTimeTrialCanvas({
                     onClick={
                       failureCopy.action === "restart"
                         ? restartAfterFailure
-                        : failureCopy.action === "room"
-                          ? (onBackToRoom ?? exitRace)
-                          : () => window.location.reload()
+                        : () => window.location.reload()
                     }
                   >
                     {failureCopy.button}
@@ -6669,7 +6665,7 @@ export function SoloTimeTrialCanvas({
                   type="button"
                   className="titan-button titan-button-secondary"
                   data-controller-default={
-                    sceneStatus !== "failed" ? "true" : undefined
+                    sceneStatus !== "failed" || roomCannotRestart ? "true" : undefined
                   }
                   onClick={exitRace}
                 >

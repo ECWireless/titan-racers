@@ -5,7 +5,7 @@ import { KIT_WALL_FILL_SHARE, type KitLight, VILLAGE_LAMP } from "./course-villa
 
 type V = [number, number, number];
 
-// Longeron Crossing's light pools at dusk (PR 8.10): where each lit lamp's
+// Longeron Crossing's light pools at dusk: where each lit lamp's
 // light falls, one batched mesh of soft quads laid just proud of what it
 // lights, a round pool on the ground under each lamp and a smaller one
 // before each lit ground-floor window, a scallop on the wall behind each
@@ -161,7 +161,7 @@ export type PoolGeometry = {
   quads: { ground: number; raised: number; scallop: number; window: number };
 };
 
-export const createEmptyPoolGeometry = (): PoolGeometry => ({
+const createEmptyPoolGeometry = (): PoolGeometry => ({
   axes: [],
   indices: [],
   lamps: [],

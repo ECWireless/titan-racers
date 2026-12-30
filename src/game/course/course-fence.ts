@@ -21,7 +21,7 @@ export type CourseFencePiece = "run" | "post" | "capping" | "leaf";
 export const FENCE_PIECE_CODE: Record<CourseFencePiece, number> = { run: 0, post: 1, capping: 2, leaf: 3 };
 
 /** A post's widest side; a capping's greatest depth; a leaf's greatest length. */
-export const FENCE_PIECE_LIMITS = { post: 0.15, capping: 0.06, leaf: 2 } as const;
+const FENCE_PIECE_LIMITS = { post: 0.15, capping: 0.06, leaf: 2 } as const;
 
 /** A fence box's world extents across x and z, turned about y by its yaw in degrees. */
 function horizontalExtents(scale: Vec3, yaw: number) {

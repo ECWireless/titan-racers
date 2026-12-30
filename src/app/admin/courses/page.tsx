@@ -7,8 +7,7 @@ import { OFFICIAL_COURSE_IDS } from "@/game/course/course-ids";
 
 const COURSE_PURPOSES = {
   "falls-view-park": "The solo time trial course inside Island Three.",
-  "longeron-crossing":
-    "The village course, a blockout not yet open to players.",
+  "longeron-crossing": "The village course, raced solo and in rooms.",
   "rough-course":
     "The editor and physics sandbox, and the Kart Builder's test-drive course.",
 } as const;

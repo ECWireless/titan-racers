@@ -6,7 +6,7 @@ import { RIVER_ROAD_BRIDGE } from "./course-river-road-plan";
 
 /**
  * The river road's path lamps, in meters: each a painted iron lantern on a
- * post (the path-lamp model, PR 8.9.2), drawn near the kart, over the plain
+ * post (the path-lamp model), drawn near the kart, over the plain
  * one this file draws, which keeps inside it and stands for it from afar:
  * a dark post `post` square, `height` to its cap's top, solid as the
  * model's own post (`solid` square), `apart` from the path's middle on the

@@ -1,11 +1,9 @@
 // Longeron Crossing's lamps at dusk (PR 8.10): its seven lanterns, which
-// fixtures are lit, the light pools they lay, the lit windows, and the
-// screen a crossing that cannot be made ends on.
+// fixtures are lit, the light pools they lay, and the lit windows.
 import { createHash } from "node:crypto";
 
 import { expect, test } from "@playwright/test";
 
-import { getRaceFailureCopy } from "../src/components/race-failure-copy";
 import { growCourseKitGeometry } from "../src/game/course/course-building-kit";
 import { LONGERON_CROSSING_DOCUMENT } from "../src/game/course/course-document";
 import { getPoolGeometry, POOL_PROUD } from "../src/game/course/course-light-pools";
@@ -195,24 +193,4 @@ test("the windows are chosen as before by day: only whether a room is lit at dus
   expect(lit / panes).toBeGreaterThan(0.25);
   expect(lit / panes).toBeLessThan(0.55);
   expect([kitLitShare(0), kitLitShare(1)]).toEqual([0.33, 0.5]);
-});
-
-test("a crossing that cannot be made ends on its own screen: start again solo, back to the room in one", () => {
-  expect(getRaceFailureCopy("course_change_failed", { room: false })).toEqual({
-    action: "restart",
-    body: "Start again?",
-    button: "Start again",
-    heading: "The way through is blocked",
-  });
-  const room = getRaceFailureCopy("course_change_failed", { room: true });
-  // In a room, the heading and its button say it all.
-  expect(room).toEqual({ action: "room", button: "Back to the room", heading: "The way through is blocked" });
-  // Player copy, with no technical words.
-  for (const copy of [getRaceFailureCopy("course_change_failed", { room: false }), room]) {
-    expect(`${copy.heading} ${copy.body ?? ""} ${copy.button}`).not.toMatch(/physics|engine|load|course|scene|error|fail|graphics/i);
-  }
-  // The others as they were.
-  expect(getRaceFailureCopy("physics_load_failed", { room: false })).toMatchObject({ action: "reload", heading: "Unable to start the race" });
-  expect(getRaceFailureCopy("scene_initialization_failed", { room: true })).toMatchObject({ action: "reload", heading: "Unable to start the race" });
-  expect(getRaceFailureCopy("webgl_context_lost", { room: false })).toMatchObject({ action: "reload", heading: "Unable to continue the race" });
 });

@@ -5,7 +5,7 @@ import type { Vector3 } from "../enclosure/island-three";
 import { createRigidTurn, type RigidTurn } from "../physics/rigid-turn";
 
 // Where a room's karts are once they may drive through the pipe into the
-// other course (PR 8.9.3). A room knows its own course's coordinates only,
+// other course. A room knows its own course's coordinates only,
 // and checks every place against them, so every page sends its kart's place
 // in those, wherever it is, and reads the others' so.
 //

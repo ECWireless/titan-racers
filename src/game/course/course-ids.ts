@@ -1,6 +1,6 @@
 export const SANDBOX_COURSE_ID = "rough-course";
 export const FALLS_VIEW_PARK_COURSE_ID = "falls-view-park";
-/** The village course, a blockout until it is dressed and published. */
+/** The village course. */
 export const LONGERON_CROSSING_COURSE_ID = "longeron-crossing";
 
 /** Courses with a bundled seed, which admins edit and runs may record. */

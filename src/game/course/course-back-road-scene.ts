@@ -79,7 +79,7 @@ import type { CourseSurfaceResolver } from "./course-surface-resolver";
 import { createMesh as createTreeMesh, type CourseTreeMaterials } from "./course-trees";
 
 /** Meadow grass beyond the road's mown strip, which bogs a kart down. */
-export const COURSE_MEADOW_SURFACE = {
+const COURSE_MEADOW_SURFACE = {
   friction: 0.7,
   restitution: 0,
   surfaceMaterial: { id: "surface.meadow-grass", version: 1 },

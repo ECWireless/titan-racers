@@ -69,9 +69,9 @@ export function getCourseLand(course: CourseSite) {
  * split in `split`. A park's mesh has neither. Its rows' axials and
  * columns' azimuths, as enclosure-view lays the land over them.
  */
-export const COURSE_RELIEF_ROW = { flat: 100, nearest: 25, road: 25, spread: 0.035 };
-export const COURSE_RELIEF_SEGMENT_DEGREES = 0.75;
-export const COURSE_RELIEF_NEAR = { behind: 1, degrees: 15, split: 2 };
+const COURSE_RELIEF_ROW = { flat: 100, nearest: 25, road: 25, spread: 0.035 };
+const COURSE_RELIEF_SEGMENT_DEGREES = 0.75;
+const COURSE_RELIEF_NEAR = { behind: 1, degrees: 15, split: 2 };
 
 export function getCourseReliefGrid(enclosure: CourseSite["enclosure"]) {
   const { length, valleyCount } = getEnclosureFrame(enclosure).definition;

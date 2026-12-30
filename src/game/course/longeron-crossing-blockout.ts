@@ -4369,7 +4369,7 @@ export function buildLongeronCrossingBlockout() {
   }
 
   // ------------------------------------------------------------- the lanterns
-  // The village's lanterns, lit at dusk (PR 8.10; course-village-lamps.ts):
+  // The village's lanterns, lit at dusk (course-village-lamps.ts):
   // the smith's one sage lantern, on an oak post, a wall bracket, an iron
   // standard on a wall top, or a hook and chain, each put up by the people
   // who needed it, and none lighting a branch the race does not take. Each

@@ -86,7 +86,7 @@ export const isBackRoadModel = (model: CourseModel): model is BackRoadCourseMode
   (BACK_ROAD_MODELS as readonly CourseModel[]).includes(model);
 
 /** Whether a model is one only the river road draws (RIVER_ROAD_OWN_MODELS). */
-export const isRiverRoadOwnModel = (model: CourseModel): model is RiverRoadOwnModel =>
+const isRiverRoadOwnModel = (model: CourseModel): model is RiverRoadOwnModel =>
   (RIVER_ROAD_OWN_MODELS as readonly CourseModel[]).includes(model);
 
 /**

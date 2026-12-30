@@ -1,4 +1,4 @@
-// Longeron Crossing's lamps at dusk (PR 8.10), in meters: which of the
+// Longeron Crossing's lamps at dusk, in meters: which of the
 // village's fixtures are lit, its lanterns' glass, the lit windows' share,
 // and how bright each glows and lights what is under it. Plain data and
 // arithmetic: the kit's geometry marks what glows (course-building-kit-*.ts),
@@ -34,7 +34,7 @@ export type KitLight = {
 };
 
 /**
- * The smith's lantern on its four mountings (Codex's models, PR 8.10), in
+ * The smith's lantern on its four mountings (Codex's models), in
  * each mesh's own centered space: the mesh's middle from its fixing
  * (`offset`, its arm or crook toward +z), and the four panes the game draws
  * in its frame, each `y` tall, the ±z panes at `z` across ±`x` and the ±x
@@ -58,7 +58,7 @@ export const VILLAGE_LANTERN_GLASS = { color: [0.6, 0.61, 0.57] as V, gloss: 0.8
  * house row's houses by number, a cottage's or a workshop's front, a
  * workshop's back lamps by bay, the hall's pendants. Any other stays dark,
  * so no lamp lights a branch the race does not take
- * (the PR 8.10 plan's table of existing fixtures). The lanterns are all lit.
+ * (the lamp plan's table of existing fixtures). The lanterns are all lit.
  */
 const LIT: Record<string, readonly string[]> = {
   "end-house": ["house 2"],
@@ -128,10 +128,10 @@ export const VILLAGE_LAMP = {
 export const KIT_WALL_FILL_SHARE = 0.6;
 
 /** The glass's and a lit room's light, linear, their brightest channel 1: 2,700 K. */
-export const VILLAGE_LANTERN_WARM: V = [1, 0.4, 0.095];
-export const VILLAGE_ROOM_WARM: V = [1, 0.52, 0.2];
+const VILLAGE_LANTERN_WARM: V = [1, 0.4, 0.095];
+const VILLAGE_ROOM_WARM: V = [1, 0.52, 0.2];
 /** A lantern's glass shown on screen this bright at its brightest channel, as the river road's are; a lit room's back wall this. */
-export const VILLAGE_GLOW_SHOWN = { glass: 1.25, room: 0.9 };
+const VILLAGE_GLOW_SHOWN = { glass: 1.25, room: 0.9 };
 
 type Linear = { r: number; g: number; b: number };
 
