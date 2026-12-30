@@ -115,7 +115,7 @@ Orange and hazard are signals. Use them sparingly so they stay readable.
 - **A village at dusk is seen by eyes a little more open.** It has no
   floodlights, so its picture is 1.6 times brighter than its exposure alone
   would make it, as out on the river road. Its lamps and a third to a half
-  of each house's windows are lit, warm (about 2,700 K) and about ten times
+  of its windows, by chance house by house, are lit, warm (about 2,700 K) and about ten times
   a real lamp's brightness, so they read at a phone's size. Their light is
   painted, not cast: a pool on the ground under each lamp and before each
   lit ground-floor window, a glow up the wall behind each wall lamp, and no
@@ -372,8 +372,9 @@ timber frames only what is added on, such as a lean-to.
   (its posts are modelled), the turret, the lean-to, the market stall, the
   yard wall, the arch house, a short row with the lane through its
   middle, and the long cottage, whole or open on its ground floor. A
-  workshop's back has a window in every other bay and unlit lamps, a lamp
-  only where the ground under it leaves headroom. A tiled roof's slope is
+  workshop's back has a window in every other bay and lamps, a lamp only
+  where the ground under it leaves headroom; at dusk only those over the
+  race's way are lit. A tiled roof's slope is
   one face whose finish draws the tile rows and fades them to an even tone
   with distance, so a big roof does not ripple from far off.
 - **What people put there is modelled.** What is too round or too fine to

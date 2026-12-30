@@ -199,8 +199,8 @@ export const COURSE_MODELS = {
   // Longeron Crossing's lanterns: the smith's one lantern on its
   // four mountings, each over solids of its own, if any
   // (longeron-crossing-blockout.ts); the game draws their glass
-  // (course-village-lamps.ts): four panes, 8 triangles more than the mesh's
-  // own count here.
+  // (course-village-lamps.ts): four panes, VILLAGE_LANTERN_GLASS_TRIANGLES
+  // more than the mesh's own count here, which the kit's estimate adds.
   "lantern-wall": { size: { x: 0.24, y: 0.62, z: 0.6 }, standing: false, solid: false, triangles: 328 },
   "lantern-post": { size: { x: 0.3, y: 3.34, z: 0.7 }, standing: true, solid: false, triangles: 392 },
   "lantern-standard": { size: { x: 0.24, y: 0.85, z: 0.4 }, standing: true, solid: false, triangles: 298 },

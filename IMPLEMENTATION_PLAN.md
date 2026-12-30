@@ -1262,9 +1262,9 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
       first drift's smoke shader is asked for before the race, and the tree
       billboards are baked without their red and orange smears. At dusk the
       village's lanterns (four new modelled mountings), the fixtures on the
-      way, and a third to a half of each house's windows glow, with painted
-      pools of light under them and none over a branch the race does not
-      take. A crossing that fails twice says the way through is blocked:
+      way, and a third to a half of the windows, by chance house by house,
+      glow, with painted pools of light under them and none over a branch
+      the race does not take. A crossing that fails twice says the way through is blocked:
       solo, "Start again" restarts on the course the kart set out from; in a
       room, the player sits out the rest. The two-player iPhone room race
       on Longeron Crossing holds the phone budget, the loose things sound
@@ -1312,6 +1312,8 @@ and laid out again beat by beat, 2026-12-01 to 2026-12-03:
     - A ghost chosen in the pause menu during a free drive is put on at
       the next restart, not by "Start again" after a crossing that could
       not be made.
+    - A race whose models' file fails to load tells the player "The kart
+      physics engine could not load": technical, and the wrong cause.
   - **From player feedback (2026-12-30), to debrief:**
     - The controls are still too touchy.
     - Music for the races. The reference is the feel of Psirens by Arrive

@@ -287,7 +287,7 @@ export function createCourseWorld(
       atlas ? { adaptation: habitatLight.adaptation, atlas } : undefined,
       keepTexture,
       // As its lamps are lit below, and as the shaders asked ahead are.
-      Boolean(enclosureDefinition) && habitatLight.lampsOn > 0,
+      drawsKit && Boolean(enclosureDefinition) && habitatLight.lampsOn > 0,
     );
     world.surfaces = courseSurfaces;
     releases.push(() => courseSurfaces.dropSteps());

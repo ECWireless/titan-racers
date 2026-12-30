@@ -25,6 +25,7 @@ import { KIT_PASSAGE } from "./course-building-kit-passage";
 import { COURSE_PARK_SIZES } from "./course-document";
 import { hashString, random } from "./course-math";
 import { COURSE_MODELS, type CourseModel, type SolidCourseModel } from "./course-models";
+import { VILLAGE_LANTERNS, type VillageLanternModel } from "./course-village-lamps";
 
 type Vector = { x: number; y: number; z: number };
 
@@ -4377,21 +4378,16 @@ export function buildLongeronCrossingBlockout() {
   // wall's face, a standard's base on the wall top, a hook's top under its
   // beam), its arm or crook toward `yaw`; the mesh's middle lies `offset`
   // from it, turned with it. Its solids, if any, are given from the fixing.
-  const LANTERN_OFFSET: Record<"lantern-hung" | "lantern-post" | "lantern-standard" | "lantern-wall", Vector> = {
-    "lantern-hung": { x: 0, y: -0.4, z: 0 },
-    "lantern-post": { x: 0, y: 1.67, z: 0.2 },
-    "lantern-standard": { x: 0, y: 0.425, z: 0.12 },
-    "lantern-wall": { x: 0, y: 0.31, z: 0.3 },
-  };
   type LanternSolid = { finish: Finish; name: string; size: Vector; at: Vector };
   const POST_SOLIDS: LanternSolid[] = [
     { at: { x: 0, y: 0.15, z: 0 }, finish: "kerb", name: "foot", size: { x: 0.3, y: 0.3, z: 0.3 } },
     { at: { x: 0, y: 1.8, z: 0 }, finish: "timber", name: "post", size: { x: 0.14, y: 3, z: 0.14 } },
   ];
-  function lantern(id: string, model: keyof typeof LANTERN_OFFSET, fixing: Vector, yaw: number, label: string, solids: readonly LanternSolid[] = []) {
+  function lantern(id: string, model: VillageLanternModel, fixing: Vector, yaw: number, label: string, solids: readonly LanternSolid[] = []) {
     const [cos, sin] = [Math.cos(radians(yaw)), Math.sin(radians(yaw))];
     const turned = ({ x, y, z }: Vector) => vector(fixing.x + x * cos + z * sin, fixing.y + y, fixing.z - x * sin + z * cos);
-    placed(id, "kerb", turned(LANTERN_OFFSET[model]), COURSE_MODELS[model].size, vector(0, yaw, 0), { label, model, role: null });
+    const [ox, oy, oz] = VILLAGE_LANTERNS[model].offset;
+    placed(id, "kerb", turned({ x: ox, y: oy, z: oz }), COURSE_MODELS[model].size, vector(0, yaw, 0), { label, model, role: null });
     for (const solid of solids) {
       placed(`${id}-${solid.name}`, solid.finish, turned(solid.at), solid.size, vector(0, yaw, 0), { label, part: true });
     }

@@ -2126,7 +2126,7 @@ test("validates the kit's smaller pieces in v15: their sizes, collision, and the
     object.transform.position = { x: -10, y: size.y / 2, z: -10 };
     return object;
   };
-  // Since its lanterns (PR 8.10), Longeron Crossing leaves less room in its
+  // Since its lanterns, Longeron Crossing leaves less room in its
   // triangle limit than the smallest turret's: each piece is checked beside
   // the course without them.
   const base = LONGERON_CROSSING_DOCUMENT.objects.filter((object) => !object.model?.startsWith("lantern-"));

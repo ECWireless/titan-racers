@@ -947,7 +947,8 @@ export function SoloTimeTrialCanvas({
   const [sceneFailureCode, setSceneFailureCode] =
     useState<RaceFailureCode | null>(null);
   const failureCopy = getRaceFailureCopy(sceneFailureCode);
-  // A room's race cannot start again alone: the room's own dialog follows.
+  // A room's race cannot start again alone: the room's own dialog follows,
+  // so nothing is pressed by default (Exit leaves the room).
   const roomCannotRestart = ROOM !== null && failureCopy.action === "restart";
   const [frameBudgetReport, setFrameBudgetReport] =
     useState<FrameBudgetReport | null>(null);
@@ -6665,7 +6666,7 @@ export function SoloTimeTrialCanvas({
                   type="button"
                   className="titan-button titan-button-secondary"
                   data-controller-default={
-                    sceneStatus !== "failed" || roomCannotRestart ? "true" : undefined
+                    sceneStatus !== "failed" ? "true" : undefined
                   }
                   onClick={exitRace}
                 >

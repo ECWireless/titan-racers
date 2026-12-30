@@ -187,8 +187,9 @@ phone budget. Art direction and the budget itself live in
   lit lamp and before each lit ground-floor window, except those over a
   branch the race does not take (`keepsKitWindowPool`), and a scallop up the
   wall behind each lantern or shade fixed to one. The kit's coat and window
-  materials carry the glow chunks only while an enclosure course's lamps
-  are on, so by day their shaders are unchanged; `course-shaders-ahead.ts`
+  materials carry the glow chunks only on a course whose kit draws while
+  its lamps are on (by day the window shader still works out the lit room's
+  colour, unused); `course-shaders-ahead.ts`
   asks for the lit variants and the pool material ahead.
 - `addCourseClearing` (`src/game/course/build-rough-course.ts`) draws a
   clearing's ground as one lawn mesh and its fence posts as one steel mesh,

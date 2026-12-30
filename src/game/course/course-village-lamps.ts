@@ -47,6 +47,8 @@ export const VILLAGE_LANTERNS = {
   "lantern-hung": { offset: [0, -0.4, 0], y: [-0.348, -0.088], z: [-0.079, 0.079], x: 0.079 },
 } as const satisfies Record<string, { offset: V; y: [number, number]; z: [number, number]; x: number }>;
 export type VillageLanternModel = keyof typeof VILLAGE_LANTERNS;
+/** The glass the game adds to a lantern's mesh: four panes of two triangles. */
+export const VILLAGE_LANTERN_GLASS_TRIANGLES = 8;
 export const isVillageLantern = (model: string | undefined): model is VillageLanternModel =>
   model !== undefined && model in VILLAGE_LANTERNS;
 

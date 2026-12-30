@@ -140,7 +140,7 @@ export function* courseShaderSteps(
       ? { adaptation, atlas: pixel({ projection: pc.TEXTUREPROJECTION_EQUIRECT, type: pc.TEXTURETYPE_RGBP }) }
       : undefined;
     // Its kit glows at dusk as the race's does (course-world.ts).
-    const kitLamps = Boolean(getApprovedEnclosure(document.enclosure)) && lampsOn > 0;
+    const kitLamps = drawsKit && Boolean(getApprovedEnclosure(document.enclosure)) && lampsOn > 0;
     const surfaces = own(createCourseSurfaceMaterials(device, interior, keepTexture, kitLamps));
     const { indoorMaterials, materials, signs } = surfaces;
     yield "scanned finishes ahead";
