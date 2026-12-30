@@ -118,8 +118,10 @@ the pipe again, so note them first. Rooms have no road record.
 
 ## Known Limits
 
-- The village's lamps and windows are dark at dusk.
 - Some graphics cards stop the picture while a shader links, up to a third
   of a second on a weak desktop.
 - No committed browser test drives two pages through the pipe.
-- A crossing that fails twice ends on the race's start-failure screen.
+- A crossing that fails twice ends the race (`course_change_failed`,
+  `src/components/race-failure-copy.ts`): solo, "Start again" restarts it on
+  the course it set out from; in a room, the player sits out the rest and
+  is told the way through was blocked.
